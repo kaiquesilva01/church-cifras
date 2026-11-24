@@ -21,9 +21,9 @@ export function MinistriesPage({ api }: { api: MinistriesApi }) {
       list.map(async (m) => {
         const [pending, members] = await Promise.all([
           api.countPending(m.id),
-          api.listMembers(m.id),
+          api.countMembers(m.id),
         ]);
-        return { id: m.id, name: m.name, city: m.city, members: members.length, pending };
+        return { id: m.id, name: m.name, city: m.city, members, pending };
       }),
     );
   }, [api]);
@@ -77,13 +77,13 @@ export function MinistriesPage({ api }: { api: MinistriesApi }) {
                     {row.city} · {membrosLabel(row.members)}
                   </span>
                 </span>
-                {row.pending > 0 ? (
-                  <span className="count-badge" aria-hidden="true">
-                    {pedidosLabel(row.pending)}
-                  </span>
-                ) : (
-                  <span className="count-reserve" aria-hidden="true" />
-                )}
+                <span className="gestao-pill-slot" aria-hidden="true">
+                  {row.pending > 0 ? (
+                    <span className="mn-status-pill">{pedidosLabel(row.pending)}</span>
+                  ) : (
+                    <span className="count-reserve" />
+                  )}
+                </span>
                 <span className="entry-row-chevron" aria-hidden="true">
                   ›
                 </span>

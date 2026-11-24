@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { messageFor } from '../ministries/callable';
 import type { MinistriesApi } from '../ministries/ministriesApi';
 import { initialsOf } from '../ui/initials';
+import { CHEVRON, MenuIcon } from '../ui/menuIcons';
 import { LoadError, ListSkeleton, ministeriosLabel, useLoad } from './gestaoStates';
 
 type PendingAll = Awaited<ReturnType<MinistriesApi['listAllPendingRequests']>>;
@@ -161,6 +162,10 @@ export function GestaoPage({ api }: { api: MinistriesApi }) {
       <ul className="menu-card" aria-label="Gestão">
         <li>
           <Link to="/gestao/ministerios" className="menu-row">
+            <MenuIcon>
+              <path d="M3 10.5 12 3l9 7.5" />
+              <path d="M5 9.5V21h14V9.5" />
+            </MenuIcon>
             <span className="menu-text">
               <strong>Ministérios</strong>
               <span className="muted">
@@ -169,22 +174,31 @@ export function GestaoPage({ api }: { api: MinistriesApi }) {
                   : 'criar e editar nome e cidade'}
               </span>
             </span>
+            {CHEVRON}
           </Link>
         </li>
         <li>
           <Link to="/gestao/estatisticas" className="menu-row">
+            <MenuIcon>
+              <path d="M6 20V11M12 20V5M18 20v-8" />
+            </MenuIcon>
             <span className="menu-text">
               <strong>Estatísticas da app</strong>
               <span className="muted">PDFs, espaço e cifras mais usadas</span>
             </span>
+            {CHEVRON}
           </Link>
         </li>
         <li>
           <Link to="/gestao/admins" className="menu-row">
+            <MenuIcon>
+              <path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6l-8-3z" />
+            </MenuIcon>
             <span className="menu-text">
               <strong>Admins da app</strong>
               <span className="muted">Quem pode gerenciar tudo</span>
             </span>
+            {CHEVRON}
           </Link>
         </li>
       </ul>

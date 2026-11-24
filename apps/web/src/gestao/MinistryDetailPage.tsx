@@ -20,8 +20,8 @@ export function MinistryDetailPage({
 }) {
   const load = useCallback(
     () =>
-      Promise.all([api.listMinistries(), api.listMembers(ministryId)]).then(
-        ([ministries, members]): Detail => ({ ministries, members: members.length }),
+      Promise.all([api.listMinistries(), api.countMembers(ministryId)]).then(
+        ([ministries, members]): Detail => ({ ministries, members }),
       ),
     [api, ministryId],
   );
@@ -99,7 +99,16 @@ export function MinistryDetailPage({
         </button>
       </div>
 
-      <PeoplePage api={api} ministryId={ministry.id} ministryName={ministry.name} appAdminView />
+      <PeoplePage
+        api={api}
+        ministryId={ministry.id}
+        ministryName={ministry.name}
+        appAdminView
+        embedded
+        onMembersChange={(count) =>
+          setData((d) => (d.members === count ? d : { ...d, members: count }))
+        }
+      />
 
       {editOpen && (
         <NewMinistrySheet

@@ -14,11 +14,7 @@ function renderPage(overrides: Parameters<typeof createFakeMinistriesApi>[0] = {
   const api: MinistriesApi = createFakeMinistriesApi({
     listMinistries: vi.fn(() => Promise.resolve(ministries)),
     countPending: vi.fn((id: string) => Promise.resolve(id === 'hajaluz' ? 3 : 0)),
-    listMembers: vi.fn((id: string) =>
-      Promise.resolve(
-        id === 'hajaluz' ? [{ uid: 'a', displayName: 'A', email: null, photoURL: null }] : [],
-      ),
-    ),
+    countMembers: vi.fn((id: string) => Promise.resolve(id === 'hajaluz' ? 1 : 0)),
     ...overrides,
   });
   render(
@@ -45,6 +41,14 @@ describe('MinistriesPage (tela 43)', () => {
     expect(hajaluz).toHaveTextContent('3 pedidos');
   });
 
+  it('conta membros com countMembers e não lê a lista de membros', async () => {
+    const api = renderPage();
+    await screen.findByRole('link', { name: /^Haja Luz/ });
+    expect(api.countMembers).toHaveBeenCalledWith('hajaluz');
+    expect(api.countMembers).toHaveBeenCalledWith('vidanova');
+    expect(api.listMembers).not.toHaveBeenCalled();
+  });
+
   it('plural: "0 membros" e "1 pedido"', async () => {
     renderPage({
       countPending: vi.fn(() => Promise.resolve(1)),
@@ -55,11 +59,27 @@ describe('MinistriesPage (tela 43)', () => {
     expect(vida).toHaveTextContent('Sumaré · 0 membros');
   });
 
-  it('sem pedidos não mostra contador (reserva de espaço)', async () => {
+  it('pedidos usam a pílula âmbar de estado (.mn-status-pill), não o contador', async () => {
+    renderPage();
+    const hajaluz = await screen.findByRole('link', { name: /^Haja Luz/ });
+    const pill = hajaluz.querySelector('.mn-status-pill');
+    expect(pill).toHaveTextContent('3 pedidos');
+    expect(hajaluz.querySelector('.count-badge')).toBeNull();
+  });
+
+  it('um pedido usa o singular "1 pedido" na pílula', async () => {
+    renderPage({ countPending: vi.fn(() => Promise.resolve(1)) });
+    const hajaluz = await screen.findByRole('link', { name: /^Haja Luz/ });
+    expect(hajaluz.querySelector('.mn-status-pill')).toHaveTextContent(/^1 pedido$/);
+  });
+
+  it('sem pedidos não mostra a pílula, e a reserva ocupa a mesma posição', async () => {
     renderPage();
     const vida = await screen.findByRole('link', { name: /^Vida Nova/ });
-    expect(vida.querySelector('.count-badge')).toBeNull();
+    expect(vida.querySelector('.mn-status-pill')).toBeNull();
     expect(vida.querySelector('.count-reserve')).not.toBeNull();
+    const hajaluz = screen.getByRole('link', { name: /^Haja Luz/ });
+    expect(hajaluz.querySelector('.count-reserve')).toBeNull();
   });
 
   it('vazio: "Nenhum ministério encontrado"', async () => {

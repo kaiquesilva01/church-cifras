@@ -14,6 +14,12 @@ export interface PeoplePageProps {
   selfUid?: string;
   /** Visão do admin da app (Gestão): sem "(você)"; o último admin pode ser alterado. */
   appAdminView: boolean;
+  /** Dentro de outra tela (o detalhe da Gestão): sem "‹ Voltar", sem eyebrow e sem o título "Pessoas". */
+  embedded?: boolean;
+  /** Destino do "‹ Voltar" quando não está embutida. Padrão: /mais. */
+  backTo?: string;
+  /** Chamado com a contagem de membros depois de cada carregamento (inclusive após uma ação). */
+  onMembersChange?: (count: number) => void;
 }
 
 type Action = {
@@ -63,8 +69,21 @@ export function PeoplePage(props: PeoplePageProps) {
   return <PeopleScreen key={props.ministryId} {...props} />;
 }
 
-function PeopleScreen({ api, ministryId, ministryName, selfUid, appAdminView }: PeoplePageProps) {
+function PeopleScreen({
+  api,
+  ministryId,
+  ministryName,
+  selfUid,
+  appAdminView,
+  embedded = false,
+  backTo = '/mais',
+  onMembersChange,
+}: PeoplePageProps) {
   const [data, setData] = useState<{ requests: PersonRow[]; members: PersonRow[] } | null>(null);
+  const notifyCount = useRef(onMembersChange);
+  useEffect(() => {
+    notifyCount.current = onMembersChange;
+  });
   const [loadError, setLoadError] = useState(false);
   const [actionError, setActionError] = useState<{ message: string; retry: Action } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -90,7 +109,10 @@ function PeopleScreen({ api, ministryId, ministryName, selfUid, appAdminView }: 
     let active = true;
     Promise.all([api.listRequests(ministryId), api.listMembers(ministryId)])
       .then(([requests, members]) => {
-        if (active) setData({ requests, members });
+        if (active) {
+          setData({ requests, members });
+          notifyCount.current?.(members.length);
+        }
       })
       .catch(() => {
         if (active) setLoadError(true);
@@ -169,9 +191,11 @@ function PeopleScreen({ api, ministryId, ministryName, selfUid, appAdminView }: 
   if (loadError && !data) {
     return (
       <section className="people-screen">
-        <Link to="/mais" className="back">
-          ‹ Voltar
-        </Link>
+        {!embedded && (
+          <Link to={backTo} className="back">
+            ‹ Voltar
+          </Link>
+        )}
         <div role="alert" className="error-box">
           <span>{LOAD_ERROR}</span>
           <button type="button" className="btn" onClick={reload}>
@@ -193,13 +217,17 @@ function PeopleScreen({ api, ministryId, ministryName, selfUid, appAdminView }: 
 
   return (
     <section className="people-screen">
-      <Link to="/mais" className="back">
-        ‹ Voltar
-      </Link>
-      <header>
-        <p className="section-eyebrow">{ministryName}</p>
-        <h2 className="mn-section-title">Pessoas</h2>
-      </header>
+      {!embedded && (
+        <>
+          <Link to={backTo} className="back">
+            ‹ Voltar
+          </Link>
+          <header>
+            <p className="section-eyebrow">{ministryName}</p>
+            <h2 className="mn-section-title">Pessoas</h2>
+          </header>
+        </>
+      )}
 
       {notice && (
         <p role="status" className="notice">

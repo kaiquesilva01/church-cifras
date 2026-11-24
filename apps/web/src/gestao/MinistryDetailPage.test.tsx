@@ -1,7 +1,7 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
-import type { MinistriesApi } from '../ministries/ministriesApi';
+import type { MinistriesApi, PersonRow } from '../ministries/ministriesApi';
 import { createFakeMinistriesApi } from '../test/fakeMinistriesApi';
 import { MinistryDetailPage } from './MinistryDetailPage';
 
@@ -10,20 +10,26 @@ const ministries = [
   { id: 'vidanova', name: 'Vida Nova', city: 'Sumaré', nameNormalized: 'vida nova' },
 ];
 
+const lucas: PersonRow = {
+  uid: 'lucas',
+  displayName: 'Lucas Andrade',
+  email: null,
+  photoURL: null,
+  role: 'admin',
+};
+const marina: PersonRow = {
+  uid: 'marina',
+  displayName: 'Marina Souza',
+  email: null,
+  photoURL: null,
+  role: 'member',
+};
+
 function renderPage(overrides: Parameters<typeof createFakeMinistriesApi>[0] = {}) {
   const api: MinistriesApi = createFakeMinistriesApi({
     listMinistries: vi.fn(() => Promise.resolve(ministries)),
-    listMembers: vi.fn(() =>
-      Promise.resolve([
-        {
-          uid: 'lucas',
-          displayName: 'Lucas Andrade',
-          email: null,
-          photoURL: null,
-          role: 'admin' as const,
-        },
-      ]),
-    ),
+    listMembers: vi.fn(() => Promise.resolve([lucas])),
+    countMembers: vi.fn(() => Promise.resolve(1)),
     listRequests: vi.fn(() => Promise.resolve([])),
     ...overrides,
   });
@@ -41,11 +47,12 @@ describe('MinistryDetailPage (tela 45)', () => {
     expect(screen.getByText('Carregando…')).toBeInTheDocument();
   });
 
-  it('cabeçalho com eyebrow, nome, cidade e número de membros', async () => {
-    renderPage();
+  it('cabeçalho com eyebrow, nome, cidade e a contagem de membros (countMembers, não listMembers)', async () => {
+    const api = renderPage({ countMembers: vi.fn(() => Promise.resolve(3)) });
     expect(await screen.findByRole('heading', { name: 'Haja Luz' })).toBeInTheDocument();
     expect(screen.getByText('Gestão · Ministérios')).toBeInTheDocument();
-    expect(screen.getByText('São Paulo · 1 membro')).toBeInTheDocument();
+    expect(screen.getByText('São Paulo · 3 membros')).toBeInTheDocument();
+    expect(api.countMembers).toHaveBeenCalledWith('hajaluz');
   });
 
   it('reusa PeoplePage do ministério, em visão de admin da app, sem "(você)"', async () => {
@@ -54,10 +61,35 @@ describe('MinistryDetailPage (tela 45)', () => {
     expect(api.listMembers).toHaveBeenCalledWith('hajaluz');
     expect(screen.getByText('Lucas Andrade')).toBeInTheDocument();
     expect(screen.queryByText('(você)')).not.toBeInTheDocument();
-    // Admin da app pode alterar o último admin.
     expect(screen.getByRole('button', { name: /^Papel de Lucas Andrade:/ })).not.toHaveAttribute(
       'aria-disabled',
     );
+  });
+
+  it('um único "‹ Voltar" (para /gestao/ministerios) e sem o título "Pessoas" repetido', async () => {
+    renderPage();
+    await screen.findByRole('heading', { name: 'Haja Luz' });
+    const backs = screen.getAllByRole('link', { name: /Voltar/ });
+    expect(backs).toHaveLength(1);
+    expect(backs[0]).toHaveAttribute('href', '/gestao/ministerios');
+    expect(screen.queryByRole('heading', { name: 'Pessoas' })).not.toBeInTheDocument();
+  });
+
+  it('a contagem do cabeçalho acompanha remoções feitas na lista de pessoas', async () => {
+    const listMembers = vi
+      .fn<() => Promise<PersonRow[]>>()
+      .mockResolvedValueOnce([lucas, marina])
+      .mockResolvedValue([lucas]);
+    const api = renderPage({ listMembers, countMembers: vi.fn(() => Promise.resolve(2)) });
+    expect(await screen.findByText('São Paulo · 2 membros')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: /^Papel de Marina Souza:/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remover do ministério' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remover' }));
+    await waitFor(() =>
+      expect(api.callable.removeMember).toHaveBeenCalledWith('hajaluz', 'marina'),
+    );
+    expect(await screen.findByText('São Paulo · 1 membro')).toBeInTheDocument();
   });
 
   it('erro ao carregar o ministério mostra alerta e "Tentar de novo"', async () => {

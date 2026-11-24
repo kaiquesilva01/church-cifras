@@ -8,39 +8,7 @@ import { PushContext } from '../push/types';
 import { MinistryLoadError } from '../routes/MinistryLoadError';
 import { initialsOf } from '../ui/initials';
 import { ScreenHeader } from '../ui/ScreenHeader';
-
-const CHEVRON = (
-  <svg
-    width="18"
-    height="18"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.4"
-    aria-hidden="true"
-  >
-    <polyline points="9 18 15 12 9 6" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-);
-
-function Icon({ children }: { children: ReactNode }) {
-  return (
-    <span className="menu-icon" aria-hidden="true">
-      <svg
-        width="20"
-        height="20"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.9"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        {children}
-      </svg>
-    </span>
-  );
-}
+import { CHEVRON, MenuIcon as Icon } from '../ui/menuIcons';
 
 /** Texto do contador para leitor de tela: "1 pedido pendente", "N pedidos pendentes". */
 const pendentes = (n: number) => (n === 1 ? '1 pedido pendente' : `${n} pedidos pendentes`);

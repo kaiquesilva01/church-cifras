@@ -34,6 +34,7 @@ export function createFakeMinistriesApi(
     }),
     countPending: vi.fn(() => Promise.resolve(0)),
     countPendingAll: vi.fn(() => Promise.resolve(0)),
+    countMembers: vi.fn(() => Promise.resolve(0)),
     listRequests: vi.fn(() => Promise.resolve([])),
     listMembers: vi.fn(() => Promise.resolve([])),
     listAllPendingRequests: vi.fn(() => Promise.resolve([])),

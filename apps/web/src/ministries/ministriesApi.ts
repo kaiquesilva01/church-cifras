@@ -49,6 +49,8 @@ export interface MinistriesApi {
   ): () => void;
   /** getCountFromServer sobre pedidos pendentes do ministério. */
   countPending(ministryId: string): Promise<number>;
+  /** getCountFromServer sobre os membros do ministério (sem ler os documentos). */
+  countMembers(ministryId: string): Promise<number>;
   /** Admin da app: pedidos pendentes em todos os ministérios. */
   countPendingAll(): Promise<number>;
   /** Pedidos pendentes do ministério. */
@@ -152,6 +154,11 @@ export function createMinistriesApi({ db, loadFunctions }: FirebaseServices): Mi
       const snap = await getCountFromServer(
         pendingOf(collection(db, 'ministries', ministryId, 'requests')),
       );
+      return snap.data().count;
+    },
+
+    countMembers: async (ministryId) => {
+      const snap = await getCountFromServer(collection(db, 'ministries', ministryId, 'members'));
       return snap.data().count;
     },
 

@@ -6,8 +6,12 @@ const uiDir = import.meta.dirname;
 const css = readFileSync(resolve(uiDir, 'redesign-ministries.css'), 'utf8');
 const tokens = readFileSync(resolve(uiDir, 'styles.css'), 'utf8');
 
-/** Classes de outro CSS que este arquivo reaproveita de propósito (sem redefinir). Vazio até haver um caso. */
-const INTENTIONAL_REUSE: readonly string[] = [];
+/**
+ * Classes de outro CSS que este arquivo reaproveita de propósito (sem redefinir).
+ * `btn` e `confirm-actions`: o seletor `.people-screen .confirm-actions > .btn` (diálogo de remover
+ * na tela Pessoas) só ajusta o `flex` dos botões do diálogo; não redefine essas classes.
+ */
+const INTENTIONAL_REUSE: readonly string[] = ['btn', 'confirm-actions'];
 
 const has = (selector: string) => new RegExp(`\\.${selector}(?![\\w-])`).test(css);
 const ruleFor = (selector: string) =>
