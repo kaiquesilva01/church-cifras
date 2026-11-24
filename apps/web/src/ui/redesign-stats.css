@@ -306,21 +306,3 @@
   flex-direction: column;
   gap: 16px;
 }
-
-.stats-error {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: var(--color-error-soft);
-}
-
-.stats-error-text {
-  margin: 0;
-  font-size: 0.8125rem;
-  font-weight: 700;
-  line-height: 18px;
-  color: var(--color-error);
-}

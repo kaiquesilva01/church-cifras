@@ -7,6 +7,7 @@ import { createFakeMinistriesApi } from '../test/fakeMinistriesApi';
 import { createFakeStatsApi, GENERAL_STATS, HAJA_RANKING } from '../test/fakeStatsApi';
 import type { MinistryItem } from '../ministries/ministriesApi';
 import type { StatsApi } from './statsApi';
+import type { StatsCallerResult } from './types';
 import { StatsPage } from './StatsPage';
 
 const FOOTNOTE =
@@ -181,6 +182,89 @@ describe('StatsPage (variante app)', () => {
       'href',
       '/musicas/s1',
     );
+  });
+});
+
+/** `a` vem antes de `b` no documento. */
+function before(a: Element, b: Element): boolean {
+  return Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+}
+
+describe('StatsPage (fix round 1)', () => {
+  it('Esc fecha o menu do filtro e devolve o foco ao gatilho', async () => {
+    appPage(createFakeStatsApi(BOTH));
+    const trigger = await screen.findByRole('button', { name: /Ministério/ });
+    fireEvent.click(trigger);
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('toque fora fecha o menu do filtro', async () => {
+    appPage(createFakeStatsApi(BOTH));
+    fireEvent.click(await screen.findByRole('button', { name: /Ministério/ }));
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('ao abrir, o foco vai para o primeiro item do menu', async () => {
+    appPage(createFakeStatsApi(BOTH));
+    fireEvent.click(await screen.findByRole('button', { name: /Ministério/ }));
+    expect(document.activeElement).toBe(
+      screen.getByRole('menuitem', { name: 'Todos os ministérios' }),
+    );
+  });
+
+  it('o filtro continua visível quando a chamada do ministério falha, e volta ao geral', async () => {
+    const api: StatsApi = {
+      getStats: (id) => (id ? Promise.reject(new Error('x')) : Promise.resolve(BOTH)),
+    };
+    appPage(api);
+    await screen.findByText('248');
+    fireEvent.click(screen.getByRole('button', { name: /Ministério/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Haja Luz' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveClass('error-box');
+    expect(alert).toHaveTextContent('Não foi possível carregar. Tente de novo.');
+    expect(screen.getByRole('button', { name: /Ministério/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Ministério/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Todos os ministérios' }));
+    expect(await screen.findByText('Sonda-me')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('os cartões gerais ficam enquanto o ranking do ministério carrega', async () => {
+    let resolveMinistry: (value: StatsCallerResult) => void = () => {};
+    const api: StatsApi = {
+      getStats: (id) =>
+        id
+          ? new Promise<StatsCallerResult>((resolve) => {
+              resolveMinistry = resolve;
+            })
+          : Promise.resolve(BOTH),
+    };
+    appPage(api);
+    await screen.findByText('248');
+    fireEvent.click(screen.getByRole('button', { name: /Ministério/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Haja Luz' }));
+    expect(await screen.findByRole('status')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByText('248')).toBeInTheDocument();
+    expect(document.querySelector('.stats-card-pdfs')).not.toBeNull();
+    resolveMinistry({ general: GENERAL_STATS, ministry: HAJA_RANKING });
+    expect(await screen.findByText('Galileu')).toBeInTheDocument();
+  });
+
+  it('ordem: título, segmento, filtro e depois o ranking', async () => {
+    appPage(createFakeStatsApi(BOTH));
+    const title = await screen.findByRole('heading', { level: 2, name: 'Cifras mais usadas' });
+    const segment = screen.getByRole('button', { name: 'Últimos 30 dias' });
+    const filter = screen.getByRole('button', { name: /Ministério/ });
+    const list = screen.getByRole('list');
+    expect(before(title, segment)).toBe(true);
+    expect(before(segment, filter)).toBe(true);
+    expect(before(filter, list)).toBe(true);
   });
 });
 

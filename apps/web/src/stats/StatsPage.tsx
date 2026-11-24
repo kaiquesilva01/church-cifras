@@ -1,7 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../auth/useAuth';
 import type { MinistriesApi, MinistryItem } from '../ministries/ministriesApi';
+import { useDismissable } from '../ui/useDismissable';
 import { CHEVRON } from '../ui/menuIcons';
 import { formatBytes, type Stats, type StatsApi, type TopSong } from './statsApi';
 import type { StatsCallerResult } from './types';
@@ -61,12 +62,14 @@ function StorageIcon() {
 /**
  * Carrega as estatísticas para a chave (ministério e tentativa). Estado guardado com a chave:
  * enquanto a chave não bate com a atual, está carregando (sem setState síncrono no efeito).
+ * `general` guarda o último geral recebido, para os cartões não voltarem a esqueleto ao trocar de ministério.
  */
 function useStatsLoad(api: StatsApi, ministryId: string | undefined, enabled: boolean) {
   const [attempt, setAttempt] = useState(0);
   const [load, setLoad] = useState<
     { key: string; result: StatsCallerResult } | { key: string; failed: true } | null
   >(null);
+  const [general, setGeneral] = useState<Stats | null>(null);
   const key = `${ministryId ?? ''}|${attempt}|${enabled ? 'on' : 'off'}`;
 
   useEffect(() => {
@@ -75,7 +78,9 @@ function useStatsLoad(api: StatsApi, ministryId: string | undefined, enabled: bo
     const request = ministryId === undefined ? api.getStats() : api.getStats(ministryId);
     request.then(
       (result) => {
-        if (active) setLoad({ key, result });
+        if (!active) return;
+        setLoad({ key, result });
+        if (result.general) setGeneral(result.general);
       },
       () => {
         if (active) setLoad({ key, failed: true });
@@ -89,6 +94,7 @@ function useStatsLoad(api: StatsApi, ministryId: string | undefined, enabled: bo
   const current = load?.key === key ? load : null;
   return {
     result: current && 'result' in current ? current.result : null,
+    general,
     failed: current !== null && 'failed' in current,
     retry: () => setAttempt((n) => n + 1),
   };
@@ -112,34 +118,38 @@ function RankingRow({ song, position }: { song: TopSong; position: number }) {
   );
 }
 
-function LoadingSkeleton({ showCards }: { showCards: boolean }) {
+function CardsSkeleton() {
   return (
-    <div role="status" aria-busy="true" className="stats-skeleton">
+    <div aria-hidden="true" className="stats-skeleton">
+      <div className="stats-acervo">
+        <div className="stats-card" style={{ flex: 2 }}>
+          <span className="skeleton skeleton-title" style={{ width: 96 }} />
+          <span className="skeleton skeleton-title" style={{ width: 120, height: 28 }} />
+          <span className="skeleton skeleton-line" style={{ width: 136 }} />
+        </div>
+        <div className="stats-card" style={{ flex: 1.2 }}>
+          <span className="skeleton skeleton-title" style={{ width: 72 }} />
+          <span className="skeleton skeleton-title" style={{ width: 64, height: 28 }} />
+          <span className="skeleton skeleton-line" style={{ width: 80 }} />
+        </div>
+      </div>
+      <div className="stats-card stats-storage">
+        <span className="skeleton skeleton-tile" />
+        <div className="stats-storage-text">
+          <span className="skeleton skeleton-title" style={{ width: 96 }} />
+          <span className="skeleton skeleton-line" style={{ width: 136 }} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Esqueleto só do ranking (3.11); o `role="status"` fica aqui, o único enquanto carrega. */
+function RankingSkeleton() {
+  return (
+    <div role="status" aria-busy="true" className="stats-ranking-skeleton">
       <span className="sr-only">Carregando…</span>
-      {showCards && (
-        <>
-          <div className="stats-acervo" aria-hidden="true">
-            <div className="stats-card" style={{ flex: 2 }}>
-              <span className="skeleton skeleton-title" style={{ width: 96 }} />
-              <span className="skeleton skeleton-title" style={{ width: 120, height: 28 }} />
-              <span className="skeleton skeleton-line" style={{ width: 136 }} />
-            </div>
-            <div className="stats-card" style={{ flex: 1.2 }}>
-              <span className="skeleton skeleton-title" style={{ width: 72 }} />
-              <span className="skeleton skeleton-title" style={{ width: 64, height: 28 }} />
-              <span className="skeleton skeleton-line" style={{ width: 80 }} />
-            </div>
-          </div>
-          <div className="stats-card stats-storage" aria-hidden="true">
-            <span className="skeleton skeleton-tile" />
-            <div className="stats-storage-text">
-              <span className="skeleton skeleton-title" style={{ width: 96 }} />
-              <span className="skeleton skeleton-line" style={{ width: 136 }} />
-            </div>
-          </div>
-        </>
-      )}
-      <div className="stats-ranking-block" aria-hidden="true">
+      <div aria-hidden="true">
         {[120, 96, 136].map((width) => (
           <div key={width} className="stats-row">
             <span className="skeleton skeleton-line" style={{ width: 16 }} />
@@ -156,8 +166,8 @@ function LoadingSkeleton({ showCards }: { showCards: boolean }) {
 
 function ErrorBox({ onRetry }: { onRetry?: () => void }) {
   return (
-    <div role="alert" className="stats-error">
-      <p className="stats-error-text">{ERROR_MESSAGE}</p>
+    <div role="alert" className="error-box">
+      <span>{ERROR_MESSAGE}</span>
       {onRetry && (
         <button type="button" className="btn btn-primary" onClick={onRetry}>
           Tentar de novo
@@ -171,7 +181,7 @@ type ScreenProps = {
   backTo: string;
   eyebrow: string;
   showCards: boolean;
-  /** Cartões gerais; sem eles (variante ministry) não há cartões. */
+  /** Cartões gerais; o último recebido fica enquanto outro ranking carrega. */
   general: Stats | null;
   ranking: RankingSource | null;
   loading: boolean;
@@ -192,16 +202,36 @@ function StatsScreen({
   filter,
 }: ScreenProps) {
   const [range, setRange] = useState<Range>('allTime');
-  let body: ReactNode;
+  const rows = ranking ? ranking[RANKING_KEY[range]] : [];
+
+  let rankingBody: ReactNode;
   if (failed) {
-    body = <ErrorBox onRetry={onRetry} />;
+    rankingBody = <ErrorBox onRetry={onRetry} />;
   } else if (loading) {
-    body = <LoadingSkeleton showCards={showCards} />;
+    rankingBody = <RankingSkeleton />;
+  } else if (rows.length === 0) {
+    rankingBody = <p className="stats-empty">{EMPTY_MESSAGE[range]}</p>;
   } else {
-    const rows = ranking ? ranking[RANKING_KEY[range]] : [];
-    body = (
-      <>
-        {showCards && general && (
+    rankingBody = (
+      <ol className="menu-card stats-ranking">
+        {rows.map((song, index) => (
+          <RankingRow key={song.songId} song={song} position={index + 1} />
+        ))}
+      </ol>
+    );
+  }
+
+  return (
+    <section className="stats-page">
+      <Link to={backTo} className="back">
+        ‹ Voltar
+      </Link>
+      <div className="stats-title">
+        <p className="eyebrow">{eyebrow}</p>
+        <h1 className="screen-title">Estatísticas</h1>
+      </div>
+      {showCards &&
+        (general ? (
           <>
             <div className="stats-acervo">
               <div className="stats-card stats-card-pdfs">
@@ -232,52 +262,32 @@ function StatsScreen({
               </div>
             </div>
           </>
-        )}
+        ) : (
+          loading && <CardsSkeleton />
+        ))}
 
-        <section className="stats-ranking-block">
-          <h2 className="stats-ranking-title">Cifras mais usadas</h2>
-          {filter}
-          <div className="stats-segmented">
-            {RANGES.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                className="stats-segment"
-                aria-pressed={range === option.value}
-                onClick={() => setRange(option.value)}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-          {rows.length === 0 ? (
-            <p className="stats-empty">{EMPTY_MESSAGE[range]}</p>
-          ) : (
-            <ol className="menu-card stats-ranking">
-              {rows.map((song, index) => (
-                <RankingRow key={song.songId} song={song} position={index + 1} />
-              ))}
-            </ol>
-          )}
-          <p className="stats-note">
-            Uma música conta quando entra em um repertório que já fechou, isto é, depois do dia
-            seguinte ao culto. Contada uma vez por repertório.
-          </p>
-        </section>
-      </>
-    );
-  }
-
-  return (
-    <section className="stats-page">
-      <Link to={backTo} className="back">
-        ‹ Voltar
-      </Link>
-      <div className="stats-title">
-        <p className="eyebrow">{eyebrow}</p>
-        <h1 className="screen-title">Estatísticas</h1>
-      </div>
-      {body}
+      <section className="stats-ranking-block">
+        <h2 className="stats-ranking-title">Cifras mais usadas</h2>
+        <div className="stats-segmented">
+          {RANGES.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              className="stats-segment"
+              aria-pressed={range === option.value}
+              onClick={() => setRange(option.value)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+        {filter}
+        {rankingBody}
+        <p className="stats-note">
+          Uma música conta quando entra em um repertório que já fechou, isto é, depois do dia
+          seguinte ao culto. Contada uma vez por repertório.
+        </p>
+      </section>
     </section>
   );
 }
@@ -292,14 +302,25 @@ function MinistryFilter({
   onChange(id: string | undefined): void;
 }) {
   const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement | null>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const close = useCallback(() => setOpen(false), []);
+  const dismiss = useDismissable({ open, onClose: close, root, trigger });
+
+  // Ao abrir, o foco vai para o primeiro item do menu (como no menu de ação de Pessoas).
+  useEffect(() => {
+    if (open) root.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+  }, [open]);
+
   const chosen = ministries.find((m) => m.id === ministryId);
   const options: { id: string | undefined; name: string }[] = [
     { id: undefined, name: ALL_MINISTRIES },
     ...ministries.map((m) => ({ id: m.id, name: m.name })),
   ];
   return (
-    <div className="stats-filter-anchor">
+    <div ref={root} className="stats-filter-anchor" onBlur={dismiss.onBlur}>
       <button
+        ref={trigger}
         type="button"
         className="stats-filter"
         aria-haspopup="menu"
@@ -323,6 +344,7 @@ function MinistryFilter({
               onClick={() => {
                 setOpen(false);
                 onChange(option.id);
+                trigger.current?.focus();
               }}
             >
               {option.name}
@@ -343,7 +365,7 @@ function AppStatsPage({
 }) {
   const [ministryId, setMinistryId] = useState<string | undefined>(undefined);
   const [ministries, setMinistries] = useState<MinistryItem[]>([]);
-  const { result, failed, retry } = useStatsLoad(api, ministryId, true);
+  const { result, general, failed, retry } = useStatsLoad(api, ministryId, true);
 
   useEffect(() => {
     if (!ministriesApi) return;
@@ -368,7 +390,7 @@ function AppStatsPage({
       backTo="/gestao"
       eyebrow="Admin da app"
       showCards
-      general={result?.general ?? null}
+      general={general}
       ranking={ranking ?? null}
       loading={!result && !failed}
       failed={failed}
