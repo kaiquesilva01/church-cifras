@@ -943,3 +943,88 @@
   line-height: 18px;
   text-align: center;
 }
+
+/* Gestão (telas 42 a 45 e 48): colunas de tela, cabeçalho do detalhe, botões de Novo e Editar */
+.gestao-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.gestao-intro {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.gestao-new {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 999px;
+}
+
+.gestao-detail-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.gestao-sub {
+  margin: 4px 0 0;
+  color: var(--color-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.gestao-edit {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--color-elevated);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.gestao-sheet-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+}
+
+/* Lugar do contador quando não há pedidos: mantém o chevron alinhado (paper-spec §3.4) */
+.count-reserve {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+}
+
+/* Linha "Quer entrar em" do cartão de pedido (paper-spec §3.7) */
+.dest-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.dest-chip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

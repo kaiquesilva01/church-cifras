@@ -1,0 +1,94 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
+import type { MinistriesApi } from '../ministries/ministriesApi';
+import { createFakeMinistriesApi } from '../test/fakeMinistriesApi';
+import { MinistryDetailPage } from './MinistryDetailPage';
+
+const ministries = [
+  { id: 'hajaluz', name: 'Haja Luz', city: 'São Paulo', nameNormalized: 'haja luz' },
+  { id: 'vidanova', name: 'Vida Nova', city: 'Sumaré', nameNormalized: 'vida nova' },
+];
+
+function renderPage(overrides: Parameters<typeof createFakeMinistriesApi>[0] = {}) {
+  const api: MinistriesApi = createFakeMinistriesApi({
+    listMinistries: vi.fn(() => Promise.resolve(ministries)),
+    listMembers: vi.fn(() =>
+      Promise.resolve([
+        {
+          uid: 'lucas',
+          displayName: 'Lucas Andrade',
+          email: null,
+          photoURL: null,
+          role: 'admin' as const,
+        },
+      ]),
+    ),
+    listRequests: vi.fn(() => Promise.resolve([])),
+    ...overrides,
+  });
+  render(
+    <MemoryRouter>
+      <MinistryDetailPage api={api} ministryId="hajaluz" />
+    </MemoryRouter>,
+  );
+  return api;
+}
+
+describe('MinistryDetailPage (tela 45)', () => {
+  it('mostra carregando antes dos dados', () => {
+    renderPage({ listMinistries: vi.fn(() => new Promise<never>(() => {})) });
+    expect(screen.getByText('Carregando…')).toBeInTheDocument();
+  });
+
+  it('cabeçalho com eyebrow, nome, cidade e número de membros', async () => {
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Haja Luz' })).toBeInTheDocument();
+    expect(screen.getByText('Gestão · Ministérios')).toBeInTheDocument();
+    expect(screen.getByText('São Paulo · 1 membro')).toBeInTheDocument();
+  });
+
+  it('reusa PeoplePage do ministério, em visão de admin da app, sem "(você)"', async () => {
+    const api = renderPage();
+    expect(await screen.findByRole('heading', { name: 'Pedidos pendentes' })).toBeInTheDocument();
+    expect(api.listMembers).toHaveBeenCalledWith('hajaluz');
+    expect(screen.getByText('Lucas Andrade')).toBeInTheDocument();
+    expect(screen.queryByText('(você)')).not.toBeInTheDocument();
+    // Admin da app pode alterar o último admin.
+    expect(screen.getByRole('button', { name: /^Papel de Lucas Andrade:/ })).not.toHaveAttribute(
+      'aria-disabled',
+    );
+  });
+
+  it('erro ao carregar o ministério mostra alerta e "Tentar de novo"', async () => {
+    const list = vi
+      .fn<() => Promise<typeof ministries>>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(ministries);
+    renderPage({ listMinistries: list });
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível carregar. Tente de novo.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(await screen.findByRole('heading', { name: 'Haja Luz' })).toBeInTheDocument();
+  });
+
+  it('ministério que não existe mostra aviso, sem pessoas', async () => {
+    renderPage({ listMinistries: vi.fn(() => Promise.resolve([])) });
+    expect(await screen.findByText('Ministério não encontrado.')).toBeInTheDocument();
+  });
+
+  it('"Editar" abre a folha preenchida e salva com updateMinistry', async () => {
+    const api = renderPage();
+    await screen.findByRole('heading', { name: 'Haja Luz' });
+    fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
+    expect(await screen.findByRole('dialog', { name: 'Editar ministério' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Nome')).toHaveValue('Haja Luz');
+    fireEvent.change(screen.getByLabelText('Cidade'), { target: { value: 'Campinas' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() =>
+      expect(api.callable.updateMinistry).toHaveBeenCalledWith('hajaluz', 'Haja Luz', 'Campinas'),
+    );
+    expect(await screen.findByText('Campinas · 1 membro')).toBeInTheDocument();
+  });
+});
