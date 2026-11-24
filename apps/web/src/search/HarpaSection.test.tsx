@@ -12,6 +12,7 @@ import { fakeSetlistApi } from '../test/fakeSetlistApi';
 import { authStateFor } from '../test/authState';
 import { BuscaPage } from './BuscaPage';
 import { HomePage } from './HomePage';
+import { SetlistApiProvider } from '../setlists/SetlistApiContext';
 
 const songs: SongSummary[] = [
   makeSong({
@@ -67,7 +68,13 @@ function renderWith(path: string, page: 'home' | 'busca' = 'home') {
         <SongsProvider api={catalogApi}>
           <LyricsProvider api={catalogApi}>
             <SetlistsProvider api={setlistApi}>
-              {page === 'home' ? <HomePage setlistApi={setlistApi} /> : <BuscaPage />}
+              {page === 'home' ? (
+                <SetlistApiProvider api={setlistApi}>
+                  <HomePage />
+                </SetlistApiProvider>
+              ) : (
+                <BuscaPage />
+              )}
             </SetlistsProvider>
           </LyricsProvider>
         </SongsProvider>

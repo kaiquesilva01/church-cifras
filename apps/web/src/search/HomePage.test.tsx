@@ -12,6 +12,7 @@ import type { Setlist } from '../setlists/types';
 import { fakeCatalogApi, makeSong, sampleSongs } from '../test/fakeCatalogApi';
 import { fakeSetlistApi, makeSetlist, type FakeSetlistApi } from '../test/fakeSetlistApi';
 import { HomePage } from './HomePage';
+import { SetlistApiProvider } from '../setlists/SetlistApiContext';
 import { IPHONE_SAFARI } from '../test/installFixtures';
 import { PushContext, type PushService } from '../push/types';
 import { fakePushService } from '../test/fakePushService';
@@ -99,7 +100,9 @@ function renderHome(
           <SongsProvider api={catalogApi}>
             <LyricsProvider api={catalogApi}>
               <SetlistsProvider api={setlistApi}>
-                <HomePage setlistApi={setlistApi} />
+                <SetlistApiProvider api={setlistApi}>
+                  <HomePage />
+                </SetlistApiProvider>
                 <StateProbe />
                 <PathProbe />
               </SetlistsProvider>
@@ -209,7 +212,9 @@ describe('HomePage', () => {
           <SongsProvider api={api}>
             <LyricsProvider api={api}>
               <SetlistsProvider api={fakeSetlistApi()}>
-                <HomePage setlistApi={fakeSetlistApi()} />
+                <SetlistApiProvider api={fakeSetlistApi()}>
+                  <HomePage />
+                </SetlistApiProvider>
                 <StateProbe />
               </SetlistsProvider>
             </LyricsProvider>

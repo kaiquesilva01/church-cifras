@@ -18,7 +18,7 @@ import { useSongsContext } from '../catalog/SongsProvider';
 import type { SongSummary } from '../catalog/types';
 import { NextCultoCard } from '../setlists/NextCultoCard';
 import { todayLocal } from '../setlists/dates';
-import type { SetlistApi } from '../setlists/setlistApi';
+import { useSetlistApi } from '../setlists/SetlistApiContext';
 import { type SetlistFormValue, SetlistFormDialog } from '../setlists/SetlistFormDialog';
 import { useSetlistsContext } from '../setlists/SetlistsProvider';
 import { SetlistsTab } from '../setlists/SetlistsTab';
@@ -48,7 +48,8 @@ const TAB_PATHS = {
   repertorios: '/?aba=repertorios',
 };
 
-export function HomePage({ setlistApi }: { setlistApi: SetlistApi }) {
+export function HomePage() {
+  const setlistApi = useSetlistApi();
   const auth = useAuth();
   const { status, songs } = useSongsContext();
   const { setlists, status: setlistsStatus } = useSetlistsContext();

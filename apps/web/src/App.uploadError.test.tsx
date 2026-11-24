@@ -2,6 +2,14 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { fakeStatsApi } from './test/fakeStatsApi';
+import type { FirebaseServices } from './lib/firebase';
+
+vi.mock('./setlists/setlistApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./setlists/setlistApi')>()),
+  createSetlistApi: vi.fn(() => fakeSetlistApi()),
+}));
+
+const services = {} as FirebaseServices;
 import { fakeCatalogApi } from './test/fakeCatalogApi';
 import { createFakeGateway } from './test/fakeGateway';
 import { signInAs } from './test/authState';
@@ -22,7 +30,7 @@ describe('/nova route failure', () => {
         gateway={gateway}
         statsApi={fakeStatsApi()}
         catalogApi={fakeCatalogApi()}
-        setlistApi={fakeSetlistApi()}
+        services={services}
         ministriesApi={createFakeMinistriesApi()}
         initialPath="/nova"
         onReload={onReload}

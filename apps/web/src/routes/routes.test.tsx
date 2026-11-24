@@ -1,7 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
-import type { Role } from '../auth/roles';
 import { reloadPage } from '../lib/reloadPage';
 import { signInAs, type Scenario } from '../test/authState';
 import { fakeCatalogApi } from '../test/fakeCatalogApi';
@@ -9,11 +8,24 @@ import { createFakeGateway, testUser } from '../test/fakeGateway';
 import { fakeSetlistApi, makeSetlist } from '../test/fakeSetlistApi';
 import { createFakeMinistriesApi } from '../test/fakeMinistriesApi';
 import { fakeStatsApi } from '../test/fakeStatsApi';
+import { createSetlistApi } from '../setlists/setlistApi';
+import type { FirebaseServices } from '../lib/firebase';
+
+vi.mock('../setlists/setlistApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../setlists/setlistApi')>()),
+  createSetlistApi: vi.fn(() => fakeSetlistApi()),
+}));
+
+const services = {} as FirebaseServices;
 
 vi.mock('../lib/reloadPage', () => ({ reloadPage: vi.fn() }));
 
+/** Papéis da tabela de rotas: sem acesso, membro, admin do ministério e admin da app (sem vínculo). */
+type Role = 'viewer' | 'member' | 'admin' | 'appAdmin';
+
 function scenarioOf(role: Role): Scenario {
   if (role === 'viewer') return {};
+  if (role === 'appAdmin') return { appAdmin: true };
   return { ministry: { role } };
 }
 
@@ -25,7 +37,7 @@ async function setup(path: string, signedIn?: Role) {
       gateway={gateway}
       statsApi={fakeStatsApi()}
       catalogApi={fakeCatalogApi()}
-      setlistApi={fakeSetlistApi()}
+      services={services}
       ministriesApi={createFakeMinistriesApi()}
       initialPath={path}
     />,
@@ -72,7 +84,7 @@ describe('routes', () => {
         gateway={gateway}
         statsApi={fakeStatsApi()}
         catalogApi={fakeCatalogApi()}
-        setlistApi={fakeSetlistApi()}
+        services={services}
         ministriesApi={createFakeMinistriesApi()}
         initialPath="/login"
       />,
@@ -92,7 +104,7 @@ describe('routes', () => {
           gateway={gateway}
           statsApi={fakeStatsApi()}
           catalogApi={fakeCatalogApi()}
-          setlistApi={fakeSetlistApi()}
+          services={services}
           ministriesApi={createFakeMinistriesApi()}
           initialPath="/login"
         />,
@@ -160,7 +172,7 @@ describe('routes', () => {
         gateway={gateway}
         statsApi={fakeStatsApi()}
         catalogApi={fakeCatalogApi()}
-        setlistApi={fakeSetlistApi()}
+        services={services}
         ministriesApi={createFakeMinistriesApi()}
         initialPath="/pessoas"
       />,
@@ -184,7 +196,7 @@ describe('routes', () => {
         gateway={failing}
         statsApi={fakeStatsApi()}
         catalogApi={fakeCatalogApi()}
-        setlistApi={fakeSetlistApi()}
+        services={services}
         ministriesApi={createFakeMinistriesApi()}
         initialPath="/pessoas"
       />,
@@ -211,7 +223,7 @@ describe('routes', () => {
         gateway={failing}
         statsApi={fakeStatsApi()}
         catalogApi={fakeCatalogApi()}
-        setlistApi={fakeSetlistApi()}
+        services={services}
         ministriesApi={createFakeMinistriesApi()}
         initialPath="/mais"
       />,
@@ -233,7 +245,7 @@ describe('routes', () => {
         gateway={missing}
         statsApi={fakeStatsApi()}
         catalogApi={fakeCatalogApi()}
-        setlistApi={fakeSetlistApi()}
+        services={services}
         ministriesApi={createFakeMinistriesApi()}
         initialPath="/mais"
       />,
@@ -255,7 +267,7 @@ describe('routes', () => {
         gateway={failing}
         statsApi={fakeStatsApi()}
         catalogApi={fakeCatalogApi()}
-        setlistApi={fakeSetlistApi()}
+        services={services}
         ministriesApi={createFakeMinistriesApi()}
         initialPath="/mais"
       />,
@@ -280,7 +292,7 @@ describe('routes', () => {
         gateway={gateway}
         statsApi={fakeStatsApi()}
         catalogApi={fakeCatalogApi()}
-        setlistApi={fakeSetlistApi()}
+        services={services}
         ministriesApi={createFakeMinistriesApi()}
         initialPath="/login"
       />,
@@ -300,12 +312,13 @@ describe('routes', () => {
   it('returns to the protected screen after signing in, not to home', async () => {
     const gateway = createFakeGateway();
     const setlistApi = fakeSetlistApi([makeSetlist({ id: 'r1', label: 'Culto de domingo' })]);
+    vi.mocked(createSetlistApi).mockReturnValue(setlistApi);
     render(
       <App
         gateway={gateway}
         statsApi={fakeStatsApi()}
         catalogApi={fakeCatalogApi()}
-        setlistApi={setlistApi}
+        services={services}
         ministriesApi={createFakeMinistriesApi()}
         initialPath="/repertorios/r1"
       />,
@@ -331,6 +344,61 @@ describe('routes', () => {
   });
 });
 
+describe('tabela de rotas por papel (C7)', () => {
+  it.each(['/gestao', '/gestao/ministerios', '/gestao/admins', '/gestao/estatisticas'])(
+    '%s só para admin da app; membro volta para /',
+    async (path) => {
+      await setup(path, 'member');
+      expect(
+        screen.getByRole('searchbox', { name: 'Buscar música, cantor ou letra…' }),
+      ).toBeInTheDocument();
+      cleanup();
+      await setup(path, 'appAdmin');
+      expect(
+        screen.queryByRole('searchbox', { name: 'Buscar música, cantor ou letra…' }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it('admin da app abre a Gestão', async () => {
+    await setup('/gestao', 'appAdmin');
+    expect(screen.getByRole('heading', { level: 1, name: 'Gestão' })).toBeInTheDocument();
+  });
+
+  it.each(['/pessoas', '/estatisticas'])(
+    '%s exige admin do ministério: admin da app sem ministério volta para /',
+    async (path) => {
+      await setup(path, 'appAdmin');
+      expect(
+        screen.getByRole('searchbox', { name: 'Buscar música, cantor ou letra…' }),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it('/nova só com o claim de upload: membro volta para /', async () => {
+    await setup('/nova', 'member');
+    expect(
+      screen.getByRole('searchbox', { name: 'Buscar música, cantor ou letra…' }),
+    ).toBeInTheDocument();
+  });
+
+  it('/repertorios/:id sem ministério cai em /', async () => {
+    await setup('/repertorios/r1', 'appAdmin');
+    expect(
+      screen.getByRole('searchbox', { name: 'Buscar música, cantor ou letra…' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1, name: 'Culto' })).not.toBeInTheDocument();
+  });
+
+  it.each(['/', '/busca', '/mais', '/gestao'])(
+    'admin da app sem ministério renderiza %s (sem tela de acesso)',
+    async (path) => {
+      await setup(path, 'appAdmin');
+      expect(screen.queryByRole('heading', { name: 'Escolha seu ministério' })).toBeNull();
+    },
+  );
+});
+
 describe('visitante sem acesso (#126)', () => {
   it.each([
     '/',
@@ -353,19 +421,21 @@ describe('visitante sem acesso (#126)', () => {
   it('visitor does not start any data provider', async () => {
     const subscribeSongs = vi.fn(() => () => undefined);
     const subscribeSetlists = vi.fn(() => () => undefined);
+    vi.mocked(createSetlistApi).mockReturnValue(fakeSetlistApi([], { subscribeSetlists }));
     const gateway = createFakeGateway();
     render(
       <App
         gateway={gateway}
+        services={services}
         statsApi={fakeStatsApi()}
         catalogApi={fakeCatalogApi(undefined, { subscribeSongs })}
-        setlistApi={fakeSetlistApi([], { subscribeSetlists })}
         ministriesApi={createFakeMinistriesApi()}
         initialPath="/"
       />,
     );
     signInAs(gateway);
     await act(async () => undefined);
+    expect(createSetlistApi).not.toHaveBeenCalled();
     expect(screen.getByRole('heading', { name: 'Escolha seu ministério' })).toBeInTheDocument();
     expect(subscribeSongs).not.toHaveBeenCalled();
     expect(subscribeSetlists).not.toHaveBeenCalled();
@@ -378,7 +448,7 @@ describe('visitante sem acesso (#126)', () => {
         gateway={gateway}
         statsApi={fakeStatsApi()}
         catalogApi={fakeCatalogApi()}
-        setlistApi={fakeSetlistApi()}
+        services={services}
         ministriesApi={createFakeMinistriesApi()}
         initialPath="/"
       />,

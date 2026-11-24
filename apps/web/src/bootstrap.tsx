@@ -12,7 +12,6 @@ import { createPushApi } from './push/pushApi';
 import { createPushRecordStore } from './push/pushRecord';
 import { createPushService } from './push/pushService';
 import { iosNotInstalled } from './push/pushState';
-import { createSetlistApi } from './setlists/setlistApi';
 import { createStatsApi } from './stats/statsApi';
 import { localStorageOrUndefined } from './pwa/installPolicy';
 import { UpdatePrompt } from './pwa/UpdatePrompt';
@@ -44,17 +43,15 @@ export function renderApp(root: Root): void {
     });
     const statsApi = createStatsApi(services);
     const catalogApi = createCatalogApi(services);
-    // Ponte até a Tarefa 25 (MinistryScope): o ministério atual vem do provedor, não daqui.
-    const setlistApi = createSetlistApi(services, { ministryId: 'hajaluz' });
     const ministriesApi = createMinistriesApi(services);
     root.render(
       <StrictMode>
         <TestBanner label={import.meta.env.VITE_TEST_BANNER} />
         <App
           gateway={gateway}
+          services={services}
           statsApi={statsApi}
           catalogApi={catalogApi}
-          setlistApi={setlistApi}
           ministriesApi={ministriesApi}
           pushService={pushService}
         />
