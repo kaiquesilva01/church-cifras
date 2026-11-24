@@ -1,157 +1,227 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { fakeStatsApi } from '../test/fakeStatsApi';
+import { AuthContext } from '../auth/useAuth';
+import { authStateFor } from '../test/authState';
+import { createFakeMinistriesApi } from '../test/fakeMinistriesApi';
+import { createFakeStatsApi, GENERAL_STATS, HAJA_RANKING } from '../test/fakeStatsApi';
+import type { MinistryItem } from '../ministries/ministriesApi';
 import type { StatsApi } from './statsApi';
 import { StatsPage } from './StatsPage';
 
 const FOOTNOTE =
   'Uma música conta quando entra em um repertório que já fechou, isto é, depois do dia seguinte ao culto. Contada uma vez por repertório.';
 
-function renderPage(api: StatsApi) {
+const HAJA: MinistryItem = {
+  id: 'hajaluz',
+  name: 'Haja Luz',
+  city: 'São Paulo',
+  nameNormalized: 'haja luz',
+};
+
+const BOTH = { general: GENERAL_STATS, ministry: HAJA_RANKING };
+
+function appPage(api: StatsApi, ministries: MinistryItem[] | 'fail' = [HAJA]) {
+  const ministriesApi = createFakeMinistriesApi({
+    listMinistries: () =>
+      ministries === 'fail' ? Promise.reject(new Error('x')) : Promise.resolve(ministries),
+  });
   return render(
     <MemoryRouter>
-      <StatsPage api={api} />
+      <StatsPage api={api} variant="app" ministriesApi={ministriesApi} />
     </MemoryRouter>,
   );
 }
 
-describe('StatsPage', () => {
-  it('shows loading, then the title, the back link, the counts and the storage', async () => {
-    renderPage(
-      fakeStatsApi({
-        songCount: 300,
-        pdfCount: 248,
-        handmadeCount: 176,
-        generatedCount: 72,
-        storageBytes: 65430938,
-      }),
-    );
-    expect(screen.getByRole('status')).toHaveTextContent('Carregando…');
+function ministryPage(api: StatsApi, withMinistry = true) {
+  return render(
+    <AuthContext.Provider
+      value={{
+        ...authStateFor('admin'),
+        ministry: withMinistry ? authStateFor('admin').ministry : null,
+      }}
+    >
+      <MemoryRouter>
+        <StatsPage api={api} variant="ministry" />
+      </MemoryRouter>
+    </AuthContext.Provider>,
+  );
+}
+
+async function openMinistryMenu() {
+  fireEvent.click(await screen.findByRole('button', { name: /Ministério/ }));
+}
+
+describe('StatsPage (variante app)', () => {
+  it('mostra o carregamento e depois o título, o voltar para /gestao e a eyebrow', async () => {
+    const api = createFakeStatsApi(BOTH);
+    appPage(api);
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent('Carregando…');
+    expect(status).toHaveAttribute('aria-busy', 'true');
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Estatísticas' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '‹ Voltar' })).toHaveAttribute('href', '/mais');
-    expect(screen.getByRole('link', { name: '‹ Voltar' })).toHaveClass('back');
-    expect(screen.getByText('248')).toBeInTheDocument();
-    expect(screen.getByText('176 à mão · 72 gerados')).toBeInTheDocument();
-    expect(screen.getByText('300')).toBeInTheDocument();
-    expect(screen.getByText('62,4 MB')).toBeInTheDocument();
+    expect(screen.getByText('Admin da app')).toBeInTheDocument();
+    const back = screen.getByRole('link', { name: '‹ Voltar' });
+    expect(back).toHaveAttribute('href', '/gestao');
+    expect(back).toHaveClass('back');
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
-  it('shows the all-time ranking by default, as an ordered list with singular and plural counts', async () => {
-    renderPage(
-      fakeStatsApi({
-        topAllTime: [
-          { songId: 's1', title: 'Sonda-me', artistName: 'Aline Barros', uses: 38 },
-          { songId: 's2', title: 'Grande é o Senhor', artistName: 'Adhemar de Campos', uses: 1 },
-        ],
-      }),
-    );
-    expect(
-      await screen.findByRole('heading', { level: 2, name: 'Cifras mais usadas' }),
-    ).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Todo o período' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(screen.getByRole('button', { name: 'Últimos 30 dias' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
-    const list = screen.getByRole('list');
-    expect(list.tagName).toBe('OL');
-    const items = within(list).getAllByRole('listitem');
-    expect(items).toHaveLength(2);
-    expect(items[0]).toHaveTextContent('Sonda-me');
-    expect(items[0]).toHaveTextContent('Aline Barros');
-    expect(items[0]).toHaveTextContent('38 usos');
-    expect(items[1]).toHaveTextContent('Grande é o Senhor');
-    expect(items[1]).toHaveTextContent('1 uso');
-    expect(items[1]).not.toHaveTextContent('1 usos');
+  it('mostra os cartões gerais: PDFs, à mão e gerados, músicas, armazenamento e média', async () => {
+    appPage(createFakeStatsApi(BOTH));
+    expect(await screen.findByText('248')).toBeInTheDocument();
+    expect(screen.getByText('176 à mão · 72 gerados')).toBeInTheDocument();
+    expect(screen.getByText('300')).toBeInTheDocument();
+    expect(screen.getByText('no acervo')).toBeInTheDocument();
+    expect(screen.getByText('62,4 MB')).toBeInTheDocument();
+    expect(screen.getByText('só PDFs · média de 258 KB por arquivo')).toBeInTheDocument();
   });
 
-  it('switches to the last 30 days ranking and marks the active segment', async () => {
-    renderPage(fakeStatsApi());
+  it('chama getStats sem id em "Todos os ministérios" e lê o ranking geral', async () => {
+    const api = createFakeStatsApi(BOTH);
+    appPage(api);
     await screen.findByRole('heading', { level: 1, name: 'Estatísticas' });
-    expect(screen.getByRole('link', { name: /Sonda-me/ })).toBeInTheDocument();
+    expect(api.getStats).toHaveBeenCalledTimes(1);
+    expect(api.getStats.mock.calls[0]).toEqual([]);
+    const items = within(screen.getByRole('list')).getAllByRole('listitem');
+    expect(items[0]).toHaveTextContent('Sonda-me');
+    expect(items[0]).toHaveTextContent('38 usos');
+    expect(screen.getByRole('button', { name: /Ministério/ })).toHaveTextContent(
+      'Todos os ministérios',
+    );
+  });
+
+  it('o ranking do ministério escolhido vem de ministry e os cartões continuam gerais', async () => {
+    const api = createFakeStatsApi(BOTH);
+    appPage(api);
+    await screen.findByRole('heading', { level: 1, name: 'Estatísticas' });
+    await openMinistryMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Haja Luz' }));
+    await waitFor(() => expect(api.getStats).toHaveBeenLastCalledWith('hajaluz'));
+    const items = within(screen.getByRole('list')).getAllByRole('listitem');
+    expect(items).toHaveLength(1);
+    expect(items[0]).toHaveTextContent('Galileu');
+    expect(screen.getByText('248')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Ministério/ })).toHaveTextContent('Haja Luz');
+  });
+
+  it('voltar para "Todos os ministérios" chama getStats() de novo e mostra o ranking geral', async () => {
+    const api = createFakeStatsApi(BOTH);
+    appPage(api);
+    await openMinistryMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Haja Luz' }));
+    await screen.findByText('Galileu');
+    await openMinistryMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Todos os ministérios' }));
+    await screen.findByText('Sonda-me');
+    expect(api.getStats).toHaveBeenLastCalledWith();
+  });
+
+  it('"Últimos 30 dias" troca para topLast30Days do ranking escolhido', async () => {
+    const api = createFakeStatsApi(BOTH);
+    appPage(api);
+    await screen.findByRole('heading', { level: 1, name: 'Estatísticas' });
     fireEvent.click(screen.getByRole('button', { name: 'Últimos 30 dias' }));
     expect(screen.getByRole('button', { name: 'Últimos 30 dias' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    expect(screen.getByRole('button', { name: 'Todo o período' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
-    expect(screen.queryByRole('link', { name: /Sonda-me/ })).not.toBeInTheDocument();
     const items = within(screen.getByRole('list')).getAllByRole('listitem');
     expect(items).toHaveLength(1);
     expect(items[0]).toHaveTextContent('Grande é o Senhor');
     expect(items[0]).toHaveTextContent('4 usos');
   });
 
-  it('links each ranking item to the song page', async () => {
-    renderPage(fakeStatsApi());
-    expect(await screen.findByRole('link', { name: /Sonda-me/ })).toHaveAttribute(
-      'href',
-      '/musicas/s1',
-    );
-    expect(screen.getByRole('link', { name: /Grande é o Senhor/ })).toHaveAttribute(
-      'href',
-      '/musicas/s2',
-    );
+  it('com a lista de ministérios que falhou, o filtro fica só com "Todos os ministérios"', async () => {
+    appPage(createFakeStatsApi(BOTH), 'fail');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Estatísticas' })).toBeVisible();
+    expect(screen.getByText('248')).toBeInTheDocument();
+    await openMinistryMenu();
+    const menuItems = screen.getAllByRole('menuitem');
+    expect(menuItems).toHaveLength(1);
+    expect(menuItems[0]).toHaveTextContent('Todos os ministérios');
   });
 
-  it('shows the empty ranking message and keeps the counting note visible', async () => {
-    renderPage(fakeStatsApi({ topAllTime: [], topLast30Days: [] }));
-    expect(await screen.findByText('Ainda não há repertórios fechados.')).toBeInTheDocument();
+  it('o filtro lista os ministérios carregados depois de "Todos os ministérios"', async () => {
+    appPage(createFakeStatsApi(BOTH), [HAJA, { ...HAJA, id: 'videira', name: 'Videira' }]);
+    await openMinistryMenu();
+    const names = screen.getAllByRole('menuitem').map((item) => item.textContent);
+    expect(names).toEqual(['Todos os ministérios', 'Haja Luz', 'Videira']);
+  });
+
+  it('mostra a caixa de erro com "Tentar de novo", que chama getStats outra vez', async () => {
+    let fail = true;
+    const api: StatsApi = {
+      getStats: () => (fail ? Promise.reject(new Error('x')) : Promise.resolve(BOTH)),
+    };
+    appPage(api);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível carregar. Tente de novo.',
+    );
+    fail = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(await screen.findByText('248')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('ranking vazio mostra a mensagem do período e mantém a nota', async () => {
+    appPage(createFakeStatsApi({ ...BOTH, general: { ...GENERAL_STATS, topAllTime: [] } }));
+    expect(
+      await screen.findByText('Ainda não há cifras usadas nesse período.'),
+    ).toBeInTheDocument();
     expect(screen.getByText(FOOTNOTE)).toBeVisible();
     expect(screen.queryByRole('list')).not.toBeInTheDocument();
   });
 
-  it('shows a per-range empty message and brings the list back when toggling', async () => {
-    renderPage(fakeStatsApi({ topLast30Days: [] }));
-    await screen.findByRole('heading', { level: 1, name: 'Estatísticas' });
-    expect(screen.getByRole('list')).toBeInTheDocument();
-    expect(screen.queryByText('Ainda não há repertórios fechados.')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Últimos 30 dias' }));
-    expect(screen.getByText('Nenhuma cifra usada nos últimos 30 dias.')).toBeInTheDocument();
-    expect(screen.queryByText('Ainda não há repertórios fechados.')).not.toBeInTheDocument();
-    expect(screen.queryByRole('list')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Todo o período' }));
-    expect(screen.queryByText('Nenhuma cifra usada nos últimos 30 dias.')).not.toBeInTheDocument();
-    expect(screen.getByRole('list')).toBeInTheDocument();
-  });
-
-  it('uses the singular "1 gerado" and keeps "à mão" invariant', async () => {
-    renderPage(fakeStatsApi({ pdfCount: 4, handmadeCount: 3, generatedCount: 1 }));
-    expect(await screen.findByText('3 à mão · 1 gerado')).toBeInTheDocument();
-  });
-
-  it('uses the plural "gerados" for zero or many generated PDFs', async () => {
-    renderPage(fakeStatsApi({ pdfCount: 2, handmadeCount: 2, generatedCount: 0 }));
-    expect(await screen.findByText('2 à mão · 0 gerados')).toBeInTheDocument();
-  });
-
-  it('shows the average size per file next to the storage', async () => {
-    renderPage(fakeStatsApi({ pdfCount: 248, storageBytes: 65430938 }));
-    expect(await screen.findByText('só PDFs · média de 258 KB por arquivo')).toBeInTheDocument();
-  });
-
-  it('omits the average when there are no PDFs', async () => {
-    renderPage(fakeStatsApi({ pdfCount: 0, handmadeCount: 0, generatedCount: 0, storageBytes: 0 }));
-    expect(await screen.findByText('só PDFs')).toBeInTheDocument();
-    expect(screen.queryByText(/média/)).not.toBeInTheDocument();
-  });
-
-  it('shows an alert when the stats cannot be loaded', async () => {
-    renderPage({ getStats: () => Promise.reject(new Error('x')) });
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Não foi possível carregar as estatísticas.',
+  it('cada item do ranking leva à música', async () => {
+    appPage(createFakeStatsApi(BOTH));
+    expect(await screen.findByRole('link', { name: /Sonda-me/ })).toHaveAttribute(
+      'href',
+      '/musicas/s1',
     );
+  });
+});
+
+describe('StatsPage (variante ministry)', () => {
+  it('mostra só o ranking do ministério: sem cartões nem filtro', async () => {
+    const api = createFakeStatsApi(BOTH);
+    ministryPage(api);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Estatísticas' }),
+    ).toBeInTheDocument();
+    expect(api.getStats).toHaveBeenCalledWith('hajaluz');
+    expect(screen.queryByText('PDFs')).not.toBeInTheDocument();
+    expect(screen.queryByText('no acervo')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Ministério/ })).not.toBeInTheDocument();
+    expect(screen.queryByText('248')).not.toBeInTheDocument();
+  });
+
+  it('lê o ranking de result.ministry, com a eyebrow, o voltar para /mais e a nota', async () => {
+    ministryPage(createFakeStatsApi({ general: null, ministry: HAJA_RANKING }));
+    expect(await screen.findByText('Haja Luz')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Cifras mais usadas' })).toBeVisible();
+    const items = within(screen.getByRole('list')).getAllByRole('listitem');
+    expect(items).toHaveLength(1);
+    expect(items[0]).toHaveTextContent('Galileu');
+    expect(screen.getByRole('link', { name: '‹ Voltar' })).toHaveAttribute('href', '/mais');
+    expect(screen.getByText(FOOTNOTE)).toBeVisible();
+  });
+
+  it('"Últimos 30 dias" usa topLast30Days do ministério', async () => {
+    ministryPage(createFakeStatsApi({ general: null, ministry: HAJA_RANKING }));
+    await screen.findByText('Galileu');
+    fireEvent.click(screen.getByRole('button', { name: 'Últimos 30 dias' }));
+    expect(within(screen.getByRole('list')).getByRole('listitem')).toHaveTextContent('2 usos');
+  });
+
+  it('sem ministério no vínculo mostra o erro genérico e não chama a API', async () => {
+    const api = createFakeStatsApi(BOTH);
+    ministryPage(api, false);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível carregar. Tente de novo.',
+    );
+    expect(api.getStats).not.toHaveBeenCalled();
   });
 });

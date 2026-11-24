@@ -132,7 +132,10 @@ function AppRoutes({
             </Route>
             <Route element={<RequireRole when="ministryAdmin" />}>
               <Route path="/pessoas" element={<PessoasRoute api={ministriesApi} />} />
-              <Route path="/estatisticas" element={<StatsPage api={statsApi} />} />
+              <Route
+                path="/estatisticas"
+                element={<StatsPage api={statsApi} variant="ministry" />}
+              />
             </Route>
             <Route element={<RequireRole when="upload" />}>
               <Route
