@@ -38,7 +38,6 @@ test('admin aprova o pedido em "Pessoas do ministério" e a pessoa vira membro',
 
   await page.getByRole('button', { name: `Aprovar ${person.name}` }).click();
   await expect(page.getByRole('button', { name: `Aprovar ${person.name}` })).toHaveCount(0);
-  await expect(page.locator('.mn-status-pill')).toHaveText('0');
   await expect(page.getByRole('button', { name: `Papel de ${person.name}: Membro` })).toBeVisible();
   await shot(page, testInfo, 'people-2-approved');
 

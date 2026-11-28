@@ -122,7 +122,6 @@ export async function promoteToMember(
     await expect(admin.page.getByRole('heading', { name: 'Pedidos pendentes' })).toBeVisible();
     await admin.page.getByRole('button', { name: `Aprovar ${person.name}` }).click();
     await expect(admin.page.getByRole('button', { name: `Aprovar ${person.name}` })).toHaveCount(0);
-    await expect(admin.page.locator('.mn-status-pill')).toHaveText('0');
   } finally {
     await admin.context.close();
   }

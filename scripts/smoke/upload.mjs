@@ -9,6 +9,11 @@ import { connectStorageEmulator, getStorage, ref, uploadBytes } from 'firebase/s
 
 // Smoke test do fluxo de upload contra os emuladores do docker compose.
 // Uso: docker compose up -d --build && npm run smoke:upload
+//
+// Pré-requisito (não é semeado aqui): o emulador precisa ter o ministério `hajaluz` com o admin
+// admin@cifras.local como admin dele (ministries/hajaluz/members/{uid} com role admin). Os testes
+// E2E semeiam isso (e2e/fixtures/emulator.ts, ensureHajaluz). Sem ele, o script para na etapa de
+// pedido de entrada com a mensagem "ministério hajaluz não existe; semeie o emulador".
 const PROJECT = 'demo-church-cifras';
 const BUCKET = `${PROJECT}.appspot.com`;
 const AUTH = 'http://localhost:9099';
@@ -354,6 +359,10 @@ async function generatedKeysScenario(admin, adminSdk, adminUid) {
 // replaceArrangement só aceita arquivo enviado pelo próprio chamador.
 async function foreignFileScenario(admin, adminSdk, adminUid) {
   step = 'member requests Haja Luz, admin approves';
+  const ministry = await fetch(`${DOCS}/ministries/hajaluz`, {
+    headers: { Authorization: 'Bearer owner' },
+  });
+  if (!ministry.ok) fail('ministério hajaluz não existe; semeie o emulador');
   await signIn('member@cifras.local', 'smoke-member');
   let member = await signIn('member@cifras.local', 'smoke-member');
   const memberUid = claims(member).user_id;

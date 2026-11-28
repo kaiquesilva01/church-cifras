@@ -40,19 +40,18 @@ async function abrirMais(page: Page) {
     .getByRole('navigation', { name: 'Principal' })
     .getByRole('link', { name: 'Mais' })
     .click();
-  await expect(page.locator('.role-badge')).toBeVisible();
+  // ADMIN tem duas pílulas (Admin da app e Haja Luz · Admin): filtra por texto para não ser ambíguo.
+  await expect(page.locator('.role-badge').filter({ hasText: 'Haja Luz ·' }).first()).toBeVisible();
 }
 
 const linhaAvisos = (page: Page) => page.locator('li.push-row');
 
-test('membro vê "Avisos" antes de "Pessoas do ministério" na aba Mais', async ({
-  browser,
-}, testInfo) => {
+test('membro vê a linha "Avisos" na aba Mais', async ({ browser }, testInfo) => {
   // A pessoa pede entrada no Haja Luz e o admin aprova; depois ela vê a linha de avisos.
   const person = await registerVisitor('avisos');
   await promoteToMember(browser, testInfo, person);
 
-  // A pessoa entra em outra sessão isolada e vê a linha.
+  // A pessoa entra em outra sessão isolada e vê a linha. (Pessoas do ministério é só do admin.)
   const member = await openSession(browser, testInfo);
   try {
     await signInWithPopup(member.page, person);
@@ -63,22 +62,29 @@ test('membro vê "Avisos" antes de "Pessoas do ministério" na aba Mais', async 
     await expect(
       linhaAvisos(member.page).getByRole('button', { name: 'Ativar avisos neste aparelho' }),
     ).toBeVisible();
-
-    const avisosAntesDePessoas = await member.page.evaluate(() => {
-      const row = document.querySelector('li.push-row');
-      const pessoas = [...document.querySelectorAll('.menu-text strong')].find(
-        (el) => el.textContent === 'Pessoas do ministério',
-      );
-      return (
-        !!row &&
-        !!pessoas &&
-        (row.compareDocumentPosition(pessoas) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
-      );
-    });
-    expect(avisosAntesDePessoas).toBe(true);
   } finally {
     await member.context.close();
   }
+});
+
+test('admin vê "Avisos" antes de "Pessoas do ministério" na aba Mais', async ({ page }) => {
+  await withPushFake(page, { permission: 'default' });
+  await signInAs(page, 'admin');
+  await abrirMais(page);
+
+  await expect(linhaAvisos(page)).toBeVisible();
+  const avisosAntesDePessoas = await page.evaluate(() => {
+    const row = document.querySelector('li.push-row');
+    const pessoas = [...document.querySelectorAll('.menu-text strong')].find(
+      (el) => el.textContent === 'Pessoas do ministério',
+    );
+    return (
+      !!row &&
+      !!pessoas &&
+      (row.compareDocumentPosition(pessoas) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+    );
+  });
+  expect(avisosAntesDePessoas).toBe(true);
 });
 
 test('ativar avisos mostra "Ativados" e permite o teste, com falha do envio em alerta', async ({
