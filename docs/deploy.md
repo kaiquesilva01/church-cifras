@@ -85,7 +85,7 @@ O poder de admin da app é o claim `appAdmin` e o campo `appAdmin` em `users/<ui
 **(a) Migração com `--app-admin` (recomendada).** Não apaga nada e mantém os vínculos.
 
 1. A pessoa precisa ter entrado no app ao menos uma vez (existe `users/<uid>`).
-2. No Cloud Shell, a partir da raiz do repositório (com `npm ci` feito, como na seção 18), aponte o `gcloud` para o projeto de produção: `gcloud config set project <id-do-projeto>`.
+2. No Cloud Shell, a partir da raiz do repositório (com `npm ci` feito, como na seção 12), aponte o `gcloud` para o projeto de produção: `gcloud config set project <id-do-projeto>`.
 3. Simule primeiro: `npm run ministries:migrate -- --dry-run --app-admin <e-mail-do-admin>`. Confira no cabeçalho que `projeto:` é o `<id-do-projeto>` e que não aparece nenhuma linha `_EMULATOR_HOST`.
 4. Rode sem `--dry-run`, com o mesmo `--app-admin`: `npm run ministries:migrate -- --app-admin <e-mail-do-admin>`.
 5. A migração grava `appAdmin: true` em `users/<uid>` e recalcula os quatro claims de todos os usuários, gravados juntos. Repetir é seguro: não apaga nada, e vínculos, pedidos e repertórios só são criados quando faltam.
