@@ -255,6 +255,7 @@ Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 - Avisos (#99): Desativar apaga o registro local antes da resposta do servidor. Se o app fecha nesses até 5 s com rede ruim, o aparelho pode seguir recebendo avisos; recuperação: Ativar e depois Desativar, ou bloquear as notificações do site. Corridas muito estreitas entre Ativar, Desativar, a revalidação ao abrir e o teste (sub-segundo, em rede lenta) podem deixar servidor e aparelho fora de sincronia; a próxima revalidação ou a poda da #98 corrige.
 - Avisos (#99): "Tentar de novo" recarrega a linha e volta a "Ativar" (o pedido de permissão no Safari exige novo toque): um toque a mais depois de falha. "Enviar aviso de teste" vale para todos os aparelhos da conta; com outro aparelho ativo, este pode mostrar "enviado" mesmo tendo sido podado.
 - Avisos (#99): o registro local não guarda a conta. Se a sessão acaba sem Sair e outra pessoa entra no mesmo aparelho, a linha mostra "Ativados" para ela e a conta anterior segue recebendo neste aparelho até a revalidação (7 dias) ou um toque em Desativar.
+- Edições do repertório vão ao servidor uma de cada vez; com rede muito ruim, as seguintes esperam a anterior terminar.
 - Troca de tom por sobreposição: o texto antigo dos acordes continua no conteúdo do PDF gerado, sob a camada desenhada (copiar texto traz o acorde velho). A abordagem de reescrever o conteúdo (`RewriteWriter`) segue só em esqueleto.
 - Os PDFs reais do acervo não vão para o git (letras com direitos autorais; repositório público). A CI usa PDFs sintéticos; a amostra real é pequena, então a importação em lote serve de teste em massa.
 - Corridas de identidade: renomear ou criar músicas ao mesmo tempo pode gerar duas com a mesma identidade (`titleNormalized + artistId`); resolve o admin à mão.
@@ -276,8 +277,7 @@ Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 - Aviso de repertório novo: repertório que chega a 4 louvores com data inválida não recebe aviso. Na prática não acontece, porque cliente e Rules validam a data.
 - Lembretes do ensaio: até 1 min de atraso (cron). Se a função ficar parada por mais de 10 min, o aviso da véspera ou do dia daquela janela se perde. Falha de envio depois da marca perde o aviso (sem reenvio); com `config/push.enabled === false`, nada sai. Sem horário de silêncio na v1 (decisão da #85). A → B → A não reenvia o horário já avisado, mas pode enviar um tipo ainda não enviado para A; o "mudou" chega no próximo aviso devido.
 - Ranking do ministério lê `setlistUsage`, preenchido pelo job das 04:00: pode ficar com até cerca de um dia de atraso.
-- "Importar" aparece em Mais só dentro do cartão do ministério (Paper 39/40): admin da app sem ministério chega a `/importar` só pela URL.
-- Link `/repertorios/:id` aberto por quem não tem ministério vai para Início.
+- "Importar" aparece em Mais só dentro do cartão do ministério (Paper 39/40): admin da app sem ministério chega a `/importar` só pela URL. Link `/repertorios/:id` de quem não tem ministério vai para Início.
 
 ### Pendências abertas
 

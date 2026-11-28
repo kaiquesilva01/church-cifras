@@ -119,16 +119,16 @@ export function ActiveSetlistProvider({ api, children }: { api: SetlistApi; chil
   // Edições em voo: `shown` = base (sem as pendentes) + operações pendentes, na ordem.
   const baseRef = useRef<Setlist | null>(null);
   const pendingRef = useRef<SetlistOp[]>([]);
-  // Edições tardias de outra API (ou de outro repertório) não escrevem no estado atual.
-  const activeRef = useRef({ api, id });
-  // Última escrita enfileirada: cada `applyOp` espera a anterior, para que duas edições seguidas
-  // não disputem a mesma versão do documento (FAILED_PRECONDITION perdia a edição).
-  const tailRef = useRef<Promise<void> | null>(null);
+  // Sessão: sobe a cada troca de API ou de repertório, inclusive A → B → A. Resultados tardios de
+  // uma sessão anterior não escrevem no estado atual nem mexem no contador de pendentes.
+  const sessionRef = useRef(0);
+  // Última escrita enfileirada, por API e por id. Cada repertório tem a sua cadeia: B não espera A,
+  // e voltar a A não lança uma escrita antes da anterior (FAILED_PRECONDITION perdia a edição).
+  const tailsRef = useRef(new WeakMap<SetlistApi, Map<string, Promise<void>>>());
   useEffect(() => {
-    activeRef.current = { api, id };
+    sessionRef.current += 1;
     pendingRef.current = [];
     baseRef.current = null;
-    tailRef.current = null;
   }, [api, id]);
 
   const edit = useCallback(
@@ -161,26 +161,33 @@ export function ActiveSetlistProvider({ api, children }: { api: SetlistApi; chil
       dispatchStore({ type: 'pending', id, delta: 1 });
       const view = rebuild();
       if (view) send({ type: 'optimistic', setlist: view });
+      const session = sessionRef.current;
+      const sameSession = () => sessionRef.current === session;
+      // Só desconta a edição se ela ainda está em `pendingRef` desta sessão.
       const settle = () => {
         const i = pendingRef.current.indexOf(op);
-        if (i >= 0) pendingRef.current.splice(i, 1);
+        if (i < 0) return;
+        pendingRef.current.splice(i, 1);
         dispatchStore({ type: 'pending', id, delta: -1 });
       };
-      // Escrita em fila: começa quando a anterior deste provedor terminar. Edições de outra API
-      // (fila antiga) seguem na própria cadeia e não escrevem no estado atual (ver `activeRef`).
-      const run = after(tailRef.current, () => api.applyOp(id, op));
+      // Escrita em fila por (API, id): começa quando a anterior desse repertório terminar.
+      let chain = tailsRef.current.get(api);
+      if (!chain) {
+        chain = new Map();
+        tailsRef.current.set(api, chain);
+      }
+      const run = after(chain.get(id) ?? null, () => api.applyOp(id, op));
       const queued = run.then(
         () => undefined,
         () => undefined,
       );
-      tailRef.current = queued;
+      chain.set(id, queued);
       void queued.then(() => {
-        if (tailRef.current === queued) tailRef.current = null;
+        if (chain.get(id) === queued) chain.delete(id);
       });
       try {
         const result = await run;
-        if (activeRef.current.api !== api || activeRef.current.id !== id)
-          return result.changed ? 'ok' : 'noop';
+        if (!sameSession()) return result.changed ? 'ok' : 'noop';
         settle();
         baseRef.current = result.setlist;
         send({ type: 'adopt', setlist: result.setlist });
@@ -188,7 +195,7 @@ export function ActiveSetlistProvider({ api, children }: { api: SetlistApi; chil
         if (rest) send({ type: 'optimistic', setlist: rest });
         return result.changed ? 'ok' : 'noop';
       } catch (error) {
-        if (activeRef.current.api !== api || activeRef.current.id !== id) {
+        if (!sameSession()) {
           if (error instanceof SetlistGoneError) return 'gone';
           return error instanceof SetlistFullError ? 'full' : 'error';
         }

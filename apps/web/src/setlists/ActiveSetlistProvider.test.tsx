@@ -711,4 +711,51 @@ describe('ActiveSetlistProvider: fila de edições e troca de API', () => {
     expect(current?.shown?.items.map((i) => i.id)).toEqual(['x', 'y']);
     expect(b.applyOp).toHaveBeenCalledTimes(1);
   });
+
+  it('A → B → A: a nova edição em A espera a antiga e o contador de pendentes não deriva', async () => {
+    const baseA = makeSetlist({ id: 'r1', label: 'A', items: [item('a')] });
+    const baseB = makeSetlist({ id: 'r1', label: 'B', items: [item('x')] });
+    const aCalls: { resolve: (v: Res) => void }[] = [];
+    const a = fakeSetlistApi([baseA], {
+      applyOp: vi.fn(
+        () =>
+          new Promise<Res>((resolve) => {
+            aCalls.push({ resolve });
+          }),
+      ),
+    });
+    const b = fakeSetlistApi([baseB]);
+    const tree = (api: ReturnType<typeof fakeSetlistApi>) => (
+      <MemoryRouter initialEntries={['/repertorios/r1']}>
+        <ActiveSetlistProvider api={api}>
+          <Probe />
+        </ActiveSetlistProvider>
+      </MemoryRouter>
+    );
+    const { rerender } = render(tree(a));
+    act(() => {
+      void current!.edit({ type: 'remove', itemId: 'a' });
+    });
+    rerender(tree(b));
+    rerender(tree(a));
+    act(() => {
+      void current!.edit({ type: 'add', item: item('n') });
+    });
+    // a edição antiga de A ainda está em voo: a nova não vai ao servidor
+    expect(a.applyOp).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      aCalls[0]!.resolve({ setlist: { ...baseA, items: [] }, changed: true });
+    });
+    expect(a.applyOp).toHaveBeenCalledTimes(2);
+    expect(a.applyOp).toHaveBeenLastCalledWith('r1', { type: 'add', item: item('n') });
+    expect(current?.hasChanges).toBe(false);
+    // a nova edição segue em voo: uma mudança de outra pessoa não vira banner
+    act(() => {
+      a.push('r1', { setlist: { ...baseA, label: 'Outra', items: [] }, fromCache: false });
+    });
+    expect(current?.hasChanges).toBe(false);
+    await act(async () => {
+      aCalls[1]!.resolve({ setlist: { ...baseA, items: [item('n')] }, changed: true });
+    });
+  });
 });
