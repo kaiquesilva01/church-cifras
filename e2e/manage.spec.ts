@@ -1,4 +1,4 @@
-import { chip, expect, shot, signInAs, ADMIN, test } from './fixtures/app';
+import { chip, expect, openSession, shot, signInAs, test } from './fixtures/app';
 import { seedSong } from './fixtures/emulator';
 import { lettersTag } from './fixtures/names';
 
@@ -7,7 +7,7 @@ test('admin edits the name and singer of a song', async ({ page }, testInfo) => 
   const song = await seedSong(`Nome Antigo ${tag}`, `Cantor Antigo ${tag}`, [{ key: 'C' }]);
   const newTitle = `Nome Novo ${tag}`;
   const newArtist = `Cantor Novo ${tag}`;
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
   await page.goto(`/musicas/${song.id}`);
 
   await page.getByRole('button', { name: 'Gerenciar' }).click();
@@ -33,7 +33,7 @@ test('admin deletes one key and the viewer moves to the remaining one', async ({
     { key: 'C' },
     { key: 'D' },
   ]);
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
   await page.goto(`/musicas/${song.id}?tom=D`);
   await expect(chip(page, song.title, 'D')).toHaveAttribute('aria-current', 'true');
 
@@ -54,7 +54,7 @@ test('admin deletes a whole song after confirming with Apagar música', async ({
 }, testInfo) => {
   const tag = lettersTag();
   const song = await seedSong(`Para Apagar ${tag}`, `Cantor Teste ${tag}`, [{ key: 'G' }]);
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
   await page.goto(`/musicas/${song.id}`);
 
   await page.getByRole('button', { name: 'Gerenciar' }).click();
@@ -70,4 +70,26 @@ test('admin deletes a whole song after confirming with Apagar música', async ({
   await expect(page.getByRole('status').filter({ hasText: 'Música apagada.' })).toBeVisible();
   await page.getByRole('searchbox', { name: 'Buscar música, cantor ou letra…' }).fill(song.title);
   await expect(page.getByText(`Nada encontrado para “${song.title}”.`)).toBeVisible();
+});
+
+test('"Gestão" aparece só para admin da app', async ({ page, browser }, testInfo) => {
+  const member = await openSession(browser, testInfo);
+  try {
+    await signInAs(member.page, 'member');
+    await member.page
+      .getByRole('navigation', { name: 'Principal' })
+      .getByRole('link', { name: 'Mais' })
+      .click();
+    await expect(member.page.getByRole('link', { name: 'Gestão' })).toHaveCount(0);
+  } finally {
+    await member.context.close();
+  }
+
+  await signInAs(page, 'appAdmin');
+  await page
+    .getByRole('navigation', { name: 'Principal' })
+    .getByRole('link', { name: 'Mais' })
+    .click();
+  await expect(page.getByRole('link', { name: 'Gestão' })).toBeVisible();
+  await shot(page, testInfo, 'manage-gestao-app-admin');
 });

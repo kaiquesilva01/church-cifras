@@ -1,8 +1,10 @@
 import {
   expect,
   expectRole,
+  LABEL,
   promoteToMember,
   registerVisitor,
+  requestHajaluzAccess,
   shot,
   signInToAccessScreen,
   signInWithPopup,
@@ -76,7 +78,7 @@ test('visitor sees only the access screen until an admin releases the account', 
   // Criterion 6: an admin releases the account in Pessoas; the person enters again and sees the app.
   await promoteToMember(browser, testInfo, person);
   await signInWithPopup(page, person);
-  await expectRole(page, 'Membro');
+  await expectRole(page, LABEL.member);
   await expect(page.getByRole('heading', { name: ACCESS_HEADING })).toHaveCount(0);
   await expect(page.getByRole('link', { name: /Nova cifra/ })).toBeVisible();
   await page.getByRole('searchbox', { name: 'Buscar música, cantor ou letra…' }).fill(song.title);
@@ -97,4 +99,18 @@ test('visitor on a setlist link lands on the access screen, not the setlist', as
   await expect(page.getByRole('heading', { name: ACCESS_HEADING })).toBeVisible();
   await expect(page.getByText(song.title)).toHaveCount(0);
   await shot(page, testInfo, 'visitor-4-setlist-link');
+});
+
+test('visitor asks to join Haja Luz, sees "Pedido enviado" and can cancel the request', async ({
+  page,
+}, testInfo) => {
+  const person = await registerVisitor('visitante-pedido');
+  await signInToAccessScreen(page, person);
+  await requestHajaluzAccess(page);
+  await expect(page.getByRole('button', { name: 'Cancelar pedido' })).toBeVisible();
+  await shot(page, testInfo, 'visitor-5-request-sent');
+
+  await page.getByRole('button', { name: 'Cancelar pedido' }).click();
+  await expect(page.getByRole('heading', { name: ACCESS_HEADING })).toBeVisible();
+  await expect(page.getByText('Pedido enviado', { exact: true })).toHaveCount(0);
 });

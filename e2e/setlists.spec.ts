@@ -2,20 +2,23 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import {
-  ADMIN,
   chip,
   expect,
   expectPdfRendered,
+  expectRole,
+  LABEL,
   openSession,
   promoteToMember,
   registerVisitor,
   shot,
   signInAs,
+  signInWithPopup,
   test,
 } from './fixtures/app';
 import {
   addDays,
   clearSetlists,
+  seedMinistry,
   seedSetlist,
   seedSong,
   todayInSaoPaulo,
@@ -23,14 +26,17 @@ import {
 } from './fixtures/emulator';
 import { lettersTag } from './fixtures/names';
 
-// Setlists are global to the emulator (the tab lists all of them), so every test starts clean.
+// Setlists live under ministries/{mid}/setlists: every test starts with both ministries empty.
+const OUTRO = 'outro';
 test.beforeEach(async () => {
   await clearSetlists();
+  await clearSetlists(OUTRO);
 });
 
 // Leave the emulator without setlists for the specs that run after this file.
 test.afterAll(async () => {
   await clearSetlists();
+  await clearSetlists(OUTRO);
 });
 
 const rows = (page: Page) => page.locator('li.setlist-item');
@@ -159,7 +165,7 @@ test('admin builds a setlist: add, reorder, change key, order survives a reload'
 }, testInfo) => {
   const tag = lettersTag();
   const [aurora, brisa, cais] = await seedThree(tag);
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
 
   await page
     .getByRole('navigation', { name: 'Principal' })
@@ -222,7 +228,7 @@ test('navigating a setlist: Próxima and Anterior open the PDFs in the setlist k
     { songId: brisa!.id, key: 'D' },
     { songId: cais!.id, key: 'C' },
   ]);
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
   await page.goto(`/repertorios/${id}`);
   await expect(rowTitles(page)).toHaveText([aurora!.title, brisa!.title, cais!.title]);
 
@@ -266,11 +272,11 @@ test('live update: a second session sees the banner, the list stays until Atuali
   ]);
   const { context, page: other } = await openSession(browser, testInfo);
   try {
-    await signInAs(other, ADMIN, 'Admin');
+    await signInAs(other, 'admin');
     await other.goto(`/repertorios/${id}`);
     await expect(rowTitles(other)).toHaveText([aurora!.title, brisa!.title, cais!.title]);
 
-    await signInAs(page, ADMIN, 'Admin');
+    await signInAs(page, 'admin');
     await page.goto(`/repertorios/${id}`);
     await expect(rowTitles(page)).toHaveText([aurora!.title, brisa!.title, cais!.title]);
     await moveItem(page, cais!.title, 'up');
@@ -303,11 +309,11 @@ test('live update inside a cifra: banner without swapping the PDF, then the new 
   ]);
   const { context, page: other } = await openSession(browser, testInfo);
   try {
-    await signInAs(page, ADMIN, 'Admin');
+    await signInAs(page, 'admin');
     await page.goto(`/repertorios/${id}`);
     await expect(rowTitles(page)).toHaveText([aurora!.title, brisa!.title, cais!.title]);
 
-    await signInAs(other, ADMIN, 'Admin');
+    await signInAs(other, 'admin');
     await other.goto(`/repertorios/${id}`);
     await rowFor(other, brisa!.title).getByRole('link').click();
     await expect(other.getByRole('heading', { level: 1 })).toHaveText(brisa!.title);
@@ -361,7 +367,7 @@ test('an expired setlist is hidden from the tab and the next-culto card; a futur
     expiresAt: new Date(Date.now() - 60_000),
   });
   await seedSetlist(addDays(today, 1), `Futuro ${tag}`, [{ songId: song.id, key: 'C' }]);
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
 
   const card = page.getByRole('region', { name: 'Próximo culto' });
   await expect(card).toContainText(`Futuro ${tag}`);
@@ -385,7 +391,7 @@ test('the fixed bar never covers the end of the last page', async ({ page }, tes
     { songId: aurora!.id, key: 'C' },
     { songId: brisa!.id, key: 'C' },
   ]);
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
   await page.goto(`/repertorios/${id}`);
   await rowFor(page, aurora!.title).getByRole('link').click();
   await expect(page.locator('.pdf-page canvas')).toHaveCount(3);
@@ -433,7 +439,7 @@ test.describe('measurements', () => {
       { songId: aurora!.id, key: 'C' },
       { songId: brisa!.id, key: 'C' },
     ]);
-    await signInAs(page, ADMIN, 'Admin');
+    await signInAs(page, 'admin');
 
     // From the click until the first page canvas holds ink, measured inside the page.
     const arm = () =>
@@ -533,7 +539,7 @@ test.describe('measurements', () => {
       if (isNextPdf(request.url())) downloads += 1;
     });
 
-    await signInAs(page, ADMIN, 'Admin');
+    await signInAs(page, 'admin');
     await page.goto(`/repertorios/${id}`);
     await rowFor(page, aurora!.title).getByRole('link').click();
     await expectPdfRendered(page);
@@ -573,7 +579,7 @@ test.describe('rehearsal time (390 px)', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
   test('admin cria com hora e vê a linha e o cartão', async ({ page }, testInfo) => {
-    await signInAs(page, ADMIN, 'Admin');
+    await signInAs(page, 'admin');
     await page
       .getByRole('navigation', { name: 'Principal' })
       .getByRole('link', { name: 'Repertório' })
@@ -611,7 +617,7 @@ test('editar: limpar com ✕ e salvar apaga a hora, mesmo depois de recarregar',
   const id = await seedSetlist(addDays(todayInSaoPaulo(), 1), 'Culto', [], {
     rehearsalAt: new Date(Date.now() + DAY_MS_E2E),
   });
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
   await page.goto(`/repertorios/${id}`);
   await expect(rehearsal(page)).toBeVisible();
 
@@ -633,7 +639,7 @@ test('data do culto muda e o ensaio cai fora da nova janela', async ({ page }, t
   const id = await seedSetlist(addDays(today, 1), 'Culto', [], {
     rehearsalAt: brasilia(today, '18:30'),
   });
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
   await page.goto(`/repertorios/${id}`);
   await expect(rehearsal(page)).toHaveText(REHEARSAL_TEXT);
 
@@ -655,7 +661,7 @@ test('dia acompanha a data quando era o mesmo dia', async ({ page }) => {
   const today = todayInSaoPaulo();
   const culto = addDays(today, 1);
   const id = await seedSetlist(culto, 'Culto', [], { rehearsalAt: brasilia(culto, '18:30') });
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
   await page.goto(`/repertorios/${id}`);
   await expect(rehearsal(page)).toBeVisible();
 
@@ -679,7 +685,8 @@ test('membro vê a hora em muted depois do horário, com "Somente leitura" (só 
   });
   const member = await registerVisitor('membro-hora');
   await promoteToMember(browser, testInfo, member);
-  await signInAs(page, member, 'Membro');
+  await signInWithPopup(page, member);
+  await expectRole(page, LABEL.member);
   await page.goto(`/repertorios/${id}`);
   await expect(page.getByText(/Somente leitura/)).toBeVisible();
   await expect(rehearsal(page)).toHaveText(REHEARSAL_TEXT);
@@ -693,11 +700,11 @@ test('banner: só a hora mudou por outra pessoa', async ({ page, browser }, test
   });
   const { context, page: other } = await openSession(browser, testInfo);
   try {
-    await signInAs(page, ADMIN, 'Admin');
+    await signInAs(page, 'admin');
     await page.goto(`/repertorios/${id}`);
     await expect(rehearsal(page)).toHaveText(/às 18h30$/);
 
-    await signInAs(other, ADMIN, 'Admin');
+    await signInAs(other, 'admin');
     await other.goto(`/repertorios/${id}`);
     await expect(rehearsal(other)).toHaveText(/às 18h30$/);
     // The other session changes only the hour, through its dialog.
@@ -728,7 +735,7 @@ test.describe('rehearsal time (360 px)', () => {
     const id = await seedSetlist(addDays(today, 1), 'Culto', [], {
       rehearsalAt: brasilia(today, '18:30'),
     });
-    await signInAs(page, ADMIN, 'Admin');
+    await signInAs(page, 'admin');
 
     await page.goto(`/repertorios/${id}`);
     await expect(rehearsal(page)).toHaveText(REHEARSAL_TEXT);
@@ -764,4 +771,23 @@ test.describe('rehearsal time (360 px)', () => {
     await expectDialogFits(page, 'Novo repertório');
     await shot(page, testInfo, 'rehearsal-9-dialog-360');
   });
+});
+
+test('repertório do ministério aparece; o de outro ministério não', async ({ page }, testInfo) => {
+  const tag = lettersTag();
+  const song = await seedSong(`Isolado ${tag}`, `Cantor Teste ${tag}`, [{ key: 'C' }]);
+  await seedMinistry(OUTRO, 'Ministério Outro', 'Campinas');
+  await seedSetlist(todayInSaoPaulo(), `Culto Haja Luz ${tag}`, [{ songId: song.id, key: 'C' }]);
+  await seedSetlist(todayInSaoPaulo(), `Culto Outro ${tag}`, [{ songId: song.id, key: 'C' }], {
+    ministryId: OUTRO,
+  });
+
+  await signInAs(page, 'admin');
+  await page
+    .getByRole('navigation', { name: 'Principal' })
+    .getByRole('link', { name: 'Repertório' })
+    .click();
+  await expect(page.locator('a.setlist-row', { hasText: `Culto Haja Luz ${tag}` })).toBeVisible();
+  await expect(page.locator('a.setlist-row', { hasText: `Culto Outro ${tag}` })).toHaveCount(0);
+  await shot(page, testInfo, 'setlists-isolation-haja-luz');
 });

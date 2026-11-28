@@ -189,14 +189,14 @@ async function main() {
   step = 'sign in as admin';
   let admin = await signIn('admin@cifras.local', 'smoke-admin');
   const deadline = Date.now() + 40_000;
-  while (claims(admin).role !== 'admin' && Date.now() < deadline) {
+  while (claims(admin).appAdmin !== true && Date.now() < deadline) {
     await sleep(2000);
     admin = await signIn('admin@cifras.local', 'smoke-admin');
   }
-  if (claims(admin).role !== 'admin') fail('admin role claim never appeared (onUserCreated)');
+  if (claims(admin).appAdmin !== true) fail('admin appAdmin claim never appeared (onUserCreated)');
   const adminUid = claims(admin).user_id;
   const adminSdk = await signInSdk('admin@cifras.local', 'smoke-admin', `admin-${runId}`);
-  log('admin signed in with role claim');
+  log('admin signed in with appAdmin claim');
 
   step = 'sign in as viewer';
   const viewer = await signIn('viewer@cifras.local', 'smoke-viewer');
@@ -353,7 +353,7 @@ async function generatedKeysScenario(admin, adminSdk, adminUid) {
 
 // replaceArrangement só aceita arquivo enviado pelo próprio chamador.
 async function foreignFileScenario(admin, adminSdk, adminUid) {
-  step = 'promote a second user to member';
+  step = 'member requests Haja Luz, admin approves';
   await signIn('member@cifras.local', 'smoke-member');
   let member = await signIn('member@cifras.local', 'smoke-member');
   const memberUid = claims(member).user_id;
@@ -361,14 +361,22 @@ async function foreignFileScenario(admin, adminSdk, adminUid) {
   let result;
   const retryUntil = Date.now() + 30_000;
   do {
-    result = await callFunction('setUserRole', admin, { uid: memberUid, role: 'member' });
+    result = await callFunction('requestMinistryAccess', member, { ministryId: 'hajaluz' });
     if (result.body?.error?.status !== 'NOT_FOUND') break;
     await sleep(1000);
   } while (Date.now() < retryUntil);
-  if (result.status !== 200) fail(`setUserRole: ${result.status} ${JSON.stringify(result.body)}`);
+  if (result.status !== 200)
+    fail(`requestMinistryAccess: ${result.status} ${JSON.stringify(result.body)}`);
+  result = await callFunction('approveMinistryRequest', admin, {
+    ministryId: 'hajaluz',
+    uid: memberUid,
+  });
+  if (result.status !== 200)
+    fail(`approveMinistryRequest: ${result.status} ${JSON.stringify(result.body)}`);
   // Novo login para renovar as claims.
   member = await signIn('member@cifras.local', 'smoke-member');
-  if (claims(member).role !== 'member') fail(`member claim missing: ${claims(member).role}`);
+  if (claims(member).hasMinistry !== true)
+    fail(`member hasMinistry claim missing: ${claims(member).hasMinistry}`);
   const memberSdk = await signInSdk('member@cifras.local', 'smoke-member', `member-${runId}`);
 
   step = 'admin adds generated G, member uploads a file for it';

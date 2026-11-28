@@ -1,4 +1,4 @@
-import { expect, expectPdfRendered, shot, signInAs, ADMIN, test } from './fixtures/app';
+import { expect, expectPdfRendered, shot, signInAs, test } from './fixtures/app';
 import { seedSong } from './fixtures/emulator';
 import { lettersTag } from './fixtures/names';
 
@@ -49,7 +49,7 @@ test('a PDF opened once is served from the cache while offline', async ({
     .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
     .toBe(true);
 
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
   await page.goto(`/musicas/${song.id}`);
   await expectPdfRendered(page);
   await expect
@@ -89,7 +89,7 @@ test('an already-visited cifra paints in under 1 s on Fast 4G', async ({
     .toBe(true);
 
   // First visit: chunks and the PDF end up in the caches.
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
   await page.goto(`/musicas/${song.id}`);
   await expectPdfRendered(page);
   await expect

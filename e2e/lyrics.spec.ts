@@ -1,4 +1,4 @@
-import { expect, chip, shot, signInAs, ADMIN, test } from './fixtures/app';
+import { expect, chip, shot, signInAs, test } from './fixtures/app';
 import { syntheticPdf } from './fixtures/pdf';
 import { lettersTag } from './fixtures/names';
 
@@ -8,7 +8,7 @@ test('busca por letra finds a freshly uploaded song by a line of its lyrics', as
   const tag = lettersTag();
   const title = `Musica Letra ${tag}`;
   const artist = `Cantor Letra ${tag}`;
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
 
   // The admin uploads a new song: its lyrics are extracted from the PDF and saved with it.
   await page.getByRole('link', { name: /Nova cifra/ }).click();

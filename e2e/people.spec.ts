@@ -1,40 +1,60 @@
-import { ADMIN, expect, expectRole, shot, signInAs, signInWithPopup, test } from './fixtures/app';
-import { createGoogleUser, waitForUserDoc } from './fixtures/emulator';
-import { lettersTag } from './fixtures/names';
+import {
+  expect,
+  expectRole,
+  LABEL,
+  registerVisitor,
+  requestHajaluzAccess,
+  shot,
+  signInAs,
+  signInToAccessScreen,
+  openSession,
+  signInWithPopup,
+  test,
+} from './fixtures/app';
 
-test('admin promotes a visitor to member, who then gets "Nova cifra"', async ({
+test('admin aprova o pedido em "Pessoas do ministério" e a pessoa vira membro', async ({
   page,
+  browser,
 }, testInfo) => {
-  const tag = lettersTag().toLowerCase();
-  const person = { email: `pessoa-${tag}@e2e.local`, name: `Pessoa ${tag}` };
-  await waitForUserDoc(await createGoogleUser(person.email, person.name));
+  const person = await registerVisitor('pessoa');
+  const asked = await openSession(browser, testInfo);
+  try {
+    await signInToAccessScreen(asked.page, person);
+    await requestHajaluzAccess(asked.page);
+  } finally {
+    await asked.context.close();
+  }
 
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
   await page
     .getByRole('navigation', { name: 'Principal' })
     .getByRole('link', { name: 'Mais' })
     .click();
-  await page.getByRole('link', { name: /Admin/ }).click();
-  await expect(page.getByRole('heading', { name: 'Pessoas' })).toBeVisible();
-  const select = page.getByLabel(`Papel de ${person.name}`);
-  await expect(select).toHaveValue('viewer');
-  await shot(page, testInfo, 'people-1-list');
+  await page.getByRole('link', { name: 'Pessoas do ministério' }).click();
+  await expect(page.getByRole('heading', { name: 'Pessoas', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pedidos pendentes' })).toBeVisible();
+  await expect(page.getByRole('button', { name: `Aprovar ${person.name}` })).toBeVisible();
+  await shot(page, testInfo, 'people-1-requests');
 
-  await select.selectOption({ label: 'Membro' });
-  await expect(page.getByRole('status').filter({ hasText: 'Papel atualizado' })).toBeVisible();
-  await expect(select).toHaveValue('member');
-  await shot(page, testInfo, 'people-2-promoted');
+  await page.getByRole('button', { name: `Aprovar ${person.name}` }).click();
+  await expect(page.getByRole('button', { name: `Aprovar ${person.name}` })).toHaveCount(0);
+  await expect(page.locator('.mn-status-pill')).toHaveText('0');
+  await expect(page.getByRole('button', { name: `Papel de ${person.name}: Membro` })).toBeVisible();
+  await shot(page, testInfo, 'people-2-approved');
 
-  // The person signs in and now sees the member controls.
-  await page.getByRole('link', { name: /Voltar/ }).click();
-  await page.getByRole('button', { name: /Sair/ }).click();
-  await expect(page.getByRole('button', { name: 'Entrar com Google' })).toBeVisible();
-  await signInWithPopup(page, person);
-  await expectRole(page, 'Membro');
-  await expect(page.getByRole('link', { name: /Nova cifra/ })).toBeVisible();
-  await page
-    .getByRole('navigation', { name: 'Principal' })
-    .getByRole('link', { name: 'Mais' })
-    .click();
-  await expect(page.getByRole('link', { name: /Admin/ })).toHaveCount(0);
+  // The person signs in again (new claims) and now sees the member controls, not the admin ones.
+  const member = await openSession(browser, testInfo);
+  try {
+    await signInWithPopup(member.page, person);
+    await expectRole(member.page, LABEL.member);
+    await expect(member.page.getByRole('link', { name: /Nova cifra/ })).toBeVisible();
+    await member.page
+      .getByRole('navigation', { name: 'Principal' })
+      .getByRole('link', { name: 'Mais' })
+      .click();
+    await expect(member.page.getByRole('link', { name: 'Pessoas do ministério' })).toHaveCount(0);
+    await expect(member.page.getByRole('link', { name: 'Gestão' })).toHaveCount(0);
+  } finally {
+    await member.context.close();
+  }
 });

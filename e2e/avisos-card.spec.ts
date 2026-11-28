@@ -1,12 +1,5 @@
 import type { Page } from '@playwright/test';
-import {
-  ADMIN,
-  expect,
-  registerVisitor,
-  signInAs,
-  signInToAccessScreen,
-  test,
-} from './fixtures/app';
+import { expect, registerVisitor, signInAs, signInToAccessScreen, test } from './fixtures/app';
 
 const CARD = { name: 'Ative os avisos' };
 const INSTALL_CARD = { name: 'Cifras como app' };
@@ -55,7 +48,7 @@ test.describe('card Ative os avisos (app instalado)', () => {
   }) => {
     await asInstalledApp(page);
     await withPushFake(page, { permission: 'default', answer: 'granted' });
-    await signInAs(page, ADMIN, 'Admin');
+    await signInAs(page, 'admin');
 
     const card = page.getByRole('region', CARD);
     await expect(card).toBeVisible();
@@ -75,7 +68,7 @@ test.describe('card Ative os avisos (app instalado)', () => {
   test('"Agora não" dispensa e continua escondido depois de recarregar', async ({ page }) => {
     await asInstalledApp(page);
     await withPushFake(page, { permission: 'default', answer: 'granted' });
-    await signInAs(page, ADMIN, 'Admin');
+    await signInAs(page, 'admin');
 
     const card = page.getByRole('region', CARD);
     await expect(card).toBeVisible();
@@ -97,7 +90,7 @@ test.describe('card Ative os avisos (app instalado)', () => {
   }) => {
     await asInstalledApp(page);
     await withPushFake(page, { permission: 'default', answer: 'denied' });
-    await signInAs(page, ADMIN, 'Admin');
+    await signInAs(page, 'admin');
 
     const card = page.getByRole('region', CARD);
     await card.getByRole('button', { name: 'Ativar' }).click();
@@ -111,7 +104,7 @@ test.describe('card Ative os avisos (app instalado)', () => {
   test('erro ao ativar: o cartão some, sem mensagem nova no cartão', async ({ page }) => {
     await asInstalledApp(page);
     await withPushFake(page, { permission: 'default', answer: 'granted', failEnable: true });
-    await signInAs(page, ADMIN, 'Admin');
+    await signInAs(page, 'admin');
 
     const card = page.getByRole('region', CARD);
     await card.getByRole('button', { name: 'Ativar' }).click();
@@ -121,7 +114,7 @@ test.describe('card Ative os avisos (app instalado)', () => {
   test('com avisos já ativos, o cartão não volta depois de recarregar', async ({ page }) => {
     await asInstalledApp(page);
     await withPushFake(page, { permission: 'default', answer: 'granted' });
-    await signInAs(page, ADMIN, 'Admin');
+    await signInAs(page, 'admin');
 
     await page.getByRole('region', CARD).getByRole('button', { name: 'Ativar' }).click();
     await expect(page.getByRole('region', CARD)).toHaveCount(0);
@@ -134,7 +127,7 @@ test.describe('card Ative os avisos (app instalado)', () => {
   test('permissão bloqueada antes de abrir: o cartão não aparece', async ({ page }) => {
     await asInstalledApp(page);
     await withPushFake(page, { permission: 'denied' });
-    await signInAs(page, ADMIN, 'Admin');
+    await signInAs(page, 'admin');
     await expect(nav(page)).toBeVisible();
     await expect(page.getByRole('region', CARD)).toHaveCount(0);
   });
@@ -142,7 +135,7 @@ test.describe('card Ative os avisos (app instalado)', () => {
   test('sem suporte a notificações: o cartão não aparece', async ({ page }) => {
     await asInstalledApp(page);
     await withPushFake(page, { supported: false, permission: 'default' });
-    await signInAs(page, ADMIN, 'Admin');
+    await signInAs(page, 'admin');
     await expect(nav(page)).toBeVisible();
     await expect(page.getByRole('region', CARD)).toHaveCount(0);
   });
@@ -150,7 +143,7 @@ test.describe('card Ative os avisos (app instalado)', () => {
   test('só na aba Músicas: some ao abrir a Mais e volta à Músicas', async ({ page }) => {
     await asInstalledApp(page);
     await withPushFake(page, { permission: 'default' });
-    await signInAs(page, ADMIN, 'Admin');
+    await signInAs(page, 'admin');
 
     await expect(page.getByRole('region', CARD)).toBeVisible();
     await abrirMais(page);
@@ -162,7 +155,7 @@ test.describe('card Ative os avisos (app instalado)', () => {
   test('o botão Ativar e o "Agora não" têm alvo de pelo menos 44 px', async ({ page }) => {
     await asInstalledApp(page);
     await withPushFake(page, { permission: 'default', answer: 'granted' });
-    await signInAs(page, ADMIN, 'Admin');
+    await signInAs(page, 'admin');
 
     const card = page.getByRole('region', CARD);
     await expect(card).toBeVisible();
@@ -176,7 +169,7 @@ test.describe('card Ative os avisos (app instalado)', () => {
 
 test('fora do app instalado (aba do navegador) o cartão não aparece', async ({ page }) => {
   await withPushFake(page, { permission: 'default' });
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
   await expect(nav(page)).toBeVisible();
   await expect(page.getByRole('region', CARD)).toHaveCount(0);
 });
