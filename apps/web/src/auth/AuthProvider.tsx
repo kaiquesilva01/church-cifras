@@ -122,8 +122,30 @@ export function AuthProvider({ gateway, children }: { gateway: AuthGateway; chil
   const user = session.resolved ? session.user : null;
   const status: AuthState['status'] =
     !session.resolved || (user && !profile.loaded) ? 'loading' : user ? 'signed-in' : 'signed-out';
+  // Claim divergente do vínculo ou do appAdmin do documento (usado pelo acesso e pelo ciclo de
+  // releitura abaixo).
+  const hasMinistry = memberships.list.length > 0;
+  const appAdminDoc = profile.value.appAdmin;
+  const ready = claims.loaded && profile.loaded && memberships.loaded && !memberships.failed;
+  // canUploadSong: admin de algum ministério ou admin da app (o claim é gravado pelo servidor).
+  const canUploadDoc = appAdminDoc || memberships.list.some((m) => m.role === 'admin');
+  const mismatch =
+    ready &&
+    (claims.value.hasMinistry !== hasMinistry ||
+      claims.value.appAdmin !== appAdminDoc ||
+      claims.value.canUploadSong !== canUploadDoc);
+  const syncKey = `${uid}|${hasMinistry}|${appAdminDoc}|${canUploadDoc}`;
   // Liberado: admin da app, ou claim hasMinistry com vínculo carregado. O vínculo é a fonte de
   // verdade: claim antigo sem vínculo (pessoa removida) é bloqueio, nunca erro de carregamento.
+  // Vínculo recém-criado (aprovação) com o claim ainda sem hasMinistry: "checking" até o refresh
+  // gravar o claim, para a entrada não aparecer por alguns segundos. Se o refresh se esgotar,
+  // syncFailedKey vira erro (blocked com accessFailed).
+  const awaitingClaim =
+    !memberships.failed &&
+    memberships.list.length > 0 &&
+    !claims.value.hasMinistry &&
+    !claims.value.appAdmin &&
+    !(mismatch && syncFailedKey === syncKey);
   const access: AuthState['access'] =
     status !== 'signed-in' || !claims.loaded
       ? 'checking'
@@ -133,7 +155,9 @@ export function AuthProvider({ gateway, children }: { gateway: AuthGateway; chil
           ? 'checking'
           : !memberships.failed && memberships.list.length > 0 && claims.value.hasMinistry
             ? 'granted'
-            : 'blocked';
+            : awaitingClaim
+              ? 'checking'
+              : 'blocked';
 
   // Ministério atual: o primeiro vínculo (a interface aceita um só).
   const first = memberships.list[0];
@@ -173,17 +197,6 @@ export function AuthProvider({ gateway, children }: { gateway: AuthGateway; chil
 
   // Claim divergente do vínculo ou do appAdmin do documento: renova o token e relê os claims.
   // O gatilho que grava os claims pode levar segundos: repete com espera crescente, e para.
-  const hasMinistry = memberships.list.length > 0;
-  const appAdminDoc = profile.value.appAdmin;
-  const ready = claims.loaded && profile.loaded && memberships.loaded && !memberships.failed;
-  // canUploadSong: admin de algum ministério ou admin da app (o claim é gravado pelo servidor).
-  const canUploadDoc = appAdminDoc || memberships.list.some((m) => m.role === 'admin');
-  const mismatch =
-    ready &&
-    (claims.value.hasMinistry !== hasMinistry ||
-      claims.value.appAdmin !== appAdminDoc ||
-      claims.value.canUploadSong !== canUploadDoc);
-  const syncKey = `${uid}|${hasMinistry}|${appAdminDoc}|${canUploadDoc}`;
   useEffect(() => {
     if (!uid || !mismatch) return;
     let active = true;

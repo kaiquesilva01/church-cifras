@@ -97,6 +97,26 @@ describe('AuthProvider', () => {
     expect(read().access).toBe('granted');
   });
 
+  it('2b. vínculo chega antes do claim: checking (não entrada) até o claim novo chegar', async () => {
+    const gateway = setup();
+    gateway.claims = NONE;
+    let finishRefresh: () => void = () => undefined;
+    const refreshing = new Promise<void>((resolve) => {
+      finishRefresh = resolve;
+    });
+    gateway.refreshToken = vi.fn(async () => {
+      await refreshing;
+      gateway.claims = { appAdmin: false, hasMinistry: true, canUploadSong: false };
+    });
+    await enter(gateway);
+    await act(async () => gateway.emitMemberships([{ ministryId: 'hajaluz', role: 'member' }]));
+    expect(read().access).toBe('checking');
+    expect(read().accessFailed).toBe(false);
+    await act(async () => finishRefresh());
+    expect(gateway.refreshToken).toHaveBeenCalledTimes(1);
+    expect(read().access).toBe('granted');
+  });
+
   it('3. claim hasMinistry verdadeiro: ministry com name e city do documento', async () => {
     const gateway = setup();
     gateway.claims = { appAdmin: false, hasMinistry: true, canUploadSong: true };
@@ -215,7 +235,8 @@ describe('AuthProvider', () => {
     const onMinistry = vi.spyOn(gateway, 'onMinistry');
     await enter(gateway);
     await act(async () => gateway.emitMemberships([{ ministryId: 'hajaluz', role: 'member' }]));
-    expect(read().access).toBe('blocked');
+    // Vínculo sem claim e refresh pendente: "checking" (aguardando o claim), nunca granted.
+    expect(read().access).toBe('checking');
     expect(onMinistry).not.toHaveBeenCalled();
   });
 
