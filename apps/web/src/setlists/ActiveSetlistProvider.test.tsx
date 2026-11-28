@@ -570,3 +570,43 @@ describe('ActiveSetlistProvider: chamadas de uma API antiga depois da troca', ()
     expect(text()).toBe('r1|ready|B|false|false');
   });
 });
+
+describe('ActiveSetlistProvider: conflito de versão em edições simultâneas', () => {
+  // TODO(#136 QA round 3, F2): o CI (run 46198555577, desktop) perdeu uma música adicionada logo
+  // depois de outra. O commit da transação de `applyOp` volta FAILED_PRECONDITION ("the stored
+  // version ... does not match the required base version"); `edit` cai no `catch`, desfaz a edição
+  // local e não tenta de novo. Remover o `.fails` quando o provedor refizer a operação sobre o
+  // estado novo. Evidência: trace do attempt falho, commit 400 entre dois commits 200.
+  it.fails('uma adição recusada por conflito de versão é refeita, não perdida', async () => {
+    type Res = { setlist: Setlist; changed: boolean };
+    const base = makeSetlist({ id: 'r1', label: 'A', items: [item('a')] });
+    const calls: { resolve: (v: Res) => void; reject: (e: unknown) => void }[] = [];
+    const api = fakeSetlistApi([base], {
+      applyOp: vi.fn(
+        () =>
+          new Promise<Res>((resolve, reject) => {
+            calls.push({ resolve, reject });
+          }),
+      ),
+    });
+    mount(api, '/repertorios/r1');
+    let p1: Promise<string> = Promise.resolve('');
+    let p2: Promise<string> = Promise.resolve('');
+    act(() => {
+      p1 = current!.edit({ type: 'add', item: item('b') });
+    });
+    act(() => {
+      p2 = current!.edit({ type: 'add', item: item('c') });
+    });
+    await act(async () => {
+      calls[0]!.resolve({ setlist: { ...base, items: [item('a'), item('b')] }, changed: true });
+      calls[1]!.reject(
+        new Error(
+          'FAILED_PRECONDITION: the stored version does not match the required base version',
+        ),
+      );
+      await Promise.allSettled([p1, p2]);
+    });
+    expect(current?.shown?.items.map((i) => i.id)).toEqual(['a', 'b', 'c']);
+  });
+});

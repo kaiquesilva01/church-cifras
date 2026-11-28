@@ -66,7 +66,11 @@ test('visitor sees only the access screen until an admin releases the account', 
     await page.goto(path);
     await expect(page.getByRole('heading', { name: ACCESS_HEADING })).toBeVisible();
     await expect(page.getByRole('navigation', { name: PRINCIPAL })).toHaveCount(0);
-    await expect(page.getByRole('searchbox')).toHaveCount(0);
+    // A busca de músicas não aparece; a de ministério (tela de entrada) é a única permitida.
+    await expect(
+      page.getByRole('searchbox', { name: 'Buscar música, cantor ou letra…' }),
+    ).toHaveCount(0);
+    await expect(page.getByRole('searchbox', { name: 'Buscar ministério' })).toBeVisible();
   }
   await shot(page, testInfo, 'visitor-2-direct-link');
   expect(permissionProblems, permissionProblems.join('\n')).toEqual([]);
