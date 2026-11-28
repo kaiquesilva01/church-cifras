@@ -350,6 +350,19 @@ describe('AuthProvider', () => {
       });
     });
 
+    it('admin da app: ministryPending enquanto os vínculos não chegam, e falso se a lista vier vazia', async () => {
+      const gateway = setup();
+      gateway.claims = { appAdmin: true, hasMinistry: false, canUploadSong: true };
+      await enter(gateway, true);
+      expect(read().access).toBe('granted');
+      expect(read().ministryPending).toBe(true);
+      expect(read().ministry).toBeNull();
+      await act(async () => gateway.emitMemberships([]));
+      expect(read().ministryPending).toBe(false);
+      expect(read().ministry).toBeNull();
+      expect(read().ministryFailed).toBe(false);
+    });
+
     it('vínculo com falha no documento: ministryPending falso', async () => {
       const gateway = setup();
       gateway.claims = { appAdmin: false, hasMinistry: true, canUploadSong: false };

@@ -423,6 +423,64 @@ describe('tabela de rotas por papel (C7)', () => {
     expect(screen.queryByRole('heading', { level: 1, name: 'Nova cifra' })).toBeNull();
   });
 
+  /** Admin da app, direto numa rota, antes de os vínculos chegarem (o claim vem primeiro). */
+  async function openAppAdminBeforeMemberships(path: string, ministry: boolean) {
+    const gateway = createFakeGateway();
+    gateway.claims = { appAdmin: true, hasMinistry: ministry, canUploadSong: true };
+    render(
+      <App
+        gateway={gateway}
+        statsApi={fakeStatsApi()}
+        catalogApi={fakeCatalogApi()}
+        services={services}
+        ministriesApi={createFakeMinistriesApi()}
+        initialPath={path}
+      />,
+    );
+    await act(async () => gateway.emitUser(testUser));
+    await act(async () => gateway.emitProfile({ appAdmin: true }));
+    return gateway;
+  }
+
+  it.each([
+    ['/pessoas', 'Pessoas'],
+    ['/repertorios/r1', 'Culto de domingo'],
+  ])(
+    '%s: admin da app que é admin do ministério espera "Carregando…" e abre a página depois dos vínculos',
+    async (path, title) => {
+      vi.mocked(createSetlistApi).mockReturnValue(
+        fakeSetlistApi([makeSetlist({ id: 'r1', label: 'Culto de domingo' })]),
+      );
+      const gateway = await openAppAdminBeforeMemberships(path, true);
+      expect(screen.getByText('Carregando…')).toBeInTheDocument();
+      expect(homeMarker()).toBeNull();
+      await act(async () => gateway.emitMemberships([{ ministryId: 'hajaluz', role: 'admin' }]));
+      act(() => gateway.emitMinistry({ name: 'Haja Luz', city: 'São Paulo' }));
+      await act(async () => undefined);
+      expect(homeMarker()).toBeNull();
+      if (path === '/pessoas') {
+        expect(screen.getByRole('heading', { name: 'Pessoas' })).toBeInTheDocument();
+      } else {
+        expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument();
+      }
+    },
+  );
+
+  it('/repertorios/:id: admin da app sem ministério espera os vínculos e cai na Início', async () => {
+    const gateway = await openAppAdminBeforeMemberships('/repertorios/r1', false);
+    expect(screen.getByText('Carregando…')).toBeInTheDocument();
+    await act(async () => gateway.emitMemberships([]));
+    await act(async () => undefined);
+    expect(homeMarker()).toBeInTheDocument();
+    expect(screen.queryByText('Carregando…')).toBeNull();
+  });
+
+  it('/gestao: admin da app abre na hora, antes de os vínculos chegarem', async () => {
+    await openAppAdminBeforeMemberships('/gestao', false);
+    expect(screen.getByRole('heading', { level: 1, name: 'Gestão' })).toBeInTheDocument();
+    expect(screen.queryByText('Carregando…')).toBeNull();
+  });
+
   it('/repertorios/:id: membro abre o repertório; admin da app sem ministério cai na Início', async () => {
     const setlistApi = fakeSetlistApi([makeSetlist({ id: 'r1', label: 'Culto de domingo' })]);
     vi.mocked(createSetlistApi).mockReturnValue(setlistApi);

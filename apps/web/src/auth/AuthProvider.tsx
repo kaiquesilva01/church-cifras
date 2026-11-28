@@ -253,9 +253,13 @@ export function AuthProvider({ gateway, children }: { gateway: AuthGateway; chil
     access === 'blocked' && (memberships.failed || (mismatch && syncFailedKey === syncKey));
   const ministryFailed = ministryCurrent && ministryLoad.failed;
   const ministryMissing = ministryCurrent && ministryLoad.missing;
-  // Vínculo sem documento ainda: nem carregou, nem falhou (o documento chega por onMinistry).
+  // Vínculo sem documento ainda: nem carregou, nem falhou (o documento chega por onMinistry). Com o
+  // acesso liberado pelo claim de admin da app, os vínculos podem ainda não ter chegado: o ministério
+  // segue pendente até a lista carregar (uma lista vazia encerra a espera).
   const ministryPending =
-    granted && first !== undefined && ministryInfo === null && !ministryFailed;
+    granted &&
+    !ministryFailed &&
+    (!memberships.loaded || (first !== undefined && ministryInfo === null));
 
   // Estável entre mudanças de sessão: a tela de entrada aquece o popup uma vez só.
   const prepareSignIn = useCallback(() => gateway.prepareSignIn(), [gateway]);

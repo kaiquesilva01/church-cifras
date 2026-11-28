@@ -46,13 +46,9 @@ test('header and pages do not overflow at 360 px wide', async ({ page }, testInf
   await expectNoOverflow(page);
   await shot(page, testInfo, 'layout-360-key-panel');
 
-  // Pela aba Mais (como people.spec): um /pessoas direto espera o ministério carregar e pode
-  // não mostrar o título a tempo (PessoasRoute devolve null sem ministério).
-  await page
-    .getByRole('navigation', { name: 'Principal' })
-    .getByRole('link', { name: 'Mais' })
-    .click();
-  await page.getByRole('link', { name: 'Pessoas do ministério' }).click();
+  // Carga direta: o admin da app que também é admin do ministério espera os vínculos e abre a página
+  // (o título aparece depois do "Carregando…", sem cair na Início).
+  await page.goto('/pessoas');
   await expect(page.getByRole('heading', { name: 'Pessoas', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Papel de / }).first()).toBeVisible();
   await expectNoOverflow(page);
