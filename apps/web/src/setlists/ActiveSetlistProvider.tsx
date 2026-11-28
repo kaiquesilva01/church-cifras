@@ -13,6 +13,8 @@ type EditResult = Awaited<ReturnType<ActiveSetlist['edit']>>;
 
 interface Store {
   id: string | null;
+  /** API que produziu este estado: outra API (outro ministério) zera tudo, mesmo com o mesmo id. */
+  api: SetlistApi;
   sync: typeof initialSync;
   failed: boolean;
   /** Edições próprias em voo: não contam como mudança de outra pessoa. */
@@ -22,13 +24,13 @@ interface Store {
 type StoreEvent =
   | { type: 'fail'; id: string }
   | { type: 'pending'; id: string; delta: 1 | -1 }
-  | { type: 'reset'; id: string | null }
+  | { type: 'reset'; id: string | null; api: SetlistApi }
   | { type: 'event'; id: string; event: SyncEvent };
 
 /** Eventos de um repertório antigo (assinatura ou edição tardia) são ignorados. */
 function storeReducer(store: Store, action: StoreEvent): Store {
   if (action.type === 'reset')
-    return { id: action.id, sync: initialSync, failed: false, pending: 0 };
+    return { id: action.id, api: action.api, sync: initialSync, failed: false, pending: 0 };
   if (action.id !== store.id) return store;
   if (action.type === 'fail') return { ...store, failed: true };
   if (action.type === 'pending') {
@@ -55,13 +57,15 @@ export function ActiveSetlistProvider({ api, children }: { api: SetlistApi; chil
 
   const [store, dispatchStore] = useReducer(storeReducer, {
     id,
+    api,
     sync: initialSync,
     failed: false,
     pending: 0,
   });
-  if (store.id !== id) dispatchStore({ type: 'reset', id });
-  const state = store.id === id ? store.sync : initialSync;
-  const pending = store.id === id ? store.pending : 0;
+  if (store.id !== id || store.api !== api) dispatchStore({ type: 'reset', id, api });
+  const current = store.id === id && store.api === api;
+  const state = current ? store.sync : initialSync;
+  const pending = current ? store.pending : 0;
   const stateRef = useRef(state);
   useEffect(() => {
     stateRef.current = state;
@@ -71,14 +75,22 @@ export function ActiveSetlistProvider({ api, children }: { api: SetlistApi; chil
 
   useEffect(() => {
     if (!id || !validId) return;
+    // Assinatura de outra API (ministério anterior) não escreve mais no estado.
+    let live = true;
     try {
-      return api.subscribeSetlist(
+      const unsubscribe = api.subscribeSetlist(
         id,
         (snap) => {
-          dispatchStore({ type: 'event', id, event: { type: 'snapshot', snap } });
+          if (live) dispatchStore({ type: 'event', id, event: { type: 'snapshot', snap } });
         },
-        () => dispatchStore({ type: 'fail', id }),
+        () => {
+          if (live) dispatchStore({ type: 'fail', id });
+        },
       );
+      return () => {
+        live = false;
+        unsubscribe();
+      };
     } catch {
       // A API pode lançar de forma síncrona (caminho de documento inválido).
       dispatchStore({ type: 'fail', id });
@@ -92,12 +104,13 @@ export function ActiveSetlistProvider({ api, children }: { api: SetlistApi; chil
   // Edições em voo: `shown` = base (sem as pendentes) + operações pendentes, na ordem.
   const baseRef = useRef<Setlist | null>(null);
   const pendingRef = useRef<SetlistOp[]>([]);
-  const activeIdRef = useRef(id);
+  // Edições tardias de outra API (ou de outro repertório) não escrevem no estado atual.
+  const activeRef = useRef({ api, id });
   useEffect(() => {
-    activeIdRef.current = id;
+    activeRef.current = { api, id };
     pendingRef.current = [];
     baseRef.current = null;
-  }, [id]);
+  }, [api, id]);
 
   const edit = useCallback(
     async (op: SetlistOp): Promise<EditResult> => {
@@ -136,7 +149,8 @@ export function ActiveSetlistProvider({ api, children }: { api: SetlistApi; chil
       };
       try {
         const result = await api.applyOp(id, op);
-        if (activeIdRef.current !== id) return result.changed ? 'ok' : 'noop';
+        if (activeRef.current.api !== api || activeRef.current.id !== id)
+          return result.changed ? 'ok' : 'noop';
         settle();
         baseRef.current = result.setlist;
         send({ type: 'adopt', setlist: result.setlist });
@@ -144,7 +158,7 @@ export function ActiveSetlistProvider({ api, children }: { api: SetlistApi; chil
         if (rest) send({ type: 'optimistic', setlist: rest });
         return result.changed ? 'ok' : 'noop';
       } catch (error) {
-        if (activeIdRef.current !== id) {
+        if (activeRef.current.api !== api || activeRef.current.id !== id) {
           if (error instanceof SetlistGoneError) return 'gone';
           return error instanceof SetlistFullError ? 'full' : 'error';
         }

@@ -345,60 +345,97 @@ describe('routes', () => {
 });
 
 describe('tabela de rotas por papel (C7)', () => {
-  it.each(['/gestao', '/gestao/ministerios', '/gestao/admins', '/gestao/estatisticas'])(
-    '%s só para admin da app; membro volta para /',
-    async (path) => {
-      await setup(path, 'member');
-      expect(
-        screen.getByRole('searchbox', { name: 'Buscar música, cantor ou letra…' }),
-      ).toBeInTheDocument();
-      cleanup();
-      await setup(path, 'appAdmin');
-      expect(
-        screen.queryByRole('searchbox', { name: 'Buscar música, cantor ou letra…' }),
-      ).not.toBeInTheDocument();
-    },
-  );
+  /** Marcador de destino: a Início (busca de músicas). Redirecionamento prova-se por ela. */
+  const homeMarker = () =>
+    screen.queryByRole('searchbox', { name: 'Buscar música, cantor ou letra…' });
 
-  it('admin da app abre a Gestão', async () => {
+  it.each([
+    ['/', 'member'],
+    ['/', 'appAdmin'],
+    ['/busca', 'member'],
+    ['/mais', 'member'],
+    ['/busca', 'appAdmin'],
+    ['/mais', 'appAdmin'],
+  ] as const)('%s renderiza para %s (sem tela de acesso)', async (path, role) => {
+    await setup(path, role);
+    expect(screen.queryByRole('heading', { name: 'Escolha seu ministério' })).toBeNull();
+    if (path === '/') expect(homeMarker()).toBeInTheDocument();
+    if (path === '/busca')
+      expect(screen.getByRole('heading', { level: 1, name: 'Busca' })).toBeInTheDocument();
+    if (path === '/mais')
+      expect(screen.getByRole('heading', { level: 1, name: 'Mais' })).toBeInTheDocument();
+  });
+
+  it('/gestao: admin da app abre a Gestão; membro cai na Início', async () => {
     await setup('/gestao', 'appAdmin');
     expect(screen.getByRole('heading', { level: 1, name: 'Gestão' })).toBeInTheDocument();
+    cleanup();
+    await setup('/gestao', 'member');
+    expect(homeMarker()).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1, name: 'Gestão' })).toBeNull();
   });
 
-  it.each(['/pessoas', '/estatisticas'])(
-    '%s exige admin do ministério: admin da app sem ministério volta para /',
-    async (path) => {
-      await setup(path, 'appAdmin');
-      expect(
-        screen.getByRole('searchbox', { name: 'Buscar música, cantor ou letra…' }),
-      ).toBeInTheDocument();
-    },
-  );
+  it.each([
+    ['/gestao/ministerios', 'Ministérios'],
+    ['/gestao/admins', 'Admins da app'],
+    ['/gestao/estatisticas', 'Estatísticas'],
+  ])('%s: admin da app abre a tela certa; membro cai na Início', async (path, title) => {
+    await setup(path, 'appAdmin');
+    expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument();
+    cleanup();
+    await setup(path, 'member');
+    expect(homeMarker()).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1, name: title })).toBeNull();
+  });
 
-  it('/nova só com o claim de upload: membro volta para /', async () => {
+  it('/pessoas: admin do ministério abre; membro e admin da app sem ministério caem na Início', async () => {
+    await setup('/pessoas', 'admin');
+    expect(screen.getByRole('heading', { name: 'Pessoas' })).toBeInTheDocument();
+    cleanup();
+    await setup('/pessoas', 'member');
+    expect(homeMarker()).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Pessoas' })).toBeNull();
+    cleanup();
+    await setup('/pessoas', 'appAdmin');
+    expect(homeMarker()).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Pessoas' })).toBeNull();
+  });
+
+  it('/estatisticas: admin do ministério abre; membro e admin da app sem ministério caem na Início', async () => {
+    await setup('/estatisticas', 'admin');
+    expect(screen.getByRole('heading', { level: 1, name: 'Estatísticas' })).toBeInTheDocument();
+    cleanup();
+    await setup('/estatisticas', 'member');
+    expect(homeMarker()).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1, name: 'Estatísticas' })).toBeNull();
+    cleanup();
+    await setup('/estatisticas', 'appAdmin');
+    expect(homeMarker()).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1, name: 'Estatísticas' })).toBeNull();
+  });
+
+  it('/nova: quem tem canUploadSong (admin do ministério) abre; membro cai na Início', async () => {
+    await setup('/nova', 'admin');
+    expect(screen.getByRole('heading', { level: 1, name: 'Nova cifra' })).toBeInTheDocument();
+    cleanup();
     await setup('/nova', 'member');
-    expect(
-      screen.getByRole('searchbox', { name: 'Buscar música, cantor ou letra…' }),
-    ).toBeInTheDocument();
+    expect(homeMarker()).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1, name: 'Nova cifra' })).toBeNull();
   });
 
-  it('/repertorios/:id sem ministério cai em /', async () => {
+  it('/repertorios/:id: membro abre o repertório; admin da app sem ministério cai na Início', async () => {
+    const setlistApi = fakeSetlistApi([makeSetlist({ id: 'r1', label: 'Culto de domingo' })]);
+    vi.mocked(createSetlistApi).mockReturnValue(setlistApi);
+    await setup('/repertorios/r1', 'member');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Culto de domingo' }),
+    ).toBeInTheDocument();
+    cleanup();
     await setup('/repertorios/r1', 'appAdmin');
-    expect(
-      screen.getByRole('searchbox', { name: 'Buscar música, cantor ou letra…' }),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { level: 1, name: 'Culto' })).not.toBeInTheDocument();
+    expect(homeMarker()).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1, name: 'Culto de domingo' })).toBeNull();
   });
-
-  it.each(['/', '/busca', '/mais', '/gestao'])(
-    'admin da app sem ministério renderiza %s (sem tela de acesso)',
-    async (path) => {
-      await setup(path, 'appAdmin');
-      expect(screen.queryByRole('heading', { name: 'Escolha seu ministério' })).toBeNull();
-    },
-  );
 });
-
 describe('visitante sem acesso (#126)', () => {
   it.each([
     '/',

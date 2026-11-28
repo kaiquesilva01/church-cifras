@@ -48,10 +48,11 @@ describe('MinistryDetailPage (tela 45)', () => {
   });
 
   it('cabeçalho com eyebrow, nome, cidade e a contagem de membros (countMembers, não listMembers)', async () => {
-    const api = renderPage({ countMembers: vi.fn(() => Promise.resolve(3)) });
+    // Fixture consistente: uma pessoa na lista, então a contagem é 1 (a página recalcula com a lista).
+    const api = renderPage({ countMembers: vi.fn(() => Promise.resolve(1)) });
     expect(await screen.findByRole('heading', { name: 'Haja Luz' })).toBeInTheDocument();
     expect(screen.getByText('Gestão · Ministérios')).toBeInTheDocument();
-    expect(screen.getByText('São Paulo · 3 membros')).toBeInTheDocument();
+    expect(await screen.findByText('São Paulo · 1 membro')).toBeInTheDocument();
     expect(api.countMembers).toHaveBeenCalledWith('hajaluz');
   });
 
@@ -59,7 +60,7 @@ describe('MinistryDetailPage (tela 45)', () => {
     const api = renderPage();
     expect(await screen.findByRole('heading', { name: 'Pedidos pendentes' })).toBeInTheDocument();
     expect(api.listMembers).toHaveBeenCalledWith('hajaluz');
-    expect(screen.getByText('Lucas Andrade')).toBeInTheDocument();
+    expect(await screen.findByText('Lucas Andrade')).toBeInTheDocument();
     expect(screen.queryByText('(você)')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Papel de Lucas Andrade:/ })).not.toHaveAttribute(
       'aria-disabled',

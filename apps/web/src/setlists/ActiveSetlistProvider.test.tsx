@@ -440,3 +440,21 @@ describe('ActiveSetlistProvider', () => {
     });
   });
 });
+
+describe('ActiveSetlistProvider after a ministry switch', () => {
+  it('resets to loading when the api changes, even for the same setlist id', () => {
+    const a = fakeSetlistApi([makeSetlist({ id: 'r1', label: 'A' })]);
+    const b = fakeSetlistApi([], { subscribeSetlist: () => () => {} });
+    const tree = (api: ReturnType<typeof fakeSetlistApi>) => (
+      <MemoryRouter initialEntries={['/repertorios/r1']}>
+        <ActiveSetlistProvider api={api}>
+          <Probe />
+        </ActiveSetlistProvider>
+      </MemoryRouter>
+    );
+    const { rerender } = render(tree(a));
+    expect(text()).toBe('r1|ready|A|false|false');
+    rerender(tree(b));
+    expect(text()).toBe('r1|loading|-|false|false');
+  });
+});
