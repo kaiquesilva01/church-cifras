@@ -2,8 +2,7 @@
 
 Cada PR de entrega atualiza este arquivo; o `code-reviewer` cobra quando faltar.
 
-Resumo do que o app faz hoje, para os agentes de negócio lerem antes de refinar uma issue. Quando um spec e o código divergem, vale o código e a divergência vai em "Limites conhecidos e pendências". Detalhes: specs em `docs/superpowers/specs/`, [design-system.md](design-system.md), [deploy.md](deploy.md).
-Fontes: os specs, `design-system.md`, `deploy.md`, `firestore.rules`, `storage.rules`, `firebase.json`, `.github/workflows/deploy.yml` e `site-teste.yml`, `apps/functions/src/index.ts`, `apps/web/src/App.tsx` e `apps/web/src/setlists/dates.ts`.
+Resumo do que o app faz hoje, para os agentes de negócio lerem antes de refinar uma issue. Quando um spec e o código divergem, vale o código e a divergência vai em "Limites conhecidos e pendências". Detalhes: specs em `docs/superpowers/specs/`, [design-system.md](design-system.md), [deploy.md](deploy.md). Fontes: os specs, `design-system.md`, `deploy.md`, `firestore.rules`, `storage.rules`, `firebase.json`, `.github/workflows/deploy.yml` e `site-teste.yml`, `apps/functions/src/index.ts`, `apps/web/src/App.tsx` e `apps/web/src/setlists/dates.ts`.
 
 **Em uma frase:** site de cifras (PDFs com acordes) do ministério de louvor de uma igreja: busca, abre a cifra no celular, troca o tom sobrepondo acordes novos no PDF, monta repertórios de culto e toca um pad ambiente no tom da música. Todo acesso exige login Google e liberação de um admin (quem não foi liberado vê só a tela de acesso); não há link público.
 
@@ -27,7 +26,7 @@ Rotas em `apps/web/src/App.tsx`. Tudo fora de `/login` exige login e liberação
 | `/estatisticas` | Estatísticas do ministério | admin do ministério | Só o ranking do ministério |
 | `/importar` | Importar em lote | admin do ministério ou da app | Vários PDFs de uma vez (pensada para computador) |
 | `/gestao`, `/gestao/ministerios`, `/gestao/ministerios/:id`, `/gestao/admins`, `/gestao/estatisticas` | Gestão | admin da app | Ministérios (criar; editar nome e cidade), admins da app, Estatísticas da app (cards e filtro por ministério) |
-| qualquer rota | Entrada (`ministries/entry`) | logado sem ministério e sem ser admin da app | Escolher o ministério, confirmar o pedido, "Pedido enviado" (cancelar) ou "Pedido recusado" (escolher de novo); Sair. Aprovado, o app abre sem sair e entrar; a URL não muda |
+| qualquer rota | Entrada (pasta `apps/web/src/ministries/entry`) | logado sem ministério e sem ser admin da app | Escolher o ministério, confirmar o pedido, "Pedido enviado" (cancelar) ou "Pedido recusado" (escolher de novo); Sair. Aprovado, o app abre sem sair e entrar; a URL não muda |
 
 Barra inferior (Músicas, Repertório, Busca, Pad, Mais) só nas 5 telas raiz; as de detalhe e formulários são tela cheia com `‹ Voltar`. Botão sol/lua escolhe tema claro/escuro (lembrado no aparelho; sem escolha, segue o sistema).
 
@@ -58,8 +57,7 @@ Barra inferior (Músicas, Repertório, Busca, Pad, Mais) só nas 5 telas raiz; a
 - Editar (só admin do ministério), pelo menu ⋯ "Editar data, rótulo e ensaio": arrastar pela alça `≡` ou botões ▲ ▼, trocar o tom (entre os salvos da música), remover, adicionar pela folha de busca (entra no fim, no tom feito à mão; músicas sem PDF desabilitadas; "já está" nas repetidas). Membro vê só título e tom, "Somente leitura · só admins editam o repertório".
 - Item de música apagada aparece como "Música removida" e é pulado na navegação. Tom do item que deixou de existir aparece riscado e a cifra abre no padrão com aviso.
 - Tempo real: mudança de outra pessoa mostra o banner "O repertório foi alterado. Atualizar"; a tela só muda se a pessoa aceitar (inclusive o tom da cifra aberta). O primeiro snapshot do cache não gera banner.
-- Compartilhar: botão WhatsApp (canto inferior esquerdo, qualquer papel) com título, data, louvores com tom e o link; sem Web Share, copia e avisa "Link copiado.".
-- Expira 30 dias depois da data do culto (TTL do Firestore); o cliente também esconde os expirados.
+- Compartilhar: botão WhatsApp (canto inferior esquerdo, qualquer papel) com título, data, louvores com tom e o link; sem Web Share, copia e avisa "Link copiado.". Expira 30 dias depois da data do culto (TTL do Firestore); o cliente também esconde os expirados.
 
 ### Upload e importação em lote
 
@@ -70,7 +68,6 @@ Barra inferior (Músicas, Repertório, Busca, Pad, Mais) só nas 5 telas raiz; a
 ### Administração
 
 - Admin da app apaga um tom, apaga a música inteira, corrige título e cantor (só metadados; o título impresso no PDF não muda). Não pode apagar o último tom feito à mão enquanto existirem tons gerados.
-- Pessoas do ministério e Gestão: ver "Telas" e "Papéis e permissões".
 - Avisos (membro e admin): ativar e desativar os avisos neste aparelho e enviar aviso de teste; quem não tem ministério não vê.
 - Estatísticas da app (admin da app): cards de tons e músicas (feitos à mão × gerados), armazenamento dos PDFs de `songs/` (o pad fica de fora), top 10 cifras, e filtro de ministério (pílula com menu, que reusa `.action-menu`). Estatísticas do ministério (admin do ministério): só o ranking. "Uso" = a música estar em repertório já fechado (ver "Functions e jobs").
 
@@ -91,7 +88,7 @@ Três papéis. O do ministério fica em `ministries/{mid}/members/{uid}.role` (`
 | Admin do ministério | + criar, editar, duplicar e apagar repertórios do ministério; subir cifra (feita à mão), importar em lote, substituir tom gerado; Pessoas do ministério (pedidos, admins, remoção); ranking do ministério |
 | Admin da app | + apagar tom ou música, corrigir título e cantor; criar e editar ministérios; promover admin da app; Gestão e estatísticas gerais. Vê o catálogo mesmo sem ministério; repertórios só dos ministérios de que é membro, e edita só onde é admin |
 
-- Primeiro admin da app: e-mails em `ADMIN_EMAILS`, só no primeiro login e com e-mail verificado; depois, admins da app saem de Gestão (`setAppAdmin`) e do ministério de Pessoas do ministério. Mudança de papel só vale para escritas depois do refresh do token (o cliente força `refreshToken()` quando o claim diverge, com esperas de 1 a 16 s).
+- Primeiro admin da app: e-mails em `ADMIN_EMAILS`, só no primeiro login e com e-mail verificado. Depois, admins da app são promovidos e rebaixados em Gestão (`setAppAdmin`); papéis de ministério mudam em Pessoas do ministério. Mudança de papel só vale para escritas depois do refresh do token (o cliente força `refreshToken()` quando o claim diverge, com esperas de 1 a 16 s).
 - Claims `role`, `appAdmin`, `hasMinistry` e `canUploadSong` são gravados sempre os quatro juntos (`apps/functions/src/ministries/claims.ts`; `setCustomUserClaims` troca o objeto inteiro). `role` é o legado, que as Rules ainda leem como fallback (até a #137). `canUploadSong` vale no tom feito à mão (Rules de `arrangements`); `hasMinistry` e `appAdmin` valem no catálogo, nos ministérios, nos pads e no Storage.
 - Leitura exige vínculo com um ministério ou ser admin da app: logado sem ministério não lê nada. Só o provedor Google fica ativo no Auth (sem e-mail/senha nem anônimo).
 - Segurança vale no backend (Rules e Functions), não só na interface. Pad e compartilhamento são locais ao aparelho e liberados a membro e admin; o pad não sincroniza entre pessoas.
@@ -128,7 +125,7 @@ Leitura: membro do ministério (pelo documento do ministério) ou admin da app, 
 - TTL do Firestore em `setlists.expiresAt` (com índice ascendente; por grupo, cobre também `ministries/*/setlists`) e em `avisosEnviados.expiresAt` (sem índice de campo). `setlistUsage` não pode ter TTL.
 - Índices de grupo: `members.uid` (recálculo de claims), `requests.uid` e `requests.status` (pedidos), `setlists.date` (estatísticas) e `setlists.rehearsalAt` (lembretes de ensaio).
 - `expiresAt` (fim do dia da data + 30 dias, fuso `America/Sao_Paulo`) é calculado pelo cliente (`apps/web/src/setlists/dates.ts`); `firestore.rules` só confere que é um timestamp. Nada no servidor impede um valor errado.
-- Contrato de `rehearsalAt` (#100): limpar é `deleteField()` (ou omitir o campo num `setDoc`); `null` é negado. Trocar `date` exige um `rehearsalAt` novo ou `deleteField()` na mesma gravação, pois o antigo é revalidado contra a nova janela. O instante é montado em UTC-3, não no fuso do aparelho.
+- Contrato de `rehearsalAt` (#100): limpar é `deleteField()` (ou omitir o campo num `setDoc`); `null` é negado. Trocar `date` exige um `rehearsalAt` novo ou `deleteField()` na mesma gravação, pois o antigo é revalidado contra a nova janela. O instante é montado no fuso America/Sao_Paulo, sem horário de verão, não no fuso do aparelho.
 
 ## Functions e jobs
 
@@ -278,6 +275,9 @@ Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 - Aviso de repertório novo: se o envio falha depois de criada a marca, o aviso se perde (não há reenvio); com `config/push.enabled === false`, a marca é criada mesmo assim e religar o interruptor não avisa esse repertório.
 - Aviso de repertório novo: repertório que chega a 4 louvores com data inválida não recebe aviso. Na prática não acontece, porque cliente e Rules validam a data.
 - Lembretes do ensaio: até 1 min de atraso (cron). Se a função ficar parada por mais de 10 min, o aviso da véspera ou do dia daquela janela se perde. Falha de envio depois da marca perde o aviso (sem reenvio); com `config/push.enabled === false`, nada sai. Sem horário de silêncio na v1 (decisão da #85). A → B → A não reenvia o horário já avisado, mas pode enviar um tipo ainda não enviado para A; o "mudou" chega no próximo aviso devido.
+- Ranking do ministério lê `setlistUsage`, preenchido pelo job das 04:00: pode ficar com até cerca de um dia de atraso.
+- "Importar" aparece em Mais só dentro do cartão do ministério (Paper 39/40): admin da app sem ministério chega a `/importar` só pela URL.
+- Link `/repertorios/:id` aberto por quem não tem ministério vai para Início.
 
 ### Pendências abertas
 

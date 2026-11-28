@@ -241,9 +241,11 @@ Passos manuais da pessoa responsável, nesta ordem.
 - **Antes de publicar**, avise os admins para liberarem em **Pessoas** as pessoas que hoje usam o app como visitante (elas são o público afetado). Sem a liberação, essas pessoas veem só a tela "Acesso ainda não liberado" depois do deploy.
 - Quem for liberado precisa entrar de novo no app para ver o conteúdo (o token é renovado sozinho com a tela aberta, mas entrar de novo é o caminho garantido).
 
-## 18. Ministérios: preparação (#135)
+## 18. Ministérios: preparação (#135) (histórico)
 
-Esta entrega não muda o que as pessoas veem: a interface segue na raiz `setlists` e no papel global. Ela grava os dados dos ministérios para a migração do Pacote #136. Nada aqui afeta o app de hoje.
+> Passos do release do #135, mantidos como registro. A situação atual está na seção 19.
+
+O #135 não mudou o que as pessoas viam: a interface seguia na raiz `setlists` e no papel global. Ele gravou os dados dos ministérios para a migração do Pacote #136. Nada disso afetava o app daquele release.
 
 **Antes do release:**
 
@@ -270,7 +272,7 @@ npm run ministries:migrate -- --app-admin <e-mail>
 - O `<e-mail>` do admin da app é comparado sem diferenciar maiúsculas e precisa ser de alguém que já entrou no app; senão a migração para antes de gravar.
 - A migração não apaga nada e pode ser rodada de novo com segurança. Não edite repertórios durante a execução.
 - Membros viram membros do ministério; admins viram admins da Haja Luz (não admin da app); visitantes viram pedidos pendentes na Haja Luz.
-- Avise os admins da Haja Luz antes: cada ex-visitante aparece como pedido pendente e continua sem acesso até a tela de aprovação (Pacote #136). Até lá, para liberar alguém, o admin usa o caminho de hoje: definir "Membro" em Pessoas, o que também aprova o pedido. Não há como recusar um pedido antes do #136.
+- Avise os admins da Haja Luz antes: cada ex-visitante aparece como pedido pendente e continua sem acesso até a tela de aprovação (Pacote #136). Naquele release, para liberar alguém, o admin definia "Membro" em Pessoas, o que também aprovava o pedido; não havia como recusar um pedido (a partir do #136, veja a seção 19).
 
 **Conferência** (no console):
 
@@ -294,4 +296,8 @@ npm run ministries:migrate -- --app-admin <e-mail>
 - Em Cloud Functions (console), `mirrorSetlists` e `onSetlistWritten` sumiram (o deploy usa `--force`, que as apaga), e `onMinistrySetlistWritten` existe e observa `ministries/{ministryId}/setlists/{setlistId}`.
 - Smoke em `https://louvor-hajaluz.web.app`: como membro e como admin da Haja Luz (repertórios, Mais, Pessoas do ministério) e com uma conta sem ministério, que vê só a entrada.
 
+**Clientes antigos:** o app já instalado mantém a raiz `setlists` congelada até a pessoa aceitar a atualização (o PWA usa `registerType: 'prompt'`). Enquanto isso, edições de admin feitas pelo cliente antigo e as chamadas a `getStats` e `setUserRole` falham. Publique cedo na semana, longe do culto.
+
 **Volta:** reverter o release (merge da `develop` na `main`, nunca hotfix). O código antigo volta a instalar `onSetlistWritten` e o espelho; a raiz `setlists` volta a ser a fonte para o app antigo, com os dados parados desde o release. Repertórios editados em `ministries/` depois do pacote não chegam à raiz.
+
+**Papéis depois do release:** o código antigo lê `users/{uid}.role` e o claim `role`, que o fluxo novo não atualiza. Quem foi aprovado depois do release fica com `role: viewer` e cai em "Acesso ainda não liberado"; quem foi removido depois do release fica com `role: member` e recupera o acesso. Depois da volta, revise as pessoas aprovadas ou removidas desde o release e corrija os papéis na tela Pessoas antiga.

@@ -37,7 +37,7 @@ sombras pretas neutras (`rgb(0 0 0 / x%)`).
 | `--color-accent` | `#d97706` | `#f5a623` | **preenchimento** âmbar: botão de ação, FAB, tom escolhido |
 | `--color-accent-text` | `#b45309` | `#f5a623` | âmbar como **texto/ícone pequeno** (contraste) |
 | `--color-accent-soft` | âmbar 14% | âmbar 14% | fundo suave de destaque (tom padrão, banner, pad tocando) |
-| `--color-accent-border` | `rgb(217 119 6 / 40%)` | `rgb(245 166 35 / 40%)` | borda âmbar 40%: pílula de papel admin, pílula Aguardando, Sim, campo em foco |
+| `--color-accent-border` | `rgb(217 119 6 / 40%)` | `rgb(245 166 35 / 40%)` | borda âmbar 40%: pílula de papel admin (`.role-badge`, `.role-badge--admin`), pílula Aguardando (`.mn-status-pill`), seletor ativo Sim/Membro (`.mn-role-select--active`), ícone da entrada (`.entry-icon`) |
 | `--color-on-accent` | `#15120a` | `#15120a` | texto sobre `--color-accent` |
 | `--color-primary`, `--color-on-primary` | `#111318` / `#fff` | `#fff` / `#0a0b0d` | ação neutra: avatar, chip ativo, botão do login |
 | `--color-success`, `--color-success-soft` | `#15803d` | `#34d399` | verde: tom já salvo, "Próximo", ok |
@@ -161,7 +161,7 @@ Linha 1 (originais): `01 Músicas`, `02 Repertório`, `03 Busca`, `04 Pad (tocan
 `13 Repertório (visitante; obsoleta: visitante não vê repertórios)`, `14 Adicionar louvor`, `15 Tom do item`, `16 Repertório · menu e diálogos`,
 `17 Cifra no repertório`, `18 Cifra · menu admin`, `19 Admin · editar e apagar`, `20 Login`, `21 Nova cifra`,
 `22 Nova cifra · escolher / erro`, `23 Importar em lote`, `24 Pessoas`, `25 Estados e avisos`,
-`28 · Músicas · convite para instalar`, `29 · Músicas · convite para instalar (iPhone)`, `32 · Músicas · convite para ativar avisos`, `30 · Avisos · estados`, `31 · Aviso do sistema`, `33 · Visitante sem acesso` (tela de acesso pendente, escura).
+`28 · Músicas · convite para instalar`, `29 · Músicas · convite para instalar (iPhone)`, `32 · Músicas · convite para ativar avisos`, `30 · Avisos · estados`, `31 · Aviso do sistema`, `33 · Visitante sem acesso` (obsoleta: a entrada agora é a 34, Escolha seu ministério).
 Pacote dos ministérios (escuro): `34 Escolha seu ministério`, `35 Confirmar pedido`, `36 Pedido enviado`, `37 Pedido recusado`, `38 Mais (membro)`, `39 Mais (admin do ministério)`, `40 Mais (admin da app e da Haja Luz)`, `41 Pessoas do ministério`, `42 Gestão`, `43 Ministérios`, `44 Novo ministério`, `45 Ministério (detalhe)`, `46 Estatísticas da app`, `47 Estatísticas do ministério`, `48 Admins da app`, `49 Repertório não encontrado`, `50 Ministérios · estados`.
 **Tema claro:** `L1 Músicas`, `L2 Repertório`, `L3 Cifra`, `L4 Mudar tom`, `L5 Pad tocando (bolinha verde na aba)`, `L6 Mais (admin)`,
 `L7 · Músicas · convite para instalar (claro)`, `L8 · Músicas · convite para instalar (iPhone, claro)`, `L9 · Avisos · estados (claro)`, `L10 · Músicas · convite para ativar avisos (claro)`, `L11 · Mais (membro, claro)`, `L12 · Mais (admin do ministério, claro)`, `L13 · Mais (admin da app e da Haja Luz, claro)`
