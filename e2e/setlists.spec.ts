@@ -33,6 +33,27 @@ test.beforeEach(async () => {
   await clearSetlists(OUTRO);
 });
 
+// Diagnóstico de CI: em falha, imprime a URL e o texto visível da página, para ver em que estado o
+// repertório ficou (sem linhas, "Carregando", erro ou não encontrado).
+test.afterEach(async ({ page }, testInfo) => {
+  if (testInfo.status === testInfo.expectedStatus) return;
+  const text = await page
+    .locator('body')
+    .innerText({ timeout: 5_000 })
+    .catch(() => '<página indisponível>');
+  const rows = await page
+    .locator('li.setlist-item')
+    .count()
+    .catch(() => -1);
+  process.stdout.write(
+    `SETLIST DIAG ${testInfo.title}
+url: ${page.url()}
+li.setlist-item: ${rows}
+${text.slice(0, 800)}
+`,
+  );
+});
+
 // Leave the emulator without setlists for the specs that run after this file.
 test.afterAll(async () => {
   await clearSetlists();

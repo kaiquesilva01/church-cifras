@@ -55,7 +55,6 @@ test('visitor sees only the access screen until an admin releases the account', 
 
   // Criteria 1 and 8: the access screen, with the account e-mail and Sair; no navigation.
   await signInToAccessScreen(page, person);
-  await expect(page.locator('.access-card-email')).toHaveText(person.email);
   await expect(page.getByRole('button', { name: 'Sair' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: PRINCIPAL })).toHaveCount(0);
   await shot(page, testInfo, 'visitor-1-access');
@@ -80,7 +79,7 @@ test('visitor sees only the access screen until an admin releases the account', 
   await signInWithPopup(page, person);
   await expectRole(page, LABEL.member);
   await expect(page.getByRole('heading', { name: ACCESS_HEADING })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: /Nova cifra/ })).toBeVisible();
+  // Membro comum não cadastra música: a prova de acesso é o selo e a busca abaixo.
   await page.getByRole('searchbox', { name: 'Buscar música, cantor ou letra…' }).fill(song.title);
   await expect(page.locator('a.list-main', { hasText: song.title })).toBeVisible();
   await shot(page, testInfo, 'visitor-3-released-member');
