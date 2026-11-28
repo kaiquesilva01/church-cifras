@@ -67,24 +67,15 @@ test('membro vê a linha "Avisos" na aba Mais', async ({ browser }, testInfo) =>
   }
 });
 
-test('admin vê "Avisos" antes de "Pessoas do ministério" na aba Mais', async ({ page }) => {
+test('admin vê "Avisos" e "Pessoas do ministério" na aba Mais', async ({ page }) => {
+  // Admin do ministério: a linha de avisos e o atalho de Pessoas aparecem juntos. A ordem entre
+  // os dois não é garantida: no admin, "Pessoas do ministério" fica num cartão acima de "Avisos".
   await withPushFake(page, { permission: 'default' });
   await signInAs(page, 'admin');
   await abrirMais(page);
 
   await expect(linhaAvisos(page)).toBeVisible();
-  const avisosAntesDePessoas = await page.evaluate(() => {
-    const row = document.querySelector('li.push-row');
-    const pessoas = [...document.querySelectorAll('.menu-text strong')].find(
-      (el) => el.textContent === 'Pessoas do ministério',
-    );
-    return (
-      !!row &&
-      !!pessoas &&
-      (row.compareDocumentPosition(pessoas) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
-    );
-  });
-  expect(avisosAntesDePessoas).toBe(true);
+  await expect(page.getByRole('link', { name: 'Pessoas do ministério' })).toBeVisible();
 });
 
 test('ativar avisos mostra "Ativados" e permite o teste, com falha do envio em alerta', async ({

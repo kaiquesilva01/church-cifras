@@ -19,7 +19,11 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 15_000 },
   reporter: process.env.CI
-    ? [['list'], ['html', { outputFolder: 'playwright-report', open: 'never' }]]
+    ? [
+        ['list'],
+        ['./inlineErrorsReporter.ts'],
+        ['html', { outputFolder: 'playwright-report', open: 'never' }],
+      ]
     : [['list']],
   use: {
     baseURL: BASE_URL,

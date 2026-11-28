@@ -43,6 +43,8 @@ export async function signInWithPopup(
   account: Account,
   wait: 'nav' | 'access' = 'nav',
 ): Promise<void> {
+  // Any sign-in may be the first of the run (the projects share one worker): the team must exist.
+  await ensureHajaluz();
   await page.goto('/');
   const popupPromise = page.waitForEvent('popup');
   const enter = page.getByRole('button', { name: 'Entrar com Google' });
