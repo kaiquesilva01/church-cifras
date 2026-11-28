@@ -11,6 +11,21 @@ const VALID_ID = /^[A-Za-z0-9_-]{1,100}$/;
 
 type EditResult = Awaited<ReturnType<ActiveSetlist['edit']>>;
 
+/**
+ * Chama `fn` agora se não há edição anterior na fila; senão, só depois que ela terminar
+ * (com sucesso ou não). A fila `tail` nunca rejeita, então uma falha não bloqueia as seguintes.
+ */
+function after<T>(tail: Promise<void> | null, fn: () => Promise<T>): Promise<T> {
+  if (!tail) {
+    try {
+      return fn();
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  }
+  return tail.then(fn);
+}
+
 interface Store {
   id: string | null;
   /** API que produziu este estado: outra API (outro ministério) zera tudo, mesmo com o mesmo id. */
@@ -106,10 +121,14 @@ export function ActiveSetlistProvider({ api, children }: { api: SetlistApi; chil
   const pendingRef = useRef<SetlistOp[]>([]);
   // Edições tardias de outra API (ou de outro repertório) não escrevem no estado atual.
   const activeRef = useRef({ api, id });
+  // Última escrita enfileirada: cada `applyOp` espera a anterior, para que duas edições seguidas
+  // não disputem a mesma versão do documento (FAILED_PRECONDITION perdia a edição).
+  const tailRef = useRef<Promise<void> | null>(null);
   useEffect(() => {
     activeRef.current = { api, id };
     pendingRef.current = [];
     baseRef.current = null;
+    tailRef.current = null;
   }, [api, id]);
 
   const edit = useCallback(
@@ -147,8 +166,19 @@ export function ActiveSetlistProvider({ api, children }: { api: SetlistApi; chil
         if (i >= 0) pendingRef.current.splice(i, 1);
         dispatchStore({ type: 'pending', id, delta: -1 });
       };
+      // Escrita em fila: começa quando a anterior deste provedor terminar. Edições de outra API
+      // (fila antiga) seguem na própria cadeia e não escrevem no estado atual (ver `activeRef`).
+      const run = after(tailRef.current, () => api.applyOp(id, op));
+      const queued = run.then(
+        () => undefined,
+        () => undefined,
+      );
+      tailRef.current = queued;
+      void queued.then(() => {
+        if (tailRef.current === queued) tailRef.current = null;
+      });
       try {
-        const result = await api.applyOp(id, op);
+        const result = await run;
         if (activeRef.current.api !== api || activeRef.current.id !== id)
           return result.changed ? 'ok' : 'noop';
         settle();

@@ -571,16 +571,13 @@ describe('ActiveSetlistProvider: chamadas de uma API antiga depois da troca', ()
   });
 });
 
-describe('ActiveSetlistProvider: conflito de versão em edições simultâneas', () => {
-  // TODO(#136 QA round 3, F2): o CI (run 46198555577, desktop) perdeu uma música adicionada logo
-  // depois de outra. O commit da transação de `applyOp` volta FAILED_PRECONDITION ("the stored
-  // version ... does not match the required base version"); `edit` cai no `catch`, desfaz a edição
-  // local e não tenta de novo. Remover o `.fails` quando o provedor refizer a operação sobre o
-  // estado novo. Evidência: trace do attempt falho, commit 400 entre dois commits 200.
-  it.fails('uma adição recusada por conflito de versão é refeita, não perdida', async () => {
-    type Res = { setlist: Setlist; changed: boolean };
-    const base = makeSetlist({ id: 'r1', label: 'A', items: [item('a')] });
-    const calls: { resolve: (v: Res) => void; reject: (e: unknown) => void }[] = [];
+describe('ActiveSetlistProvider: edições simultâneas', () => {
+  type Res = { setlist: Setlist; changed: boolean };
+  type Call = { resolve: (v: Res) => void; reject: (e: unknown) => void };
+
+  const setup = (items = [item('a')]) => {
+    const base = makeSetlist({ id: 'r1', label: 'A', items });
+    const calls: Call[] = [];
     const api = fakeSetlistApi([base], {
       applyOp: vi.fn(
         () =>
@@ -590,23 +587,128 @@ describe('ActiveSetlistProvider: conflito de versão em edições simultâneas',
       ),
     });
     mount(api, '/repertorios/r1');
+    const ids = () => current?.shown?.items.map((i) => i.id);
+    return { base, api, calls, ids };
+  };
+
+  it('uma adição logo depois de outra espera a anterior e as duas ficam, na ordem', async () => {
+    const { base, api, calls, ids } = setup();
     let p1: Promise<string> = Promise.resolve('');
     let p2: Promise<string> = Promise.resolve('');
     act(() => {
       p1 = current!.edit({ type: 'add', item: item('b') });
+      p2 = current!.edit({ type: 'add', item: item('c') });
     });
+    // enquanto espera, as duas já aparecem e só a primeira chegou ao servidor
+    expect(ids()).toEqual(['a', 'b', 'c']);
+    expect(api.applyOp).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      calls[0]!.resolve({ setlist: { ...base, items: [item('a'), item('b')] }, changed: true });
+      await p1;
+    });
+    expect(api.applyOp).toHaveBeenCalledTimes(2);
+    expect(api.applyOp).toHaveBeenNthCalledWith(2, 'r1', { type: 'add', item: item('c') });
+    await act(async () => {
+      calls[1]!.resolve({
+        setlist: { ...base, items: [item('a'), item('b'), item('c')] },
+        changed: true,
+      });
+      await p2;
+    });
+    expect(await p1).toBe('ok');
+    expect(await p2).toBe('ok');
+    expect(ids()).toEqual(['a', 'b', 'c']);
+    expect(current?.hasChanges).toBe(false);
+  });
+
+  it('a edição que falha volta sozinha e a seguinte ainda é aplicada', async () => {
+    const { base, api, calls, ids } = setup();
+    let p1: Promise<string> = Promise.resolve('');
+    let p2: Promise<string> = Promise.resolve('');
     act(() => {
+      p1 = current!.edit({ type: 'add', item: item('b') });
       p2 = current!.edit({ type: 'add', item: item('c') });
     });
     await act(async () => {
-      calls[0]!.resolve({ setlist: { ...base, items: [item('a'), item('b')] }, changed: true });
-      calls[1]!.reject(
-        new Error(
-          'FAILED_PRECONDITION: the stored version does not match the required base version',
-        ),
-      );
-      await Promise.allSettled([p1, p2]);
+      calls[0]!.reject(new Error('net'));
+      await p1;
     });
-    expect(current?.shown?.items.map((i) => i.id)).toEqual(['a', 'b', 'c']);
+    expect(await p1).toBe('error');
+    expect(api.applyOp).toHaveBeenCalledTimes(2);
+    expect(ids()).toEqual(['a', 'c']);
+    await act(async () => {
+      calls[1]!.resolve({ setlist: { ...base, items: [item('a'), item('c')] }, changed: true });
+      await p2;
+    });
+    expect(await p2).toBe('ok');
+    expect(ids()).toEqual(['a', 'c']);
+    expect(current?.hasChanges).toBe(false);
+  });
+
+  it('três edições seguidas são aplicadas uma por vez, sem perder nenhuma', async () => {
+    const { base, api, calls, ids } = setup();
+    const ps: Promise<string>[] = [];
+    act(() => {
+      ps.push(current!.edit({ type: 'add', item: item('b') }));
+      ps.push(current!.edit({ type: 'add', item: item('c') }));
+      ps.push(current!.edit({ type: 'add', item: item('d') }));
+    });
+    expect(api.applyOp).toHaveBeenCalledTimes(1);
+    const server = [item('a')];
+    for (const [i, id] of ['b', 'c', 'd'].entries()) {
+      server.push(item(id));
+      await act(async () => {
+        calls[i]!.resolve({ setlist: { ...base, items: [...server] }, changed: true });
+        await ps[i];
+      });
+    }
+    expect(api.applyOp).toHaveBeenCalledTimes(3);
+    expect(await Promise.all(ps)).toEqual(['ok', 'ok', 'ok']);
+    expect(ids()).toEqual(['a', 'b', 'c', 'd']);
+  });
+});
+
+describe('ActiveSetlistProvider: fila de edições e troca de API', () => {
+  type Res = { setlist: Setlist; changed: boolean };
+
+  it('edições em fila de A não atrasam B e nenhuma chega ao repertório de B', async () => {
+    const baseA = makeSetlist({ id: 'r1', label: 'A', items: [item('a')] });
+    const baseB = makeSetlist({ id: 'r1', label: 'B', items: [item('x')] });
+    const aCalls: { resolve: (v: Res) => void }[] = [];
+    const a = fakeSetlistApi([baseA], {
+      applyOp: vi.fn(
+        () =>
+          new Promise<Res>((resolve) => {
+            aCalls.push({ resolve });
+          }),
+      ),
+    });
+    const b = fakeSetlistApi([baseB]);
+    const tree = (api: ReturnType<typeof fakeSetlistApi>) => (
+      <MemoryRouter initialEntries={['/repertorios/r1']}>
+        <ActiveSetlistProvider api={api}>
+          <Probe />
+        </ActiveSetlistProvider>
+      </MemoryRouter>
+    );
+    const { rerender } = render(tree(a));
+    act(() => {
+      void current!.edit({ type: 'remove', itemId: 'a' });
+      void current!.edit({ type: 'add', item: item('a2') });
+    });
+    expect(a.applyOp).toHaveBeenCalledTimes(1);
+    rerender(tree(b));
+    await act(async () => {
+      void current!.edit({ type: 'add', item: item('y') });
+    });
+    expect(b.applyOp).toHaveBeenCalledTimes(1);
+    expect(b.applyOp).toHaveBeenCalledWith('r1', { type: 'add', item: item('y') });
+    expect(current?.shown?.items.map((i) => i.id)).toEqual(['x', 'y']);
+    await act(async () => {
+      aCalls[0]!.resolve({ setlist: { ...baseA, items: [] }, changed: true });
+    });
+    expect(text()).toBe('r1|ready|B|false|false');
+    expect(current?.shown?.items.map((i) => i.id)).toEqual(['x', 'y']);
+    expect(b.applyOp).toHaveBeenCalledTimes(1);
   });
 });
