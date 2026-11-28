@@ -76,7 +76,7 @@ describe('RequireRole', () => {
     expect(screen.queryByText('Página protegida')).not.toBeInTheDocument();
   });
 
-  it('admin da app com vínculos ainda não carregados: "Carregando…" em /repertorios, não Início', () => {
+  it('RequireRole com ministryPending: admin da app vê "Carregando…" em /repertorios, não Início', () => {
     const appAdmin = withAuth(authStateFor(null), { appAdmin: true, ministryPending: true });
     renderAt('/repertorios/r1', appAdmin, 'listSetlists');
     expect(screen.getByRole('status')).toHaveTextContent('Carregando…');

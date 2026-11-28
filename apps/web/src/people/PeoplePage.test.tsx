@@ -17,20 +17,20 @@ function person(
 
 const requests: PersonRow[] = [
   {
-    ...person('camila', 'Camila Moreira', 'camila.moreira@gmail.com'),
+    ...person('camila', 'Camila Moreira', 'camila.moreira@exemplo.test'),
     createdAt: new Date(2026, 10, 22),
   },
   {
-    ...person('tiago', 'Tiago Ferreira', 'tiago.ferreira@gmail.com'),
+    ...person('tiago', 'Tiago Ferreira', 'tiago.ferreira@exemplo.test'),
     createdAt: new Date(2026, 10, 23),
   },
 ];
 
 const members: PersonRow[] = [
   person('lucas', 'Lucas Andrade', 'lucas@cifras.local', 'admin'),
-  person('marina', 'Marina Souza', 'marina.s@gmail.com', 'member'),
-  person('pedro', 'Pedro Lima', 'pedro.l@gmail.com', 'member'),
-  person('ana', 'Ana Costa', 'ana.c@gmail.com', 'admin'),
+  person('marina', 'Marina Souza', 'marina.s@exemplo.test', 'member'),
+  person('pedro', 'Pedro Lima', 'pedro.l@exemplo.test', 'member'),
+  person('ana', 'Ana Costa', 'ana.c@exemplo.test', 'admin'),
 ];
 
 type Overrides = Parameters<typeof createFakeMinistriesApi>[0];
@@ -66,7 +66,7 @@ describe('PeoplePage: pedidos', () => {
   it('mostra nome, e-mail e a data do pedido', async () => {
     renderPage();
     expect(await screen.findByText('Camila Moreira')).toBeInTheDocument();
-    expect(screen.getByText('camila.moreira@gmail.com')).toBeInTheDocument();
+    expect(screen.getByText('camila.moreira@exemplo.test')).toBeInTheDocument();
     expect(screen.getByText('Pediu em 22/11')).toBeInTheDocument();
     expect(screen.getByText('Pediu em 23/11')).toBeInTheDocument();
   });

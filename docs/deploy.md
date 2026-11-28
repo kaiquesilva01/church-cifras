@@ -60,7 +60,7 @@ No repositório: Settings > Secrets and variables > Actions > aba **Variables**.
 | `VITE_FIREBASE_APP_ID` | `appId` |
 | `VITE_FIREBASE_MESSAGING_SENDER_ID` | `messagingSenderId` (Firebase › Configurações do projeto › Cloud Messaging › "ID do remetente"); opcional, usada pela tela de avisos push (#99) |
 | `VITE_FIREBASE_VAPID_KEY` | chave **pública** de push da Web (Cloud Messaging › Configuração da Web › Certificados push da Web › "Gerar par de chaves"); opcional, usada pela tela de avisos push (#99), que só aparece com as duas definidas |
-| `ADMIN_EMAILS` | e-mails dos administradores, separados por vírgula (ex.: `a@igreja.org,b@igreja.org`) |
+| `ADMIN_EMAILS` | e-mails dos administradores, separados por vírgula (ex.: `admin@exemplo.test,coordenacao@exemplo.test`) |
 
 Esses valores não são segredos (os `VITE_*` vão para o site publicado; `ADMIN_EMAILS` é gravado em `apps/functions/.env.<projectId>` durante o deploy). A comparação de e-mails ignora maiúsculas.
 
@@ -235,7 +235,7 @@ Passos manuais da pessoa responsável, nesta ordem.
 
 **Teste no aparelho (passo da pessoa, critério 8 da #102; atualizado pela #121):** Android e iPhone com iOS 16.4+, com o app instalado em produção (`https://louvor-hajaluz.web.app`) e os avisos ativados. Crie o repertório também em produção: aparelho só recebe aviso de repertório da mesma origem. Com um ensaio marcado para amanhã, às HHhMM: chega "Ensaio amanhã às HHhMM" na véspera, entre HHhMM e HHhMM+10 min (horário de Brasília), com o app fechado. No dia, entre 08h00 e 08h10, se o ensaio for às 11h00 ou depois: "Ensaio hoje às HHhMM". Uma hora antes: "Ensaio em 1 hora". Mude a hora do ensaio depois de um aviso: o próximo aviso devido chega com "Ensaio mudou para HHhMM" (ou "Ensaio mudou para dom 22/11 às HHhMM", se o dia mudou), uma vez, e pode ser horas depois. Para ver a véspera sem esperar um dia, marque o ensaio para amanhã com um horário alguns minutos antes da hora atual (ex.: são 18h20, marque amanhã às 18h15); o aviso chega em até um minuto. Deixe o aviso anterior na bandeja para conferir que o próximo alerta de novo. Desligue `config/push` (`enabled: false`) e confira que nada chega.
 
-## 17. Visitantes sem acesso (#126)
+## 17. Visitantes sem acesso (#126) (histórico)
 
 - As Rules de Firestore e Storage mudam neste release: quem não é membro nem admin deixa de ler cifras, repertórios e pads. Publicar `firestore` e `storage` já faz parte do deploy; não há passo novo de configuração.
 - **Antes de publicar** (histórico, antes do #136: hoje a tela de visitante é "Escolha seu ministério"), avise os admins para liberarem em **Pessoas** as pessoas que hoje usam o app como visitante (elas são o público afetado). Sem a liberação, essas pessoas veem só a tela "Acesso ainda não liberado" depois do deploy.

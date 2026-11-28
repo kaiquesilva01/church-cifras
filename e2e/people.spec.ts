@@ -46,7 +46,8 @@ test('admin aprova o pedido em "Pessoas do ministério" e a pessoa vira membro',
   try {
     await signInWithPopup(member.page, person);
     await expectRole(member.page, LABEL.member);
-    // Membro comum não cadastra música ("＋ Nova cifra" é só para canUploadSong): a prova é o selo.
+    // Membro comum não cadastra música ("＋ Nova cifra" é só para canUploadSong): a prova é o selo
+    // (acima) e a aba Repertório (abaixo).
     await expect(
       member.page
         .getByRole('navigation', { name: 'Principal' })

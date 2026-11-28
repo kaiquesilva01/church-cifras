@@ -53,8 +53,10 @@ test('visitor sees only the access screen until an admin releases the account', 
     }
   });
 
-  // Criteria 1 and 8: the access screen, with the account e-mail and Sair; no navigation.
+  // Criteria 1 and 8: the entry screen (Escolha seu ministério), with the account e-mail and Sair;
+  // no navigation.
   await signInToAccessScreen(page, person);
+  await expect(page.locator('.entry-footer-email')).toHaveText(person.email);
   await expect(page.getByRole('button', { name: 'Sair' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: PRINCIPAL })).toHaveCount(0);
   await shot(page, testInfo, 'visitor-1-access');
