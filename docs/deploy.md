@@ -22,7 +22,7 @@ Cloud Functions exige o plano Blaze (pago conforme o uso, com cota gratuita). Em
 
 ### APIs do Google Cloud
 
-Para publicar Functions, as seguintes APIs precisam estar ativas: Cloud Functions, Cloud Build, Artifact Registry, Cloud Run, Eventarc e Pub/Sub (a API de Firebase Extensions não é necessária). O gatilho do repertório novo (`onSetlistWritten`) usa Eventarc, que entrega por Pub/Sub.
+Para publicar Functions, as seguintes APIs precisam estar ativas: Cloud Functions, Cloud Build, Artifact Registry, Cloud Run, Eventarc e Pub/Sub (a API de Firebase Extensions não é necessária). O gatilho do repertório novo (`onMinistrySetlistWritten`) usa Eventarc, que entrega por Pub/Sub.
 O primeiro deploy pode pedir para ativá-las. Recomendado: ativar as APIs pelo console (APIs e serviços > Biblioteca) ou rodar um deploy manual **apenas de Functions** uma vez: `npx firebase deploy --only functions --project <id>`.
 
 > **Atenção:** nunca faça deploy do Hosting a partir de um build local (`firebase deploy` sem `--only`, ou `--only hosting`). O build de produção precisa das variáveis `VITE_FIREBASE_*` e `VITE_USE_EMULATORS=false` definidas pela CI; um build local pode publicar o site apontando para os emuladores ou com configuração errada. O Hosting só é publicado pelo workflow de deploy.
@@ -74,16 +74,18 @@ Esses valores não são segredos (os `VITE_*` vão para o site publicado; `ADMIN
 
 ## 7. Administradores
 
-Defina `ADMIN_EMAILS` como variável do repositório (seção 5). O workflow de deploy a grava em `apps/functions/.env.<projectId>` antes de publicar as Functions. Quem entra com um desses e-mails no primeiro login vira Admin; os demais entram como Visitante e um admin altera o papel na página Pessoas. Como `ADMIN_EMAILS` é exigida pela checagem, configuração parcial faz o deploy falhar. O valor não pode conter quebra de linha, aspas, `#`, `\` nem `=`; o workflow rejeita esses caracteres.
+Defina `ADMIN_EMAILS` como variável do repositório (seção 5). O workflow de deploy a grava em `apps/functions/.env.<projectId>` antes de publicar as Functions. Quem entra com um desses e-mails verificados no primeiro login vira admin da app; os demais entram sem ministério e caem na Entrada, onde pedem acesso a um ministério. O papel de membro ou admin de um ministério muda em Pessoas do ministério (`/pessoas`, admin do ministério); o de admin da app, em Gestão > Admins da app (`/gestao/admins`). Como `ADMIN_EMAILS` é exigida pela checagem, configuração parcial faz o deploy falhar. O valor não pode conter quebra de linha, aspas, `#`, `\` nem `=`; o workflow rejeita esses caracteres.
 
-`ADMIN_EMAILS` vale **só no primeiro login** de cada pessoa (quando o perfil é criado). Mudar a variável depois não promove nem rebaixa quem já entrou; use a página Pessoas.
+`ADMIN_EMAILS` vale **só no primeiro login** de cada pessoa (quando o perfil é criado). Mudar a variável depois não promove nem rebaixa quem já entrou; use Gestão > Admins da app.
 
-### Recuperação sem nenhum admin
+### Recuperação sem nenhum admin da app
 
-Se ninguém tiver o papel Admin (por exemplo, o único admin foi rebaixado), use uma das opções:
+O poder de admin da app é o claim `appAdmin` e o campo `appAdmin` em `users/<uid>`. Não defina só o claim `role`: o legado não concede poder nas Rules e, gravado sozinho, apaga `hasMinistry` e `canUploadSong`. Use a opção 1; a opção 2 só se a migração não puder rodar.
 
-- Confirme que o e-mail está em `ADMIN_EMAILS`, apague o usuário em Authentication > Users no console do Firebase, apague também o documento `users/<uid>` no Firestore e entre de novo com Google (o primeiro login cria o perfil como Admin).
-- Ou defina manualmente, pelo console/Admin SDK, o custom claim `role: "admin"` do usuário e o campo `role: "admin"` em `users/<uid>`; depois a pessoa precisa sair e entrar de novo.
+1. **Migração (recomendada).** A pessoa precisa ter entrado no app ao menos uma vez (existe `users/<uid>`). A partir da raiz do repositório, no Cloud Shell (como na seção 18), simule primeiro: `npm run ministries:migrate -- --dry-run --app-admin <e-mail-do-admin>`. Confira o `projeto:` no cabeçalho e rode sem `--dry-run`, com o mesmo `--app-admin`.
+2. A migração grava `appAdmin: true` em `users/<uid>` e recalcula os quatro claims de todos os usuários, gravados juntos. Repetir é seguro: não apaga nada, e vínculos, pedidos e repertórios só são criados quando faltam.
+3. A pessoa sai e entra de novo (ou espera o refresh do token) e confirma que a Gestão aparece.
+4. **Sem migração: conta de `ADMIN_EMAILS`.** Confirme que o e-mail está em `ADMIN_EMAILS` e verificado. Apague a conta em Authentication > Users e o documento `users/<uid>` no Firestore, e entre de novo com Google: o novo uid recebe `appAdmin` no primeiro login. O novo uid perde os vínculos de ministério, que são indexados pelo uid antigo; a pessoa refaz o pedido e um admin do ministério o aprova em Pessoas do ministério.
 
 ## 8. CORS do bucket do Storage
 
@@ -196,7 +198,7 @@ Passos manuais da pessoa responsável, nesta ordem.
 **Antes do deploy que traz a #101:**
 
 - Confira se as APIs `pubsub.googleapis.com` e `eventarc.googleapis.com` já estão ativas (APIs e serviços > Ativadas). Provavelmente estão: o `onArrangementWritten` já é um gatilho do Firestore na mesma região em produção e usa Eventarc. Se estiverem, pule este passo; se não, ative-as (APIs e serviços > Biblioteca, ou `gcloud services enable pubsub.googleapis.com eventarc.googleapis.com --project <id>`).
-- Confira se a conta de serviço do deploy já tem o papel **Eventarc Admin** (`roles/eventarc.admin`); pelo mesmo motivo, provavelmente tem. Se estiver, pule; se não, dê o papel. Sem ele, o deploy da função `onSetlistWritten` falha. Confirme o nome do papel na documentação oficial do Firebase e do Google Cloud no momento do passo, porque ele pode mudar.
+- Confira se a conta de serviço do deploy já tem o papel **Eventarc Admin** (`roles/eventarc.admin`); pelo mesmo motivo, provavelmente tem. Se estiver, pule; se não, dê o papel. Sem ele, o deploy da função `onMinistrySetlistWritten` falha. Confirme o nome do papel na documentação oficial do Firebase e do Google Cloud no momento do passo, porque ele pode mudar.
 - Se o primeiro deploy falhar com erro de permissão do agente de serviço do Eventarc, rode o deploy de novo: costuma passar na segunda tentativa.
 
 **Depois do deploy:**
@@ -204,7 +206,7 @@ Passos manuais da pessoa responsável, nesta ordem.
 - O primeiro deploy do gatilho pode levar alguns minutos até ele começar a disparar. Espere antes de testar um aviso.
 - Em Firestore > TTL e índices, confira que a política de TTL de `avisosEnviados` no campo `expiresAt` está ativa. Se o deploy não a tiver criado, ative-a à mão.
 - Não há índice de campo para `avisosEnviados.expiresAt`: é esperado.
-- Em Cloud Run ou em Functions, confira que a função `onSetlistWritten` existe na região `southamerica-east1`.
+- Em Cloud Run ou em Functions, confira que a função `onMinistrySetlistWritten` existe na região `southamerica-east1`.
 
 **Atenção:** não apague a coleção `avisosEnviados` à mão. Ela é a trava que impede aviso repetido do mesmo repertório.
 

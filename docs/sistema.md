@@ -141,11 +141,11 @@ Todas exportadas por `apps/functions/src/index.ts` (algumas definidas em submód
 | `approveMinistryRequest`, `rejectMinistryRequest`, `setMinistryMemberRole`, `removeMinistryMember` | callable | admin do ministério ou da app | Aprova ou recusa pedidos; muda papel ou remove membro; não deixa o ministério sem admin |
 | `createMinistry`, `updateMinistry`, `setAppAdmin` | callable | admin da app | Cria e edita ministério; promove ou rebaixa admin da app |
 | `onArrangementWritten` | Firestore | automático | Mantém `songs.keys` e `handmadeKeys` sincronizados |
-| `replaceArrangement` | callable | membro, admin | Troca um tom gerado por um feito à mão recém-enviado; recusa se o existente é feito à mão |
+| `replaceArrangement` | callable | admin do ministério ou da app (`requireUploader`) | Troca um tom gerado por um feito à mão recém-enviado; recusa se o existente é feito à mão |
 | `discardUpload` | callable | membro, admin | Apaga arquivo enviado e ainda não referenciado; só o autor do upload |
-| `updateSongMeta` | callable | admin | Corrige título/cantor e recalcula `titleNormalized`/`artistId`; recusa identidade já usada; não altera PDFs |
-| `deleteArrangement` | callable | admin | Apaga um tom e o arquivo; recusa apagar o último feito à mão se houver gerados |
-| `deleteSong` | callable | admin | Apaga música, tons, arquivos e `songLyrics`; idempotente |
+| `updateSongMeta` | callable | admin da app | Corrige título/cantor e recalcula `titleNormalized`/`artistId`; recusa identidade já usada; não altera PDFs |
+| `deleteArrangement` | callable | admin da app | Apaga um tom e o arquivo; recusa apagar o último feito à mão se houver gerados |
+| `deleteSong` | callable | admin da app | Apaga música, tons, arquivos e `songLyrics`; idempotente |
 | `getStats` | callable | admin da app (geral) ou admin do ministério (ranking do seu) | Conta repertórios fechados (idempotente); devolve `{ general, ministry }`, com `ministryId` opcional para o ranking. O geral é recalculado a cada troca de filtro |
 | `countSetlistUsage` | agendada, todo dia 04:00 (`America/Sao_Paulo`) | automático | Grava `setlistUsage` dos repertórios fechados |
 | `registerDevice` | callable | membro, admin | Grava o aparelho para os avisos (`pushDevices/{sha256(token)}`); o mesmo token mantém um registro |
