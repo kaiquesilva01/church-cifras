@@ -458,3 +458,115 @@ describe('ActiveSetlistProvider after a ministry switch', () => {
     expect(text()).toBe('r1|loading|-|false|false');
   });
 });
+
+describe('ActiveSetlistProvider: chamadas de uma API antiga depois da troca', () => {
+  const tree = (api: ReturnType<typeof fakeSetlistApi>) => (
+    <MemoryRouter initialEntries={['/repertorios/r1']}>
+      <ActiveSetlistProvider api={api}>
+        <Probe />
+      </ActiveSetlistProvider>
+    </MemoryRouter>
+  );
+
+  it('um snapshot tardio de A, depois da troca para B, não muda o que aparece', () => {
+    let lateA: ((snap: { setlist: Setlist | null; fromCache: boolean }) => void) | undefined;
+    const a = fakeSetlistApi([makeSetlist({ id: 'r1', label: 'A' })], {
+      subscribeSetlist: (_id, cb) => {
+        lateA = cb;
+        return () => {};
+      },
+    });
+    const b = fakeSetlistApi([makeSetlist({ id: 'r1', label: 'B' })]);
+    const { rerender } = render(tree(a));
+    rerender(tree(b));
+    expect(text()).toBe('r1|ready|B|false|false');
+    act(() => lateA!({ setlist: makeSetlist({ id: 'r1', label: 'A-tardio' }), fromCache: false }));
+    expect(text()).toBe('r1|ready|B|false|false');
+  });
+
+  it('um erro tardio de A, depois da troca para B, é ignorado', () => {
+    let lateErrorA: ((e: unknown) => void) | undefined;
+    const a = fakeSetlistApi([makeSetlist({ id: 'r1', label: 'A' })], {
+      subscribeSetlist: (_id, _cb, onError) => {
+        lateErrorA = onError;
+        return () => {};
+      },
+    });
+    const b = fakeSetlistApi([], { subscribeSetlist: () => () => {} });
+    const { rerender } = render(tree(a));
+    rerender(tree(b));
+    expect(text()).toBe('r1|loading|-|false|false');
+    act(() => lateErrorA!(new Error('falha de A')));
+    expect(text()).toBe('r1|loading|-|false|false');
+  });
+
+  it('uma edição de A que termina depois da troca não escreve no repertório de B', async () => {
+    const base = makeSetlist({ id: 'r1', label: 'A', items: [item('a')] });
+    let resolveA!: (r: { setlist: Setlist; changed: boolean }) => void;
+    const a = fakeSetlistApi([base], {
+      applyOp: () =>
+        new Promise((resolve) => {
+          resolveA = resolve;
+        }),
+    });
+    const b = fakeSetlistApi([makeSetlist({ id: 'r1', label: 'B', items: [item('b')] })]);
+    const { rerender } = render(tree(a));
+    await act(async () => {
+      void current!.edit({ type: 'remove', itemId: 'a' });
+    });
+    rerender(tree(b));
+    expect(text()).toBe('r1|ready|B|false|false');
+    await act(async () => {
+      resolveA({ setlist: { ...base, label: 'A-editado', items: [] }, changed: true });
+    });
+    expect(text()).toBe('r1|ready|B|false|false');
+  });
+
+  it('uma edição de A rejeitada depois da troca não reverte o repertório de B', async () => {
+    const base = makeSetlist({ id: 'r1', label: 'A', items: [item('a')] });
+    let rejectA!: (e: unknown) => void;
+    const a = fakeSetlistApi([base], {
+      applyOp: () =>
+        new Promise((_resolve, reject) => {
+          rejectA = reject;
+        }),
+    });
+    const b = fakeSetlistApi([makeSetlist({ id: 'r1', label: 'B', items: [item('b')] })]);
+    const { rerender } = render(tree(a));
+    await act(async () => {
+      void current!.edit({ type: 'remove', itemId: 'a' });
+    });
+    rerender(tree(b));
+    await act(async () => {
+      rejectA(new Error('rede'));
+    });
+    expect(text()).toBe('r1|ready|B|false|false');
+  });
+
+  it('a rejeição tardia de A não conta como fim de uma edição em voo de B', async () => {
+    const baseA = makeSetlist({ id: 'r1', label: 'A', items: [item('a')] });
+    const baseB = makeSetlist({ id: 'r1', label: 'B', items: [item('b')] });
+    let rejectA!: (e: unknown) => void;
+    const a = fakeSetlistApi([baseA], {
+      applyOp: () =>
+        new Promise((_resolve, reject) => {
+          rejectA = reject;
+        }),
+    });
+    const b = fakeSetlistApi([baseB], { applyOp: () => new Promise(() => {}) });
+    const { rerender } = render(tree(a));
+    await act(async () => {
+      void current!.edit({ type: 'remove', itemId: 'a' });
+    });
+    rerender(tree(b));
+    await act(async () => {
+      void current!.edit({ type: 'remove', itemId: 'b' });
+    });
+    expect(text()).toBe('r1|ready|B|false|false');
+    await act(async () => {
+      rejectA(new Error('rede'));
+    });
+    // A edição de B continua em voo: ainda não há mudança confirmada para mostrar.
+    expect(text()).toBe('r1|ready|B|false|false');
+  });
+});
