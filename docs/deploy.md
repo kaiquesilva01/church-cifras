@@ -238,7 +238,7 @@ Passos manuais da pessoa responsável, nesta ordem.
 ## 17. Visitantes sem acesso (#126)
 
 - As Rules de Firestore e Storage mudam neste release: quem não é membro nem admin deixa de ler cifras, repertórios e pads. Publicar `firestore` e `storage` já faz parte do deploy; não há passo novo de configuração.
-- **Antes de publicar**, avise os admins para liberarem em **Pessoas** as pessoas que hoje usam o app como visitante (elas são o público afetado). Sem a liberação, essas pessoas veem só a tela "Acesso ainda não liberado" depois do deploy.
+- **Antes de publicar** (histórico, antes do #136: hoje a tela de visitante é "Escolha seu ministério"), avise os admins para liberarem em **Pessoas** as pessoas que hoje usam o app como visitante (elas são o público afetado). Sem a liberação, essas pessoas veem só a tela "Acesso ainda não liberado" depois do deploy.
 - Quem for liberado precisa entrar de novo no app para ver o conteúdo (o token é renovado sozinho com a tela aberta, mas entrar de novo é o caminho garantido).
 
 ## 18. Ministérios: preparação (#135) (histórico)
