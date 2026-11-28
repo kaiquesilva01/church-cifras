@@ -174,7 +174,7 @@ Saída com `falhas` diferente de zero encerra com código 1; as músicas com fal
 
 ## 13. Site de teste
 
-O site **`louvor-hajaluz-teste`** (`https://louvor-hajaluz-teste.web.app`) é um terceiro site de Hosting no mesmo projeto, para testar uma branch antes da produção. Ele mostra a faixa "TESTE · #N" no topo, para não ser confundido com o app de verdade. Só o workflow **Site de teste** publica nele, sempre disparado a partir da `main` (Actions > Site de teste > Run workflow, com a branch e o número da issue). O deploy de produção não lista esse site, então nunca o recebe.
+O site **`louvor-hajaluz-teste`** (`https://louvor-hajaluz-teste.web.app`) é um terceiro site de Hosting no mesmo projeto, para testar uma branch antes da produção. Ele mostra a faixa "TESTE · #N" no topo, para não ser confundido com o app de verdade. Só o workflow **Site de teste** publica nele, sempre disparado a partir da `main` (Actions > Site de teste > Run workflow, com a branch e o número da issue). O deploy de produção não lista esse site, então nunca o recebe. O site de teste usa as Rules e as Functions de produção; só a interface muda.
 
 Passos únicos (feitos uma vez pela pessoa responsável):
 
@@ -268,3 +268,17 @@ npm run ministries:migrate -- --app-admin <e-mail>
 - Até o Pacote #136, nada no app grava em `ministries/hajaluz/setlists` além do espelho. Uma cópia divergente é sobrescrita na próxima edição do repertório na raiz.
 
 **Passo de volta:** reverta só o código (Functions). Os dados copiados para `ministries/` ficam e não afetam o app de hoje, porque a interface ainda não os lê.
+
+## 19. Pacote de ministérios (#136)
+
+**Antes do merge do release** (depois do "ok" da pessoa no teste no celular):
+
+- Em Firestore > Índices, `members.uid`, `requests.uid` e `requests.status` (da #135) e os novos `setlists.date` e `setlists.rehearsalAt` (escopo de coleção de grupo) devem estar "Ativado". Os novos levam alguns minutos. Sem eles, pedido, vínculo e lembrete falham com `failed-precondition`.
+- O site de teste grava na base de produção. Peça à pessoa para criar um repertório "TESTE" durante o teste e apagá-lo ao final. Não edite repertório real durante o teste.
+
+**Depois do release:**
+
+- Em Cloud Functions (console), `mirrorSetlists` e `onSetlistWritten` sumiram (o deploy usa `--force`, que as apaga), e `onMinistrySetlistWritten` existe e observa `ministries/{ministryId}/setlists/{setlistId}`.
+- Smoke em `https://louvor-hajaluz.web.app`: como membro e como admin da Haja Luz (repertórios, Mais, Pessoas do ministério) e com uma conta sem ministério, que vê só a entrada.
+
+**Volta:** reverter o release (merge da `develop` na `main`, nunca hotfix). O código antigo volta a instalar `onSetlistWritten` e o espelho; a raiz `setlists` volta a ser a fonte para o app antigo, com os dados parados desde o release. Repertórios editados em `ministries/` depois do pacote não chegam à raiz.
