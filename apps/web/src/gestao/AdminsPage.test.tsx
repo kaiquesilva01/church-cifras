@@ -122,9 +122,9 @@ describe('AdminsPage (tela 48)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Ninguém se rebaixa sozinho.');
   });
 
-  it('vazio: "Ninguém entrou no app ainda."', async () => {
+  it('vazio: "Nenhuma pessoa entrou ainda"', async () => {
     renderPage({ listAppUsers: vi.fn(() => Promise.resolve([])) });
-    expect(await screen.findByText('Ninguém entrou no app ainda.')).toBeInTheDocument();
+    expect(await screen.findByText('Nenhuma pessoa entrou ainda')).toBeInTheDocument();
   });
 
   it('erro ao carregar mostra alerta e "Tentar de novo"', async () => {

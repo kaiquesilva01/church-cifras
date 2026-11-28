@@ -58,7 +58,7 @@ export function MinistryDetailPage({
           ‹ Voltar
         </Link>
         <div className="empty-card">
-          <p className="empty-card-title">Ministério não encontrado.</p>
+          <p className="empty-card-title">Ministério não encontrado</p>
         </div>
       </section>
     );

@@ -108,7 +108,7 @@ describe('MinistryDetailPage (tela 45)', () => {
 
   it('ministério que não existe mostra aviso, sem pessoas', async () => {
     renderPage({ listMinistries: vi.fn(() => Promise.resolve([])) });
-    expect(await screen.findByText('Ministério não encontrado.')).toBeInTheDocument();
+    expect(await screen.findByText('Ministério não encontrado')).toBeInTheDocument();
   });
 
   it('"Editar" abre a folha preenchida e salva com updateMinistry', async () => {

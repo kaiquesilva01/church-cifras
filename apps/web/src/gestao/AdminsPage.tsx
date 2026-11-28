@@ -101,7 +101,7 @@ export function AdminsPage({ api, selfUid }: { api: MinistriesApi; selfUid: stri
       {!users && !error && <ListSkeleton rows={3} />}
       {users && users.length === 0 && (
         <div className="empty-card">
-          <p className="empty-card-title">Ninguém entrou no app ainda.</p>
+          <p className="empty-card-title">Nenhuma pessoa entrou ainda</p>
         </div>
       )}
 
