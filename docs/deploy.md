@@ -80,12 +80,23 @@ Defina `ADMIN_EMAILS` como variável do repositório (seção 5). O workflow de 
 
 ### Recuperação sem nenhum admin da app
 
-O poder de admin da app é o claim `appAdmin` e o campo `appAdmin` em `users/<uid>`. Não defina só o claim `role`: o legado não concede poder nas Rules e, gravado sozinho, apaga `hasMinistry` e `canUploadSong`. Use a opção 1; a opção 2 só se a migração não puder rodar.
+O poder de admin da app é o claim `appAdmin` e o campo `appAdmin` em `users/<uid>`. Não defina só o claim `role`: o legado não concede poder nas Rules e, gravado sozinho, apaga `hasMinistry` e `canUploadSong`. Use a opção (a). A opção (b) só se a migração não puder rodar.
 
-1. **Migração (recomendada).** A pessoa precisa ter entrado no app ao menos uma vez (existe `users/<uid>`). A partir da raiz do repositório, no Cloud Shell (como na seção 18), simule primeiro: `npm run ministries:migrate -- --dry-run --app-admin <e-mail-do-admin>`. Confira o `projeto:` no cabeçalho e rode sem `--dry-run`, com o mesmo `--app-admin`.
-2. A migração grava `appAdmin: true` em `users/<uid>` e recalcula os quatro claims de todos os usuários, gravados juntos. Repetir é seguro: não apaga nada, e vínculos, pedidos e repertórios só são criados quando faltam.
-3. A pessoa sai e entra de novo (ou espera o refresh do token) e confirma que a Gestão aparece.
-4. **Sem migração: conta de `ADMIN_EMAILS`.** Confirme que o e-mail está em `ADMIN_EMAILS` e verificado. Apague a conta em Authentication > Users e o documento `users/<uid>` no Firestore, e entre de novo com Google: o novo uid recebe `appAdmin` no primeiro login. O novo uid perde os vínculos de ministério, que são indexados pelo uid antigo; a pessoa refaz o pedido e um admin do ministério o aprova em Pessoas do ministério.
+**(a) Migração com `--app-admin` (recomendada).** Não apaga nada e mantém os vínculos.
+
+1. A pessoa precisa ter entrado no app ao menos uma vez (existe `users/<uid>`).
+2. No Cloud Shell, a partir da raiz do repositório (com `npm ci` feito, como na seção 18), aponte o `gcloud` para o projeto de produção: `gcloud config set project <id-do-projeto>`.
+3. Simule primeiro: `npm run ministries:migrate -- --dry-run --app-admin <e-mail-do-admin>`. Confira no cabeçalho que `projeto:` é o `<id-do-projeto>` e que não aparece nenhuma linha `_EMULATOR_HOST`.
+4. Rode sem `--dry-run`, com o mesmo `--app-admin`: `npm run ministries:migrate -- --app-admin <e-mail-do-admin>`.
+5. A migração grava `appAdmin: true` em `users/<uid>` e recalcula os quatro claims de todos os usuários, gravados juntos. Repetir é seguro: não apaga nada, e vínculos, pedidos e repertórios só são criados quando faltam.
+6. A pessoa sai e entra de novo (ou espera o refresh do token) e confirma que a Gestão aparece.
+
+**(b) Conta de `ADMIN_EMAILS` (perde os vínculos).** Use só se a opção (a) não puder rodar.
+
+1. Confirme que o e-mail está em `ADMIN_EMAILS` e verificado.
+2. Apague a conta em Authentication > Users e o documento `users/<uid>` no Firestore.
+3. Entre de novo com Google: o novo uid recebe `appAdmin` no primeiro login.
+4. O novo uid perde os vínculos de ministério, que são indexados pelo uid antigo; a pessoa refaz o pedido e um admin do ministério o aprova em Pessoas do ministério.
 
 ## 8. CORS do bucket do Storage
 
