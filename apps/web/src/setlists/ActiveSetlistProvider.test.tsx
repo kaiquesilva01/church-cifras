@@ -440,3 +440,322 @@ describe('ActiveSetlistProvider', () => {
     });
   });
 });
+
+describe('ActiveSetlistProvider after a ministry switch', () => {
+  it('resets to loading when the api changes, even for the same setlist id', () => {
+    const a = fakeSetlistApi([makeSetlist({ id: 'r1', label: 'A' })]);
+    const b = fakeSetlistApi([], { subscribeSetlist: () => () => {} });
+    const tree = (api: ReturnType<typeof fakeSetlistApi>) => (
+      <MemoryRouter initialEntries={['/repertorios/r1']}>
+        <ActiveSetlistProvider api={api}>
+          <Probe />
+        </ActiveSetlistProvider>
+      </MemoryRouter>
+    );
+    const { rerender } = render(tree(a));
+    expect(text()).toBe('r1|ready|A|false|false');
+    rerender(tree(b));
+    expect(text()).toBe('r1|loading|-|false|false');
+  });
+});
+
+describe('ActiveSetlistProvider: chamadas de uma API antiga depois da troca', () => {
+  const tree = (api: ReturnType<typeof fakeSetlistApi>) => (
+    <MemoryRouter initialEntries={['/repertorios/r1']}>
+      <ActiveSetlistProvider api={api}>
+        <Probe />
+      </ActiveSetlistProvider>
+    </MemoryRouter>
+  );
+
+  it('um snapshot tardio de A, depois da troca para B, não muda o que aparece', () => {
+    let lateA: ((snap: { setlist: Setlist | null; fromCache: boolean }) => void) | undefined;
+    const a = fakeSetlistApi([makeSetlist({ id: 'r1', label: 'A' })], {
+      subscribeSetlist: (_id, cb) => {
+        lateA = cb;
+        return () => {};
+      },
+    });
+    const b = fakeSetlistApi([makeSetlist({ id: 'r1', label: 'B' })]);
+    const { rerender } = render(tree(a));
+    rerender(tree(b));
+    expect(text()).toBe('r1|ready|B|false|false');
+    act(() => lateA!({ setlist: makeSetlist({ id: 'r1', label: 'A-tardio' }), fromCache: false }));
+    expect(text()).toBe('r1|ready|B|false|false');
+  });
+
+  it('um erro tardio de A, depois da troca para B, é ignorado', () => {
+    let lateErrorA: ((e: unknown) => void) | undefined;
+    const a = fakeSetlistApi([makeSetlist({ id: 'r1', label: 'A' })], {
+      subscribeSetlist: (_id, _cb, onError) => {
+        lateErrorA = onError;
+        return () => {};
+      },
+    });
+    const b = fakeSetlistApi([], { subscribeSetlist: () => () => {} });
+    const { rerender } = render(tree(a));
+    rerender(tree(b));
+    expect(text()).toBe('r1|loading|-|false|false');
+    act(() => lateErrorA!(new Error('falha de A')));
+    expect(text()).toBe('r1|loading|-|false|false');
+  });
+
+  it('uma edição de A que termina depois da troca não escreve no repertório de B', async () => {
+    const base = makeSetlist({ id: 'r1', label: 'A', items: [item('a')] });
+    let resolveA!: (r: { setlist: Setlist; changed: boolean }) => void;
+    const a = fakeSetlistApi([base], {
+      applyOp: () =>
+        new Promise((resolve) => {
+          resolveA = resolve;
+        }),
+    });
+    const b = fakeSetlistApi([makeSetlist({ id: 'r1', label: 'B', items: [item('b')] })]);
+    const { rerender } = render(tree(a));
+    await act(async () => {
+      void current!.edit({ type: 'remove', itemId: 'a' });
+    });
+    rerender(tree(b));
+    expect(text()).toBe('r1|ready|B|false|false');
+    await act(async () => {
+      resolveA({ setlist: { ...base, label: 'A-editado', items: [] }, changed: true });
+    });
+    expect(text()).toBe('r1|ready|B|false|false');
+  });
+
+  it('uma edição de A rejeitada depois da troca não reverte o repertório de B', async () => {
+    const base = makeSetlist({ id: 'r1', label: 'A', items: [item('a')] });
+    let rejectA!: (e: unknown) => void;
+    const a = fakeSetlistApi([base], {
+      applyOp: () =>
+        new Promise((_resolve, reject) => {
+          rejectA = reject;
+        }),
+    });
+    const b = fakeSetlistApi([makeSetlist({ id: 'r1', label: 'B', items: [item('b')] })]);
+    const { rerender } = render(tree(a));
+    await act(async () => {
+      void current!.edit({ type: 'remove', itemId: 'a' });
+    });
+    rerender(tree(b));
+    await act(async () => {
+      rejectA(new Error('rede'));
+    });
+    expect(text()).toBe('r1|ready|B|false|false');
+  });
+
+  it('a rejeição tardia de A não conta como fim de uma edição em voo de B', async () => {
+    const baseA = makeSetlist({ id: 'r1', label: 'A', items: [item('a')] });
+    const baseB = makeSetlist({ id: 'r1', label: 'B', items: [item('b')] });
+    let rejectA!: (e: unknown) => void;
+    const a = fakeSetlistApi([baseA], {
+      applyOp: () =>
+        new Promise((_resolve, reject) => {
+          rejectA = reject;
+        }),
+    });
+    const b = fakeSetlistApi([baseB], { applyOp: () => new Promise(() => {}) });
+    const { rerender } = render(tree(a));
+    await act(async () => {
+      void current!.edit({ type: 'remove', itemId: 'a' });
+    });
+    rerender(tree(b));
+    await act(async () => {
+      void current!.edit({ type: 'remove', itemId: 'b' });
+    });
+    expect(text()).toBe('r1|ready|B|false|false');
+    await act(async () => {
+      rejectA(new Error('rede'));
+    });
+    // A edição de B continua em voo: ainda não há mudança confirmada para mostrar.
+    expect(text()).toBe('r1|ready|B|false|false');
+  });
+});
+
+describe('ActiveSetlistProvider: edições simultâneas', () => {
+  type Res = { setlist: Setlist; changed: boolean };
+  type Call = { resolve: (v: Res) => void; reject: (e: unknown) => void };
+
+  const setup = (items = [item('a')]) => {
+    const base = makeSetlist({ id: 'r1', label: 'A', items });
+    const calls: Call[] = [];
+    const api = fakeSetlistApi([base], {
+      applyOp: vi.fn(
+        () =>
+          new Promise<Res>((resolve, reject) => {
+            calls.push({ resolve, reject });
+          }),
+      ),
+    });
+    mount(api, '/repertorios/r1');
+    const ids = () => current?.shown?.items.map((i) => i.id);
+    return { base, api, calls, ids };
+  };
+
+  it('uma adição logo depois de outra espera a anterior e as duas ficam, na ordem', async () => {
+    const { base, api, calls, ids } = setup();
+    let p1: Promise<string> = Promise.resolve('');
+    let p2: Promise<string> = Promise.resolve('');
+    act(() => {
+      p1 = current!.edit({ type: 'add', item: item('b') });
+      p2 = current!.edit({ type: 'add', item: item('c') });
+    });
+    // enquanto espera, as duas já aparecem e só a primeira chegou ao servidor
+    expect(ids()).toEqual(['a', 'b', 'c']);
+    expect(api.applyOp).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      calls[0]!.resolve({ setlist: { ...base, items: [item('a'), item('b')] }, changed: true });
+      await p1;
+    });
+    expect(api.applyOp).toHaveBeenCalledTimes(2);
+    expect(api.applyOp).toHaveBeenNthCalledWith(2, 'r1', { type: 'add', item: item('c') });
+    await act(async () => {
+      calls[1]!.resolve({
+        setlist: { ...base, items: [item('a'), item('b'), item('c')] },
+        changed: true,
+      });
+      await p2;
+    });
+    expect(await p1).toBe('ok');
+    expect(await p2).toBe('ok');
+    expect(ids()).toEqual(['a', 'b', 'c']);
+    expect(current?.hasChanges).toBe(false);
+  });
+
+  it('a edição que falha volta sozinha e a seguinte ainda é aplicada', async () => {
+    const { base, api, calls, ids } = setup();
+    let p1: Promise<string> = Promise.resolve('');
+    let p2: Promise<string> = Promise.resolve('');
+    act(() => {
+      p1 = current!.edit({ type: 'add', item: item('b') });
+      p2 = current!.edit({ type: 'add', item: item('c') });
+    });
+    await act(async () => {
+      calls[0]!.reject(new Error('net'));
+      await p1;
+    });
+    expect(await p1).toBe('error');
+    expect(api.applyOp).toHaveBeenCalledTimes(2);
+    expect(ids()).toEqual(['a', 'c']);
+    await act(async () => {
+      calls[1]!.resolve({ setlist: { ...base, items: [item('a'), item('c')] }, changed: true });
+      await p2;
+    });
+    expect(await p2).toBe('ok');
+    expect(ids()).toEqual(['a', 'c']);
+    expect(current?.hasChanges).toBe(false);
+  });
+
+  it('três edições seguidas são aplicadas uma por vez, sem perder nenhuma', async () => {
+    const { base, api, calls, ids } = setup();
+    const ps: Promise<string>[] = [];
+    act(() => {
+      ps.push(current!.edit({ type: 'add', item: item('b') }));
+      ps.push(current!.edit({ type: 'add', item: item('c') }));
+      ps.push(current!.edit({ type: 'add', item: item('d') }));
+    });
+    expect(api.applyOp).toHaveBeenCalledTimes(1);
+    const server = [item('a')];
+    for (const [i, id] of ['b', 'c', 'd'].entries()) {
+      server.push(item(id));
+      await act(async () => {
+        calls[i]!.resolve({ setlist: { ...base, items: [...server] }, changed: true });
+        await ps[i];
+      });
+    }
+    expect(api.applyOp).toHaveBeenCalledTimes(3);
+    expect(await Promise.all(ps)).toEqual(['ok', 'ok', 'ok']);
+    expect(ids()).toEqual(['a', 'b', 'c', 'd']);
+  });
+});
+
+describe('ActiveSetlistProvider: fila de edições e troca de API', () => {
+  type Res = { setlist: Setlist; changed: boolean };
+
+  it('edições em fila de A não atrasam B e nenhuma chega ao repertório de B', async () => {
+    const baseA = makeSetlist({ id: 'r1', label: 'A', items: [item('a')] });
+    const baseB = makeSetlist({ id: 'r1', label: 'B', items: [item('x')] });
+    const aCalls: { resolve: (v: Res) => void }[] = [];
+    const a = fakeSetlistApi([baseA], {
+      applyOp: vi.fn(
+        () =>
+          new Promise<Res>((resolve) => {
+            aCalls.push({ resolve });
+          }),
+      ),
+    });
+    const b = fakeSetlistApi([baseB]);
+    const tree = (api: ReturnType<typeof fakeSetlistApi>) => (
+      <MemoryRouter initialEntries={['/repertorios/r1']}>
+        <ActiveSetlistProvider api={api}>
+          <Probe />
+        </ActiveSetlistProvider>
+      </MemoryRouter>
+    );
+    const { rerender } = render(tree(a));
+    act(() => {
+      void current!.edit({ type: 'remove', itemId: 'a' });
+      void current!.edit({ type: 'add', item: item('a2') });
+    });
+    expect(a.applyOp).toHaveBeenCalledTimes(1);
+    rerender(tree(b));
+    await act(async () => {
+      void current!.edit({ type: 'add', item: item('y') });
+    });
+    expect(b.applyOp).toHaveBeenCalledTimes(1);
+    expect(b.applyOp).toHaveBeenCalledWith('r1', { type: 'add', item: item('y') });
+    expect(current?.shown?.items.map((i) => i.id)).toEqual(['x', 'y']);
+    await act(async () => {
+      aCalls[0]!.resolve({ setlist: { ...baseA, items: [] }, changed: true });
+    });
+    expect(text()).toBe('r1|ready|B|false|false');
+    expect(current?.shown?.items.map((i) => i.id)).toEqual(['x', 'y']);
+    expect(b.applyOp).toHaveBeenCalledTimes(1);
+  });
+
+  it('A → B → A: a nova edição em A espera a antiga e o contador de pendentes não deriva', async () => {
+    const baseA = makeSetlist({ id: 'r1', label: 'A', items: [item('a')] });
+    const baseB = makeSetlist({ id: 'r1', label: 'B', items: [item('x')] });
+    const aCalls: { resolve: (v: Res) => void }[] = [];
+    const a = fakeSetlistApi([baseA], {
+      applyOp: vi.fn(
+        () =>
+          new Promise<Res>((resolve) => {
+            aCalls.push({ resolve });
+          }),
+      ),
+    });
+    const b = fakeSetlistApi([baseB]);
+    const tree = (api: ReturnType<typeof fakeSetlistApi>) => (
+      <MemoryRouter initialEntries={['/repertorios/r1']}>
+        <ActiveSetlistProvider api={api}>
+          <Probe />
+        </ActiveSetlistProvider>
+      </MemoryRouter>
+    );
+    const { rerender } = render(tree(a));
+    act(() => {
+      void current!.edit({ type: 'remove', itemId: 'a' });
+    });
+    rerender(tree(b));
+    rerender(tree(a));
+    act(() => {
+      void current!.edit({ type: 'add', item: item('n') });
+    });
+    // a edição antiga de A ainda está em voo: a nova não vai ao servidor
+    expect(a.applyOp).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      aCalls[0]!.resolve({ setlist: { ...baseA, items: [] }, changed: true });
+    });
+    expect(a.applyOp).toHaveBeenCalledTimes(2);
+    expect(a.applyOp).toHaveBeenLastCalledWith('r1', { type: 'add', item: item('n') });
+    expect(current?.hasChanges).toBe(false);
+    // a nova edição segue em voo: uma mudança de outra pessoa não vira banner
+    act(() => {
+      a.push('r1', { setlist: { ...baseA, label: 'Outra', items: [] }, fromCache: false });
+    });
+    expect(current?.hasChanges).toBe(false);
+    await act(async () => {
+      aCalls[1]!.resolve({ setlist: { ...baseA, items: [item('n')] }, changed: true });
+    });
+  });
+});

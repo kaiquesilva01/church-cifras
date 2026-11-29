@@ -1,16 +1,19 @@
 import { act, render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { fakeCatalogApi } from './test/fakeCatalogApi';
 import { createFakeGateway } from './test/fakeGateway';
 import { fakeSetlistApi } from './test/fakeSetlistApi';
-import type { PeopleApi } from './people/peopleApi';
+import { createFakeMinistriesApi } from './test/fakeMinistriesApi';
 import { fakeStatsApi } from './test/fakeStatsApi';
+import type { FirebaseServices } from './lib/firebase';
 
-const peopleApi: PeopleApi = {
-  listUsers: () => Promise.resolve([]),
-  setRole: () => Promise.resolve(),
-};
+vi.mock('./setlists/setlistApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./setlists/setlistApi')>()),
+  createSetlistApi: vi.fn(() => fakeSetlistApi()),
+}));
+
+const services = {} as FirebaseServices;
 
 describe('App', () => {
   it('shows nothing but a loading state until session resolves, then login', () => {
@@ -18,10 +21,10 @@ describe('App', () => {
     render(
       <App
         gateway={gateway}
-        peopleApi={peopleApi}
         statsApi={fakeStatsApi()}
         catalogApi={fakeCatalogApi()}
-        setlistApi={fakeSetlistApi()}
+        services={services}
+        ministriesApi={createFakeMinistriesApi()}
         initialPath="/"
       />,
     );

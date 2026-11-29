@@ -1,4 +1,4 @@
-import { expect, shot, signInAs, ADMIN, test } from './fixtures/app';
+import { expect, shot, signInAs, test } from './fixtures/app';
 import { seedSong } from './fixtures/emulator';
 import { lettersTag } from './fixtures/names';
 
@@ -11,7 +11,7 @@ test('search finds songs by title and by singer, and the singers tab lists artis
   const first = await seedSong(`Aurora do Campo ${tag}`, singer, [{ key: 'C' }, { key: 'D' }]);
   const second = await seedSong(`Vale Sereno ${tag}`, singer, [{ key: 'G' }]);
   const third = await seedSong(`Rio Manso ${tag}`, other, [{ key: 'A' }]);
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
 
   const search = page.getByRole('searchbox', { name: 'Buscar música, cantor ou letra…' });
   const songLink = (title: string) => page.locator('a.list-main', { hasText: title });

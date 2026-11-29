@@ -11,8 +11,25 @@ const VALID_ID = /^[A-Za-z0-9_-]{1,100}$/;
 
 type EditResult = Awaited<ReturnType<ActiveSetlist['edit']>>;
 
+/**
+ * Chama `fn` agora se não há edição anterior na fila; senão, só depois que ela terminar
+ * (com sucesso ou não). A fila `tail` nunca rejeita, então uma falha não bloqueia as seguintes.
+ */
+function after<T>(tail: Promise<void> | null, fn: () => Promise<T>): Promise<T> {
+  if (!tail) {
+    try {
+      return fn();
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  }
+  return tail.then(fn);
+}
+
 interface Store {
   id: string | null;
+  /** API que produziu este estado: outra API (outro ministério) zera tudo, mesmo com o mesmo id. */
+  api: SetlistApi;
   sync: typeof initialSync;
   failed: boolean;
   /** Edições próprias em voo: não contam como mudança de outra pessoa. */
@@ -22,13 +39,13 @@ interface Store {
 type StoreEvent =
   | { type: 'fail'; id: string }
   | { type: 'pending'; id: string; delta: 1 | -1 }
-  | { type: 'reset'; id: string | null }
+  | { type: 'reset'; id: string | null; api: SetlistApi }
   | { type: 'event'; id: string; event: SyncEvent };
 
 /** Eventos de um repertório antigo (assinatura ou edição tardia) são ignorados. */
 function storeReducer(store: Store, action: StoreEvent): Store {
   if (action.type === 'reset')
-    return { id: action.id, sync: initialSync, failed: false, pending: 0 };
+    return { id: action.id, api: action.api, sync: initialSync, failed: false, pending: 0 };
   if (action.id !== store.id) return store;
   if (action.type === 'fail') return { ...store, failed: true };
   if (action.type === 'pending') {
@@ -55,13 +72,15 @@ export function ActiveSetlistProvider({ api, children }: { api: SetlistApi; chil
 
   const [store, dispatchStore] = useReducer(storeReducer, {
     id,
+    api,
     sync: initialSync,
     failed: false,
     pending: 0,
   });
-  if (store.id !== id) dispatchStore({ type: 'reset', id });
-  const state = store.id === id ? store.sync : initialSync;
-  const pending = store.id === id ? store.pending : 0;
+  if (store.id !== id || store.api !== api) dispatchStore({ type: 'reset', id, api });
+  const current = store.id === id && store.api === api;
+  const state = current ? store.sync : initialSync;
+  const pending = current ? store.pending : 0;
   const stateRef = useRef(state);
   useEffect(() => {
     stateRef.current = state;
@@ -71,14 +90,22 @@ export function ActiveSetlistProvider({ api, children }: { api: SetlistApi; chil
 
   useEffect(() => {
     if (!id || !validId) return;
+    // Assinatura de outra API (ministério anterior) não escreve mais no estado.
+    let live = true;
     try {
-      return api.subscribeSetlist(
+      const unsubscribe = api.subscribeSetlist(
         id,
         (snap) => {
-          dispatchStore({ type: 'event', id, event: { type: 'snapshot', snap } });
+          if (live) dispatchStore({ type: 'event', id, event: { type: 'snapshot', snap } });
         },
-        () => dispatchStore({ type: 'fail', id }),
+        () => {
+          if (live) dispatchStore({ type: 'fail', id });
+        },
       );
+      return () => {
+        live = false;
+        unsubscribe();
+      };
     } catch {
       // A API pode lançar de forma síncrona (caminho de documento inválido).
       dispatchStore({ type: 'fail', id });
@@ -92,12 +119,17 @@ export function ActiveSetlistProvider({ api, children }: { api: SetlistApi; chil
   // Edições em voo: `shown` = base (sem as pendentes) + operações pendentes, na ordem.
   const baseRef = useRef<Setlist | null>(null);
   const pendingRef = useRef<SetlistOp[]>([]);
-  const activeIdRef = useRef(id);
+  // Sessão: sobe a cada troca de API ou de repertório, inclusive A → B → A. Resultados tardios de
+  // uma sessão anterior não escrevem no estado atual nem mexem no contador de pendentes.
+  const sessionRef = useRef(0);
+  // Última escrita enfileirada, por API e por id. Cada repertório tem a sua cadeia: B não espera A,
+  // e voltar a A não lança uma escrita antes da anterior (FAILED_PRECONDITION perdia a edição).
+  const tailsRef = useRef(new WeakMap<SetlistApi, Map<string, Promise<void>>>());
   useEffect(() => {
-    activeIdRef.current = id;
+    sessionRef.current += 1;
     pendingRef.current = [];
     baseRef.current = null;
-  }, [id]);
+  }, [api, id]);
 
   const edit = useCallback(
     async (op: SetlistOp): Promise<EditResult> => {
@@ -129,14 +161,33 @@ export function ActiveSetlistProvider({ api, children }: { api: SetlistApi; chil
       dispatchStore({ type: 'pending', id, delta: 1 });
       const view = rebuild();
       if (view) send({ type: 'optimistic', setlist: view });
+      const session = sessionRef.current;
+      const sameSession = () => sessionRef.current === session;
+      // Só desconta a edição se ela ainda está em `pendingRef` desta sessão.
       const settle = () => {
         const i = pendingRef.current.indexOf(op);
-        if (i >= 0) pendingRef.current.splice(i, 1);
+        if (i < 0) return;
+        pendingRef.current.splice(i, 1);
         dispatchStore({ type: 'pending', id, delta: -1 });
       };
+      // Escrita em fila por (API, id): começa quando a anterior desse repertório terminar.
+      let chain = tailsRef.current.get(api);
+      if (!chain) {
+        chain = new Map();
+        tailsRef.current.set(api, chain);
+      }
+      const run = after(chain.get(id) ?? null, () => api.applyOp(id, op));
+      const queued = run.then(
+        () => undefined,
+        () => undefined,
+      );
+      chain.set(id, queued);
+      void queued.then(() => {
+        if (chain.get(id) === queued) chain.delete(id);
+      });
       try {
-        const result = await api.applyOp(id, op);
-        if (activeIdRef.current !== id) return result.changed ? 'ok' : 'noop';
+        const result = await run;
+        if (!sameSession()) return result.changed ? 'ok' : 'noop';
         settle();
         baseRef.current = result.setlist;
         send({ type: 'adopt', setlist: result.setlist });
@@ -144,7 +195,7 @@ export function ActiveSetlistProvider({ api, children }: { api: SetlistApi; chil
         if (rest) send({ type: 'optimistic', setlist: rest });
         return result.changed ? 'ok' : 'noop';
       } catch (error) {
-        if (activeIdRef.current !== id) {
+        if (!sameSession()) {
           if (error instanceof SetlistGoneError) return 'gone';
           return error instanceof SetlistFullError ? 'full' : 'error';
         }

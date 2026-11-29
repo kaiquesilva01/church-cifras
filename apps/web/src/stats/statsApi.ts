@@ -1,4 +1,6 @@
 import type { FirebaseServices } from '../lib/firebase';
+import { callCallable } from '../ministries/callable';
+import type { StatsCallerResult } from './types';
 
 export interface TopSong {
   songId: string;
@@ -18,19 +20,23 @@ export interface Stats {
 }
 
 export interface StatsApi {
-  getStats(): Promise<Stats>;
+  /** Sem `ministryId`, o servidor devolve só os gerais (admin da app); com ele, também o ranking do ministério. */
+  getStats(ministryId?: string): Promise<StatsCallerResult>;
 }
 
 export function createStatsApi({ loadFunctions }: FirebaseServices): StatsApi {
   return {
-    getStats: async () => {
-      const [{ httpsCallable }, functions] = await Promise.all([
-        import('firebase/functions'),
-        loadFunctions(),
-      ]);
-      const { data } = await httpsCallable<unknown, Stats>(functions, 'getStats')();
-      return data;
-    },
+    getStats: (ministryId?: string) =>
+      callCallable<StatsCallerResult>(async () => {
+        const [{ httpsCallable }, functions] = await Promise.all([
+          import('firebase/functions'),
+          loadFunctions(),
+        ]);
+        return httpsCallable<{ ministryId?: string }, StatsCallerResult>(
+          functions,
+          'getStats',
+        )(ministryId === undefined ? {} : { ministryId });
+      }),
   };
 }
 

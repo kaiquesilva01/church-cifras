@@ -1,15 +1,15 @@
 import type { Page } from '@playwright/test';
 import {
-  ADMIN,
   expect,
   expectRole,
+  LABEL,
   openSession,
+  promoteToMember,
+  registerVisitor,
   signInAs,
   signInWithPopup,
   test,
 } from './fixtures/app';
-import { createGoogleUser, waitForUserDoc } from './fixtures/emulator';
-import { lettersTag } from './fixtures/names';
 
 const IPHONE_SAFARI_UA =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1';
@@ -40,57 +40,42 @@ async function abrirMais(page: Page) {
     .getByRole('navigation', { name: 'Principal' })
     .getByRole('link', { name: 'Mais' })
     .click();
-  await expect(page.locator('.role-badge')).toBeVisible();
+  // ADMIN tem duas pílulas (Admin da app e Haja Luz · Admin): filtra por texto para não ser ambíguo.
+  await expect(page.locator('.role-badge').filter({ hasText: 'Haja Luz ·' }).first()).toBeVisible();
 }
 
 const linhaAvisos = (page: Page) => page.locator('li.push-row');
 
-test('membro vê "Avisos" antes de "Pessoas" na aba Mais', async ({ page, browser }, testInfo) => {
-  const tag = lettersTag().toLowerCase();
-  const person = { email: `avisos-${tag}@e2e.local`, name: `Avisos ${tag}` };
-  await waitForUserDoc(await createGoogleUser(person.email, person.name));
+test('membro vê a linha "Avisos" na aba Mais', async ({ browser }, testInfo) => {
+  // A pessoa pede entrada no Haja Luz e o admin aprova; depois ela vê a linha de avisos.
+  const person = await registerVisitor('avisos');
+  await promoteToMember(browser, testInfo, person);
 
-  // O admin promove a pessoa a membro, como em people.spec.ts.
-  await signInAs(page, ADMIN, 'Admin');
-  await page
-    .getByRole('navigation', { name: 'Principal' })
-    .getByRole('link', { name: 'Mais' })
-    .click();
-  await page.getByRole('link', { name: /Admin/ }).click();
-  await expect(page.getByRole('heading', { name: 'Pessoas' })).toBeVisible();
-  const select = page.getByLabel(`Papel de ${person.name}`);
-  await select.selectOption({ label: 'Membro' });
-  // O select atualiza na hora (otimista): espera a confirmação do servidor, como em people.spec.ts.
-  await expect(page.getByRole('status').filter({ hasText: 'Papel atualizado' })).toBeVisible();
-  await expect(select).toHaveValue('member');
-
-  // A pessoa entra em outra sessão isolada e vê a linha.
+  // A pessoa entra em outra sessão isolada e vê a linha. (Pessoas do ministério é só do admin.)
   const member = await openSession(browser, testInfo);
   try {
     await signInWithPopup(member.page, person);
-    await expectRole(member.page, 'Membro');
+    await expectRole(member.page, LABEL.member);
     await abrirMais(member.page);
 
     await expect(linhaAvisos(member.page)).toBeVisible();
     await expect(
       linhaAvisos(member.page).getByRole('button', { name: 'Ativar avisos neste aparelho' }),
     ).toBeVisible();
-
-    const avisosAntesDePessoas = await member.page.evaluate(() => {
-      const row = document.querySelector('li.push-row');
-      const pessoas = [...document.querySelectorAll('.menu-text strong')].find(
-        (el) => el.textContent === 'Pessoas',
-      );
-      return (
-        !!row &&
-        !!pessoas &&
-        (row.compareDocumentPosition(pessoas) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
-      );
-    });
-    expect(avisosAntesDePessoas).toBe(true);
   } finally {
     await member.context.close();
   }
+});
+
+test('admin vê "Avisos" e "Pessoas do ministério" na aba Mais', async ({ page }) => {
+  // Admin do ministério: a linha de avisos e o atalho de Pessoas aparecem juntos. A ordem entre
+  // os dois não é garantida: no admin, "Pessoas do ministério" fica num cartão acima de "Avisos".
+  await withPushFake(page, { permission: 'default' });
+  await signInAs(page, 'admin');
+  await abrirMais(page);
+
+  await expect(linhaAvisos(page)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Pessoas do ministério' })).toBeVisible();
 });
 
 test('ativar avisos mostra "Ativados" e permite o teste, com falha do envio em alerta', async ({
@@ -98,7 +83,7 @@ test('ativar avisos mostra "Ativados" e permite o teste, com falha do envio em a
 }) => {
   // Admin também pode ativar (canEdit): evita promover uma pessoa só para este caso.
   await withPushFake(page, { permission: 'default', answer: 'granted' });
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
   await abrirMais(page);
 
   await linhaAvisos(page).getByRole('button', { name: 'Ativar avisos neste aparelho' }).click();
@@ -114,7 +99,7 @@ test('ativar avisos mostra "Ativados" e permite o teste, com falha do envio em a
 test('desativar avisos volta a linha para "Ativar" sem diálogo', async ({ page }) => {
   // Independente do caso anterior: ativa de novo antes de desativar.
   await withPushFake(page, { permission: 'default', answer: 'granted' });
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
   await abrirMais(page);
 
   await linhaAvisos(page).getByRole('button', { name: 'Ativar avisos neste aparelho' }).click();
@@ -136,7 +121,7 @@ test('desativar avisos volta a linha para "Ativar" sem diálogo', async ({ page 
 
 test('permissão bloqueada mostra o aviso e nenhum botão de ação', async ({ page }) => {
   await withPushFake(page, { permission: 'denied' });
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
   await abrirMais(page);
 
   await expect(
@@ -151,7 +136,7 @@ test.describe('iPhone com Safari fora da tela inicial', () => {
   test.use({ userAgent: IPHONE_SAFARI_UA });
 
   test('orienta a instalar o app na tela inicial', async ({ page }) => {
-    await signInAs(page, ADMIN, 'Admin');
+    await signInAs(page, 'admin');
     await abrirMais(page);
 
     await expect(
@@ -167,7 +152,7 @@ test.describe('iPhone com Safari fora da tela inicial', () => {
 
 test('navegador sem suporte mostra "Seu navegador não permite avisos"', async ({ page }) => {
   await withPushFake(page, { supported: false });
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
   await abrirMais(page);
 
   await expect(linhaAvisos(page).getByText('Seu navegador não permite avisos')).toBeVisible();
@@ -175,7 +160,7 @@ test('navegador sem suporte mostra "Seu navegador não permite avisos"', async (
 
 test('falha ao ativar mostra alerta e "Tentar de novo" recarrega a linha', async ({ page }) => {
   await withPushFake(page, { failEnable: true });
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
   await abrirMais(page);
 
   await linhaAvisos(page).getByRole('button', { name: 'Ativar avisos neste aparelho' }).click();

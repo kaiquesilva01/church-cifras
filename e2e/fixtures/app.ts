@@ -1,12 +1,27 @@
 import { expect, test as base, type Browser, type Page, type TestInfo } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { createGoogleUser, waitForUserDoc } from './emulator';
+import { createGoogleUser, ensureHajaluz, TEAM, waitForUserDoc } from './emulator';
 import { lettersTag } from './names';
 
 export { expect };
 
-export const ADMIN = { email: 'admin@cifras.local', name: 'Admin Teste' };
+export const ADMIN = TEAM.admin;
+export const MEMBER = TEAM.member;
+
+/**
+ * Papel de quem entra: 'member' (membro do Haja Luz), 'admin' (admin do Haja Luz e da app, a conta
+ * ADMIN), 'appAdmin' (admin da app: a mesma conta ADMIN, que também é do Haja Luz) e 'none' (conta
+ * sem vínculo, que vê a escolha de ministério).
+ */
+export type Papel = 'member' | 'admin' | 'appAdmin' | 'none';
+
+/** Selos de papel do perfil (Mais, `.role-badge`). ADMIN mostra dois: use o texto para escolher. */
+export const LABEL = {
+  member: 'Haja Luz · Membro',
+  admin: 'Haja Luz · Admin',
+  appAdmin: 'Admin da app',
+} as const;
 
 export interface Account {
   email: string;
@@ -21,13 +36,15 @@ export function newAccount(label: string): Account {
 /**
  * Signs in through the real Google popup of the Auth emulator: "Add new account", fill the form,
  * submit. Waits until the app shows the signed-in bottom bar (`'nav'`, the default) or, for an
- * account without access, the access screen (`'access'`, #126).
+ * account without a ministry, the entry screen (`'access'`).
  */
 export async function signInWithPopup(
   page: Page,
   account: Account,
   wait: 'nav' | 'access' = 'nav',
 ): Promise<void> {
+  // Any sign-in may be the first of the run (the projects share one worker): the team must exist.
+  await ensureHajaluz();
   await page.goto('/');
   const popupPromise = page.waitForEvent('popup');
   const enter = page.getByRole('button', { name: 'Entrar com Google' });
@@ -46,66 +63,80 @@ export async function signInWithPopup(
     await popup.getByRole('button', { name: /sign in with google/i }).click();
   }
   if (wait === 'access') {
-    await expect(page.getByRole('heading', { name: 'Acesso ainda não liberado' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Escolha seu ministério' })).toBeVisible();
   } else {
     await expect(page.getByRole('navigation', { name: 'Principal' })).toBeVisible();
   }
 }
 
-/** Signs in with an account that has no role yet: the access screen is what it sees (#126). */
+/** Signs in with an account that has no ministry: the entry screen is what it sees. */
 export async function signInToAccessScreen(page: Page, account: Account): Promise<void> {
   await signInWithPopup(page, account, 'access');
 }
 
 /**
- * Creates a Google account in the Auth emulator and waits for its users/{uid} doc. It has no role
- * (visitante): the access screen is all it can see until an admin releases it.
+ * Creates a Google account in the Auth emulator and waits for its users/{uid} doc. It has no
+ * ministry: the entry screen ("Escolha seu ministério") is all it can see until an admin approves.
  */
 export async function registerVisitor(label: string): Promise<Account> {
+  await ensureHajaluz();
   const account = newAccount(label);
   await waitForUserDoc(await createGoogleUser(account.email, account.name));
   return account;
 }
 
 /**
- * In a separate browser session (so the test's own page keeps its sign-in), the admin releases the
- * account as member in Pessoas, the way an admin does it in production (#126).
+ * Pela escolha de ministério, a conta pede entrada no Haja Luz e chega à tela "Pedido enviado".
+ * Espera a tela de pedido, não a de aprovação.
+ */
+export async function requestHajaluzAccess(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Pedir para entrar em Haja Luz, São Paulo' }).click();
+  await page.getByRole('button', { name: 'Pedir para entrar', exact: true }).click();
+  await expect(page.getByText('Pedido enviado', { exact: true })).toBeVisible();
+}
+
+/**
+ * The account asks to join Haja Luz from the entry screen; the admin opens Mais › "Pessoas do
+ * ministério" in another session and taps "Aprovar" (no confirmation). Ends when the pending
+ * counter of that screen reads 0. The account signs in again afterwards to get the new claims.
  */
 export async function promoteToMember(
   browser: Browser,
   testInfo: TestInfo,
   person: Account,
 ): Promise<void> {
-  const { context, page } = await openSession(browser, testInfo);
+  const asked = await openSession(browser, testInfo);
   try {
-    await signInAs(page, ADMIN, 'Admin');
-    await page
+    await signInWithPopup(asked.page, person, 'access');
+    await requestHajaluzAccess(asked.page);
+  } finally {
+    await asked.context.close();
+  }
+
+  const admin = await openSession(browser, testInfo);
+  try {
+    await signInWithPopup(admin.page, ADMIN);
+    await admin.page
       .getByRole('navigation', { name: 'Principal' })
       .getByRole('link', { name: 'Mais' })
       .click();
-    await page.getByRole('link', { name: /Admin/ }).click();
-    await expect(page.getByRole('heading', { name: 'Pessoas' })).toBeVisible();
-    const select = page.getByLabel(`Papel de ${person.name}`);
-    await expect(select).toHaveValue('viewer');
-    await select.selectOption({ label: 'Membro' });
-    await expect(page.getByRole('status').filter({ hasText: 'Papel atualizado' })).toBeVisible();
-    await expect(select).toHaveValue('member');
+    await admin.page.getByRole('link', { name: 'Pessoas do ministério' }).click();
+    await expect(admin.page.getByRole('heading', { name: 'Pedidos pendentes' })).toBeVisible();
+    await admin.page.getByRole('button', { name: `Aprovar ${person.name}` }).click();
+    await expect(admin.page.getByRole('button', { name: `Aprovar ${person.name}` })).toHaveCount(0);
   } finally {
-    await context.close();
+    await admin.context.close();
   }
 }
 
 /**
- * Waits until the Mais tab shows the role label (the claim and users/{uid} are in place), then goes
- * back to the Músicas tab. Client-side only: no reload.
+ * Waits until the Mais tab shows the role pill with `label` (the claim and the membership are in
+ * place), then goes back to the Músicas tab. Matches by text: ADMIN has two pills.
  */
-export async function expectRole(
-  page: Page,
-  label: 'Admin' | 'Membro' | 'Visitante',
-): Promise<void> {
+export async function expectRole(page: Page, label: string): Promise<void> {
   const nav = page.getByRole('navigation', { name: 'Principal' });
   await nav.getByRole('link', { name: 'Mais' }).click();
-  await expect(page.locator('.role-badge')).toHaveText(label);
+  await expect(page.locator('.role-badge').filter({ hasText: label })).toBeVisible();
   await nav.getByRole('link', { name: 'Músicas' }).click();
 }
 
@@ -116,13 +147,21 @@ export async function shot(page: Page, testInfo: TestInfo, step: string): Promis
   await page.screenshot({ path: join(dir, `${step}.png`) });
 }
 
-export async function signInAs(
-  page: Page,
-  account: Account,
-  role: 'Admin' | 'Membro' | 'Visitante',
-) {
+/**
+ * Signs in as the papel's test account and checks its role pill. `'none'` creates a new account
+ * without ministry and stops at the entry screen. Returns the account used.
+ */
+export async function signInAs(page: Page, papel: Papel): Promise<Account> {
+  await ensureHajaluz();
+  if (papel === 'none') {
+    const visitor = await registerVisitor('sem-vinculo');
+    await signInToAccessScreen(page, visitor);
+    return visitor;
+  }
+  const account = papel === 'member' ? MEMBER : ADMIN;
   await signInWithPopup(page, account);
-  await expectRole(page, role);
+  await expectRole(page, LABEL[papel]);
+  return account;
 }
 
 /** The first page canvas is drawn (not blank): some pixel is not white/transparent. */

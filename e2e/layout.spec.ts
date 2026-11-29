@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, expectPdfRendered, shot, signInAs, ADMIN, test } from './fixtures/app';
+import { expect, expectPdfRendered, shot, signInAs, test } from './fixtures/app';
 import { seedSong } from './fixtures/emulator';
 import { lettersTag } from './fixtures/names';
 
@@ -31,7 +31,7 @@ test('header and pages do not overflow at 360 px wide', async ({ page }, testInf
     [{ key: 'C' }, { key: 'D' }, { key: 'Eb' }, { key: 'F#' }, { key: 'G' }, { key: 'A' }],
   );
   await page.setViewportSize({ width: WIDTH, height: 740 });
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
 
   await expectNoOverflow(page);
   await shot(page, testInfo, 'layout-360-home');
@@ -46,9 +46,11 @@ test('header and pages do not overflow at 360 px wide', async ({ page }, testInf
   await expectNoOverflow(page);
   await shot(page, testInfo, 'layout-360-key-panel');
 
+  // Carga direta: o admin da app que também é admin do ministério espera os vínculos e abre a página
+  // (o título aparece depois do "Carregando…", sem cair na Início).
   await page.goto('/pessoas');
-  await expect(page.getByRole('heading', { name: 'Pessoas' })).toBeVisible();
-  await expect(page.getByLabel(/^Papel de /).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pessoas', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Papel de / }).first()).toBeVisible();
   await expectNoOverflow(page);
   await shot(page, testInfo, 'layout-360-people');
 });

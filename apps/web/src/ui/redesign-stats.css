@@ -137,7 +137,9 @@
   background: var(--color-elevated);
 }
 
+/* Visual de 36 px; alvo de toque de 44 px pelo ::before (mesmo padrão de .mn-role-select) */
 .stats-segment {
+  position: relative;
   flex: 1;
   height: 36px;
   padding: 0 12px;
@@ -150,6 +152,16 @@
   font-weight: 700;
   line-height: 16px;
   cursor: pointer;
+}
+
+.stats-segment::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 44px);
+  height: 44px;
+  transform: translate(-50%, -50%);
 }
 
 .stats-segment[aria-pressed='true'] {
@@ -246,4 +258,63 @@
   line-height: 18px;
   text-align: center;
   color: var(--color-muted);
+}
+
+/* Filtro de ministério (só a variante da app): pílula de 46px que abre o menu. */
+.stats-filter-anchor {
+  position: relative;
+}
+
+.stats-filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 16px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--color-elevated);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.stats-filter-label {
+  font-size: 0.8125rem;
+  line-height: 18px;
+  color: var(--color-muted);
+}
+
+.stats-filter-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 18px;
+  color: var(--color-text);
+}
+
+.stats-filter-chevron {
+  display: inline-flex;
+  color: var(--color-muted);
+  transform: rotate(90deg);
+}
+
+.stats-filter-menu {
+  top: calc(100% + 6px);
+  right: 0;
+  left: 0;
+  width: auto;
+}
+
+/* Esqueleto (3.11) e caixa de erro (3.12) da tela de estatísticas. */
+.stats-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }

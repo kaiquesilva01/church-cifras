@@ -1,4 +1,4 @@
-import { chip, expect, expectPdfRendered, shot, signInAs, ADMIN, test } from './fixtures/app';
+import { chip, expect, expectPdfRendered, shot, signInAs, test } from './fixtures/app';
 import { COLLIDING_LINES, UNRESOLVABLE_LINES } from './fixtures/pdf';
 import { seedSong } from './fixtures/emulator';
 import { lettersTag } from './fixtures/names';
@@ -18,7 +18,7 @@ async function openPanel(page: import('@playwright/test').Page, original: string
 test('Mudar tom previews, confirms and opens the new key', async ({ page }, testInfo) => {
   const tag = lettersTag();
   const song = await seedSong(`Todo o Vale ${tag}`, `Cantor Teste ${tag}`, [{ key: 'C' }]);
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
   await page.goto(`/musicas/${song.id}`);
   await expectPdfRendered(page);
 
@@ -50,7 +50,7 @@ test('Mudar tom opens a key that is already saved instead of generating it', asy
     { key: 'C' },
     { key: 'D' },
   ]);
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
   await page.goto(`/musicas/${song.id}?tom=C`);
   await expectPdfRendered(page);
 
@@ -70,7 +70,7 @@ test('Mudar tom spreads colliding chords instead of warning', async ({ page }) =
   const song = await seedSong(`Canto Afastado ${tag}`, `Cantor Teste ${tag}`, [
     { key: 'C', chordLines: COLLIDING_LINES, heading: 'Canto Afastado - Cantor (C)' },
   ]);
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
   await page.goto(`/musicas/${song.id}`);
   await expectPdfRendered(page);
 
@@ -88,7 +88,7 @@ test('Mudar tom warns about a chord that would touch its neighbour', async ({ pa
   const song = await seedSong(`Canto Apertado ${tag}`, `Cantor Teste ${tag}`, [
     { key: 'C', chordLines: UNRESOLVABLE_LINES, heading: 'Canto Apertado - Cantor (C)' },
   ]);
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
   await page.goto(`/musicas/${song.id}`);
   await expectPdfRendered(page);
 
@@ -124,7 +124,7 @@ test('Mudar tom warns when the key in the title would reach the margin', async (
   const song = await seedSong(`Titulo Largo ${tag}`, `Cantor Teste ${tag}`, [
     { key: 'C', heading: 'Titulo Largo - Cantor (C)', headingEndX: 571 },
   ]);
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
   await page.goto(`/musicas/${song.id}`);
   await expectPdfRendered(page);
 

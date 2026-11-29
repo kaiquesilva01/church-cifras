@@ -1,4 +1,4 @@
-import { expect, expectPdfRendered, chip, shot, signInAs, ADMIN, test } from './fixtures/app';
+import { expect, expectPdfRendered, chip, shot, signInAs, test } from './fixtures/app';
 import { syntheticPdf } from './fixtures/pdf';
 import { lettersTag } from './fixtures/names';
 
@@ -8,7 +8,7 @@ test('admin uploads a synthetic PDF, reviews the suggestions and saves', async (
   const tag = lettersTag();
   const title = `Musica Teste ${tag}`;
   const artist = `Cantor Teste ${tag}`;
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
 
   await page.getByRole('link', { name: /Nova cifra/ }).click();
   await expect(page.getByRole('heading', { name: 'Nova cifra' })).toBeVisible();

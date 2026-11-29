@@ -65,3 +65,45 @@ describe('SetlistsProvider', () => {
     spy.mockRestore();
   });
 });
+
+describe('SetlistsProvider after a ministry switch', () => {
+  it('goes back to loading with an empty list until the new api answers', () => {
+    const a = fakeSetlistApi([makeSetlist({ id: 'a1' })]);
+    const b = fakeSetlistApi([], { subscribeSetlists: () => () => {} });
+    const { rerender } = render(
+      <SetlistsProvider api={a}>
+        <Probe />
+      </SetlistsProvider>,
+    );
+    expect(screen.getByText('ready:a1')).toBeInTheDocument();
+    rerender(
+      <SetlistsProvider api={b}>
+        <Probe />
+      </SetlistsProvider>,
+    );
+    expect(screen.getByText('loading:')).toBeInTheDocument();
+    expect(screen.queryByText('ready:a1')).not.toBeInTheDocument();
+  });
+
+  it('an error from the new api does not keep the old list', () => {
+    const a = fakeSetlistApi([makeSetlist({ id: 'a1' })]);
+    const b = fakeSetlistApi([], {
+      subscribeSetlists: (_cb, onError) => {
+        onError(new Error('boom'));
+        return () => {};
+      },
+    });
+    const { rerender } = render(
+      <SetlistsProvider api={a}>
+        <Probe />
+      </SetlistsProvider>,
+    );
+    rerender(
+      <SetlistsProvider api={b}>
+        <Probe />
+      </SetlistsProvider>,
+    );
+    expect(screen.getByText('error:')).toBeInTheDocument();
+    expect(screen.queryByText(/a1/)).not.toBeInTheDocument();
+  });
+});

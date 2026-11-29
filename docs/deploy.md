@@ -22,7 +22,7 @@ Cloud Functions exige o plano Blaze (pago conforme o uso, com cota gratuita). Em
 
 ### APIs do Google Cloud
 
-Para publicar Functions, as seguintes APIs precisam estar ativas: Cloud Functions, Cloud Build, Artifact Registry, Cloud Run, Eventarc e Pub/Sub (a API de Firebase Extensions não é necessária). O gatilho do repertório novo (`onSetlistWritten`) usa Eventarc, que entrega por Pub/Sub.
+Para publicar Functions, as seguintes APIs precisam estar ativas: Cloud Functions, Cloud Build, Artifact Registry, Cloud Run, Eventarc e Pub/Sub (a API de Firebase Extensions não é necessária). O gatilho do repertório novo (`onMinistrySetlistWritten`) usa Eventarc, que entrega por Pub/Sub.
 O primeiro deploy pode pedir para ativá-las. Recomendado: ativar as APIs pelo console (APIs e serviços > Biblioteca) ou rodar um deploy manual **apenas de Functions** uma vez: `npx firebase deploy --only functions --project <id>`.
 
 > **Atenção:** nunca faça deploy do Hosting a partir de um build local (`firebase deploy` sem `--only`, ou `--only hosting`). O build de produção precisa das variáveis `VITE_FIREBASE_*` e `VITE_USE_EMULATORS=false` definidas pela CI; um build local pode publicar o site apontando para os emuladores ou com configuração errada. O Hosting só é publicado pelo workflow de deploy.
@@ -60,7 +60,7 @@ No repositório: Settings > Secrets and variables > Actions > aba **Variables**.
 | `VITE_FIREBASE_APP_ID` | `appId` |
 | `VITE_FIREBASE_MESSAGING_SENDER_ID` | `messagingSenderId` (Firebase › Configurações do projeto › Cloud Messaging › "ID do remetente"); opcional, usada pela tela de avisos push (#99) |
 | `VITE_FIREBASE_VAPID_KEY` | chave **pública** de push da Web (Cloud Messaging › Configuração da Web › Certificados push da Web › "Gerar par de chaves"); opcional, usada pela tela de avisos push (#99), que só aparece com as duas definidas |
-| `ADMIN_EMAILS` | e-mails dos administradores, separados por vírgula (ex.: `a@igreja.org,b@igreja.org`) |
+| `ADMIN_EMAILS` | e-mails dos administradores, separados por vírgula (ex.: `admin@exemplo.test,coordenacao@exemplo.test`) |
 
 Esses valores não são segredos (os `VITE_*` vão para o site publicado; `ADMIN_EMAILS` é gravado em `apps/functions/.env.<projectId>` durante o deploy). A comparação de e-mails ignora maiúsculas.
 
@@ -74,16 +74,29 @@ Esses valores não são segredos (os `VITE_*` vão para o site publicado; `ADMIN
 
 ## 7. Administradores
 
-Defina `ADMIN_EMAILS` como variável do repositório (seção 5). O workflow de deploy a grava em `apps/functions/.env.<projectId>` antes de publicar as Functions. Quem entra com um desses e-mails no primeiro login vira Admin; os demais entram como Visitante e um admin altera o papel na página Pessoas. Como `ADMIN_EMAILS` é exigida pela checagem, configuração parcial faz o deploy falhar. O valor não pode conter quebra de linha, aspas, `#`, `\` nem `=`; o workflow rejeita esses caracteres.
+Defina `ADMIN_EMAILS` como variável do repositório (seção 5). O workflow de deploy a grava em `apps/functions/.env.<projectId>` antes de publicar as Functions. Quem entra com um desses e-mails verificados no primeiro login vira admin da app; os demais entram sem ministério e caem na Entrada, onde pedem acesso a um ministério. O papel de membro ou admin de um ministério muda em Pessoas do ministério (`/pessoas`, admin do ministério); o de admin da app, em Gestão > Admins da app (`/gestao/admins`). Como `ADMIN_EMAILS` é exigida pela checagem, configuração parcial faz o deploy falhar. O valor não pode conter quebra de linha, aspas, `#`, `\` nem `=`; o workflow rejeita esses caracteres.
 
-`ADMIN_EMAILS` vale **só no primeiro login** de cada pessoa (quando o perfil é criado). Mudar a variável depois não promove nem rebaixa quem já entrou; use a página Pessoas.
+`ADMIN_EMAILS` vale **só no primeiro login** de cada pessoa (quando o perfil é criado). Mudar a variável depois não promove nem rebaixa quem já entrou; use Gestão > Admins da app.
 
-### Recuperação sem nenhum admin
+### Recuperação sem nenhum admin da app
 
-Se ninguém tiver o papel Admin (por exemplo, o único admin foi rebaixado), use uma das opções:
+O poder de admin da app é o claim `appAdmin` e o campo `appAdmin` em `users/<uid>`. Não defina só o claim `role`: o legado não concede poder nas Rules e, gravado sozinho, apaga `hasMinistry` e `canUploadSong`. Use a opção (a). A opção (b) só se a migração não puder rodar.
 
-- Confirme que o e-mail está em `ADMIN_EMAILS`, apague o usuário em Authentication > Users no console do Firebase, apague também o documento `users/<uid>` no Firestore e entre de novo com Google (o primeiro login cria o perfil como Admin).
-- Ou defina manualmente, pelo console/Admin SDK, o custom claim `role: "admin"` do usuário e o campo `role: "admin"` em `users/<uid>`; depois a pessoa precisa sair e entrar de novo.
+**(a) Migração com `--app-admin` (recomendada).** Não apaga nada e mantém os vínculos.
+
+1. A pessoa precisa ter entrado no app ao menos uma vez (existe `users/<uid>`).
+2. No Cloud Shell, a partir da raiz do repositório (com `npm ci` feito, como na seção 12), aponte o `gcloud` para o projeto de produção: `gcloud config set project <id-do-projeto>`.
+3. Simule primeiro: `npm run ministries:migrate -- --dry-run --app-admin <e-mail-do-admin>`. Confira no cabeçalho que `projeto:` é o `<id-do-projeto>` e que não aparece nenhuma linha `_EMULATOR_HOST`.
+4. Rode sem `--dry-run`, com o mesmo `--app-admin`: `npm run ministries:migrate -- --app-admin <e-mail-do-admin>`.
+5. A migração grava `appAdmin: true` em `users/<uid>` e recalcula os quatro claims de todos os usuários, gravados juntos. Repetir é seguro: não apaga nada, e vínculos, pedidos e repertórios só são criados quando faltam.
+6. A pessoa sai e entra de novo (ou espera o refresh do token) e confirma que a Gestão aparece.
+
+**(b) Conta de `ADMIN_EMAILS` (perde os vínculos).** Use só se a opção (a) não puder rodar.
+
+1. Confirme que o e-mail está em `ADMIN_EMAILS` e verificado.
+2. Apague a conta em Authentication > Users e o documento `users/<uid>` no Firestore.
+3. Entre de novo com Google: o novo uid recebe `appAdmin` no primeiro login.
+4. O novo uid perde os vínculos de ministério, que são indexados pelo uid antigo; a pessoa refaz o pedido e um admin do ministério o aprova em Pessoas do ministério.
 
 ## 8. CORS do bucket do Storage
 
@@ -174,7 +187,7 @@ Saída com `falhas` diferente de zero encerra com código 1; as músicas com fal
 
 ## 13. Site de teste
 
-O site **`louvor-hajaluz-teste`** (`https://louvor-hajaluz-teste.web.app`) é um terceiro site de Hosting no mesmo projeto, para testar uma branch antes da produção. Ele mostra a faixa "TESTE · #N" no topo, para não ser confundido com o app de verdade. Só o workflow **Site de teste** publica nele, sempre disparado a partir da `main` (Actions > Site de teste > Run workflow, com a branch e o número da issue). O deploy de produção não lista esse site, então nunca o recebe.
+O site **`louvor-hajaluz-teste`** (`https://louvor-hajaluz-teste.web.app`) é um terceiro site de Hosting no mesmo projeto, para testar uma branch antes da produção. Ele mostra a faixa "TESTE · #N" no topo, para não ser confundido com o app de verdade. Só o workflow **Site de teste** publica nele, sempre disparado a partir da `main` (Actions > Site de teste > Run workflow, com a branch e o número da issue). O deploy de produção não lista esse site, então nunca o recebe. O site de teste usa as Rules e as Functions de produção; só a interface muda.
 
 Passos únicos (feitos uma vez pela pessoa responsável):
 
@@ -196,7 +209,7 @@ Passos manuais da pessoa responsável, nesta ordem.
 **Antes do deploy que traz a #101:**
 
 - Confira se as APIs `pubsub.googleapis.com` e `eventarc.googleapis.com` já estão ativas (APIs e serviços > Ativadas). Provavelmente estão: o `onArrangementWritten` já é um gatilho do Firestore na mesma região em produção e usa Eventarc. Se estiverem, pule este passo; se não, ative-as (APIs e serviços > Biblioteca, ou `gcloud services enable pubsub.googleapis.com eventarc.googleapis.com --project <id>`).
-- Confira se a conta de serviço do deploy já tem o papel **Eventarc Admin** (`roles/eventarc.admin`); pelo mesmo motivo, provavelmente tem. Se estiver, pule; se não, dê o papel. Sem ele, o deploy da função `onSetlistWritten` falha. Confirme o nome do papel na documentação oficial do Firebase e do Google Cloud no momento do passo, porque ele pode mudar.
+- Confira se a conta de serviço do deploy já tem o papel **Eventarc Admin** (`roles/eventarc.admin`); pelo mesmo motivo, provavelmente tem. Se estiver, pule; se não, dê o papel. Sem ele, o deploy da função `onMinistrySetlistWritten` falha. Confirme o nome do papel na documentação oficial do Firebase e do Google Cloud no momento do passo, porque ele pode mudar.
 - Se o primeiro deploy falhar com erro de permissão do agente de serviço do Eventarc, rode o deploy de novo: costuma passar na segunda tentativa.
 
 **Depois do deploy:**
@@ -204,7 +217,7 @@ Passos manuais da pessoa responsável, nesta ordem.
 - O primeiro deploy do gatilho pode levar alguns minutos até ele começar a disparar. Espere antes de testar um aviso.
 - Em Firestore > TTL e índices, confira que a política de TTL de `avisosEnviados` no campo `expiresAt` está ativa. Se o deploy não a tiver criado, ative-a à mão.
 - Não há índice de campo para `avisosEnviados.expiresAt`: é esperado.
-- Em Cloud Run ou em Functions, confira que a função `onSetlistWritten` existe na região `southamerica-east1`.
+- Em Cloud Run ou em Functions, confira que a função `onMinistrySetlistWritten` existe na região `southamerica-east1`.
 
 **Atenção:** não apague a coleção `avisosEnviados` à mão. Ela é a trava que impede aviso repetido do mesmo repertório.
 
@@ -222,15 +235,17 @@ Passos manuais da pessoa responsável, nesta ordem.
 
 **Teste no aparelho (passo da pessoa, critério 8 da #102; atualizado pela #121):** Android e iPhone com iOS 16.4+, com o app instalado em produção (`https://louvor-hajaluz.web.app`) e os avisos ativados. Crie o repertório também em produção: aparelho só recebe aviso de repertório da mesma origem. Com um ensaio marcado para amanhã, às HHhMM: chega "Ensaio amanhã às HHhMM" na véspera, entre HHhMM e HHhMM+10 min (horário de Brasília), com o app fechado. No dia, entre 08h00 e 08h10, se o ensaio for às 11h00 ou depois: "Ensaio hoje às HHhMM". Uma hora antes: "Ensaio em 1 hora". Mude a hora do ensaio depois de um aviso: o próximo aviso devido chega com "Ensaio mudou para HHhMM" (ou "Ensaio mudou para dom 22/11 às HHhMM", se o dia mudou), uma vez, e pode ser horas depois. Para ver a véspera sem esperar um dia, marque o ensaio para amanhã com um horário alguns minutos antes da hora atual (ex.: são 18h20, marque amanhã às 18h15); o aviso chega em até um minuto. Deixe o aviso anterior na bandeja para conferir que o próximo alerta de novo. Desligue `config/push` (`enabled: false`) e confira que nada chega.
 
-## 17. Visitantes sem acesso (#126)
+## 17. Visitantes sem acesso (#126) (histórico)
 
 - As Rules de Firestore e Storage mudam neste release: quem não é membro nem admin deixa de ler cifras, repertórios e pads. Publicar `firestore` e `storage` já faz parte do deploy; não há passo novo de configuração.
-- **Antes de publicar**, avise os admins para liberarem em **Pessoas** as pessoas que hoje usam o app como visitante (elas são o público afetado). Sem a liberação, essas pessoas veem só a tela "Acesso ainda não liberado" depois do deploy.
+- **Antes de publicar** (histórico, antes do #136: hoje a tela de visitante é "Escolha seu ministério"), avise os admins para liberarem em **Pessoas** as pessoas que hoje usam o app como visitante (elas são o público afetado). Sem a liberação, essas pessoas veem só a tela "Acesso ainda não liberado" depois do deploy.
 - Quem for liberado precisa entrar de novo no app para ver o conteúdo (o token é renovado sozinho com a tela aberta, mas entrar de novo é o caminho garantido).
 
-## 18. Ministérios: preparação (#135)
+## 18. Ministérios: preparação (#135) (histórico)
 
-Esta entrega não muda o que as pessoas veem: a interface segue na raiz `setlists` e no papel global. Ela grava os dados dos ministérios para a migração do Pacote #136. Nada aqui afeta o app de hoje.
+> Passos do release do #135, mantidos como registro. A situação atual está na seção 19.
+
+O #135 não mudou o que as pessoas viam: a interface seguia na raiz `setlists` e no papel global. Ele gravou os dados dos ministérios para a migração do Pacote #136. Nada disso afetava o app daquele release.
 
 **Antes do release:**
 
@@ -257,7 +272,7 @@ npm run ministries:migrate -- --app-admin <e-mail>
 - O `<e-mail>` do admin da app é comparado sem diferenciar maiúsculas e precisa ser de alguém que já entrou no app; senão a migração para antes de gravar.
 - A migração não apaga nada e pode ser rodada de novo com segurança. Não edite repertórios durante a execução.
 - Membros viram membros do ministério; admins viram admins da Haja Luz (não admin da app); visitantes viram pedidos pendentes na Haja Luz.
-- Avise os admins da Haja Luz antes: cada ex-visitante aparece como pedido pendente e continua sem acesso até a tela de aprovação (Pacote #136). Até lá, para liberar alguém, o admin usa o caminho de hoje: definir "Membro" em Pessoas, o que também aprova o pedido. Não há como recusar um pedido antes do #136.
+- Avise os admins da Haja Luz antes: cada ex-visitante aparece como pedido pendente e continua sem acesso até a tela de aprovação (Pacote #136). Naquele release, para liberar alguém, o admin definia "Membro" em Pessoas, o que também aprovava o pedido; não havia como recusar um pedido (a partir do #136, veja a seção 19).
 
 **Conferência** (no console):
 
@@ -268,3 +283,21 @@ npm run ministries:migrate -- --app-admin <e-mail>
 - Até o Pacote #136, nada no app grava em `ministries/hajaluz/setlists` além do espelho. Uma cópia divergente é sobrescrita na próxima edição do repertório na raiz.
 
 **Passo de volta:** reverta só o código (Functions). Os dados copiados para `ministries/` ficam e não afetam o app de hoje, porque a interface ainda não os lê.
+
+## 19. Pacote de ministérios (#136)
+
+**Antes do merge do release** (depois do "ok" da pessoa no teste no celular):
+
+- Em Firestore > Índices, `members.uid`, `requests.uid` e `requests.status` (da #135) e os novos `setlists.date` e `setlists.rehearsalAt` (escopo de coleção de grupo) devem estar "Ativado". Os novos levam alguns minutos. Sem eles, pedido, vínculo e lembrete falham com `failed-precondition`.
+- O site de teste grava na base de produção. Peça à pessoa para criar um repertório "TESTE" durante o teste e apagá-lo ao final. Não edite repertório real durante o teste.
+
+**Depois do release:**
+
+- Em Cloud Functions (console), `mirrorSetlists` e `onSetlistWritten` sumiram (o deploy usa `--force`, que as apaga), e `onMinistrySetlistWritten` existe e observa `ministries/{ministryId}/setlists/{setlistId}`.
+- Smoke em `https://louvor-hajaluz.web.app`: como membro e como admin da Haja Luz (repertórios, Mais, Pessoas do ministério) e com uma conta sem ministério, que vê só a entrada.
+
+**Clientes antigos:** o app já instalado mantém a raiz `setlists` congelada até a pessoa aceitar a atualização (o PWA usa `registerType: 'prompt'`). Enquanto isso, edições de admin feitas pelo cliente antigo e as chamadas a `getStats` e `setUserRole` falham. Publique cedo na semana, longe do culto.
+
+**Volta:** reverter o release (merge da `develop` na `main`, nunca hotfix). O código antigo volta a instalar `onSetlistWritten` e o espelho; a raiz `setlists` volta a ser a fonte para o app antigo, com os dados parados desde o release. Repertórios editados em `ministries/` depois do pacote não chegam à raiz.
+
+**Papéis depois do release:** o código antigo lê `users/{uid}.role` e o claim `role`, que o fluxo novo não atualiza. Quem foi aprovado depois do release fica com `role: viewer` e cai em "Acesso ainda não liberado"; quem foi removido depois do release fica com `role: member` e recupera o acesso. Depois da volta, revise as pessoas aprovadas ou removidas desde o release e corrija os papéis na tela Pessoas antiga.
