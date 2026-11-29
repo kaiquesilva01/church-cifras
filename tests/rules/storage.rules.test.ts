@@ -34,12 +34,12 @@ afterAll(async () => {
 
 describe('storage.rules', () => {
   it('allows member read under songs/', async () => {
-    const storage = env.authenticatedContext('m1', { role: 'member' }).storage();
+    const storage = env.authenticatedContext('m1', { hasMinistry: true }).storage();
     await assertSucceeds(getBytes(ref(storage, 'songs/s1/original.pdf')));
   });
 
   it('allows admin read under songs/', async () => {
-    const storage = env.authenticatedContext('a1', { role: 'admin' }).storage();
+    const storage = env.authenticatedContext('a1', { appAdmin: true }).storage();
     await assertSucceeds(getBytes(ref(storage, 'songs/s1/original.pdf')));
   });
 
@@ -66,17 +66,17 @@ describe('storage.rules', () => {
   const one = new Uint8Array([1]);
 
   it('allows member to upload pdf under songs', async () => {
-    const storage = env.authenticatedContext('m1', { role: 'member' }).storage();
+    const storage = env.authenticatedContext('m1', { hasMinistry: true }).storage();
     await assertSucceeds(uploadBytes(ref(storage, 'songs/s1/Cs-abc_123.pdf'), one, pdf));
   });
 
   it('allows admin to upload pdf under songs', async () => {
-    const storage = env.authenticatedContext('a1', { role: 'admin' }).storage();
+    const storage = env.authenticatedContext('a1', { appAdmin: true }).storage();
     await assertSucceeds(uploadBytes(ref(storage, 'songs/s1/Fsm-admin1.pdf'), one, pdfFor('a1')));
   });
 
   it('denies upload without or with someone else as uploadedBy', async () => {
-    const storage = env.authenticatedContext('m1', { role: 'member' }).storage();
+    const storage = env.authenticatedContext('m1', { hasMinistry: true }).storage();
     await assertFails(
       uploadBytes(ref(storage, 'songs/s1/H-nometa.pdf'), one, { contentType: 'application/pdf' }),
     );
@@ -96,7 +96,7 @@ describe('storage.rules', () => {
   });
 
   it('denies non-pdf', async () => {
-    const storage = env.authenticatedContext('m1', { role: 'member' }).storage();
+    const storage = env.authenticatedContext('m1', { hasMinistry: true }).storage();
     await assertFails(
       uploadBytes(ref(storage, 'songs/s1/E-text.pdf'), one, { ...pdf, contentType: 'text/plain' }),
     );
@@ -104,7 +104,7 @@ describe('storage.rules', () => {
   });
 
   it('allows exactly 10 MB and denies above', async () => {
-    const storage = env.authenticatedContext('m1', { role: 'member' }).storage();
+    const storage = env.authenticatedContext('m1', { hasMinistry: true }).storage();
     const limit = new Uint8Array(10 * 1024 * 1024);
     await assertSucceeds(uploadBytes(ref(storage, 'songs/s1/G-limit.pdf'), limit, pdf));
     const big = new Uint8Array(10 * 1024 * 1024 + 1);
@@ -112,7 +112,7 @@ describe('storage.rules', () => {
   });
 
   it('denies overwriting an existing file', async () => {
-    const storage = env.authenticatedContext('m1', { role: 'member' }).storage();
+    const storage = env.authenticatedContext('m1', { hasMinistry: true }).storage();
     await env.withSecurityRulesDisabled(async (ctx) => {
       await uploadBytes(ref(ctx.storage(), 'songs/s1/A-exists.pdf'), one, pdf);
     });
@@ -120,7 +120,7 @@ describe('storage.rules', () => {
   });
 
   it('denies bad file names and nested paths', async () => {
-    const storage = env.authenticatedContext('m1', { role: 'member' }).storage();
+    const storage = env.authenticatedContext('m1', { hasMinistry: true }).storage();
     await assertFails(uploadBytes(ref(storage, 'songs/s1/noslug.pdf'), one, pdf));
     await assertFails(uploadBytes(ref(storage, 'songs/s1/C-abc.exe'), one, pdf));
     await assertFails(uploadBytes(ref(storage, 'songs/s1/C-ab c.pdf'), one, pdf));
@@ -129,12 +129,12 @@ describe('storage.rules', () => {
   });
 
   it('denies deleting files', async () => {
-    const storage = env.authenticatedContext('a1', { role: 'admin' }).storage();
+    const storage = env.authenticatedContext('a1', { appAdmin: true }).storage();
     await assertFails(deleteObject(ref(storage, 'songs/s1/original.pdf')));
   });
 
   it('allows member read pads/', async () => {
-    const storage = env.authenticatedContext('m1', { role: 'member' }).storage();
+    const storage = env.authenticatedContext('m1', { hasMinistry: true }).storage();
     await assertSucceeds(getBytes(ref(storage, 'pads/v1/DS04-C.m4a')));
   });
 
@@ -154,7 +154,7 @@ describe('storage.rules', () => {
   });
 
   it('denies member read of the old flat pads/ path', async () => {
-    const storage = env.authenticatedContext('m1', { role: 'member' }).storage();
+    const storage = env.authenticatedContext('m1', { hasMinistry: true }).storage();
     await assertFails(getBytes(ref(storage, 'pads/DS04-C.m4a')));
   });
 
@@ -168,7 +168,7 @@ describe('storage.rules', () => {
   });
 
   it('denies reads outside songs/', async () => {
-    const storage = env.authenticatedContext('a1', { role: 'admin' }).storage();
+    const storage = env.authenticatedContext('a1', { appAdmin: true }).storage();
     await assertFails(getBytes(ref(storage, 'other/file.txt')));
   });
 });
@@ -254,8 +254,12 @@ describe('Storage por claims (pacote)', () => {
     );
   });
 
-  it('token antigo com role member lê pelo legado', async () => {
-    await assertSucceeds(getBytes(ref(st('old', { role: 'member' }), 'songs/s1/original.pdf')));
+  it('token só com role member não lê songs/', async () => {
+    await assertFails(getBytes(ref(st('old', { role: 'member' }), 'songs/s1/original.pdf')));
+  });
+
+  it('token só com role member não lê pads/', async () => {
+    await assertFails(getBytes(ref(st('old', { role: 'member' }), 'pads/v1/DS04-C.m4a')));
   });
 
   it('removido com role admin não sobe (token com claim novo ignora o role)', async () => {

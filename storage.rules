@@ -2,22 +2,11 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    // Fallback decidido por token, como em firestore.rules: se o token traz claim novo, o role é ignorado.
-    // Só token antigo (sem claim novo) usa o role legado, até a limpeza (#137).
-    function hasNewClaims() {
-      return request.auth != null
-        && ('hasMinistry' in request.auth.token
-          || 'canUploadSong' in request.auth.token
-          || 'appAdmin' in request.auth.token);
-    }
-
-    // Claim novo manda; token sem o claim usa o role legado até a limpeza (#137).
-    // Comparação estrita: 'true' em texto não conta.
+    // Claims novos são a única fonte (#137: role removido). Comparação estrita: 'true' em texto não conta.
     function hasMinistryClaim() {
       return request.auth != null
         && (request.auth.token.get('appAdmin', false) == true
-          || request.auth.token.get('hasMinistry', false) == true
-          || (!hasNewClaims() && request.auth.token.get('role', 'viewer') in ['member', 'admin']));
+          || request.auth.token.get('hasMinistry', false) == true);
     }
 
     match /songs/{allPaths=**} {
