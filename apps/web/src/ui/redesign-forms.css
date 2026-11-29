@@ -143,6 +143,7 @@
   /* Desfaz o padding de 20px do .dialog: o cabeçalho vai até as bordas e não deixa o texto passar por cima. */
   margin: -20px -20px 0;
   padding: 20px 20px 0;
+  border-bottom: 1px solid var(--color-border);
   background: var(--color-surface);
 }
 

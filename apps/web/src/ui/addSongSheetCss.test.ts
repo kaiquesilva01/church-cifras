@@ -25,6 +25,10 @@ describe('add-song sheet css', () => {
     expect(head).toMatch(/background:\s*var\(--color-surface\)/);
   });
 
+  it('separates the sticky header from the list with a token border', () => {
+    expect(rule(forms, '.dialog-head')).toMatch(/border-bottom:\s*1px solid var\(--color-border\)/);
+  });
+
   it('gives the header × a 44px touch target', () => {
     expect(rule(forms, '.dialog-close')).toMatch(/width:\s*44px/);
     expect(rule(forms, '.dialog-close')).toMatch(/height:\s*44px/);

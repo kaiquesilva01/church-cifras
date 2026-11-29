@@ -141,6 +141,18 @@ async function seedThree(tag: string, pages = 1): Promise<SeededSong[]> {
   return songs;
 }
 
+/**
+ * Músicas extras que fazem a lista do catálogo passar da altura da janela Adicionar música sem
+ * busca (o .dialog tem max-height 90vh). Com elas, a rolagem é de verdade: o × sticky tem de
+ * continuar no viewport depois de rolar até o fim.
+ */
+const FILLER_SONGS = 16;
+async function seedFiller(tag: string, count: number = FILLER_SONGS): Promise<void> {
+  for (let i = 1; i <= count; i++) {
+    await seedSong(`Extra ${i} ${tag}`, `Cantor Extra ${tag}`, [{ key: 'C' }]);
+  }
+}
+
 /** Hash of the first canvas once it stops changing (two animation frames in a row). */
 function settledSignature(page: Page): Promise<number> {
   return page
@@ -186,6 +198,7 @@ test('admin builds a setlist: add, reorder, change key, order survives a reload'
 }, testInfo) => {
   const tag = lettersTag();
   const [aurora, brisa, cais] = await seedThree(tag);
+  await seedFiller(tag);
   await signInAs(page, 'admin');
 
   await page
@@ -207,10 +220,14 @@ test('admin builds a setlist: add, reorder, change key, order survives a reload'
     await sheet.locator('.add-song-option', { hasText: song.title }).click();
     await expect(rows(page)).toHaveCount(index + 1);
   }
-  // A janela rola inteira e o × do cabeçalho continua alcançável no fim da lista.
+  // Sem busca, a lista completa (com as extras) passa da altura da janela: só então rolar testa
+  // alguma coisa. Depois de rolar até o fim, o × do cabeçalho continua no viewport.
+  await sheet.getByRole('searchbox').fill('');
+  expect(await sheet.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
   await sheet.evaluate((el) => {
     el.scrollTop = el.scrollHeight;
   });
+  expect(await sheet.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
   await expect(sheet.getByRole('button', { name: 'Fechar' })).toBeInViewport();
   expect(
     (await sheet.getByRole('button', { name: 'Fechar' }).boundingBox())?.width,
@@ -805,14 +822,22 @@ test.describe('rehearsal time (360 px)', () => {
     page,
   }) => {
     const id = await seedSetlist(addDays(todayInSaoPaulo(), 1), 'Culto', []);
+    await seedFiller(lettersTag());
     await signInAs(page, 'admin');
 
     await page.goto(`/repertorios/${id}`);
     await page.getByRole('button', { name: '＋ Adicionar' }).click();
     const sheet = page.getByRole('dialog', { name: 'Adicionar música' });
     await expect(sheet).toBeVisible();
+    await expect(sheet.getByRole('searchbox')).toHaveValue('');
     expect(await sheet.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-    await expect(sheet.getByRole('button', { name: 'Fechar' })).toBeVisible();
+    // Lista longa: a janela passa da altura da tela e rola; o × do cabeçalho segue no viewport.
+    expect(await sheet.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    await sheet.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    expect(await sheet.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    await expect(sheet.getByRole('button', { name: 'Fechar' })).toBeInViewport();
     await sheet.getByRole('button', { name: 'Fechar' }).click();
     await expect(sheet).toHaveCount(0);
   });
