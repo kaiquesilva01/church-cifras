@@ -207,6 +207,14 @@ test('admin builds a setlist: add, reorder, change key, order survives a reload'
     await sheet.locator('.add-song-option', { hasText: song.title }).click();
     await expect(rows(page)).toHaveCount(index + 1);
   }
+  // A janela rola inteira e o × do cabeçalho continua alcançável no fim da lista.
+  await sheet.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(sheet.getByRole('button', { name: 'Fechar' })).toBeInViewport();
+  expect(
+    (await sheet.getByRole('button', { name: 'Fechar' }).boundingBox())?.width,
+  ).toBeGreaterThanOrEqual(44);
   await sheet.getByRole('button', { name: 'Fechar' }).click();
   await expect(sheet).toHaveCount(0);
   await expect(rowTitles(page)).toHaveText([aurora!.title, brisa!.title, cais!.title]);
@@ -791,6 +799,22 @@ test.describe('rehearsal time (360 px)', () => {
     await expect(page.getByText(WINDOW_MSG)).toBeVisible();
     await expectDialogFits(page, 'Novo repertório');
     await shot(page, testInfo, 'rehearsal-9-dialog-360');
+  });
+
+  test('360 px: a janela Adicionar música cabe na tela e fecha pelo × do cabeçalho', async ({
+    page,
+  }) => {
+    const id = await seedSetlist(addDays(todayInSaoPaulo(), 1), 'Culto', []);
+    await signInAs(page, 'admin');
+
+    await page.goto(`/repertorios/${id}`);
+    await page.getByRole('button', { name: '＋ Adicionar' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Adicionar música' });
+    await expect(sheet).toBeVisible();
+    expect(await sheet.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await expect(sheet.getByRole('button', { name: 'Fechar' })).toBeVisible();
+    await sheet.getByRole('button', { name: 'Fechar' }).click();
+    await expect(sheet).toHaveCount(0);
   });
 });
 

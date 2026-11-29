@@ -1,0 +1,32 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const base = readFileSync(resolve(import.meta.dirname, 'styles.css'), 'utf8');
+const forms = readFileSync(resolve(import.meta.dirname, 'redesign-forms.css'), 'utf8');
+
+// Só a regra com o seletor exato: `{` logo depois dele, então .dialog-head não pega .dialog-head-row.
+const rule = (css: string, selector: string): string => {
+  const start = css.indexOf(`\n${selector} {`);
+  return start < 0 ? '' : css.slice(start, css.indexOf('}', start));
+};
+
+// jsdom não tem layout: o scroll real é conferido no e2e; aqui fica o CSS que o torna possível.
+describe('add-song sheet css', () => {
+  it('lets the dialog scroll as one, with no list scrolling inside it', () => {
+    expect(rule(base, '.add-song-list')).not.toMatch(/max-height|overflow-y/);
+  });
+
+  it('keeps the header (title, ×, search and filters) at the top while the dialog scrolls', () => {
+    const head = rule(forms, '.dialog-head');
+    expect(head).toMatch(/position:\s*sticky/);
+    expect(head).toMatch(/top:\s*0/);
+    expect(head).toMatch(/margin:\s*-20px -20px 0/);
+    expect(head).toMatch(/background:\s*var\(--color-surface\)/);
+  });
+
+  it('gives the header × a 44px touch target', () => {
+    expect(rule(forms, '.dialog-close')).toMatch(/width:\s*44px/);
+    expect(rule(forms, '.dialog-close')).toMatch(/height:\s*44px/);
+  });
+});

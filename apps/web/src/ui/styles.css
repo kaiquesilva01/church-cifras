@@ -1340,8 +1340,6 @@ span.setlist-item-key {
 }
 
 .add-song-list {
-  max-height: 50vh;
-  overflow-y: auto;
   padding-bottom: 0;
   gap: 0;
 }
