@@ -137,7 +137,7 @@ Tudo segue `docs/design-system.md`; as telas são desenhadas no **Paper** e **va
 Login Google ─▶ Escolha seu ministério ─▶ (toca) "Pedir para entrar em Haja Luz?" ─▶ Pedido enviado
                  🔍 Buscar ministério…                                                Um admin da Haja Luz
                  Haja Luz · Campinas  ›                                               precisa aprovar.
-                 Vida Nova · Sumaré   ›                                               conta: fulano@gmail.com
+                 Vida Nova · Sumaré   ›                                               conta: fulano@exemplo.test
                                                                                       [Cancelar pedido] [Sair]
 ```
 

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { ADMIN, expect, signInAs, test } from './fixtures/app';
+import { expect, signInAs, test } from './fixtures/app';
 
 const IPHONE_SAFARI =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
@@ -28,7 +28,7 @@ async function fireInstallPrompt(page: Page, outcome: 'accepted' | 'dismissed' =
 
 test.describe('convite Cifras como app (Android/Chromium)', () => {
   test('o botão Adicionar abre o diálogo, e aceitar esconde o cartão', async ({ page }) => {
-    await signInAs(page, ADMIN, 'Admin');
+    await signInAs(page, 'admin');
     const card = page.getByRole('region', CARD);
     await expect(card).toHaveCount(0);
 
@@ -42,7 +42,7 @@ test.describe('convite Cifras como app (Android/Chromium)', () => {
   });
 
   test('"Agora não" dispensa por 30 dias, mesmo depois de recarregar', async ({ page }) => {
-    await signInAs(page, ADMIN, 'Admin');
+    await signInAs(page, 'admin');
     await fireInstallPrompt(page);
     const card = page.getByRole('region', CARD);
     await expect(card).toBeVisible();
@@ -71,13 +71,13 @@ test.describe('convite Cifras como app (Android/Chromium)', () => {
         });
       };
     });
-    await signInAs(page, ADMIN, 'Admin');
+    await signInAs(page, 'admin');
     await fireInstallPrompt(page);
     await expect(page.getByRole('region', CARD)).toHaveCount(0);
   });
 
   test('fora da aba Músicas o convite não aparece', async ({ page }) => {
-    await signInAs(page, ADMIN, 'Admin');
+    await signInAs(page, 'admin');
     await page.goto('/?aba=cantores');
     await expect(page.getByRole('navigation', { name: 'Principal' })).toBeVisible();
     await fireInstallPrompt(page);
@@ -89,7 +89,7 @@ test.describe('convite Cifras como app (iPhone Safari)', () => {
   test.use({ userAgent: IPHONE_SAFARI });
 
   test('mostra a instrução de Compartilhar, sem botão', async ({ page }) => {
-    await signInAs(page, ADMIN, 'Admin');
+    await signInAs(page, 'admin');
     const card = page.getByRole('region', CARD);
     await expect(card).toBeVisible();
     await expect(
@@ -103,7 +103,7 @@ test.describe('convite Cifras como app (critérios 3, 4, 6 e 7)', () => {
   test('recusar o diálogo nativo equivale a dispensar: some e não volta depois de recarregar', async ({
     page,
   }) => {
-    await signInAs(page, ADMIN, 'Admin');
+    await signInAs(page, 'admin');
     await fireInstallPrompt(page, 'dismissed');
     const card = page.getByRole('region', CARD);
     await expect(card).toBeVisible();
@@ -118,7 +118,7 @@ test.describe('convite Cifras como app (critérios 3, 4, 6 e 7)', () => {
   });
 
   test('appinstalled esconde o cartão na hora, sem recarregar', async ({ page }) => {
-    await signInAs(page, ADMIN, 'Admin');
+    await signInAs(page, 'admin');
     await fireInstallPrompt(page);
     const card = page.getByRole('region', CARD);
     await expect(card).toBeVisible();
@@ -132,7 +132,7 @@ test.describe('convite Cifras como app (critérios 3, 4, 6 e 7)', () => {
     });
     const page = await context.newPage();
     try {
-      await signInAs(page, ADMIN, 'Admin');
+      await signInAs(page, 'admin');
       await expect(page.getByRole('region', CARD)).toHaveCount(0);
     } finally {
       await context.close();
@@ -140,7 +140,7 @@ test.describe('convite Cifras como app (critérios 3, 4, 6 e 7)', () => {
   });
 
   test('os botões do cartão têm alvo de pelo menos 44 px e nome acessível', async ({ page }) => {
-    await signInAs(page, ADMIN, 'Admin');
+    await signInAs(page, 'admin');
     await fireInstallPrompt(page);
     const card = page.getByRole('region', CARD);
     await expect(card).toBeVisible();

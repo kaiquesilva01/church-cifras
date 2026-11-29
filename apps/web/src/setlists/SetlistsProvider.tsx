@@ -9,17 +9,36 @@ export interface SetlistsState {
 
 const SetlistsContext = createContext<SetlistsState | null>(null);
 
-/** Uma única assinatura da lista de repertórios compartilhada por todas as telas. */
+interface Tagged {
+  api: SetlistApi;
+  state: SetlistsState;
+}
+
+const LOADING: SetlistsState = { status: 'loading', setlists: [] };
+
+/**
+ * Uma única assinatura da lista de repertórios compartilhada por todas as telas. O estado guarda a API
+ * que o produziu: trocar de API (outro ministério) volta a carregando e lista vazia, sem dado antigo.
+ */
 export function SetlistsProvider({ api, children }: { api: SetlistApi; children: ReactNode }) {
-  const [state, setState] = useState<SetlistsState>({ status: 'loading', setlists: [] });
+  const [tagged, setTagged] = useState<Tagged>({ api, state: LOADING });
 
   useEffect(() => {
     return api.subscribeSetlists(
-      (setlists) => setState({ status: 'ready', setlists }),
-      () => setState((prev) => ({ ...prev, status: 'error' })),
+      (setlists) => setTagged({ api, state: { status: 'ready', setlists } }),
+      () =>
+        setTagged((prev) => ({
+          api,
+          // Erro da mesma API mantém a lista; erro de outra API (ministério antigo) não.
+          state: {
+            status: 'error',
+            setlists: prev.api === api ? prev.state.setlists : [],
+          },
+        })),
     );
   }, [api]);
 
+  const state = tagged.api === api ? tagged.state : LOADING;
   const value = useMemo(() => state, [state]);
   return <SetlistsContext.Provider value={value}>{children}</SetlistsContext.Provider>;
 }

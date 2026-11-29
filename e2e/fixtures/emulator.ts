@@ -195,6 +195,117 @@ export function addDays(date: string, days: number): string {
 
 const ts = (date: Date) => ({ timestampValue: date.toISOString() });
 
+/** Ministério principal dos testes. Repertórios de outro ministério usam outro id. */
+export const HAJALUZ = 'hajaluz';
+const DOC_ROOT = `projects/${PROJECT}/databases/(default)/documents`;
+
+/**
+ * Contas do time de teste (e-mails fictícios). ADMIN é admin da app (ADMIN_EMAILS) e admin do
+ * Haja Luz (tela L13); MEMBER é membro do Haja Luz.
+ */
+export const TEAM = {
+  admin: { email: 'admin@cifras.local', name: 'Admin Teste' },
+  member: { email: 'membro@cifras.local', name: 'Membro Teste' },
+};
+
+async function commitWrites(writes: object[], what: string): Promise<void> {
+  await ok(
+    await fetch(`${DOCS}:commit`, {
+      method: 'POST',
+      headers: { ...OWNER, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ writes }),
+    }),
+    what,
+  );
+}
+
+/** Cria ou substitui ministries/{mid} com nome e cidade (o que a Gestão grava). */
+export async function seedMinistry(mid: string, name: string, city: string): Promise<void> {
+  await commitWrites(
+    [
+      {
+        update: {
+          name: `${DOC_ROOT}/ministries/${mid}`,
+          fields: { name: str(name), city: str(city), createdBy: str('e2e-seed') },
+        },
+      },
+    ],
+    `seed ministry ${mid}`,
+  );
+}
+
+/**
+ * Claims por conta, gravadas pelo Auth emulator. Uma escrita de membro não recalcula claims (não
+ * há gatilho nos vínculos de ministérios), então o seed grava as claims que o app lê.
+ */
+async function setClaims(uid: string, claims: Record<string, unknown>): Promise<void> {
+  await ok(
+    await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/projects/${PROJECT}/accounts:update`, {
+      method: 'POST',
+      headers: { ...OWNER, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ localId: uid, customAttributes: JSON.stringify(claims) }),
+    }),
+    `claims ${uid}`,
+  );
+}
+
+const memberWrite = (mid: string, uid: string, role: string, person: { name: string }) => ({
+  update: {
+    name: `${DOC_ROOT}/ministries/${mid}/members/${uid}`,
+    fields: {
+      uid: str(uid),
+      role: str(role),
+      displayName: str(person.name),
+      updatedBy: str('e2e-seed'),
+    },
+  },
+});
+
+/** Só os campos listados: não apaga o resto de users/{uid}. */
+const userWrite = (uid: string, fields: Record<string, unknown>) => ({
+  update: { name: `${DOC_ROOT}/users/${uid}`, fields },
+  updateMask: { fieldPaths: Object.keys(fields) },
+});
+
+async function seedHajaluz(): Promise<void> {
+  const adminUid = await createGoogleUser(TEAM.admin.email, TEAM.admin.name);
+  const memberUid = await createGoogleUser(TEAM.member.email, TEAM.member.name);
+  await waitForUserDoc(adminUid);
+  await waitForUserDoc(memberUid);
+  await seedMinistry(HAJALUZ, 'Haja Luz', 'São Paulo');
+  await commitWrites(
+    [
+      memberWrite(HAJALUZ, adminUid, 'admin', TEAM.admin),
+      memberWrite(HAJALUZ, memberUid, 'member', TEAM.member),
+      userWrite(adminUid, { role: str('admin'), appAdmin: { booleanValue: true } }),
+      userWrite(memberUid, { role: str('member') }),
+    ],
+    'seed Haja Luz members',
+  );
+  await setClaims(adminUid, {
+    role: 'admin',
+    appAdmin: true,
+    hasMinistry: true,
+    canUploadSong: true,
+  });
+  await setClaims(memberUid, {
+    role: 'member',
+    appAdmin: false,
+    hasMinistry: true,
+    canUploadSong: false,
+  });
+}
+
+let team: Promise<void> | undefined;
+/**
+ * Semeia o Haja Luz e as contas ADMIN e MEMBER uma vez por execução. Idempotente: as escritas
+ * substituem os documentos, e as contas são reutilizadas pelo e-mail.
+ */
+export function ensureHajaluz(): Promise<void> {
+  team ??= seedHajaluz();
+  return team;
+}
+
 /**
  * Creates a setlist (Firestore REST, bypassing the rules) and returns its document id. `expiresAt`
  * defaults to what the app computes: end of `date` in America/Sao_Paulo + 30 days.
@@ -203,8 +314,10 @@ export async function seedSetlist(
   date: string,
   label: string,
   items: Array<{ songId: string; key: string }>,
-  opts: { expiresAt?: Date; id?: string; rehearsalAt?: Date } = {},
+  opts: { expiresAt?: Date; id?: string; rehearsalAt?: Date; ministryId?: string } = {},
 ): Promise<string> {
+  await ensureHajaluz();
+  const ministryId = opts.ministryId ?? HAJALUZ;
   const [y, m, d] = date.split('-').map(Number) as [number, number, number];
   const expiresAt = opts.expiresAt ?? new Date(Date.UTC(y, m - 1, d + 1, 3) + 30 * DAY_MS);
   const now = new Date();
@@ -233,7 +346,7 @@ export async function seedSetlist(
   };
   const query = opts.id ? `?documentId=${encodeURIComponent(opts.id)}` : '';
   const response = await ok(
-    await fetch(`${DOCS}/setlists${query}`, {
+    await fetch(`${DOCS}/ministries/${ministryId}/setlists${query}`, {
       method: 'POST',
       headers: { ...OWNER, 'Content-Type': 'application/json' },
       body: JSON.stringify({ fields }),
@@ -244,13 +357,17 @@ export async function seedSetlist(
   return name.slice(name.lastIndexOf('/') + 1);
 }
 
-/** Deletes every setlist, so the "next culto" card and the tab only hold what the test seeds. */
-export async function clearSetlists(): Promise<void> {
+/**
+ * Deletes every setlist of one ministry, so the "next culto" card and the tab only hold what the
+ * test seeds. Só apaga repertórios; os membros semeados ficam (o seed é uma vez por execução).
+ */
+export async function clearSetlists(ministryId: string = HAJALUZ): Promise<void> {
+  await ensureHajaluz();
   let pageToken: string | undefined;
   do {
     const query = `pageSize=300${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`;
     const response = await ok(
-      await fetch(`${DOCS}/setlists?${query}`, { headers: OWNER }),
+      await fetch(`${DOCS}/ministries/${ministryId}/setlists?${query}`, { headers: OWNER }),
       'list setlists',
     );
     const body = (await response.json()) as {

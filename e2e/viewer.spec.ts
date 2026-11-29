@@ -1,4 +1,4 @@
-import { chip, expect, expectPdfRendered, shot, signInAs, ADMIN, test } from './fixtures/app';
+import { chip, expect, expectPdfRendered, shot, signInAs, test } from './fixtures/app';
 import { seedSong } from './fixtures/emulator';
 import { lettersTag } from './fixtures/names';
 
@@ -8,7 +8,7 @@ test('viewer shows the keys and switches between them', async ({ page }, testInf
     { key: 'C' },
     { key: 'D' },
   ]);
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
   await page.goto(`/musicas/${song.id}?tom=C`);
 
   await expect(chip(page, song.title, 'C')).toHaveAttribute('aria-current', 'true');
@@ -28,7 +28,7 @@ test('viewer shows the keys and switches between them', async ({ page }, testInf
 test('the pdf can be maximized to read it full screen and restored', async ({ page }) => {
   const tag = lettersTag();
   const song = await seedSong(`Tela Cheia ${tag}`, `Cantor Teste ${tag}`, [{ key: 'C' }]);
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
   await page.goto(`/musicas/${song.id}?tom=C`);
   await expectPdfRendered(page);
 

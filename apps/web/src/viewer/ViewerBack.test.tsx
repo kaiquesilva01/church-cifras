@@ -7,9 +7,10 @@ import { SongsProvider } from '../catalog/SongsProvider';
 import { ArtistPage } from '../search/ArtistPage';
 import { BuscaPage } from '../search/BuscaPage';
 import { HomePage } from '../search/HomePage';
+import { SetlistApiProvider } from '../setlists/SetlistApiContext';
 import { SetlistsProvider } from '../setlists/SetlistsProvider';
 import { fakeCatalogApi, makeSong } from '../test/fakeCatalogApi';
-import { testUser } from '../test/fakeGateway';
+import { authStateFor } from '../test/authState';
 import { fakeSetlistApi } from '../test/fakeSetlistApi';
 import { ViewerPage } from './ViewerPage';
 
@@ -50,15 +51,7 @@ const songs = [
 const api = fakeCatalogApi(songs);
 const setlistApi = fakeSetlistApi([]);
 
-const auth: AuthState = {
-  status: 'signed-in',
-  user: testUser,
-  role: 'member',
-  access: 'granted',
-  prepareSignIn: () => Promise.resolve(),
-  signIn: () => Promise.resolve(),
-  signOut: () => Promise.resolve(),
-};
+const auth: AuthState = authStateFor('member');
 
 function ViewerRoute() {
   const { songId = '' } = useParams();
@@ -89,7 +82,14 @@ function renderApp(initialEntries: string[], initialIndex = 0) {
             <SetlistsProvider api={setlistApi}>
               <Where />
               <Routes>
-                <Route path="/" element={<HomePage setlistApi={setlistApi} />} />
+                <Route
+                  path="/"
+                  element={
+                    <SetlistApiProvider api={setlistApi}>
+                      <HomePage />
+                    </SetlistApiProvider>
+                  }
+                />
                 <Route path="/busca" element={<BuscaPage />} />
                 <Route path="/cantores/:artistId" element={<ArtistPage />} />
                 <Route path="/musicas/:songId" element={<ViewerRoute />} />

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { ADMIN, chip, expect, expectPdfRendered, signInAs, test } from './fixtures/app';
+import { chip, expect, expectPdfRendered, signInAs, test } from './fixtures/app';
 import {
   clearSetlists,
   seedPads,
@@ -72,7 +72,7 @@ test('pad button toggles, follows the key chip and keeps playing on another visi
   const tag = lettersTag();
   const song = await seedSong(`Aurora ${tag}`, `Cantor Teste ${tag}`, [{ key: 'C' }, { key: 'D' }]);
   const urls = padRequests(page);
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
   await page.goto(`/musicas/${song.id}?tom=C`);
   await expectPdfRendered(page);
 
@@ -117,7 +117,7 @@ test('pad continues across the songs of a setlist and shows the compact control'
     { songId: brisa.id, key: 'D' },
   ]);
   const urls = padRequests(page);
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
   await page.goto(`/repertorios/${id}`);
   await page.locator('li.setlist-item', { hasText: aurora.title }).getByRole('link').click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(aurora.title);

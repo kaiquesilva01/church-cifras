@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { expect, shot, signInAs, ADMIN, test } from './fixtures/app';
+import { expect, shot, signInAs, test } from './fixtures/app';
 import { lettersTag } from './fixtures/names';
 import { syntheticPdf } from './fixtures/pdf';
 
@@ -12,7 +12,7 @@ test('admin imports two synthetic PDFs in batch, ignoring a non-PDF, and downloa
     { title: `Lote Primeira ${tag}`, key: 'C' },
     { title: `Lote Segunda ${tag}`, key: 'G' },
   ];
-  await signInAs(page, ADMIN, 'Admin');
+  await signInAs(page, 'admin');
   // Admins reach the batch import from Mais.
   await page
     .getByRole('navigation', { name: 'Principal' })

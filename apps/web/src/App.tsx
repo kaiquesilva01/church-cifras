@@ -1,17 +1,21 @@
 import { Suspense, lazy, useMemo } from 'react';
-import { BrowserRouter, MemoryRouter, Navigate, Route, Routes } from 'react-router';
+import { BrowserRouter, MemoryRouter, Navigate, Route, Routes, useParams } from 'react-router';
 import { AuthProvider, type AuthGateway } from './auth/AuthProvider';
+import { useAuth } from './auth/useAuth';
 import type { CatalogApi } from './catalog/catalogApi';
 import { LyricsProvider } from './catalog/LyricsProvider';
 import { SongsProvider } from './catalog/SongsProvider';
+import { GestaoPage } from './gestao/GestaoPage';
+import { AdminsPage } from './gestao/AdminsPage';
+import { MinistriesPage } from './gestao/MinistriesPage';
+import { MinistryDetailPage } from './gestao/MinistryDetailPage';
 import { PadProvider } from './pad/PadProvider';
 import { PushProvider } from './push/PushProvider';
 import type { PushService } from './push/types';
-import { ActiveSetlistProvider } from './setlists/ActiveSetlistProvider';
-import type { SetlistApi } from './setlists/setlistApi';
-import { SetlistsProvider } from './setlists/SetlistsProvider';
-import type { PeopleApi } from './people/peopleApi';
-import { PeoplePage } from './people/PeoplePage';
+import type { MinistriesApi } from './ministries/ministriesApi';
+import type { FirebaseServices } from './lib/firebase';
+import { MinistryScope, RepertoryScope } from './setlists/MinistryScope';
+import { PessoasRoute } from './people/PessoasRoute';
 import type { StatsApi } from './stats/statsApi';
 import { StatsPage } from './stats/StatsPage';
 import { loadViewerRoute } from './lib/prefetch';
@@ -36,10 +40,12 @@ const SetlistRoute = lazy(() => import('./setlists/SetlistRoute'));
 
 export interface AppProps {
   gateway: AuthGateway;
-  peopleApi: PeopleApi;
+  /** Serviços do Firebase: a API de repertórios do ministério atual é criada a partir deles. */
+  services: FirebaseServices;
   statsApi: StatsApi;
   catalogApi: CatalogApi;
-  setlistApi: SetlistApi;
+  /** Entrada de quem não tem ministério (escolha e pedido) e da Gestão. */
+  ministriesApi: MinistriesApi;
   initialPath?: string;
   /** Recarrega a página (injetável nos testes). */
   onReload?: () => void;
@@ -47,43 +53,53 @@ export interface AppProps {
   pushService?: PushService | null;
 }
 
+/** `/gestao/ministerios/:id`: o id vem da URL. */
+function MinistryDetailRoute({ api }: { api: MinistriesApi }) {
+  const { id = '' } = useParams();
+  return <MinistryDetailPage api={api} ministryId={id} />;
+}
+
+/** `/gestao/admins`: a própria pessoa (o admin não se remove da lista). */
+function AdminsRoute({ api }: { api: MinistriesApi }) {
+  const auth = useAuth();
+  return <AdminsPage api={api} selfUid={auth.user?.uid ?? ''} />;
+}
+
 function AppRoutes({
-  peopleApi,
+  services,
   statsApi,
   catalogApi,
-  setlistApi,
+  ministriesApi,
   onReload,
 }: {
-  peopleApi: PeopleApi;
+  services: FirebaseServices;
   statsApi: StatsApi;
   catalogApi: CatalogApi;
-  setlistApi: SetlistApi;
+  ministriesApi: MinistriesApi;
   onReload: () => void;
 }) {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route element={<RequireAuth />}>
-        <Route element={<RequireAccess />}>
+        <Route element={<RequireAccess api={ministriesApi} />}>
           <Route
             element={
               <SongsProvider api={catalogApi}>
                 <LyricsProvider api={catalogApi}>
-                  <SetlistsProvider api={setlistApi}>
-                    <ActiveSetlistProvider api={setlistApi}>
-                      <PadProvider fetchBytes={catalogApi.getPdfBytes}>
-                        <AppShell />
-                      </PadProvider>
-                    </ActiveSetlistProvider>
-                  </SetlistsProvider>
+                  <MinistryScope services={services}>
+                    <PadProvider fetchBytes={catalogApi.getPdfBytes}>
+                      <AppShell />
+                    </PadProvider>
+                  </MinistryScope>
                 </LyricsProvider>
               </SongsProvider>
             }
           >
-            <Route index element={<HomePage setlistApi={setlistApi} />} />
+            <Route index element={<HomePage />} />
             <Route path="/busca" element={<BuscaPage />} />
             <Route path="/pad" element={<PadPage />} />
-            <Route path="/mais" element={<MaisPage />} />
+            <Route path="/mais" element={<MaisPage api={ministriesApi} />} />
             <Route path="/cantores/:artistId" element={<ArtistPage />} />
             <Route
               path="/musicas/:songId"
@@ -95,23 +111,27 @@ function AppRoutes({
                 </ErrorBoundary>
               }
             />
-            <Route
-              path="/repertorios/:id"
-              element={
-                <ErrorBoundary onReload={onReload}>
-                  <Suspense
-                    fallback={
-                      <p role="status" className="status">
-                        Carregando…
-                      </p>
-                    }
-                  >
-                    <SetlistRoute api={setlistApi} />
-                  </Suspense>
-                </ErrorBoundary>
-              }
-            />
-            <Route element={<RequireRole roles={['member', 'admin']} />}>
+            <Route element={<RequireRole when="listSetlists" />}>
+              <Route
+                path="/repertorios/:id"
+                element={
+                  <RepertoryScope>
+                    <ErrorBoundary onReload={onReload}>
+                      <Suspense
+                        fallback={
+                          <p role="status" className="status">
+                            Carregando…
+                          </p>
+                        }
+                      >
+                        <SetlistRoute />
+                      </Suspense>
+                    </ErrorBoundary>
+                  </RepertoryScope>
+                }
+              />
+            </Route>
+            <Route element={<RequireRole when="upload" />}>
               <Route
                 path="/nova"
                 element={
@@ -129,9 +149,14 @@ function AppRoutes({
                 }
               />
             </Route>
-            <Route element={<RequireRole roles={['admin']} />}>
-              <Route path="/pessoas" element={<PeoplePage api={peopleApi} />} />
-              <Route path="/estatisticas" element={<StatsPage api={statsApi} />} />
+            <Route element={<RequireRole when="ministryAdmin" />}>
+              <Route path="/pessoas" element={<PessoasRoute api={ministriesApi} />} />
+              <Route
+                path="/estatisticas"
+                element={<StatsPage api={statsApi} variant="ministry" />}
+              />
+            </Route>
+            <Route element={<RequireRole when="upload" />}>
               <Route
                 path="/importar"
                 element={
@@ -149,6 +174,19 @@ function AppRoutes({
                 }
               />
             </Route>
+            <Route element={<RequireRole when="appAdmin" />}>
+              <Route path="/gestao" element={<GestaoPage api={ministriesApi} />} />
+              <Route path="/gestao/ministerios" element={<MinistriesPage api={ministriesApi} />} />
+              <Route
+                path="/gestao/ministerios/:id"
+                element={<MinistryDetailRoute api={ministriesApi} />}
+              />
+              <Route path="/gestao/admins" element={<AdminsRoute api={ministriesApi} />} />
+              <Route
+                path="/gestao/estatisticas"
+                element={<StatsPage api={statsApi} variant="app" ministriesApi={ministriesApi} />}
+              />
+            </Route>
           </Route>
         </Route>
       </Route>
@@ -161,10 +199,10 @@ const reloadPage = () => window.location.reload();
 
 export function App({
   gateway,
-  peopleApi,
+  services,
   statsApi,
   catalogApi,
-  setlistApi,
+  ministriesApi,
   initialPath,
   onReload = reloadPage,
   pushService,
@@ -174,25 +212,25 @@ export function App({
       initialPath ? (
         <MemoryRouter initialEntries={[initialPath]}>
           <AppRoutes
-            peopleApi={peopleApi}
+            services={services}
             statsApi={statsApi}
             catalogApi={catalogApi}
-            setlistApi={setlistApi}
+            ministriesApi={ministriesApi}
             onReload={onReload}
           />
         </MemoryRouter>
       ) : (
         <BrowserRouter>
           <AppRoutes
-            peopleApi={peopleApi}
+            services={services}
             statsApi={statsApi}
             catalogApi={catalogApi}
-            setlistApi={setlistApi}
+            ministriesApi={ministriesApi}
             onReload={onReload}
           />
         </BrowserRouter>
       ),
-    [initialPath, peopleApi, statsApi, catalogApi, setlistApi, onReload],
+    [initialPath, services, statsApi, catalogApi, ministriesApi, onReload],
   );
   return (
     <ThemeProvider>
