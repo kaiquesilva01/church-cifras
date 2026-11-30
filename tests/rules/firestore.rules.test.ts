@@ -54,9 +54,7 @@ afterAll(async () => {
 type Db = ReturnType<ReturnType<RulesTestEnvironment['authenticatedContext']>['firestore']>;
 
 const memberDb = (): Db =>
-  env
-    .authenticatedContext('m1', { role: 'member', hasMinistry: true, canUploadSong: true })
-    .firestore();
+  env.authenticatedContext('m1', { hasMinistry: true, canUploadSong: true }).firestore();
 
 const songData = (over: Record<string, unknown> = {}) => ({
   title: 'Sonda-me',
@@ -113,7 +111,7 @@ describe('firestore.rules', () => {
   });
 
   it('allows member read of songs, arrangements and artists', async () => {
-    const db = env.authenticatedContext('m1', { role: 'member' }).firestore();
+    const db = env.authenticatedContext('m1', { hasMinistry: true }).firestore();
     await assertSucceeds(getDoc(doc(db, 'songs/s1')));
     await assertSucceeds(getDoc(doc(db, 'songs/s1/arrangements/a1')));
     await assertSucceeds(getDoc(doc(db, 'artists/ar1')));
@@ -174,7 +172,7 @@ describe('firestore.rules', () => {
 
   it('allows generated derived from an existing handmade of the same mode', async () => {
     await seedArrangement('Am', { key: 'Am', source: 'handmade' });
-    const db = env.authenticatedContext('m1', { role: 'admin' }).firestore();
+    const db = env.authenticatedContext('m1', { hasMinistry: true }).firestore();
     await assertSucceeds(setDoc(doc(db, 'songs/s1/arrangements/Fsm'), generatedData()));
   });
 
@@ -452,9 +450,9 @@ describe('firestore.rules', () => {
       await assertFails(getDoc(doc(db, 'songs/s1')));
     });
 
-    it('token antigo sem claim novo lê pelo role legado', async () => {
+    it('token sem claim novo não lê o catálogo, mesmo com role member', async () => {
       const db = env.authenticatedContext('old', { role: 'member' }).firestore();
-      await assertSucceeds(getDoc(doc(db, 'songs/s1')));
+      await assertFails(getDoc(doc(db, 'songs/s1')));
     });
 
     it('membro sem canUploadSong não cria música nova nem letra', async () => {
@@ -597,14 +595,13 @@ describe('firestore.rules', () => {
       await assertSucceeds(setDoc(doc(db, 'songs/s1/arrangements/D'), generatedD('h')));
     });
 
-    it('token antigo só com role member não sobe música, tom feito à mão nem letra, mas lê e cria tom gerado', async () => {
+    it('token só com role member não sobe música, tom feito à mão nem letra, nem cria tom gerado', async () => {
       await seedArrangement('C', { key: 'C', source: 'handmade' });
       const db = env.authenticatedContext('old', { role: 'member' }).firestore();
-      await assertSucceeds(getDoc(doc(db, 'songs/s1')));
-      await assertFails(setDoc(doc(db, 'songs/s2'), songData({ createdBy: 'old' })));
-      await assertFails(setDoc(doc(db, 'songs/s1/arrangements/E'), handmadeE('old')));
+      await assertFails(setDoc(doc(db, 'songs/novo'), songData({ createdBy: 'old' })));
       await assertFails(setDoc(doc(db, 'songLyrics/s1'), lyricsData({ createdBy: 'old' })));
-      await assertSucceeds(setDoc(doc(db, 'songs/s1/arrangements/D'), generatedD('old')));
+      await assertFails(setDoc(doc(db, 'songs/s1/arrangements/E'), handmadeE('old')));
+      await assertFails(setDoc(doc(db, 'songs/s1/arrangements/D'), generatedD('old')));
     });
   });
 });
@@ -681,7 +678,7 @@ describe('songLyrics rules', () => {
 
   it('member reads songLyrics', async () => {
     await seedLyrics('s1', { text: 'a', createdBy: 'm1', createdAt: new Date() });
-    const db = env.authenticatedContext('m1', { role: 'member' }).firestore();
+    const db = env.authenticatedContext('m1', { hasMinistry: true }).firestore();
     await assertSucceeds(getDoc(doc(db, 'songLyrics/s1')));
   });
 

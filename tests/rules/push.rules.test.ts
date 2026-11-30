@@ -54,10 +54,17 @@ const EXISTING: [string, Record<string, unknown>][] = [
 ];
 const COLLECTIONS = ['pushDevices', 'avisosEnviados'];
 
+// Claims novos (#137: role removido). Viewer não tem claim; member tem ministério; admin é admin da app.
+const CLAIMS: Record<Exclude<Who, 'anonimo'>, Record<string, unknown>> = {
+  viewer: {},
+  member: { hasMinistry: true },
+  admin: { appAdmin: true },
+};
+
 const dbFor = (who: Who) =>
   (who === 'anonimo'
     ? env.unauthenticatedContext()
-    : env.authenticatedContext(`${who}1`, { role: who })
+    : env.authenticatedContext(`${who}1`, CLAIMS[who])
   ).firestore();
 
 // Controle positivo: prova que o contexto autenticado e o papel funcionam.

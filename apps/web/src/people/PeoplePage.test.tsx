@@ -128,6 +128,10 @@ describe('PeoplePage: pedidos', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Aprovar Camila Moreira' }));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Não foi possível atualizar. O pedido continua pendente.');
+    expect(within(alert).getByRole('button', { name: 'Tentar de novo' })).toHaveClass(
+      'btn',
+      'btn-primary',
+    );
     fireEvent.click(within(alert).getByRole('button', { name: 'Tentar de novo' }));
     expect(
       await screen.findByText('✓ Camila Moreira agora é membro de Haja Luz'),
@@ -263,6 +267,10 @@ describe('PeoplePage: carregamento e erro', () => {
     renderPage({ listRequests });
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Não foi possível carregar. Tente de novo.');
+    expect(within(alert).getByRole('button', { name: 'Tentar de novo' })).toHaveClass(
+      'btn',
+      'btn-primary',
+    );
     fireEvent.click(within(alert).getByRole('button', { name: 'Tentar de novo' }));
     expect(await screen.findByText('Camila Moreira')).toBeInTheDocument();
   });
@@ -358,6 +366,10 @@ describe('PeoplePage: revisão (ordem, troca de ministério, foco e bloqueios)',
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remover do ministério' }));
     fireEvent.click(screen.getByRole('button', { name: 'Remover' }));
     const alert = await screen.findByRole('alert');
+    expect(within(alert).getByRole('button', { name: 'Tentar de novo' })).toHaveClass(
+      'btn',
+      'btn-primary',
+    );
     fireEvent.click(within(alert).getByRole('button', { name: 'Tentar de novo' }));
     await waitFor(() => expect(api.callable.removeMember).toHaveBeenCalledTimes(2));
     expect(api.callable.removeMember).toHaveBeenLastCalledWith('hajaluz', 'pedro');

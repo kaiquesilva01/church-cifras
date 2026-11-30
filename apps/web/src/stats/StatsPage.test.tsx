@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AuthContext } from '../auth/useAuth';
 import { authStateFor } from '../test/authState';
 import { createFakeMinistriesApi } from '../test/fakeMinistriesApi';
@@ -100,7 +100,7 @@ describe('StatsPage (variante app)', () => {
     await screen.findByRole('heading', { level: 1, name: 'Estatísticas' });
     await openMinistryMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Haja Luz' }));
-    await waitFor(() => expect(api.getStats).toHaveBeenLastCalledWith('hajaluz'));
+    await waitFor(() => expect(api.getStats).toHaveBeenLastCalledWith('hajaluz', 'ministry'));
     const items = within(screen.getByRole('list')).getAllByRole('listitem');
     expect(items).toHaveLength(1);
     expect(items[0]).toHaveTextContent('Galileu');
@@ -275,7 +275,7 @@ describe('StatsPage (variante ministry)', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Estatísticas' }),
     ).toBeInTheDocument();
-    expect(api.getStats).toHaveBeenCalledWith('hajaluz');
+    expect(api.getStats).toHaveBeenCalledWith('hajaluz', 'ministry');
     expect(screen.queryByText('PDFs')).not.toBeInTheDocument();
     expect(screen.queryByText('no acervo')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Ministério/ })).not.toBeInTheDocument();
@@ -307,5 +307,49 @@ describe('StatsPage (variante ministry)', () => {
       'Não foi possível carregar. Tente de novo.',
     );
     expect(api.getStats).not.toHaveBeenCalled();
+  });
+});
+
+describe('StatsPage (variante app: escopo do filtro)', () => {
+  /** Comportamento do servidor: sem escopo devolve geral e ranking; com 'ministry' pula os gerais. */
+  function serverLikeApi(first: () => Promise<StatsCallerResult>) {
+    return vi.fn((id?: string, scope?: 'all' | 'ministry'): Promise<StatsCallerResult> => {
+      if (id === undefined) return first();
+      return Promise.resolve(
+        scope === 'ministry' ? { general: null, ministry: HAJA_RANKING } : BOTH,
+      );
+    });
+  }
+
+  it('(a) filtro escolhido antes da primeira resposta: os cartões aparecem depois da carga filtrada', async () => {
+    const getStats = serverLikeApi(() => new Promise<StatsCallerResult>(() => {}));
+    appPage({ getStats });
+    fireEvent.click(screen.getByRole('button', { name: /Ministério/ }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Haja Luz' }));
+    expect(getStats).toHaveBeenLastCalledWith('hajaluz');
+    expect(await screen.findByText('248')).toBeInTheDocument();
+    expect(screen.getByText('Galileu')).toBeInTheDocument();
+  });
+
+  it('(b) com o geral já carregado, trocar o filtro manda scope ministry e os cartões ficam', async () => {
+    const api = createFakeStatsApi(BOTH);
+    appPage(api);
+    await screen.findByText('248');
+    fireEvent.click(screen.getByRole('button', { name: /Ministério/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Haja Luz' }));
+    await waitFor(() => expect(api.getStats).toHaveBeenLastCalledWith('hajaluz', 'ministry'));
+    expect(await screen.findByText('Galileu')).toBeInTheDocument();
+    expect(screen.getByText('248')).toBeInTheDocument();
+  });
+
+  it('(c) primeira carga falhou: trocar o filtro não manda escopo e os cartões aparecem', async () => {
+    const getStats = serverLikeApi(() => Promise.reject(new Error('x')));
+    appPage({ getStats });
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Ministério/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Haja Luz' }));
+    expect(getStats).toHaveBeenLastCalledWith('hajaluz');
+    expect(await screen.findByText('248')).toBeInTheDocument();
+    expect(screen.getByText('Galileu')).toBeInTheDocument();
   });
 });

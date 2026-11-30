@@ -277,19 +277,16 @@ async function seedHajaluz(): Promise<void> {
     [
       memberWrite(HAJALUZ, adminUid, 'admin', TEAM.admin),
       memberWrite(HAJALUZ, memberUid, 'member', TEAM.member),
-      userWrite(adminUid, { role: str('admin'), appAdmin: { booleanValue: true } }),
-      userWrite(memberUid, { role: str('member') }),
+      userWrite(adminUid, { appAdmin: { booleanValue: true } }),
     ],
     'seed Haja Luz members',
   );
   await setClaims(adminUid, {
-    role: 'admin',
     appAdmin: true,
     hasMinistry: true,
     canUploadSong: true,
   });
   await setClaims(memberUid, {
-    role: 'member',
     appAdmin: false,
     hasMinistry: true,
     canUploadSong: false,

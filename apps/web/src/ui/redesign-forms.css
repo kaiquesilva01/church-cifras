@@ -135,6 +135,60 @@
   font-weight: 800;
 }
 
+/* Lista longa (Adicionar música): o cabeçalho fica no topo ao rolar. O .dialog é a única rolagem. */
+.dialog-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  /* Desfaz o padding de 20px do .dialog: o cabeçalho vai até as bordas e não deixa o texto passar por cima. */
+  margin: -20px -20px 0;
+  padding: 20px 20px 0;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.dialog-head-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dialog-head-row .dialog-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+/* × de diálogo: alvo de 44 px com disco de 22 px, como o × da busca (.search-clear). */
+.dialog-close {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: 0 -11px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.dialog-close > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 50%;
+  background: var(--color-elevated);
+  color: var(--color-muted);
+  font-size: 15px;
+  line-height: 1;
+}
+
 /* Import table status pills share the app's pill look */
 .pill {
   padding: 3px 10px;

@@ -36,7 +36,6 @@ beforeEach(async () => {
   await env.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
     await setDoc(doc(db, 'users/vis'), { role: 'viewer' });
-    // A raiz setlists lê por vínculo na Haja Luz (documento de membro), não pelo role do token.
     await setDoc(doc(db, 'ministries/hajaluz/members/m1'), { uid: 'm1', role: 'member' });
     await setDoc(doc(db, 'ministries/hajaluz/members/a1'), { uid: 'a1', role: 'admin' });
     await setDoc(doc(db, 'songs/s1'), { title: 'Musica' });
@@ -65,8 +64,9 @@ type Db = ReturnType<ReturnType<RulesTestEnvironment['authenticatedContext']>['f
 const ctx = {
   visitanteSemClaim: (): Db => env.authenticatedContext('vis').firestore(),
   visitanteViewer: (): Db => env.authenticatedContext('vis', { role: 'viewer' }).firestore(),
-  membro: (): Db => env.authenticatedContext('m1', { role: 'member' }).firestore(),
-  admin: (): Db => env.authenticatedContext('a1', { role: 'admin' }).firestore(),
+  membro: (): Db => env.authenticatedContext('m1', { hasMinistry: true }).firestore(),
+  admin: (): Db =>
+    env.authenticatedContext('a1', { hasMinistry: true, canUploadSong: true }).firestore(),
   deslogado: (): Db => env.unauthenticatedContext().firestore(),
 };
 
@@ -75,9 +75,13 @@ const leituras: [string, (db: Db) => Promise<unknown>][] = [
   ['songs/s1/arrangements/a1', (db) => getDoc(doc(db, 'songs/s1/arrangements/a1'))],
   ['songLyrics/s1', (db) => getDoc(doc(db, 'songLyrics/s1'))],
   ['artists/ar1', (db) => getDoc(doc(db, 'artists/ar1'))],
-  ['setlists/n1', (db) => getDoc(doc(db, 'setlists/n1'))],
   ['lista de songs', (db) => getDocs(collection(db, 'songs'))],
   ['lista de artists', (db) => getDocs(collection(db, 'artists'))],
+];
+
+// Raiz setlists removida (#137): nem membro nem admin lê, nem por documento nem por consulta.
+const leiturasRaizSetlists: [string, (db: Db) => Promise<unknown>][] = [
+  ['setlists/n1', (db) => getDoc(doc(db, 'setlists/n1'))],
   [
     'lista de setlists vigentes',
     (db) =>
@@ -102,6 +106,17 @@ describe('acesso por papel (#126)', () => {
       ['admin', ctx.admin],
     ])('permitida para %s', async (_who, db) => {
       await assertSucceeds(ler(db()));
+    });
+  });
+
+  describe.each(leiturasRaizSetlists)('raiz setlists: leitura de %s negada', (_nome, ler) => {
+    it.each([
+      ['membro negado', ctx.membro],
+      ['admin negado', ctx.admin],
+      ['visitante viewer negado', ctx.visitanteViewer],
+      ['deslogado negado', ctx.deslogado],
+    ])('%s', async (_who, db) => {
+      await assertFails(ler(db()));
     });
   });
 

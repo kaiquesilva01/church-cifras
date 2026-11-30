@@ -68,7 +68,7 @@ function renderHome(
     canUploadSong?: boolean;
     appAdmin?: boolean;
     /** Vínculo com o documento do ministério ainda carregando. */
-    ministryPending?: boolean;
+    ministryLoading?: boolean;
     path?: string;
     songs?: SongSummary[];
     state?: unknown;
@@ -85,7 +85,7 @@ function renderHome(
     ...base,
     appAdmin: options.appAdmin ?? false,
     canUploadSong: options.canUploadSong ?? base.canUploadSong,
-    ministryPending: options.ministryPending ?? false,
+    ministryLoading: options.ministryLoading ?? false,
   };
   return render(
     <AuthContext.Provider value={auth}>
@@ -457,7 +457,7 @@ describe('HomePage', () => {
     });
 
     it('waits for the ministry before deciding on the Repertórios tab', () => {
-      renderHome({ ministry: null, ministryPending: true, path: '/?aba=repertorios' });
+      renderHome({ ministry: null, ministryLoading: true, path: '/?aba=repertorios' });
       expect(screen.getByRole('heading', { level: 1, name: 'Repertório' })).toBeInTheDocument();
       expect(screen.getByText('Carregando…')).toHaveAttribute('role', 'status');
       expect(screen.queryByRole('button', { name: /Novo repertório/ })).not.toBeInTheDocument();
@@ -467,7 +467,7 @@ describe('HomePage', () => {
       renderHome({
         ministry: null,
         appAdmin: true,
-        ministryPending: true,
+        ministryLoading: true,
         path: '/?aba=repertorios',
       });
       expect(screen.getByRole('heading', { level: 1, name: 'Repertório' })).toBeInTheDocument();

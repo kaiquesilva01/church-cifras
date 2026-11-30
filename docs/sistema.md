@@ -17,7 +17,7 @@ Rotas em `apps/web/src/App.tsx`. Tudo fora de `/login` exige login e liberação
 | `/login` | Login | qualquer um | Entrar com Google. Abrir um link sem estar logado leva ao login e, depois, volta ao destino |
 | `/` | Início | membro e admin do ministério | Cartão "Próximo culto"; abas Músicas, Harpa, Cantores e Repertórios; busca; "＋ Nova cifra" só admin (do ministério ou da app); "＋ Novo repertório" só admin do ministério; convites da aba Músicas (ver PWA) |
 | `/busca`, `/pad` | Busca; Pad | membro e admin | Busca com filtros Tudo, Músicas, Cantores, Harpa e seção "Na letra"; Pad com status, grade de 12 tons, volume e parar |
-| `/mais` | Mais | conforme o papel | Perfil e papel no ministério; Pessoas do ministério e Estatísticas do ministério (admin do ministério); Importar (admin); Avisos (membro e admin); Gestão (admin da app); Sair |
+| `/mais` | Mais | conforme o papel | Perfil e papel no ministério; Pessoas do ministério e Estatísticas do ministério (admin do ministério); Importar (admin do ministério; admin da app que não é admin do ministério, no card Aplicativo); Avisos (membro e admin); Gestão (admin da app); Sair |
 | `/cantores/:artistId` | Cantor | membro e admin | Músicas do cantor, com filtro próprio |
 | `/musicas/:songId` | Visualizador | membro e admin | Cifra em PDF, atalhos dos tons salvos, barra de ações, Mudar tom |
 | `/repertorios/:id` | Repertório | membro (edita só admin do ministério) | Louvores com tom; editar data, rótulo e ensaio, reordenar, compartilhar. Id inexistente ou de outro ministério: "Repertório não encontrado" (`SetlistNotFound`) |
@@ -54,7 +54,7 @@ Barra inferior (Músicas, Repertório, Busca, Pad, Mais) só nas 5 telas raiz; a
 - Padrão de criação: próximo dia que seja quinta ou domingo; rótulo padrão é o dia da semana. Duplicar copia os itens com ids novos.
 - Aba Repertórios: "Próximos" (data crescente) e "Recentes" (decrescente, só não expirados). Cartão "Próximo culto" no topo do Início (data mais próxima, hoje incluído). O cartão mostra o ensaio em segunda linha muted; sem hora, nada. A linha do ensaio sempre traz dia da semana e data (`Ensaio sáb · 21/11 às 18h30`), nunca "hoje" nem "amanhã".
 - Repertório novo grava `origin`: `teste` só quando o host é `louvor-hajaluz-teste.web.app` (o `teste` de `SITE_BASE`); `producao` no resto, inclusive localhost. Criar (nova ou duplicar) grava pelo host atual; editar não muda.
-- Editar (só admin do ministério), pelo menu ⋯ "Editar data, rótulo e ensaio": arrastar pela alça `≡` ou botões ▲ ▼, trocar o tom (entre os salvos da música), remover, adicionar pela folha de busca (entra no fim, no tom feito à mão; músicas sem PDF desabilitadas; "já está" nas repetidas). Membro vê só título e tom, "Somente leitura · só admins editam o repertório".
+- Editar (só admin do ministério), pelo menu ⋯ "Editar data, rótulo e ensaio": arrastar pela alça `≡` ou botões ▲ ▼, trocar o tom (entre os salvos da música), remover, adicionar pela folha de busca (entra no fim, no tom feito à mão; músicas sem PDF desabilitadas; "já está" nas repetidas). A janela tem o × no cabeçalho (fica no topo ao rolar, com busca e filtros; sem botão de rodapé). No filtro Tudo, Músicas e Harpa aparecem numa lista só, sem títulos (músicas primeiro); os chips Músicas e Harpa mostram o título da seção. Membro vê só título e tom, "Somente leitura · só admins editam o repertório".
 - Item de música apagada aparece como "Música removida" e é pulado na navegação. Tom do item que deixou de existir aparece riscado e a cifra abre no padrão com aviso.
 - Tempo real: mudança de outra pessoa mostra o banner "O repertório foi alterado. Atualizar"; a tela só muda se a pessoa aceitar (inclusive o tom da cifra aberta). O primeiro snapshot do cache não gera banner.
 - Compartilhar: botão WhatsApp (canto inferior esquerdo, qualquer papel) com título, data, louvores com tom e o link; sem Web Share, copia e avisa "Link copiado.". Expira 30 dias depois da data do culto (TTL do Firestore); o cliente também esconde os expirados.
@@ -89,7 +89,7 @@ Três papéis. O do ministério fica em `ministries/{mid}/members/{uid}.role` (`
 | Admin da app | + apagar tom ou música, corrigir título e cantor; criar e editar ministérios; promover admin da app; Gestão e estatísticas gerais. Vê o catálogo mesmo sem ministério; repertórios só dos ministérios de que é membro, e edita só onde é admin |
 
 - Primeiro admin da app: e-mails em `ADMIN_EMAILS`, só no primeiro login e com e-mail verificado. Depois, admins da app são promovidos e rebaixados em Gestão (`setAppAdmin`); papéis de ministério mudam em Pessoas do ministério. Mudança de papel só vale para escritas depois do refresh do token (o cliente força `refreshToken()` quando o claim diverge, com esperas de 1 a 16 s).
-- Claims `role`, `appAdmin`, `hasMinistry` e `canUploadSong` são gravados sempre os quatro juntos (`apps/functions/src/ministries/claims.ts`; `setCustomUserClaims` troca o objeto inteiro). `role` é o legado, que as Rules ainda leem como fallback (até a #137). `canUploadSong` vale no tom feito à mão (Rules de `arrangements`); `hasMinistry` e `appAdmin` valem no catálogo, nos ministérios, nos pads e no Storage.
+- Claims `appAdmin`, `hasMinistry` e `canUploadSong`, gravados sempre os três juntos (`apps/functions/src/ministries/claims.ts`; `setCustomUserClaims` troca o objeto inteiro). Não há mais `role`: as Rules não têm fallback. `canUploadSong` vale no tom feito à mão (Rules de `arrangements`); `hasMinistry` e `appAdmin` valem no catálogo, nos ministérios, nos pads e no Storage.
 - Leitura exige vínculo com um ministério ou ser admin da app: logado sem ministério não lê nada. Só o provedor Google fica ativo no Auth (sem e-mail/senha nem anônimo).
 - Segurança vale no backend (Rules e Functions), não só na interface. Pad e compartilhamento são locais ao aparelho e liberados a membro e admin; o pad não sincroniza entre pessoas.
 
@@ -101,16 +101,16 @@ Leitura: membro do ministério (pelo documento do ministério) ou admin da app, 
 
 | Coleção | Campos principais | Escrita pelo cliente |
 | --- | --- | --- |
-| `users/{uid}` | `displayName`, `email`, `photoURL`, `role` (legado), `appAdmin` (booleano; admin da app), `createdAt` | nenhuma (só Functions) |
+| `users/{uid}` | `displayName`, `email`, `photoURL`, `appAdmin` (booleano; admin da app), `createdAt` | nenhuma (só Functions) |
 | `songs/{songId}` | `title`, `titleNormalized`, `artistId` (slug), `artistName`, `keys` (tons salvos, mantido por função), `handmadeKeys`, `createdBy`, `createdAt`, `updatedAt` | só `create` por membro/admin; sem update nem delete |
 | `songs/{songId}/arrangements/{slug}` | `key` (um dos 24 tons), `storagePath`, `source` (`handmade`/`generated`), `derivedFromKey` (só gerado), `writer` (`upload`/`overlay`), `chordCount`, `collisions`, `createdBy`, `createdAt` | só `create` por membro/admin; sem update nem delete |
 | `songLyrics/{songId}` | `text` (1–20.000 caracteres), `createdBy`, `createdAt` | só `create` por membro/admin, com a música existindo na mesma operação |
-| `setlists/{setlistId}` (legado, raiz) | `date` (`YYYY-MM-DD`), `label`, `items[]` (`id`, `songId`, `key`), `expiresAt`, `createdBy/At`, `updatedBy/At`, `rehearsalAt` (opcional: hora do ensaio, dentro da janela do culto: de 00:00 de 7 dias antes do dia até 00:00 do dia seguinte, exclusivo; `null` é negado), `origin` (opcional: `producao`/`teste`) | só leitura de membro da Haja Luz; create, update e delete negados |
+| `setlists/{setlistId}` (raiz, legado; removida em #137 pelo `cleanup:legacy`) | campos antigos de repertório (`date`, `label`, `items[]`, `expiresAt`, `rehearsalAt`, `origin`) | nenhuma: as Rules negam tudo; os documentos somem com o script (até lá, ainda existem em produção) |
 | `ministries/{mid}` | `name`, `nameNormalized`, `city`, `createdBy/At` (`hajaluz` é a Haja Luz) | nenhuma; leitura para logado |
 | `ministries/{mid}/members/{uid}` | `uid`, `role` (`member`/`admin` do ministério), campos de exibição | nenhuma; lê o próprio uid, o admin do ministério e o admin da app. Consulta de grupo: a pessoa lista os próprios vínculos filtrando por `uid` |
 | `ministries/{mid}/requests/{uid}` | `uid`, `status` (`pending`/`rejected`…), campos de exibição | nenhuma; lê como `members`, inclusive a consulta de grupo filtrada pelo próprio `uid` |
 | `ministries/{mid}/setlists/{id}` | repertórios do ministério (mesmas regras de `validSetlist`); é a fonte da interface | create, update e delete só admin do ministério; membro lê |
-| `setlistUsage/{setlistId}` | `date`, `songIds`, `countedAt`, `ministryId` (gravado pela contagem nova; a migração preenche os antigos) | nenhuma; só Admin SDK (negado por padrão) |
+| `setlistUsage/{setlistId}` | `date`, `songIds`, `countedAt`, `ministryId` (gravado pela contagem nova; os antigos foram preenchidos pela migração #135) | nenhuma; só Admin SDK (negado por padrão) |
 | `pushDevices/{sha256(token)}` | `uid`, `token`, `origin` (`producao`/`teste`), `createdAt`, `lastSeenAt` | nenhuma; cliente não lê (só Functions) |
 | `config/push` | `enabled` (interruptor dos avisos; sem o doc, liga; só o booleano `false` desliga, a string `"false"` não) | nenhuma; só Admin SDK e console |
 | `avisosEnviados/{setlistId}_novo` | `setlistId`, `tipo` (`novo`), `createdAt`, `expiresAt` (o maior valor entre agora + 60 dias e o `expiresAt` do repertório; marca do aviso de repertório novo) | nenhuma; só Functions |
@@ -133,7 +133,7 @@ Todas exportadas por `apps/functions/src/index.ts` (algumas definidas em submód
 
 | Função | Gatilho | Papel | Faz |
 | --- | --- | --- | --- |
-| `onUserCreated` | Auth (criação de usuário) | automático | Cria `users/{uid}` como `viewer` (ou `admin` se o e-mail verificado estiver em `ADMIN_EMAILS`) e define os claims; `appAdmin` só para e-mail de `ADMIN_EMAILS` no primeiro login |
+| `onUserCreated` | Auth (criação de usuário) | automático | Cria `users/{uid}` (`appAdmin`, nome, e-mail, foto, data) e define os claims `appAdmin`, `hasMinistry` e `canUploadSong`; `appAdmin` só para e-mail verificado em `ADMIN_EMAILS` no primeiro login; sem papel global |
 | `requestMinistryAccess`, `cancelMinistryRequest` | callable | logado (cancela só o próprio pedido) | Pede entrada num ministério; cancela o pedido |
 | `approveMinistryRequest`, `rejectMinistryRequest`, `setMinistryMemberRole`, `removeMinistryMember` | callable | admin do ministério ou da app | Aprova ou recusa pedidos; muda papel ou remove membro; não deixa o ministério sem admin |
 | `createMinistry`, `updateMinistry`, `setAppAdmin` | callable | admin da app | Cria e edita ministério; promove ou rebaixa admin da app |
@@ -143,7 +143,7 @@ Todas exportadas por `apps/functions/src/index.ts` (algumas definidas em submód
 | `updateSongMeta` | callable | admin da app | Corrige título/cantor e recalcula `titleNormalized`/`artistId`; recusa identidade já usada; não altera PDFs |
 | `deleteArrangement` | callable | admin da app | Apaga um tom e o arquivo; recusa apagar o último feito à mão se houver gerados |
 | `deleteSong` | callable | admin da app | Apaga música, tons, arquivos e `songLyrics`; idempotente |
-| `getStats` | callable | admin da app (geral) ou admin do ministério (ranking do seu) | Conta repertórios fechados (idempotente); devolve `{ general, ministry }`, com `ministryId` opcional para o ranking. O geral é recalculado a cada troca de filtro |
+| `getStats` | callable | admin da app (geral) ou admin do ministério (ranking do seu) | Conta repertórios fechados (idempotente); devolve `{ general, ministry }`. Com `scope: 'ministry'` e `ministryId` devolve só o ranking (sem o geral nem a contagem de fechados); o cliente usa isso na troca de filtro. Padrão `'all'` |
 | `countSetlistUsage` | agendada, todo dia 04:00 (`America/Sao_Paulo`) | automático | Grava `setlistUsage` dos repertórios fechados |
 | `registerDevice` | callable | membro, admin | Grava o aparelho para os avisos (`pushDevices/{sha256(token)}`); o mesmo token mantém um registro |
 | `unregisterDevice` | callable | qualquer logado | Apaga o aparelho do próprio chamador (logout); idempotente |
@@ -260,8 +260,9 @@ Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 - Os PDFs reais do acervo não vão para o git (letras com direitos autorais; repositório público). A CI usa PDFs sintéticos; a amostra real é pequena, então a importação em lote serve de teste em massa.
 - Corridas de identidade: renomear ou criar músicas ao mesmo tempo pode gerar duas com a mesma identidade (`titleNormalized + artistId`); resolve o admin à mão.
 - Papel novo só vale depois do refresh do token; o cliente força o refresh quando o claim diverge do vínculo (sem isso, até cerca de 1 h).
-- Ministérios: cifra subida por admin da app sem ministério fica sem `createdInMinistry`; PDF pode ficar órfão no Storage se o cliente falhar entre o upload e a gravação do tom (`discardUpload` cobre o caso comum). Estatísticas recalcula o geral a cada troca de filtro; o filtro de destinatários do aviso de repertório novo tem só testes unitários, sem E2E.
-- Ministérios: o aparelho só é apagado sem ministério nenhum (quem troca segue com os avisos do atual). A migração criou pedidos pendentes para os visitantes de hoje, que a Haja Luz vê em Pessoas do ministério.
+- Ministérios: cifra subida por admin da app sem ministério fica sem `createdInMinistry`; PDF pode ficar órfão no Storage se o cliente falhar entre o upload e a gravação do tom (`discardUpload` cobre o caso comum). O filtro de destinatários do aviso de repertório novo tem só testes unitários, sem E2E.
+- Ministérios: o aparelho só é apagado sem ministério nenhum (quem troca segue com os avisos do atual). Histórico: a migração (#135) criou pedidos pendentes para os antigos visitantes.
+- A guarda de `ministryIdOf` ignora documentos da raiz `setlists` até o `cleanup:legacy` rodar em produção; depois é só defesa.
 - As Rules de `setlists` não iteram sobre `items`: não validam cada item nem a existência da música (risco aceito, só admin escreve). O padrão de `date` aceita datas impossíveis; o cliente valida.
 - Pad: bloquear a tela à mão pode parar o áudio, sobretudo no iOS. Wake Lock cobre o resto. Só 12 loops de um timbre.
 - Estatísticas: se o agendador ficasse parado por mais de cerca de 28 dias, repertórios expirariam sem contagem. Repertório já contado e depois re-datado não é contado de novo.
@@ -277,13 +278,12 @@ Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 - Aviso de repertório novo: repertório que chega a 4 louvores com data inválida não recebe aviso. Na prática não acontece, porque cliente e Rules validam a data.
 - Lembretes do ensaio: até 1 min de atraso (cron). Se a função ficar parada por mais de 10 min, o aviso da véspera ou do dia daquela janela se perde. Falha de envio depois da marca perde o aviso (sem reenvio); com `config/push.enabled === false`, nada sai. Sem horário de silêncio na v1 (decisão da #85). A → B → A não reenvia o horário já avisado, mas pode enviar um tipo ainda não enviado para A; o "mudou" chega no próximo aviso devido.
 - Ranking do ministério lê `setlistUsage`, preenchido pelo job das 04:00: pode ficar com até cerca de um dia de atraso.
-- "Importar" aparece em Mais só dentro do cartão do ministério (Paper 39/40): admin da app sem ministério chega a `/importar` só pela URL. Link `/repertorios/:id` de quem não tem ministério vai para Início.
 
 ### Pendências abertas
 
 - Aprovação de ouvido dos 12 loops do pad pelo dono do produto (spec do pad §9). O envio dos loops ao Storage de produção é feito por script, por quem tem a credencial.
 - Preenchimento das letras das músicas enviadas antes da busca por letra: `npm run lyrics:backfill` (`deploy.md` §12), rodado pelo dono do produto depois do deploy. Até lá só as músicas novas são achadas por letra.
-- Limpeza (#137): a raiz `setlists` (legado, só leitura da Haja Luz) e o `role` global saem; até lá o `role` ainda é fallback nas Rules de Storage e de `ministries`.
+- Limpeza de dados (`cleanup:legacy`, `deploy.md` §20) pendente até o "sim" da pessoa: some a raiz `setlists` e o campo `role` de `users`. Depois dela, voltar ao código anterior ao #136 não funciona.
 - O Paper não mostra o chip Harpa nas telas 03b e 03c da busca por letra (spec da busca por letra).
 - Avisos (push, #85): a tela fica na aba Mais (#99) e só aparece com `VITE_FIREBASE_MESSAGING_SENDER_ID` e `VITE_FIREBASE_VAPID_KEY` no build (`apps/web/src/lib/env.ts`).
 - Passos manuais únicos de `deploy.md`: TTL e índice de `setlists` (§10), job do Cloud Scheduler e `setlistUsage` sem TTL (§11), autorizar o domínio e o CORS do site de teste (§13), job do Cloud Scheduler dos lembretes e teste no aparelho do ensaio (§16), índices de grupo e conferência do pacote de ministérios (§19).
@@ -294,7 +294,6 @@ Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 - Barra da cifra: o spec de compartilhar PDF fala em `⬇ PDF` + `↗` + `Mudar tom`; o redesign (§2) lista ⬇ (ícone), WhatsApp, **Pad** e **Mudar tom**; só o design system ("Sem download") e o código não têm o botão de download.
 - Aba Pad: o redesign (§2) diz "Sem escolha manual de nota"; o design system e `PadPage.tsx` têm grade de 12 tons em que o toque liga o pad ou troca o tom.
 - Aba Mais: o spec do redesign (§2) deixa Importar em cinza "Em breve"; o código liga Importar (admin) a `/importar`. Pessoas (músicos) saiu da aba; Pessoas do ministério, Estatísticas do ministério e Gestão aparecem conforme o papel (spec do pacote §5.2).
-- Papéis: o spec do pacote (§4.2) diz que `users.role` deixa de ser usado depois da migração; o código o mantém como claim legado e fallback (até a #137).
 - Subir cifra: o spec do pacote (§3) diz que só admin sobe; o `create` de PDF no Storage aceita qualquer membro. O bloqueio vale no tom feito à mão (Rules de `arrangements`, `canUploadSong`).
 - Pad ao sair da cifra: o spec do pad (§3 item 5) diz que fora do repertório o pad sai com fade; a tabela do §5.2 do mesmo spec e o design system dizem que ele continua tocando e para pela aba Pad. Vale a segunda leitura.
 - Funções do spec principal: `onSongDeleted` foi substituída pela callable `deleteSong`; há ainda `getStats`, `countSetlistUsage` e `health`, que o spec principal não lista.

@@ -380,6 +380,11 @@ describe('matriz de acesso (§4.4): lacunas', () => {
     );
   });
 
+  it('raiz setlists negada até para membro da Haja Luz', async () => {
+    const membro = env.authenticatedContext('m2', { hasMinistry: true }).firestore();
+    await assertFails(getDoc(doc(membro, 'setlists/s1')));
+  });
+
   it('deslogado não lê o catálogo nem a raiz de repertórios', async () => {
     const anon = env.unauthenticatedContext().firestore();
     await assertFails(getDoc(doc(anon, 'songs/s1')));

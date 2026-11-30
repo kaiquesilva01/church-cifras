@@ -203,6 +203,12 @@ async function main() {
   const adminSdk = await signInSdk('admin@cifras.local', 'smoke-admin', `admin-${runId}`);
   log('admin signed in with appAdmin claim');
 
+  step = 'ministries/hajaluz existe';
+  const hajaluz = await fetch(`${DOCS}/ministries/hajaluz`, {
+    headers: { Authorization: 'Bearer owner' },
+  });
+  if (!hajaluz.ok) fail('ministério hajaluz não existe; semeie o emulador');
+
   step = 'sign in as viewer';
   const viewer = await signIn('viewer@cifras.local', 'smoke-viewer');
   const viewerSdk = await signInSdk('viewer@cifras.local', 'smoke-viewer', `viewer-${runId}`);
@@ -359,11 +365,6 @@ async function generatedKeysScenario(admin, adminSdk, adminUid) {
 // replaceArrangement só aceita arquivo enviado pelo próprio chamador.
 async function foreignFileScenario(admin, adminSdk, adminUid) {
   step = 'member requests Haja Luz, admin approves';
-  const ministry = await fetch(`${DOCS}/ministries/hajaluz`, {
-    headers: { Authorization: 'Bearer owner' },
-  });
-  if (!ministry.ok) fail('ministério hajaluz não existe; semeie o emulador');
-  await signIn('member@cifras.local', 'smoke-member');
   let member = await signIn('member@cifras.local', 'smoke-member');
   const memberUid = claims(member).user_id;
   // O doc users/{uid} nasce no trigger onUserCreated: tenta de novo enquanto NOT_FOUND.

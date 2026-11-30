@@ -13,6 +13,8 @@ interface Options {
   ministry?: MinistryRole | null;
   appAdmin?: boolean;
   canUploadSong?: boolean;
+  ministryLoading?: boolean;
+  /** Lista de vínculos ainda não chegou (ministryPending engloba ministryLoading). */
   ministryPending?: boolean;
   ministryFailed?: boolean;
   push?: PushService | null;
@@ -29,7 +31,8 @@ function renderMais(options: Options = {}) {
       ...base,
       appAdmin: o.appAdmin ?? false,
       canUploadSong: o.canUploadSong ?? base.canUploadSong,
-      ministryPending: o.ministryPending ?? false,
+      ministryLoading: o.ministryLoading ?? false,
+      ministryPending: o.ministryPending ?? o.ministryLoading ?? false,
       ministryFailed: o.ministryFailed ?? false,
       signOut,
     };
@@ -97,7 +100,7 @@ describe('MaisPage perfil', () => {
   });
 
   it('não mostra pílula de ministério enquanto o ministério carrega', () => {
-    renderMais({ ministry: null, ministryPending: true });
+    renderMais({ ministry: null, ministryLoading: true });
     expect(screen.queryByText(/· Membro|· Admin/)).not.toBeInTheDocument();
   });
 });
@@ -140,7 +143,7 @@ describe('MaisPage linhas por papel', () => {
     expect(screen.queryByRole('link', { name: /Importar/ })).not.toBeInTheDocument();
   });
 
-  it('admin da app sem ministério vê só Gestão e Sair, sem Avisos', () => {
+  it('admin da app sem ministério vê Gestão, Importar e Sair, sem Avisos', () => {
     renderMais({ ministry: null, appAdmin: true, push: pushService() });
     const gestao = screen.getByRole('link', { name: /Gestão/ });
     expect(gestao).toHaveAttribute('href', '/gestao');
@@ -150,8 +153,51 @@ describe('MaisPage linhas por papel', () => {
     expect(screen.queryByRole('link', { name: /Pessoas do ministério/ })).not.toBeInTheDocument();
   });
 
+  it('admin da app sem ministério: sem Importar enquanto a lista de vínculos não chega', () => {
+    const { rerender } = renderMais({ ministry: null, appAdmin: true, ministryPending: true });
+    expect(screen.queryByRole('link', { name: /Importar/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Gestão/ })).toBeInTheDocument();
+    rerender({ ministry: null, appAdmin: true, ministryPending: false });
+    expect(screen.getByRole('link', { name: /Importar/ })).toBeInTheDocument();
+  });
+
+  it('admin da app que é admin do ministério: fora do Aplicativo na espera e depois, uma vez no ministério', () => {
+    const { rerender } = renderMais({ ministry: null, appAdmin: true, ministryPending: true });
+    const aplicativo = () => screen.getByText('Aplicativo').nextElementSibling as HTMLElement;
+    expect(aplicativo().querySelectorAll('a[href="/importar"]')).toHaveLength(0);
+
+    rerender({ ministry: 'admin', appAdmin: true, canUploadSong: true, ministryPending: false });
+    expect(aplicativo().querySelectorAll('a[href="/importar"]')).toHaveLength(0);
+    const importar = screen.getAllByRole('link', { name: /Importar/ });
+    expect(importar).toHaveLength(1);
+    expect(aplicativo()).not.toContainElement(importar[0]!);
+  });
+
+  it('admin da app sem ministério: "Importar" dentro de Aplicativo, abaixo de Gestão, com o mesmo texto', () => {
+    renderMais({ ministry: null, appAdmin: true });
+    const importar = screen.getByRole('link', { name: /Importar/ });
+    expect(importar).toHaveAttribute('href', '/importar');
+    expect(importar).toHaveTextContent('Importar várias cifras em PDF de uma vez');
+    expect(importar.querySelector('svg')).not.toBeNull();
+    // Mesmo cartão da Gestão ("Aplicativo"), logo depois dela.
+    const card = screen.getByText('Aplicativo').nextElementSibling as HTMLElement;
+    expect(card).toContainElement(importar);
+    const links = screen.getAllByRole('link');
+    expect(links.indexOf(screen.getByRole('link', { name: /Gestão/ }))).toBeLessThan(
+      links.indexOf(importar),
+    );
+  });
+
+  it('admin da app que também é admin do ministério vê Importar uma única vez (no cartão do ministério)', () => {
+    renderMais({ ministry: 'admin', appAdmin: true, canUploadSong: true });
+    const importar = screen.getAllByRole('link', { name: /Importar/ });
+    expect(importar).toHaveLength(1);
+    const aplicativo = screen.getByText('Aplicativo').nextElementSibling as HTMLElement;
+    expect(aplicativo).not.toContainElement(importar[0]!);
+  });
+
   it('nenhuma linha do ministério aparece enquanto o ministério carrega', () => {
-    const { api } = renderMais({ ministry: null, ministryPending: true, push: pushService() });
+    const { api } = renderMais({ ministry: null, ministryLoading: true, push: pushService() });
     expect(screen.queryByText('Avisos')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Pessoas do ministério/ })).not.toBeInTheDocument();
     expect(api.countPending).not.toHaveBeenCalled();
@@ -275,7 +321,7 @@ describe('MaisPage contadores de pedidos', () => {
 
 describe('MaisPage carregamento do ministério', () => {
   it('mostra o esqueleto com "Carregando…" para leitor de tela', () => {
-    const { container } = renderMais({ ministry: null, ministryPending: true });
+    const { container } = renderMais({ ministry: null, ministryLoading: true });
     expect(screen.getByRole('status')).toHaveTextContent('Carregando…');
     expect(container.querySelectorAll('.skeleton').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: /Sair/ })).toBeInTheDocument();
@@ -284,7 +330,7 @@ describe('MaisPage carregamento do ministério', () => {
   it('admin da app: carregando → sem ministério mantém Aplicativo, Gestão e Sair', () => {
     const { rerender, container } = renderMais({
       ministry: null,
-      ministryPending: true,
+      ministryLoading: true,
       appAdmin: true,
       push: pushService(),
     });
@@ -305,7 +351,7 @@ describe('MaisPage carregamento do ministério', () => {
   it('admin da app: carregando → ministério carregado põe o eyebrow sem mover a Gestão', () => {
     const { rerender, container } = renderMais({
       ministry: null,
-      ministryPending: true,
+      ministryLoading: true,
       appAdmin: true,
     });
     const gestao = screen.getByRole('link', { name: /^Gestão/ });

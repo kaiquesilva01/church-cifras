@@ -2,8 +2,6 @@ import { HttpsError } from 'firebase-functions/v2/https';
 import type { MembershipRole } from './deps';
 
 export const HAJALUZ_ID = 'hajaluz';
-export const HAJALUZ_NAME = 'Haja Luz';
-export const HAJALUZ_CITY = 'São Paulo';
 
 export type MinistryFields = { name: string; city: string };
 

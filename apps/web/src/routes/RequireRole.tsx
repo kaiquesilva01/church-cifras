@@ -4,9 +4,10 @@ import {
   canUpload,
   isAppAdmin,
   isMinistryAdmin,
-  isMinistryLoading,
+  isRouteWaiting,
 } from '../auth/permissions';
 import { type AuthState, useAuth } from '../auth/useAuth';
+import { SetlistNotFound } from '../setlists/SetlistNotFound';
 import { MinistryLoadError } from './MinistryLoadError';
 
 /** Predicado de rota: cada um vem de `auth/permissions.ts`. */
@@ -27,16 +28,27 @@ const NEEDS_MINISTRY: Record<RoutePermission, boolean> = {
   listSetlists: true,
 };
 
-export function RequireRole({ when }: { when: RoutePermission }) {
+export function RequireRole({
+  when,
+  deniedAs = 'home',
+}: {
+  when: RoutePermission;
+  /** Quando negado: volta para Início (padrão) ou mostra "Repertório não encontrado" (rota de um repertório). */
+  deniedAs?: 'home' | 'notFound';
+}) {
   const auth = useAuth();
   if (NEEDS_MINISTRY[when]) {
-    // Vínculo confirmado e documento do ministério ainda carregando: espera, sem redirecionar.
-    if (isMinistryLoading(auth)) {
+    // Vínculos ou documento do ministério ainda carregando: espera, sem redirecionar.
+    if (isRouteWaiting(auth)) {
       return (
         <p role="status" className="status">
           Carregando…
         </p>
       );
+    }
+    // Leitura dos vínculos falhou (inclusive para o admin da app): erro com retry, sem redirecionar.
+    if (auth.membershipsFailed) {
+      return <MinistryLoadError access />;
     }
     // Falha ao carregar o documento do ministério: erro com retry, sem redirecionar.
     if (auth.access === 'granted' && auth.ministryFailed) {
@@ -44,5 +56,6 @@ export function RequireRole({ when }: { when: RoutePermission }) {
     }
   }
   // Claims (upload, appAdmin) decidem na hora, mesmo com o documento do ministério pendente ou falho.
-  return PERMISSIONS[when](auth) ? <Outlet /> : <Navigate to="/" replace />;
+  if (PERMISSIONS[when](auth)) return <Outlet />;
+  return deniedAs === 'notFound' ? <SetlistNotFound /> : <Navigate to="/" replace />;
 }

@@ -53,6 +53,27 @@ describe('createStatsApi', () => {
     expect(m.callFn).toHaveBeenLastCalledWith({ ministryId: 'hajaluz' });
   });
 
+  it('manda scope: ministry junto com o ministryId, para pular os gerais', async () => {
+    m.callFn.mockResolvedValue({ data: RESULT });
+    const api = createStatsApi(services);
+    await api.getStats('hajaluz', 'ministry');
+    expect(m.callFn).toHaveBeenLastCalledWith({ ministryId: 'hajaluz', scope: 'ministry' });
+  });
+
+  it('ministryId vazio conta como sem ministério: nunca manda ministryId vazio nem scope', async () => {
+    m.callFn.mockResolvedValue({ data: RESULT });
+    const api = createStatsApi(services);
+    await api.getStats('', 'ministry');
+    expect(m.callFn).toHaveBeenLastCalledWith({});
+  });
+
+  it('nunca manda scope sem ministryId (o servidor recusa)', async () => {
+    m.callFn.mockResolvedValue({ data: RESULT });
+    const api = createStatsApi(services);
+    await api.getStats(undefined, 'ministry');
+    expect(m.callFn).toHaveBeenLastCalledWith({});
+  });
+
   it('erro passa por callCallable: vira CallableError com a mensagem genérica', async () => {
     m.callFn.mockRejectedValue({ code: 'functions/internal', message: 'detalhe cru' });
     const api = createStatsApi(services);

@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Page, TestInfo } from '@playwright/test';
+import type { Page, Response, TestInfo } from '@playwright/test';
 import {
   chip,
   expect,
@@ -141,6 +141,18 @@ async function seedThree(tag: string, pages = 1): Promise<SeededSong[]> {
   return songs;
 }
 
+/**
+ * Músicas extras que fazem a lista do catálogo passar da altura da janela Adicionar música sem
+ * busca (o .dialog tem max-height 90vh). Com elas, a rolagem é de verdade: o × sticky tem de
+ * continuar no viewport depois de rolar até o fim.
+ */
+const FILLER_SONGS = 16;
+async function seedFiller(tag: string, count: number = FILLER_SONGS): Promise<void> {
+  for (let i = 1; i <= count; i++) {
+    await seedSong(`Extra ${i} ${tag}`, `Cantor Extra ${tag}`, [{ key: 'C' }]);
+  }
+}
+
 /** Hash of the first canvas once it stops changing (two animation frames in a row). */
 function settledSignature(page: Page): Promise<number> {
   return page
@@ -181,11 +193,41 @@ function record(testInfo: TestInfo, name: string, data: unknown): void {
   testInfo.annotations.push({ type: name, description: JSON.stringify(data) });
 }
 
+/** Corpo do `commit` do Firestore: `writes[0].update.fields.items.arrayValue.values[]`. */
+type CommitBody = {
+  writes?: {
+    update?: {
+      fields?: {
+        items?: {
+          arrayValue?: {
+            values?: { mapValue: { fields: Record<string, { stringValue?: string }> } }[];
+          };
+        };
+      };
+    };
+  }[];
+};
+
+/** Confirma no servidor (`commit` REST) que `songId` foi salvo com `key` na lista do repertório. */
+function commitSetsKey(songId: string, key: string): (res: Response) => boolean {
+  return (res) => {
+    if (!res.url().includes(':commit') || !res.ok()) return false;
+    const body = JSON.parse(res.request().postData() ?? '{}') as CommitBody;
+    const values = body.writes?.[0]?.update?.fields?.items?.arrayValue?.values ?? [];
+    return values.some(
+      ({ mapValue }) =>
+        mapValue.fields['songId']?.stringValue === songId &&
+        mapValue.fields['key']?.stringValue === key,
+    );
+  };
+}
+
 test('admin builds a setlist: add, reorder, change key, order survives a reload', async ({
   page,
 }, testInfo) => {
   const tag = lettersTag();
   const [aurora, brisa, cais] = await seedThree(tag);
+  await seedFiller(tag);
   await signInAs(page, 'admin');
 
   await page
@@ -207,6 +249,18 @@ test('admin builds a setlist: add, reorder, change key, order survives a reload'
     await sheet.locator('.add-song-option', { hasText: song.title }).click();
     await expect(rows(page)).toHaveCount(index + 1);
   }
+  // Sem busca, a lista completa (com as extras) passa da altura da janela: só então rolar testa
+  // alguma coisa. Depois de rolar até o fim, o × do cabeçalho continua no viewport.
+  await sheet.getByRole('searchbox').fill('');
+  expect(await sheet.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  await sheet.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  expect(await sheet.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await expect(sheet.getByRole('button', { name: 'Fechar' })).toBeInViewport();
+  expect(
+    (await sheet.getByRole('button', { name: 'Fechar' }).boundingBox())?.width,
+  ).toBeGreaterThanOrEqual(44);
   await sheet.getByRole('button', { name: 'Fechar' }).click();
   await expect(sheet).toHaveCount(0);
   await expect(rowTitles(page)).toHaveText([aurora!.title, brisa!.title, cais!.title]);
@@ -217,7 +271,9 @@ test('admin builds a setlist: add, reorder, change key, order survives a reload'
   await moveItem(page, cais!.title, 'down');
   await expect(rowTitles(page)).toHaveText([aurora!.title, cais!.title, brisa!.title]);
 
-  // Key of Brisa: C -> D through the picker.
+  // Key of Brisa: C -> D through the picker. The row shows D before the write lands, so wait for
+  // the commit that stores it (the chain runs the reorders first) before reloading.
+  const keySaved = page.waitForResponse(commitSetsKey(brisa!.id, 'D'));
   await rowFor(page, brisa!.title).getByRole('button', { name: 'Tom C, alterar' }).click();
   await page
     .getByRole('dialog', { name: 'Tom' })
@@ -225,6 +281,7 @@ test('admin builds a setlist: add, reorder, change key, order survives a reload'
     .click();
   await expect(rowFor(page, brisa!.title).locator('.setlist-item-key')).toHaveText('D');
   await shot(page, testInfo, 'setlists-2-editor');
+  await keySaved;
 
   await page.reload();
   await expect(rowTitles(page)).toHaveText([aurora!.title, cais!.title, brisa!.title]);
@@ -791,6 +848,30 @@ test.describe('rehearsal time (360 px)', () => {
     await expect(page.getByText(WINDOW_MSG)).toBeVisible();
     await expectDialogFits(page, 'Novo repertório');
     await shot(page, testInfo, 'rehearsal-9-dialog-360');
+  });
+
+  test('360 px: a janela Adicionar música cabe na tela e fecha pelo × do cabeçalho', async ({
+    page,
+  }) => {
+    const id = await seedSetlist(addDays(todayInSaoPaulo(), 1), 'Culto', []);
+    await seedFiller(lettersTag());
+    await signInAs(page, 'admin');
+
+    await page.goto(`/repertorios/${id}`);
+    await page.getByRole('button', { name: '＋ Adicionar' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Adicionar música' });
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByRole('searchbox')).toHaveValue('');
+    expect(await sheet.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    // Lista longa: a janela passa da altura da tela e rola; o × do cabeçalho segue no viewport.
+    expect(await sheet.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    await sheet.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    expect(await sheet.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    await expect(sheet.getByRole('button', { name: 'Fechar' })).toBeInViewport();
+    await sheet.getByRole('button', { name: 'Fechar' }).click();
+    await expect(sheet).toHaveCount(0);
   });
 });
 

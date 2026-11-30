@@ -133,10 +133,20 @@ async function rankingOf(
   };
 }
 
+export type StatsScope = 'all' | 'ministry';
+
+// Ausente = 'all' (cliente antigo em cache). Qualquer outro valor é erro.
+export function parseStatsScope(value: unknown): StatsScope {
+  if (value === undefined || value === null || value === '' || value === 'all') return 'all';
+  if (value === 'ministry') return 'ministry';
+  throw new HttpsError('invalid-argument', 'Escopo de estatísticas inválido.');
+}
+
 export async function getStatsForCaller(
   deps: CallerDeps,
   uid: string | undefined,
   ministryId: unknown,
+  scope?: unknown,
 ): Promise<StatsCallerResult> {
   if (!uid) throw new HttpsError('unauthenticated', 'Entre para continuar.');
   // Mesma validação dos callables de ministério: '/' e formato inválido viram invalid-argument.
@@ -144,10 +154,15 @@ export async function getStatsForCaller(
     ministryId === undefined || ministryId === null || ministryId === ''
       ? undefined
       : readMinistryId({ ministryId });
+  const wanted = parseStatsScope(scope);
+  if (wanted === 'ministry' && !mid) {
+    throw new HttpsError('invalid-argument', 'Informe o ministério para ver o ranking.');
+  }
   const caller = await deps.readUser(uid);
   if (caller?.appAdmin === true) {
     const ministry = mid ? await requireMinistry(deps, mid) : undefined;
-    const general = await getStats(deps);
+    // 'ministry' pula os cartões gerais (Storage e countSettledSetlists): só o ranking.
+    const general = wanted === 'all' ? await getStats(deps) : null;
     return {
       general,
       ministry: ministry ? await rankingOf(deps, ministry) : null,

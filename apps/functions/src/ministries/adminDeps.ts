@@ -1,6 +1,5 @@
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, type DocumentData, type Transaction } from 'firebase-admin/firestore';
-import { ROLES, type Role } from '../roles';
 import type { Claims } from './claims';
 import type {
   MembershipRecord,
@@ -16,12 +15,9 @@ import { paths } from './model';
 
 type Get = (path: string) => Promise<DocumentData | undefined>;
 
-const roleOf = (value: unknown): Role | undefined => ROLES.find((r) => r === value);
-
 export function toUser(d: DocumentData | undefined): UserRecord | null {
   if (!d) return null;
   return {
-    role: roleOf(d.role),
     appAdmin: d.appAdmin === true,
     displayName: d.displayName ?? null,
     email: d.email ?? null,

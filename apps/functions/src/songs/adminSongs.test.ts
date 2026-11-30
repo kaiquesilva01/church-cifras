@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { requireRole } from '../auth/requireRole';
 import {
   deleteArrangement,
   deleteSong,
@@ -237,20 +236,5 @@ describe('deleteSong', () => {
     const { deps, log } = setup({ arrangements: [arr('G', 'handmade')], failFileDelete: true });
     await deleteSong(deps, { songId: 's1' });
     expect(log).toEqual(['doc:s1/G', 'lyrics:s1', 'song:s1']);
-  });
-});
-
-describe('admin only', () => {
-  it('non-admin is rejected', async () => {
-    const roleDeps = { getUserRole: async () => 'member' };
-    await expect(requireRole(roleDeps, 'u1', ['admin'])).rejects.toMatchObject({
-      code: 'permission-denied',
-    });
-    await expect(requireRole(roleDeps, undefined, ['admin'])).rejects.toMatchObject({
-      code: 'unauthenticated',
-    });
-    await expect(requireRole({ getUserRole: async () => 'admin' }, 'u1', ['admin'])).resolves.toBe(
-      'admin',
-    );
   });
 });

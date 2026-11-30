@@ -1,10 +1,10 @@
+import { isAppAdminEmail } from './adminEmails';
 import { buildClaims, type Claims } from './ministries/claims';
-import { roleForNewUser, type Role } from './roles';
 
 export type UserDeps = {
   setClaims(uid: string, claims: Claims): Promise<void>;
   writeUser(uid: string, data: Record<string, unknown>, merge: boolean): Promise<void>;
-  getUserRole(uid: string): Promise<Role | undefined>;
+  userExists(uid: string): Promise<boolean>;
   now(): Date;
 };
 
@@ -33,24 +33,20 @@ export async function createUserProfile(
     photoURL?: string;
   },
   adminEmails: string[],
-): Promise<Role> {
-  // Evento duplicado não pode rebaixar quem já foi promovido.
-  const existing = await deps.getUserRole(user.uid);
-  if (existing) return existing;
-  const role = roleForNewUser(user.email, user.emailVerified === true, adminEmails);
-  const appAdmin = role === 'admin'; // só vem de ADMIN_EMAILS
-  await setClaimsWithRetry(deps, user.uid, buildClaims({ role, appAdmin, memberRoles: [] }));
+): Promise<void> {
+  // Evento duplicado não pode sobrescrever quem já tem documento.
+  if (await deps.userExists(user.uid)) return;
+  const appAdmin = isAppAdminEmail(user.email, user.emailVerified === true, adminEmails);
+  await setClaimsWithRetry(deps, user.uid, buildClaims({ appAdmin, memberRoles: [] }));
   await deps.writeUser(
     user.uid,
     {
       displayName: user.displayName ?? null,
       email: user.email ?? null,
       photoURL: user.photoURL ?? null,
-      role,
       appAdmin,
       createdAt: deps.now(),
     },
     false,
   );
-  return role;
 }

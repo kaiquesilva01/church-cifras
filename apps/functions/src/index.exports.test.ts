@@ -11,12 +11,14 @@ describe('exportações do pacote de ministérios', () => {
     expect(src).not.toMatch(/\bonSetlistWritten\b/);
     expect(src).toMatch(/onMinistrySetlistWritten/);
   });
-  it('confere papel por guards, não por requireRole', () => {
-    expect(src).not.toMatch(/requireRole\(/);
+  it('confere guards e claims, sem requireRole', () => {
     expect(src).not.toMatch(/getStatsForAdmin/);
     expect(src).toMatch(/requireAppAdmin\(guardDeps/);
     expect(src).toMatch(/requireUploader\(guardDeps/);
     expect(src).toMatch(/requireCatalogContributor\(guardDeps/);
     expect(src).toMatch(/getStatsForCaller\(/);
+  });
+  it('o callable getStats repassa o escopo ao caller', () => {
+    expect(src).toMatch(/\(request\.data \?\? \{\}\)\.scope/);
   });
 });

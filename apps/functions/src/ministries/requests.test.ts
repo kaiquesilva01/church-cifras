@@ -12,8 +12,8 @@ const base = {
     email: 'ana@example.com',
     photoURL: null,
   },
-  'users/u2': { role: 'viewer', appAdmin: false, displayName: 'U2', email: null, photoURL: null },
-  'users/adm': { role: 'admin', appAdmin: false, displayName: 'Adm', email: null, photoURL: null },
+  'users/u2': { appAdmin: false, displayName: 'U2', email: null, photoURL: null },
+  'users/adm': { appAdmin: false, displayName: 'Adm', email: null, photoURL: null },
   'ministries/hajaluz/members/adm': {
     uid: 'adm',
     role: 'admin',

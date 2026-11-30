@@ -37,8 +37,7 @@ describe('adaptador admin: mapeamento de documentos', () => {
   });
 
   it('usuário sem campos opcionais grava null (o Firestore recusa undefined)', () => {
-    expect(toUser({ role: 'member' })).toEqual({
-      role: 'member',
+    expect(toUser({})).toEqual({
       appAdmin: false,
       displayName: null,
       email: null,
@@ -46,13 +45,14 @@ describe('adaptador admin: mapeamento de documentos', () => {
     });
   });
 
-  it('papel desconhecido vira undefined e appAdmin só vale se for true', () => {
-    expect(toUser({ role: 'superuser', appAdmin: 'sim' })).toMatchObject({
-      role: undefined,
+  it('appAdmin só vale se for true e ignora o role legado de users', () => {
+    expect(toUser({ role: 'superuser', appAdmin: 'sim' })).toEqual({
       appAdmin: false,
+      displayName: null,
+      email: null,
+      photoURL: null,
     });
     expect(toUser({ role: 'admin', appAdmin: true, email: 'pessoa@exemplo.com' })).toMatchObject({
-      role: 'admin',
       appAdmin: true,
       email: 'pessoa@exemplo.com',
     });

@@ -80,7 +80,7 @@ export function LoadError({
   return (
     <div role="alert" className="error-box">
       <span>{message}</span>
-      <button type="button" className="btn" onClick={onRetry}>
+      <button type="button" className="btn btn-primary" onClick={onRetry}>
         Tentar de novo
       </button>
     </div>

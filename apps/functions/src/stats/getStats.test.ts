@@ -335,6 +335,84 @@ describe('getStatsForCaller', () => {
     });
   });
 
+  it('scope ministry não chama as contagens gerais nem countSettledSetlists', async () => {
+    const countSongs = vi.fn(async () => 0);
+    const listSettledSetlists = vi.fn(async () => []);
+    const recordUsage = vi.fn(async () => 'created' as const);
+    const base = deps({ chefe: { appAdmin: true } });
+    const result = await getStatsForCaller(
+      { ...base, countSongs, listSettledSetlists, recordUsage },
+      'chefe',
+      'hajaluz',
+      'ministry',
+    );
+    expect(result.general).toBeNull();
+    expect(result.ministry?.id).toBe('hajaluz');
+    expect(countSongs).not.toHaveBeenCalled();
+    expect(listSettledSetlists).not.toHaveBeenCalled();
+    expect(recordUsage).not.toHaveBeenCalled();
+  });
+
+  it('app admin com scope ministry e ministério inexistente é not-found', async () => {
+    await expect(
+      getStatsForCaller(
+        deps({ chefe: { appAdmin: true } }, {}, { missingMinistries: ['fantasma'] }),
+        'chefe',
+        'fantasma',
+        'ministry',
+      ),
+    ).rejects.toMatchObject({ code: 'not-found' });
+  });
+
+  it('membro comum com scope ministry é permission-denied', async () => {
+    await expect(
+      getStatsForCaller(
+        deps({ ana: { appAdmin: false } }, { 'ana|hajaluz': 'member' }),
+        'ana',
+        'hajaluz',
+        'ministry',
+      ),
+    ).rejects.toMatchObject({ code: 'permission-denied' });
+  });
+
+  it('scope ministry sem ministryId é invalid-argument', async () => {
+    await expect(
+      getStatsForCaller(deps({ chefe: { appAdmin: true } }), 'chefe', undefined, 'ministry'),
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
+  });
+
+  it('scope desconhecido é invalid-argument', async () => {
+    await expect(
+      getStatsForCaller(deps({ chefe: { appAdmin: true } }), 'chefe', 'hajaluz', 'tudo'),
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
+  });
+
+  it('admin do ministério com scope ministry recebe só o ranking', async () => {
+    const res = await getStatsForCaller(
+      deps({ adm: { appAdmin: false } }, { 'adm|hajaluz': 'admin' }),
+      'adm',
+      'hajaluz',
+      'ministry',
+    );
+    expect(res.general).toBeNull();
+    expect(res.ministry?.id).toBe('hajaluz');
+  });
+
+  it('sem scope, admin da app continua recebendo os cartões gerais', async () => {
+    const res = await getStatsForCaller(deps({ chefe: { appAdmin: true } }), 'chefe', 'hajaluz');
+    expect(res.general).not.toBeNull();
+  });
+
+  it('scope all explícito mantém os cartões gerais', async () => {
+    const res = await getStatsForCaller(
+      deps({ chefe: { appAdmin: true } }),
+      'chefe',
+      'hajaluz',
+      'all',
+    );
+    expect(res.general).not.toBeNull();
+  });
+
   it('sem login é negado com unauthenticated', async () => {
     await expect(
       getStatsForCaller(deps({ chefe: { appAdmin: true } }), undefined, undefined),

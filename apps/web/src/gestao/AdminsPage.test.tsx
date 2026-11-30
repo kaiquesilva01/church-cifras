@@ -74,6 +74,16 @@ describe('AdminsPage (tela 48)', () => {
     ).toHaveTextContent('Sim');
   });
 
+  it('a própria linha mostra "Admin da app" em muted, sem ": sim"', async () => {
+    renderPage();
+    const me = (await screen.findByText('Kaique Silva')).closest('li')!;
+    const label = within(me).getByText('Admin da app');
+    expect(label.tagName).toBe('SPAN');
+    expect(label).toHaveClass('muted');
+    expect(within(me).queryByText('Admin da app: sim')).not.toBeInTheDocument();
+    expect(within(me).queryByText('Admin da app: não')).not.toBeInTheDocument();
+  });
+
   it('a própria linha é "(você)", sem ação e com aria-disabled', async () => {
     renderPage();
     const me = (await screen.findByText('Kaique Silva')).closest('li')!;

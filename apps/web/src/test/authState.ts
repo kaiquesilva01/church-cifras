@@ -17,6 +17,8 @@ export function authStateFor(ministryRole: MinistryRole | null = 'admin'): AuthS
     ministryFailed: false,
     ministryMissing: false,
     ministryPending: false,
+    ministryLoading: false,
+    membershipsFailed: false,
     accessFailed: false,
     prepareSignIn: () => Promise.resolve(),
     signIn: () => Promise.resolve(),
