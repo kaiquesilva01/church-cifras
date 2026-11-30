@@ -319,6 +319,12 @@ async function main() {
   if (keptStatus !== 200) fail(`referenced file expected 200, got ${keptStatus}`);
   log('discardUpload on referenced file -> FAILED_PRECONDITION');
 
+  step = 'ministries/hajaluz existe';
+  const hajaluz = await fetch(`${DOCS}/ministries/hajaluz`, {
+    headers: { Authorization: 'Bearer owner' },
+  });
+  if (!hajaluz.ok) fail('ministério hajaluz não existe; semeie o emulador');
+
   await generatedKeysScenario(admin, adminSdk, adminUid);
   const member = await foreignFileScenario(admin, adminSdk, adminUid);
   await adminCallablesScenario(admin, adminSdk, adminUid, member);
@@ -359,11 +365,6 @@ async function generatedKeysScenario(admin, adminSdk, adminUid) {
 // replaceArrangement só aceita arquivo enviado pelo próprio chamador.
 async function foreignFileScenario(admin, adminSdk, adminUid) {
   step = 'member requests Haja Luz, admin approves';
-  const ministry = await fetch(`${DOCS}/ministries/hajaluz`, {
-    headers: { Authorization: 'Bearer owner' },
-  });
-  if (!ministry.ok) fail('ministério hajaluz não existe; semeie o emulador');
-  await signIn('member@cifras.local', 'smoke-member');
   let member = await signIn('member@cifras.local', 'smoke-member');
   const memberUid = claims(member).user_id;
   // O doc users/{uid} nasce no trigger onUserCreated: tenta de novo enquanto NOT_FOUND.

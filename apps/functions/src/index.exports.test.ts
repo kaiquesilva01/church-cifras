@@ -18,4 +18,7 @@ describe('exportações do pacote de ministérios', () => {
     expect(src).toMatch(/requireCatalogContributor\(guardDeps/);
     expect(src).toMatch(/getStatsForCaller\(/);
   });
+  it('o callable getStats repassa o escopo ao caller', () => {
+    expect(src).toMatch(/\(request\.data \?\? \{\}\)\.scope/);
+  });
 });

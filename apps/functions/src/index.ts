@@ -246,6 +246,7 @@ export const getStats = onCall({ region: REGION }, (request) =>
     },
     request.auth?.uid,
     (request.data ?? {}).ministryId,
+    (request.data ?? {}).scope,
   ),
 );
 
