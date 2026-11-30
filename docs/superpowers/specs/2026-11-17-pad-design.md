@@ -41,7 +41,7 @@ Segue o design principal (§2). **Todos os papéis** (visitante, membro, admin) 
 
 **Não-objetivos**
 - Tocar a música em si, mixer, equalizador, efeitos ou escolha de timbre: o pad é **um só** [decisão nossa].
-- Camadas (pad + outros sons), metrônomo, andamento [decisão nossa].
+- Camadas (pad + outros sons) [decisão nossa]. Metrônomo e andamento saíram deste não-objetivo na #84 (BPM e clique na cifra, #159).
 - Telas de administração dos pads: os arquivos são enviados uma vez por script (§6.5) [decisão nossa].
 - Sincronizar o pad entre aparelhos [decisão nossa].
 - Modo offline completo (continua o não-objetivo do design principal); só cache dos loops já usados.
@@ -202,6 +202,8 @@ ou troca de formato. **Aceite dos loops é de ouvido, pelo dono** (§9).
 
 Escolha de timbre, camadas, tocar com a tela bloqueada (controle de mídia do sistema), controle global do pad em
 todas as telas, e qualquer administração de pads pela interface.
+
+Metrônomo e andamento: fora deste spec desde a #84 (ver #159).
 
 ## 9. Pendências do dono do produto
 

@@ -127,7 +127,7 @@ describe('ViewerPage manage', () => {
     const items = within(group)
       .getAllByRole('button')
       .map((i) => i.textContent);
-    expect(items).toEqual(['Editar nome e cantor', 'Apagar tom G', 'Apagar música']);
+    expect(items).toEqual(['Definir BPM', 'Editar nome e cantor', 'Apagar tom G', 'Apagar música']);
   });
 
   it('edits song metadata', async () => {
@@ -311,10 +311,15 @@ describe('ViewerPage manage', () => {
     expect(screen.getByRole('group', { name: 'Gerenciar música' })).toBeInTheDocument();
   });
 
-  it('admin do ministério sem admin da app não vê Gerenciar', async () => {
+  it('admin do ministério sem admin da app vê Gerenciar só com Definir BPM', async () => {
     setup(authStateFor('admin'));
-    await screen.findByTestId('pdf-pages');
-    expect(screen.queryByRole('button', { name: 'Gerenciar' })).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Gerenciar' }));
+    const group = screen.getByRole('group', { name: 'Gerenciar música' });
+    expect(
+      within(group)
+        .getAllByRole('button')
+        .map((i) => i.textContent),
+    ).toEqual(['Definir BPM']);
   });
 
   it('menu is a disclosure and closes on outside click, focus leaving and Escape', async () => {
