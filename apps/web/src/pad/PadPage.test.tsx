@@ -5,6 +5,7 @@ import { SongsProvider } from '../catalog/SongsProvider';
 import { SetlistsProvider } from '../setlists/SetlistsProvider';
 import { fakeCatalogApi, sampleSongs } from '../test/fakeCatalogApi';
 import { fakeSetlistApi, makeSetlist } from '../test/fakeSetlistApi';
+import { MetronomeContext, type MetronomeContextValue } from '../metronome/MetronomeContext';
 import { PadPage } from './PadPage';
 import { PadContext, type PadContextValue } from './usePad';
 
@@ -24,7 +25,22 @@ function fake(over: Partial<PadContextValue> = {}): PadContextValue {
   };
 }
 
-function renderPage(pad: PadContextValue | null) {
+function metronomeFake(over: Partial<MetronomeContextValue> = {}): MetronomeContextValue {
+  return {
+    status: 'off',
+    track: { songId: 's1', title: 'Aurora', bpm: 120 },
+    startTime: null,
+    volume: 0.6,
+    now: () => 0,
+    toggle: vi.fn(),
+    setVolume: vi.fn(),
+    setTrack: vi.fn(),
+    openSong: vi.fn(),
+    ...over,
+  };
+}
+
+function renderPage(pad: PadContextValue | null, metronome: MetronomeContextValue | null = null) {
   const setlistApi = fakeSetlistApi([
     makeSetlist({
       id: 'r1',
@@ -42,7 +58,9 @@ function renderPage(pad: PadContextValue | null) {
       <SongsProvider api={fakeCatalogApi(sampleSongs)}>
         <SetlistsProvider api={setlistApi}>
           <PadContext.Provider value={pad}>
-            <PadPage />
+            <MetronomeContext.Provider value={metronome}>
+              <PadPage />
+            </MetronomeContext.Provider>
           </PadContext.Provider>
         </SetlistsProvider>
       </SongsProvider>
@@ -53,7 +71,8 @@ function renderPage(pad: PadContextValue | null) {
 describe('PadPage', () => {
   it('says the pad is off and explains the tones, with the saved volume', () => {
     renderPage(fake());
-    expect(screen.getByRole('heading', { level: 1, name: 'Pad' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Banda' })).toBeInTheDocument();
+    expect(screen.getByText('Fundo musical')).toBeInTheDocument();
     expect(screen.getByText('Pad desligado')).toBeInTheDocument();
     expect(screen.getByText('Toque em um tom para tocar')).toBeInTheDocument();
     expect(screen.getByText('60%')).toBeInTheDocument();
@@ -108,6 +127,29 @@ describe('PadPage', () => {
   it('renders without a pad provider', () => {
     renderPage(null);
     expect(screen.getByText('Pad desligado')).toBeInTheDocument();
+  });
+
+  it('has the Pad label and the Metrônomo section after the pad content', () => {
+    renderPage(fake());
+    expect(screen.getByRole('heading', { level: 2, name: 'Pad' })).toBeInTheDocument();
+    const metronome = screen.getByRole('heading', { level: 2, name: 'Metrônomo' });
+    const tones = screen.getByText('Tons · toque para trocar');
+    expect(
+      tones.compareDocumentPosition(metronome) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('shows the metronome of the current track (off, with its song)', () => {
+    renderPage(fake(), metronomeFake());
+    expect(screen.getByText('Metrônomo desligado')).toBeInTheDocument();
+    expect(screen.getByText('Aurora')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ligar metrônomo' })).toBeInTheDocument();
+    expect(screen.getAllByText('60%')).toHaveLength(2);
+  });
+
+  it('shows the hint for the metronome without a track', () => {
+    renderPage(fake());
+    expect(screen.getByText('Abra uma cifra com BPM')).toBeInTheDocument();
   });
 });
 

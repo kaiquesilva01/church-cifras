@@ -67,6 +67,17 @@ describe('useBeatLight', () => {
     expect(getByTestId('beats').dataset.beat).toBe('1');
   });
 
+  it('runs without a beats element (the Banda shows no 1 2 3 4)', () => {
+    const light = { current: document.createElement('span') };
+    function Bare() {
+      useBeatLight({ active: true, start: 1, bpm: 120, now: () => 1.0, light });
+      return null;
+    }
+    render(<Bare />);
+    runFrame();
+    expect(light.current.style.opacity).toBe('1');
+  });
+
   it('turns the light off and clears the beat when inactive', () => {
     const { getByTestId, rerender } = render(
       <Harness active start={1} bpm={120} now={() => 1.0} />,

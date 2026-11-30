@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { useSongsContext } from '../catalog/SongsProvider';
 import { shortDate } from '../setlists/format';
 import { useSetlistsContext } from '../setlists/SetlistsProvider';
+import { MetronomeSection } from '../metronome/MetronomeSection';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { PAD_NOTES, padNoteFor, type PadNote } from './padNotes';
 import type { PadOwner } from './padRoute';
@@ -33,8 +34,9 @@ const FREE_OWNER: PadOwner = { kind: 'free' };
 const IDLE_HINT = 'Toque em um tom para tocar';
 
 /**
- * Status, tones and volume of the pad. The tone grid starts the pad from this tab (owner "free")
- * or, while it plays, crossfades to another tone without changing the owner.
+ * Pad e metrônomo da aba Banda: status, tons e volume do pad; andamento e volume do metrônomo da
+ * música atual. The tone grid starts the pad from this tab (owner "free") or, while it plays,
+ * crossfades to another tone without changing the owner.
  */
 export function PadPage() {
   const pad = usePad();
@@ -75,7 +77,8 @@ export function PadPage() {
 
   return (
     <section>
-      <ScreenHeader eyebrow="Fundo musical" title="Pad" />
+      <ScreenHeader eyebrow="Fundo musical" title="Banda" />
+      <h2 className="pad-label">Pad</h2>
       <div className={playing ? 'pad-card is-playing' : 'pad-card'}>
         <div className="pad-card-row">
           <span className="pad-eq" aria-hidden="true">
@@ -152,6 +155,7 @@ export function PadPage() {
           </ol>
         </div>
       )}
+      <MetronomeSection />
     </section>
   );
 }

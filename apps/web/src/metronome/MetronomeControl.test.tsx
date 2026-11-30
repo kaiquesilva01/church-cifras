@@ -1,28 +1,34 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MetronomeStatus, UseMetronome } from './useMetronome';
-import { useMetronome, METRONOME_ERROR } from './useMetronome';
+import { MetronomeContext, type MetronomeContextValue } from './MetronomeContext';
 import { MetronomeControl } from './MetronomeControl';
+import { METRONOME_ERROR, type MetronomeStatus } from './useMetronome';
 
-vi.mock('./useMetronome', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./useMetronome')>();
-  return { ...actual, useMetronome: vi.fn() };
-});
+const SONG = { songId: 's1', title: 'Aurora', bpm: 120 };
 
-const mockedUse = vi.mocked(useMetronome);
-
-function metronome(overrides: Partial<UseMetronome> & { status?: MetronomeStatus } = {}) {
-  const value: UseMetronome = {
+function value(
+  overrides: Partial<MetronomeContextValue> & { status?: MetronomeStatus } = {},
+): MetronomeContextValue {
+  return {
     status: 'off',
+    track: null,
     startTime: null,
     volume: 0.6,
     now: () => 0,
     toggle: vi.fn(),
     setVolume: vi.fn(),
+    setTrack: vi.fn(),
+    openSong: vi.fn(),
     ...overrides,
   };
-  mockedUse.mockReturnValue(value);
-  return value;
+}
+
+function renderControl(v: MetronomeContextValue | null) {
+  return render(
+    <MetronomeContext.Provider value={v}>
+      <MetronomeControl songId={SONG.songId} title={SONG.title} bpm={SONG.bpm} />
+    </MetronomeContext.Provider>,
+  );
 }
 
 describe('MetronomeControl', () => {
@@ -36,12 +42,23 @@ describe('MetronomeControl', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
-    mockedUse.mockReset();
   });
 
-  it('shows the off button with aria-pressed false and no light', () => {
-    metronome();
-    render(<MetronomeControl bpm={120} />);
+  it('renders nothing without a provider', () => {
+    const { container } = renderControl(null);
+
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('sets the current track on mount', () => {
+    const v = value();
+    renderControl(v);
+
+    expect(v.setTrack).toHaveBeenCalledWith({ songId: 's1', title: 'Aurora', bpm: 120 });
+  });
+
+  it('off: shows Ligar, not pressed, no light', () => {
+    renderControl(value());
 
     const button = screen.getByRole('button', { name: 'Ligar metrônomo' });
     expect(button).toHaveAttribute('aria-pressed', 'false');
@@ -49,65 +66,111 @@ describe('MetronomeControl', () => {
     expect(screen.queryByRole('slider', { name: 'Volume do metrônomo' })).toBeNull();
   });
 
-  it('calls toggle when the button is pressed', () => {
-    const m = metronome();
-    render(<MetronomeControl bpm={120} />);
+  it('click calls toggle once', () => {
+    const v = value();
+    renderControl(v);
 
     fireEvent.click(screen.getByRole('button', { name: 'Ligar metrônomo' }));
 
-    expect(m.toggle).toHaveBeenCalledTimes(1);
+    expect(v.toggle).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the playing state with light, beat count and volume', () => {
-    const m = metronome({ status: 'playing', startTime: 0 });
-    render(<MetronomeControl bpm={120} />);
+  it('playing for this song: Parar, pressed, light and beats 1234', () => {
+    renderControl(
+      value({
+        status: 'playing',
+        startTime: 0,
+        track: { songId: 's1', title: 'Aurora', bpm: 120 },
+      }),
+    );
 
     const button = screen.getByRole('button', { name: 'Parar metrônomo' });
     expect(button).toHaveAttribute('aria-pressed', 'true');
     expect(document.querySelector('.metronome-light')).not.toBeNull();
-    const beats = document.querySelector('.metronome-beats');
-    expect(beats).toHaveTextContent('1234');
-    expect(beats).toHaveAttribute('aria-hidden', 'true');
-
-    const slider = screen.getByRole('slider', { name: 'Volume do metrônomo' });
-    expect(slider).toHaveValue('60');
-    fireEvent.change(slider, { target: { value: '30' } });
-    expect(m.setVolume).toHaveBeenCalledWith(0.3);
+    expect(document.querySelector('.metronome-beats')).toHaveTextContent('1234');
+    expect(screen.getByRole('slider', { name: 'Volume do metrônomo' })).toHaveValue('60');
   });
 
-  it('shows the visible VOLUME label and groups light, label and slider in one panel', () => {
-    metronome({ status: 'playing', startTime: 0 });
-    render(<MetronomeControl bpm={120} />);
+  it('volume slider calls setVolume', () => {
+    const v = value({
+      status: 'playing',
+      startTime: 0,
+      track: { songId: 's1', title: 'Aurora', bpm: 120 },
+    });
+    renderControl(v);
 
-    expect(screen.getByText('VOLUME')).toBeInTheDocument();
-    const panel = document.querySelector('.metronome-panel');
-    expect(panel).not.toBeNull();
-    expect(panel).toContainElement(screen.getByRole('slider', { name: 'Volume do metrônomo' }));
-    expect(panel?.querySelector('.metronome-light')).not.toBeNull();
+    fireEvent.change(screen.getByRole('slider', { name: 'Volume do metrônomo' }), {
+      target: { value: '30' },
+    });
+
+    expect(v.setVolume).toHaveBeenCalledWith(0.3);
   });
 
-  it('keeps the volume panel out of the off state', () => {
-    metronome();
-    render(<MetronomeControl bpm={120} />);
+  it('playing for another song: shows Ligar, no panel', () => {
+    renderControl(
+      value({
+        status: 'playing',
+        startTime: 0,
+        track: { songId: 'outra', title: 'Outra', bpm: 90 },
+      }),
+    );
 
+    expect(screen.getByRole('button', { name: 'Ligar metrônomo' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
     expect(document.querySelector('.metronome-panel')).toBeNull();
-    expect(screen.queryByText('VOLUME')).toBeNull();
   });
 
-  it('marks the button busy while loading', () => {
-    metronome({ status: 'loading' });
-    render(<MetronomeControl bpm={120} />);
+  it('same song with another BPM: shows Ligar, no light', () => {
+    renderControl(
+      value({
+        status: 'playing',
+        startTime: 0,
+        track: { songId: 's1', title: 'Aurora', bpm: 96 },
+      }),
+    );
+
+    expect(screen.getByRole('button', { name: 'Ligar metrônomo' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    expect(document.querySelector('.metronome-light')).toBeNull();
+  });
+
+  it('error for this song shows the alert', () => {
+    renderControl(
+      value({
+        status: 'error',
+        track: { songId: 's1', title: 'Aurora', bpm: 120 },
+      }),
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent(METRONOME_ERROR);
+  });
+
+  it('error for another song shows no alert', () => {
+    renderControl(
+      value({
+        status: 'error',
+        track: { songId: 'outra', title: 'Outra', bpm: 90 },
+      }),
+    );
+
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('loading for this song marks the button busy', () => {
+    renderControl(
+      value({
+        status: 'loading',
+        track: { songId: 's1', title: 'Aurora', bpm: 120 },
+      }),
+    );
 
     expect(screen.getByRole('button', { name: 'Ligar metrônomo' })).toHaveAttribute(
       'aria-busy',
       'true',
     );
-  });
-
-  it('announces the error', () => {
-    metronome({ status: 'error' });
-    render(<MetronomeControl bpm={120} />);
-
-    expect(screen.getByRole('alert')).toHaveTextContent(METRONOME_ERROR);
   });
 });

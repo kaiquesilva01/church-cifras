@@ -19,6 +19,7 @@ import { deriveArtists } from '../catalog/search';
 import { useSongsContext } from '../catalog/SongsProvider';
 import { KeyChips } from '../search/KeyChips';
 import { MetronomeControl } from '../metronome/MetronomeControl';
+import { useMetronomeContext } from '../metronome/MetronomeContext';
 import { PadControl } from '../pad/PadControl';
 import { padOwnerFor } from '../pad/padRoute';
 import { usePadViewerSync } from '../pad/usePadViewerSync';
@@ -157,6 +158,13 @@ export function ViewerPage({
   const { user } = auth;
   const navigate = useNavigate();
   const song = songs.find((s) => s.id === songId);
+  // Abrir a cifra (com ou sem BPM) para o metrônomo: se é outra música, ele para; na mesma, continua.
+  const metronome = useMetronomeContext();
+  const openSong = metronome?.openSong;
+  const loadedSongId = song?.id;
+  useEffect(() => {
+    if (loadedSongId !== undefined) openSong?.(loadedSongId);
+  }, [openSong, loadedSongId]);
   const artistNames = useMemo(() => deriveArtists(songs).map((a) => a.name), [songs]);
   const { status: arrStatus, arrangements } = useSongArrangements(api, song ? song.id : null);
   const wide = useWide(matchMedia);
@@ -654,7 +662,7 @@ export function ViewerPage({
             </button>
           )}
           {song.bpm !== undefined && (
-            <MetronomeControl key={`${song.id}:${song.bpm}`} bpm={song.bpm} />
+            <MetronomeControl songId={song.id} title={song.title} bpm={song.bpm} />
           )}
           <PadControl keyName={selected?.key ?? null} owner={padOwner} />
           {canChange && (
