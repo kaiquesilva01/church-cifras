@@ -120,6 +120,19 @@ describe('SetlistsTab', () => {
     expect(pills).toEqual(['Próximo', 'Agendado']);
   });
 
+  it('marks past setlists so CSS can gray them (#147)', () => {
+    renderTab([
+      makeSetlist({ id: 'a', date: '2026-11-22', label: 'Primeiro' }),
+      makeSetlist({ id: 'b', date: '2026-11-29', label: 'Segundo' }),
+      makeSetlist({ id: 'c', date: '2026-11-10', label: 'Passado' }),
+    ]);
+    const state = (label: string) =>
+      screen.getByText(new RegExp(label)).closest('li.setlist-card')?.className;
+    expect(state('Primeiro')).not.toContain('is-past');
+    expect(state('Segundo')).toContain('is-scheduled');
+    expect(state('Passado')).toContain('is-past');
+  });
+
   it('strikes a key the song no longer has, like the detail page', () => {
     const songs = [
       {
