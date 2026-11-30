@@ -14,6 +14,8 @@ interface Options {
   appAdmin?: boolean;
   canUploadSong?: boolean;
   ministryLoading?: boolean;
+  /** Lista de vínculos ainda não chegou (ministryPending engloba ministryLoading). */
+  ministryPending?: boolean;
   ministryFailed?: boolean;
   push?: PushService | null;
   api?: MinistriesApi;
@@ -30,6 +32,7 @@ function renderMais(options: Options = {}) {
       appAdmin: o.appAdmin ?? false,
       canUploadSong: o.canUploadSong ?? base.canUploadSong,
       ministryLoading: o.ministryLoading ?? false,
+      ministryPending: o.ministryPending ?? o.ministryLoading ?? false,
       ministryFailed: o.ministryFailed ?? false,
       signOut,
     };
@@ -148,6 +151,20 @@ describe('MaisPage linhas por papel', () => {
     expect(screen.getByRole('button', { name: /Sair/ })).toBeInTheDocument();
     expect(screen.queryByText('Avisos')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Pessoas do ministério/ })).not.toBeInTheDocument();
+  });
+
+  it('admin da app sem ministério: sem Importar enquanto a lista de vínculos não chega', () => {
+    const { rerender } = renderMais({ ministry: null, appAdmin: true, ministryPending: true });
+    expect(screen.queryByRole('link', { name: /Importar/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Gestão/ })).toBeInTheDocument();
+    rerender({ ministry: null, appAdmin: true, ministryPending: false });
+    expect(screen.getByRole('link', { name: /Importar/ })).toBeInTheDocument();
+  });
+
+  it('admin da app que é admin do ministério nunca vê Importar no Aplicativo, nem durante a espera', () => {
+    renderMais({ ministry: 'admin', appAdmin: true, canUploadSong: true, ministryPending: true });
+    const aplicativo = screen.getByText('Aplicativo').nextElementSibling as HTMLElement;
+    expect(aplicativo.querySelectorAll('a[href="/importar"]')).toHaveLength(0);
   });
 
   it('admin da app sem ministério: "Importar" dentro de Aplicativo, abaixo de Gestão, com o mesmo texto', () => {

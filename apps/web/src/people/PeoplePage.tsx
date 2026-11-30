@@ -198,7 +198,7 @@ function PeopleScreen({
         )}
         <div role="alert" className="error-box">
           <span>{LOAD_ERROR}</span>
-          <button type="button" className="btn" onClick={reload}>
+          <button type="button" className="btn btn-primary" onClick={reload}>
             Tentar de novo
           </button>
         </div>
@@ -237,7 +237,7 @@ function PeopleScreen({
       {loadError && data && (
         <div role="alert" className="error-box">
           <span>{LOAD_ERROR}</span>
-          <button type="button" className="btn" onClick={reload}>
+          <button type="button" className="btn btn-primary" onClick={reload}>
             Tentar de novo
           </button>
         </div>
@@ -245,7 +245,11 @@ function PeopleScreen({
       {actionError && (
         <div role="alert" className="error-box">
           <span>{actionError.message}</span>
-          <button type="button" className="btn" onClick={() => void run(actionError.retry)}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => void run(actionError.retry)}
+          >
             Tentar de novo
           </button>
         </div>

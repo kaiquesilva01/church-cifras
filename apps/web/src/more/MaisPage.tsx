@@ -273,8 +273,9 @@ export function MaisPage({ api }: { api: MinistriesApi }) {
             hint="Pedidos, ministérios e estatísticas da app"
             pending={appCount}
           />
-          {/* Só depois de carregar o vínculo: senão a linha apareceria e sumiria para o admin do ministério. */}
-          {!loading && !ministryAdmin && <ImportarLink />}
+          {/* Só com o vínculo resolvido (ministryPending cobre também o carregamento): senão a linha
+              apareceria e sumiria para o admin do ministério. */}
+          {!auth.ministryPending && !ministryAdmin && <ImportarLink />}
         </MenuCard>
       )}
       {loading ? (

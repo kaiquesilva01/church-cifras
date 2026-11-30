@@ -26,7 +26,7 @@ export function MinistryLoadError({
   return (
     <div role="alert" className="error-box">
       <span>{text}</span>
-      <button type="button" className="btn-primary" onClick={reloadPage}>
+      <button type="button" className="btn btn-primary" onClick={reloadPage}>
         Tentar de novo
       </button>
     </div>
