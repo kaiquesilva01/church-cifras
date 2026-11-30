@@ -2,26 +2,52 @@ import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import type { CleanupDeps } from '../ministries/cleanupLegacy';
 import { paths } from '../ministries/model';
 
-// Adaptadores do Firestore do cleanup:legacy. O recálculo de claims (Auth) entra de fora,
-// para que o CLI ligue o Admin SDK e os testes usem o emulador sem Auth.
+// Adaptadores do Firestore do cleanup:legacy. A lista de contas do Auth e o recálculo de claims
+// entram de fora, para que o CLI ligue o Admin SDK e os testes usem o emulador sem Auth.
 export function realCleanupDeps(
   db: Firestore,
-  external: { recalcClaims(uid: string): Promise<void> },
+  external: {
+    listAuthUids(): Promise<string[]>;
+    recalcClaims(uid: string): Promise<boolean>;
+  },
 ): CleanupDeps {
   return {
-    recalcClaims: external.recalcClaims,
-    listUsers: async () =>
-      (await db.collection('users').get()).docs.map((d) => ({
-        uid: d.id,
-        hasRole: d.get('role') !== undefined,
-      })),
+    // União das contas do Auth com os documentos de users/: cada uid sai com os dois sinais.
+    listUsers: async () => {
+      const authUids = new Set(await external.listAuthUids());
+      const profiles = new Map(
+        (await db.collection('users').select('role').get()).docs.map((d) => [
+          d.id,
+          d.get('role') !== undefined,
+        ]),
+      );
+      const uids = new Set([...authUids, ...profiles.keys()]);
+      return [...uids].map((uid) => ({
+        uid,
+        hasAuth: authUids.has(uid),
+        hasProfile: profiles.has(uid),
+        hasRole: profiles.get(uid) === true,
+      }));
+    },
+    // Conta apagada entre a listagem e o recálculo: conta como sem conta no Auth, não como falha.
+    recalcClaims: async (uid) => {
+      try {
+        return await external.recalcClaims(uid);
+      } catch (error) {
+        if ((error as { code?: unknown }).code === 'auth/user-not-found') return false;
+        throw error;
+      }
+    },
     // Só o campo role: update, não set, e nunca o documento inteiro.
     removeRoleField: async (uid) => {
       await db.doc(paths.user(uid)).update({ role: FieldValue.delete() });
     },
-    // Coleção raiz `setlists` apenas: ministries/*/setlists não entra aqui.
-    listRootSetlistIds: async () => (await db.collection('setlists').get()).docs.map((d) => d.id),
+    // Coleção raiz `setlists` apenas: ministries/*/setlists não entra aqui. select() não baixa os campos.
+    listRootSetlistIds: async () =>
+      (await db.collection('setlists').select().get()).docs.map((d) => d.id),
     deleteRootSetlists: async (ids) => {
+      // O batch do Firestore aceita até 500 operações; o corte de 500 é feito pela lógica pura.
+      if (ids.length > 500) throw new Error(`lote com ${ids.length} setlists (máximo 500)`);
       const batch = db.batch();
       for (const id of ids) batch.delete(db.doc(`setlists/${id}`));
       await batch.commit();

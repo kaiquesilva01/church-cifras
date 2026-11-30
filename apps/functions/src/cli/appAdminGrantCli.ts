@@ -45,7 +45,9 @@ async function main(): Promise<void> {
         throw error;
       }
     },
-    recalcClaims: (uid) => recalcClaims(createMinistryDeps(), uid),
+    recalcClaims: async (uid) => {
+      await recalcClaims(createMinistryDeps(), uid);
+    },
   });
   const report = await grantAppAdmin(deps, { email, dryRun });
   console.log(report.dryRun ? '[dry-run] nada foi gravado.' : 'Concluído.');

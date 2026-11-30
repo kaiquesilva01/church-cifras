@@ -10,16 +10,18 @@ export function buildClaims(input: { appAdmin: boolean; memberRoles: MembershipR
   };
 }
 
-// Recalcula os três campos a partir do documento. Sem usuário: não grava nada.
+// Recalcula os três campos a partir do documento. Devolve true se gravou; false quando não há
+// users/{uid} (nada é gravado). Quem conta as claims precisa saber a diferença.
 export async function recalcClaims(
   deps: Pick<MinistryDeps, 'readUser' | 'listMembershipsOfUser' | 'setClaims'>,
   uid: string,
-): Promise<void> {
+): Promise<boolean> {
   const user = await deps.readUser(uid);
-  if (!user) return;
+  if (!user) return false;
   const memberships = await deps.listMembershipsOfUser(uid);
   await deps.setClaims(
     uid,
     buildClaims({ appAdmin: user.appAdmin, memberRoles: memberships.map((m) => m.role) }),
   );
+  return true;
 }

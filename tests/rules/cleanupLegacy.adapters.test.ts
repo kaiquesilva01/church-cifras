@@ -1,6 +1,6 @@
 // Testes de integração do cleanup:legacy (adaptadores reais) contra o emulador do Firestore.
-// Usa só dados sintéticos e não usa o Auth: o test:rules sobe só Firestore e Storage, então o
-// recálculo de claims entra como stub (ele registra os uids), como em ministerios.adapters.test.ts.
+// Usa só dados sintéticos e não usa o Auth: o test:rules sobe só Firestore e Storage, então a lista
+// de contas do Auth e o recálculo de claims entram como stub (como em ministerios.adapters.test.ts).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, type CollectionReference, type Firestore } from 'firebase-admin/firestore';
@@ -48,13 +48,15 @@ async function seed(entries: Record<string, Record<string, unknown>>): Promise<v
   }
 }
 
-// Recálculo de claims fora do escopo do emulador (Auth indisponível): só registra os uids.
-function recalcStub() {
+// Auth indisponível no test:rules: `authUids` faz o papel da lista de contas; o recálculo só registra.
+function authStub(authUids: string[]) {
   const recalculated: string[] = [];
   return {
     recalculated,
+    listAuthUids: async () => [...authUids],
     recalcClaims: async (uid: string) => {
       recalculated.push(uid);
+      return authUids.includes(uid);
     },
   };
 }
@@ -81,7 +83,7 @@ describe('cleanupLegacy com adaptadores reais', () => {
       'ministries/hajaluz/setlists/s1': { label: 'Novo' },
     });
     const before = await snapshotAll();
-    const stub = recalcStub();
+    const stub = authStub(['a']);
     const report = await cleanupLegacy(realCleanupDeps(db, stub), { dryRun: true });
     expect(await snapshotAll()).toEqual(before);
     expect(stub.recalculated).toEqual([]);
@@ -92,26 +94,40 @@ describe('cleanupLegacy com adaptadores reais', () => {
     await seed({
       'users/a': { role: 'member', appAdmin: false },
       'setlists/s1': { label: 'Antigo' },
+      'setlists/rascunho': { label: 'Rascunho' },
       'ministries/hajaluz/setlists/s1': { label: 'Novo' },
       'ministries/hajaluz/members/a': { uid: 'a', role: 'member' },
     });
-    const stub = recalcStub();
-    await cleanupLegacy(realCleanupDeps(db, stub), { dryRun: false });
+    const stub = authStub(['a']);
+    const first = await cleanupLegacy(realCleanupDeps(db, stub), { dryRun: false });
+    expect(first).toMatchObject({
+      failed: [],
+      claimsRecomputed: 1,
+      roleFieldsRemoved: 1,
+      rootSetlistsDeleted: 2,
+    });
     expect(stub.recalculated).toEqual(['a']);
     const after = await snapshotAll();
     expect(after.get('users/a')).toEqual({ appAdmin: false });
     expect(after.has('setlists/s1')).toBe(false);
+    expect(after.has('setlists/rascunho')).toBe(false);
     expect(after.get('ministries/hajaluz/setlists/s1')).toEqual({ label: 'Novo' });
     expect(after.get('ministries/hajaluz/members/a')).toEqual({ uid: 'a', role: 'member' });
 
-    const report = await cleanupLegacy(realCleanupDeps(db, stub), { dryRun: false });
+    const second = await cleanupLegacy(realCleanupDeps(db, stub), { dryRun: false });
     expect(await snapshotAll()).toEqual(after);
-    expect(report).toMatchObject({ roleFieldsRemoved: 0, rootSetlistsDeleted: 0 });
+    expect(second).toMatchObject({ roleFieldsRemoved: 0, rootSetlistsDeleted: 0, failed: [] });
   });
 
-  it('apaga só o campo role: outros campos do usuário ficam', async () => {
-    await seed({ 'users/b': { role: 'admin', appAdmin: true, displayName: 'Bia' } });
-    await cleanupLegacy(realCleanupDeps(db, recalcStub()), { dryRun: false });
+  it('apaga só o campo role: outros campos ficam, e perfil sem conta no Auth também perde o role', async () => {
+    await seed({
+      'users/b': { role: 'admin', appAdmin: true, displayName: 'Bia' },
+      'users/c': { role: 'member', appAdmin: false },
+    });
+    const stub = authStub(['c']);
+    const report = await cleanupLegacy(realCleanupDeps(db, stub), { dryRun: false });
     expect((await db.doc('users/b').get()).data()).toEqual({ appAdmin: true, displayName: 'Bia' });
+    expect((await db.doc('users/c').get()).data()).toEqual({ appAdmin: false });
+    expect(report).toMatchObject({ withoutAuth: ['b'], roleFieldsRemoved: 2, failed: [] });
   });
 });
