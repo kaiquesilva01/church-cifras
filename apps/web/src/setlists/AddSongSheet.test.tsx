@@ -50,10 +50,19 @@ describe('AddSongSheet', () => {
     expect(screen.getByText('Nada encontrado para “xyz”.')).toBeInTheDocument();
   });
 
-  it('closes', () => {
+  it('closes from the × in the header and has no footer button', () => {
     const { onClose } = renderSheet();
+    const dialog = screen.getByRole('dialog');
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
-    expect(onClose).toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(dialog.querySelector('.dialog-actions')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Fechar' }).closest('.dialog-head')).not.toBeNull();
+  });
+
+  it('closes with Escape', () => {
+    const { onClose } = renderSheet();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -81,13 +90,19 @@ describe('AddSongSheet sections (like Busca)', () => {
   }
 
   const headings = () => screen.queryAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+  const titles = () =>
+    screen.queryAllByRole('listitem').map((li) => li.querySelector('.song-title')?.textContent);
 
-  it('shows Músicas before Harpa with the whole catalog when the search is empty', () => {
+  it('shows Músicas and Harpa in one list under Tudo, Músicas first, with no section titles', () => {
     renderWithHarpa();
-    expect(headings()).toEqual(['Adicionar música', 'Músicas', 'Harpa']);
-    expect(screen.queryByText(/Digite para buscar/)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /15 Hino/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Sonda-me/ })).toBeInTheDocument();
+    expect(headings()).toEqual(['Adicionar música']);
+    expect(titles()).toEqual(['Grande é o Senhor', 'Ressuscita-me', 'Sonda-me', '15 Hino']);
+  });
+
+  it('shows no empty list under Tudo when nothing matches', () => {
+    renderWithHarpa('xyz');
+    expect(screen.getByText('Nada encontrado para “xyz”.')).toBeInTheDocument();
+    expect(document.querySelector('.add-song-list')).toBeNull();
   });
 
   it('has the Tudo | Músicas | Harpa chips, Tudo pressed by default', () => {
@@ -116,7 +131,7 @@ describe('AddSongSheet sections (like Busca)', () => {
 
   it('matches the singer name but never shows a Cantores section', () => {
     renderWithHarpa('aline');
-    expect(headings()).toEqual(['Adicionar música', 'Músicas']);
+    expect(headings()).toEqual(['Adicionar música']);
     expect(screen.getByRole('button', { name: /Sonda-me/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Ressuscita-me/ })).toBeInTheDocument();
   });
