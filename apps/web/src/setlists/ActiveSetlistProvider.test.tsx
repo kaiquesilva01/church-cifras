@@ -531,6 +531,7 @@ describe('ActiveSetlistProvider: chamadas de uma API antiga depois da troca', ()
           rejectA = reject;
         }),
     });
+    // B: uma edição já confirmada (base X = [b, x]), depois um dado novo do servidor (Y = [b, y]).
     const b = fakeSetlistApi([makeSetlist({ id: 'r1', label: 'B', items: [item('b')] })]);
     const { rerender } = render(tree(a));
     await act(async () => {
@@ -538,8 +539,22 @@ describe('ActiveSetlistProvider: chamadas de uma API antiga depois da troca', ()
     });
     rerender(tree(b));
     await act(async () => {
+      await current!.edit({ type: 'add', item: item('x') });
+    });
+    expect(current?.shown?.items.map((i) => i.id)).toEqual(['b', 'x']);
+    act(() =>
+      b.push('r1', {
+        setlist: makeSetlist({ id: 'r1', label: 'B', items: [item('b'), item('y')] }),
+        fromCache: false,
+      }),
+    );
+    act(() => current?.accept());
+    expect(current?.shown?.items.map((i) => i.id)).toEqual(['b', 'y']);
+    await act(async () => {
       rejectA(new Error('rede'));
     });
+    // A rejeição de A não pode trazer de volta a base antiga de B (X), só o que B mostra (Y).
+    expect(current?.shown?.items.map((i) => i.id)).toEqual(['b', 'y']);
     expect(text()).toBe('r1|ready|B|false|false');
   });
 

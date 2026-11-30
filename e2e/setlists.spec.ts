@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Page, TestInfo } from '@playwright/test';
+import type { Page, Response, TestInfo } from '@playwright/test';
 import {
   chip,
   expect,
@@ -193,6 +193,35 @@ function record(testInfo: TestInfo, name: string, data: unknown): void {
   testInfo.annotations.push({ type: name, description: JSON.stringify(data) });
 }
 
+/** Corpo do `commit` do Firestore: `writes[0].update.fields.items.arrayValue.values[]`. */
+type CommitBody = {
+  writes?: {
+    update?: {
+      fields?: {
+        items?: {
+          arrayValue?: {
+            values?: { mapValue: { fields: Record<string, { stringValue?: string }> } }[];
+          };
+        };
+      };
+    };
+  }[];
+};
+
+/** Confirma no servidor (`commit` REST) que `songId` foi salvo com `key` na lista do repertório. */
+function commitSetsKey(songId: string, key: string): (res: Response) => boolean {
+  return (res) => {
+    if (!res.url().includes(':commit') || !res.ok()) return false;
+    const body = JSON.parse(res.request().postData() ?? '{}') as CommitBody;
+    const values = body.writes?.[0]?.update?.fields?.items?.arrayValue?.values ?? [];
+    return values.some(
+      ({ mapValue }) =>
+        mapValue.fields['songId']?.stringValue === songId &&
+        mapValue.fields['key']?.stringValue === key,
+    );
+  };
+}
+
 test('admin builds a setlist: add, reorder, change key, order survives a reload', async ({
   page,
 }, testInfo) => {
@@ -242,7 +271,9 @@ test('admin builds a setlist: add, reorder, change key, order survives a reload'
   await moveItem(page, cais!.title, 'down');
   await expect(rowTitles(page)).toHaveText([aurora!.title, cais!.title, brisa!.title]);
 
-  // Key of Brisa: C -> D through the picker.
+  // Key of Brisa: C -> D through the picker. The row shows D before the write lands, so wait for
+  // the commit that stores it (the chain runs the reorders first) before reloading.
+  const keySaved = page.waitForResponse(commitSetsKey(brisa!.id, 'D'));
   await rowFor(page, brisa!.title).getByRole('button', { name: 'Tom C, alterar' }).click();
   await page
     .getByRole('dialog', { name: 'Tom' })
@@ -250,6 +281,7 @@ test('admin builds a setlist: add, reorder, change key, order survives a reload'
     .click();
   await expect(rowFor(page, brisa!.title).locator('.setlist-item-key')).toHaveText('D');
   await shot(page, testInfo, 'setlists-2-editor');
+  await keySaved;
 
   await page.reload();
   await expect(rowTitles(page)).toHaveText([aurora!.title, cais!.title, brisa!.title]);

@@ -38,7 +38,7 @@ import {
   rejectRequest as rejectRequestLogic,
   requestAccess as requestAccessLogic,
 } from './ministries/requests';
-import { parseAdminEmails, ROLES } from './roles';
+import { parseAdminEmails } from './adminEmails';
 import {
   deleteArrangement as deleteArrangementLogic,
   deleteSong as deleteSongLogic,
@@ -71,10 +71,7 @@ const deps: UserDeps = {
   writeUser: async (uid, data, merge) => {
     await getFirestore().doc(`users/${uid}`).set(data, { merge });
   },
-  getUserRole: async (uid) => {
-    const role = (await getFirestore().doc(`users/${uid}`).get()).data()?.role;
-    return ROLES.find((r) => r === role);
-  },
+  userExists: async (uid) => (await getFirestore().doc(`users/${uid}`).get()).exists,
   now: () => new Date(),
 };
 
@@ -249,6 +246,7 @@ export const getStats = onCall({ region: REGION }, (request) =>
     },
     request.auth?.uid,
     (request.data ?? {}).ministryId,
+    (request.data ?? {}).scope,
   ),
 );
 

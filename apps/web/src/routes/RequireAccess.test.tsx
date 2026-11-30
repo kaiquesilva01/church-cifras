@@ -30,6 +30,8 @@ function renderAt(access: AccessState, path: string, overrides: Partial<AuthStat
     ministryFailed: false,
     ministryMissing: false,
     ministryPending: false,
+    ministryLoading: false,
+    membershipsFailed: false,
     accessFailed: false,
     prepareSignIn: () => Promise.resolve(),
     signIn: () => Promise.resolve(),
@@ -81,6 +83,16 @@ describe('RequireAccess', () => {
     expect(screen.queryByText('app')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Sair' }));
     expect(signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('app admin whose memberships read failed sees the error with retry on /, not the app', () => {
+    renderAt('granted', '/', { appAdmin: true, membershipsFailed: true });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Não foi possível verificar o seu acesso. Tente de novo.',
+    );
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument();
+    expect(screen.queryByText('app')).toBeNull();
+    expect(mounted).toBe(0);
   });
 
   it('granted renders the child route and mounts the data provider', () => {

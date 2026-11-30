@@ -6,31 +6,17 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function role() {
-      return request.auth.token.get('role', 'viewer');
-    }
-
     function isAppAdminClaim() {
       return signedIn() && request.auth.token.get('appAdmin', false) == true;
     }
 
-    // Fallback decidido por token: se o token traz algum claim novo, o role é ignorado.
-    // Só token antigo (sem nenhum claim novo, emitido antes da Preparação) usa o role legado,
-    // até a limpeza (#137). Assim a remoção vale no refresh do token.
-    function hasNewClaims() {
-      return 'hasMinistry' in request.auth.token
-        || 'canUploadSong' in request.auth.token
-        || 'appAdmin' in request.auth.token;
-    }
-
-    function claimOrLegacy(claim, legacyRoles) {
-      return signedIn()
-        && (request.auth.token.get(claim, false) == true
-          || (!hasNewClaims() && role() in legacyRoles));
-    }
-
+    // Claims novos são a única fonte para o catálogo, o Storage e os tons (#137: role removido).
     function hasMinistryClaim() {
-      return claimOrLegacy('hasMinistry', ['member', 'admin']);
+      return signedIn() && request.auth.token.get('hasMinistry', false) == true;
+    }
+
+    function hasCanUploadSongClaim() {
+      return signedIn() && request.auth.token.get('canUploadSong', false) == true;
     }
 
     // Leitura do catálogo: qualquer um com ministério, ou admin da app.
@@ -40,7 +26,7 @@ service cloud.firestore {
 
     // Subir cifra feita à mão, criar música e letra: admin de ministério ou da app.
     function canUploadSong() {
-      return isAppAdminClaim() || claimOrLegacy('canUploadSong', ['admin']);
+      return isAppAdminClaim() || hasCanUploadSongClaim();
     }
 
     // Tom gerado (PDF por sobreposição): qualquer um com ministério, ou admin da app (decisão de 23/11).
@@ -208,13 +194,6 @@ service cloud.firestore {
         && existsAfter(/databases/$(database)/documents/songs/$(songId))
         && validLyrics(request.resource.data, songId);
       allow update, delete: if false;
-    }
-
-    // Raiz congelada: só leitura, e só para quem é da Haja Luz (documento de membro, nunca o role).
-    // O espelho é desligado neste pacote; a cópia em ministries/hajaluz/setlists passa a ser a fonte.
-    match /setlists/{setlistId} {
-      allow read: if isMemberOf('hajaluz');
-      allow create, update, delete: if false;
     }
 
     match /ministries/{mid} {

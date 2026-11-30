@@ -11,7 +11,15 @@ import { SignOutButton } from './SignOutButton';
  * sincronizar o claim mostra erro com "Tentar de novo" e "Sair", não a entrada.
  */
 export function RequireAccess({ api }: { api: MinistriesApi }) {
-  const { access, accessFailed } = useAuth();
+  const { access, accessFailed, membershipsFailed } = useAuth();
+  // A leitura dos vínculos falhou: erro com retry também para o admin da app, como para os demais.
+  if (membershipsFailed)
+    return (
+      <main className="access-screen">
+        <MinistryLoadError access />
+        <SignOutButton />
+      </main>
+    );
   if (access === 'checking')
     return (
       <p role="status" className="status">

@@ -26,7 +26,11 @@ export function SetlistNotFound() {
           Esse repertório não existe no seu ministério ou foi removido. Confira o link com quem
           compartilhou.
         </p>
-        <button type="button" className="btn-primary" onClick={() => navigate('/?aba=repertorios')}>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => navigate('/?aba=repertorios')}
+        >
           Ver repertórios
         </button>
       </div>

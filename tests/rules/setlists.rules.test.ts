@@ -368,7 +368,7 @@ describe('setlists rules: janela do ensaio em bordas de mês e de ano', () => {
   });
 });
 
-describe('raiz setlists congelada (pacote)', () => {
+describe('raiz setlists removida (#137)', () => {
   beforeEach(async () => {
     await env.clearFirestore();
     await env.withSecurityRulesDisabled(async (ctx) => {
@@ -380,29 +380,27 @@ describe('raiz setlists congelada (pacote)', () => {
     });
   });
 
-  it('membro da Haja Luz lê a raiz', async () => {
-    await assertSucceeds(
-      getDoc(doc(env.authenticatedContext('ana', {}).firestore(), 'setlists/s1')),
-    );
+  it('membro da Haja Luz lê a raiz: negado', async () => {
+    await assertFails(getDoc(doc(env.authenticatedContext('ana', {}).firestore(), 'setlists/s1')));
   });
 
-  it('membro de outro ministério não lê a raiz', async () => {
+  it('membro de outro ministério não lê a raiz: negado', async () => {
     await assertFails(
       getDoc(doc(env.authenticatedContext('bia', { role: 'member' }).firestore(), 'setlists/s1')),
     );
   });
 
-  it('token com role admin legado, sem vínculo na Haja Luz, não lê a raiz', async () => {
+  it('token com role admin legado, sem vínculo na Haja Luz, não lê a raiz: negado', async () => {
     await assertFails(
       getDoc(doc(env.authenticatedContext('x', { role: 'admin' }).firestore(), 'setlists/s1')),
     );
   });
 
-  it('deslogado não lê a raiz', async () => {
+  it('deslogado não lê a raiz: negado', async () => {
     await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'setlists/s1')));
   });
 
-  it('ninguém grava na raiz, nem admin da Haja Luz', async () => {
+  it('ninguém grava na raiz, nem admin da Haja Luz: negado', async () => {
     const db = env.authenticatedContext('chefe', { role: 'admin' }).firestore();
     await assertFails(setDoc(doc(db, 'setlists/novo'), setlistData()));
     await assertFails(updateDoc(doc(db, 'setlists/s1'), { label: 'x' }));
