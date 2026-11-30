@@ -1,4 +1,3 @@
-import type { Role } from '../roles';
 import type { Claims } from './claims';
 
 export type MembershipRole = 'member' | 'admin';
@@ -18,7 +17,6 @@ export type RequestRecord = {
   photoURL: string | null;
 };
 export type UserRecord = {
-  role: Role | undefined;
   appAdmin: boolean;
   displayName: string | null;
   email: string | null;

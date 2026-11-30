@@ -1,4 +1,3 @@
-import type { Role } from '../roles';
 import type { Claims } from './claims';
 import type {
   MembershipRecord,
@@ -43,7 +42,6 @@ export function createFakeMinistryDeps(seed: Record<string, Record<string, unkno
       const d = docs.get(paths.user(uid));
       if (!d) return null;
       return {
-        role: d.role as Role | undefined,
         appAdmin: d.appAdmin === true,
         displayName: str(d.displayName),
         email: str(d.email),
