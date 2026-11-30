@@ -33,10 +33,7 @@ function Section({
           const shown = s.items.slice(0, PREVIEW_ITEMS);
           const more = s.items.length - shown.length;
           return (
-            <li
-              key={s.id}
-              className={`list-card setlist-card${tone}`}
-            >
+            <li key={s.id} className={`list-card setlist-card${tone}`}>
               <span className={label === 'Próximo' ? 'status-pill is-next' : 'status-pill'}>
                 {label}
               </span>
