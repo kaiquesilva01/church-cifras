@@ -72,6 +72,27 @@ describe('BpmSheet', () => {
     expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled();
   });
 
+  it('shows the range hint under the field when there is no error', () => {
+    setup({ current: 120 });
+    expect(screen.getByText('De 40 a 220.')).toBeInTheDocument();
+    expect(input()).toHaveAccessibleDescription('De 40 a 220.');
+  });
+
+  it('hides the range hint while the field shows an error', () => {
+    setup({ current: 120 });
+    fireEvent.change(input(), { target: { value: '300' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(screen.queryByText('De 40 a 220.')).not.toBeInTheDocument();
+    expect(input()).toHaveAccessibleDescription('Use um valor de 40 a 220.');
+  });
+
+  it('puts "Remover BPM" below the Salvar button', () => {
+    setup({ current: 120 });
+    const save = screen.getByRole('button', { name: 'Salvar' });
+    const remove = screen.getByRole('button', { name: 'Remover BPM' });
+    expect(save.compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('"Remover BPM" saves null', () => {
     const { onSave } = setup({ current: 120 });
     fireEvent.click(screen.getByRole('button', { name: 'Remover BPM' }));

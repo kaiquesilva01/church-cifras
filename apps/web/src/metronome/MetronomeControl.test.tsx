@@ -75,6 +75,25 @@ describe('MetronomeControl', () => {
     expect(m.setVolume).toHaveBeenCalledWith(0.3);
   });
 
+  it('shows the visible VOLUME label and groups light, label and slider in one panel', () => {
+    metronome({ status: 'playing', startTime: 0 });
+    render(<MetronomeControl bpm={120} />);
+
+    expect(screen.getByText('VOLUME')).toBeInTheDocument();
+    const panel = document.querySelector('.metronome-panel');
+    expect(panel).not.toBeNull();
+    expect(panel).toContainElement(screen.getByRole('slider', { name: 'Volume do metrônomo' }));
+    expect(panel?.querySelector('.metronome-light')).not.toBeNull();
+  });
+
+  it('keeps the volume panel out of the off state', () => {
+    metronome();
+    render(<MetronomeControl bpm={120} />);
+
+    expect(document.querySelector('.metronome-panel')).toBeNull();
+    expect(screen.queryByText('VOLUME')).toBeNull();
+  });
+
   it('marks the button busy while loading', () => {
     metronome({ status: 'loading' });
     render(<MetronomeControl bpm={120} />);

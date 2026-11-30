@@ -39,4 +39,48 @@ describe('andamento css (#159)', () => {
     expect(media).toMatch(/\.metronome-light\s*{\s*display:\s*none;?\s*}/);
     expect(media).toMatch(/\.metronome-beats\s*{\s*display:\s*inline-flex;?\s*}/);
   });
+
+  // Corpo da primeira regra cujo seletor é exatamente `selector {` dentro da seção.
+  const body = (selector: string): string => {
+    const start = section.indexOf(`${selector} {`);
+    if (start < 0) return '';
+    return section.slice(start, section.indexOf('}', start));
+  };
+
+  it('lets the control box dissolve so the volume panel wraps into the bar', () => {
+    expect(body('.metronome-control')).toMatch(/display:\s*contents/);
+  });
+
+  it('puts the volume panel on its own row, before the bar buttons', () => {
+    const panel = body('.metronome-panel');
+    expect(panel).toMatch(/flex-basis:\s*100%/);
+    expect(panel).toMatch(/order:\s*-1/);
+    expect(panel).toMatch(/min-width:\s*0/);
+  });
+
+  it('draws the VOLUME label at 11 px, uppercase, in the muted token', () => {
+    const label = body('.metronome-volume-label');
+    expect(label).toMatch(/font-size:\s*11px/);
+    expect(label).toMatch(/text-transform:\s*uppercase/);
+    expect(label).toMatch(/var\(--color-muted\)/);
+  });
+
+  it('gives the volume slider a 44 px touch height and the accent color, like the pad', () => {
+    const slider = body(`.metronome-control input[type='range']`);
+    expect(slider).toMatch(/min-height:\s*44px/);
+    expect(slider).toMatch(/accent-color:\s*var\(--color-accent\)/);
+  });
+
+  it('draws "Remover BPM" as a borderless text button in the error token', () => {
+    const remove = body('.bpm-sheet-remove');
+    expect(remove).toMatch(/border:\s*0/);
+    expect(remove).toMatch(/background:\s*none/);
+    expect(remove).toMatch(/color:\s*var\(--color-error\)/);
+  });
+
+  it('sets the BPM field in bold monospace', () => {
+    const field = body('.bpm-stepper .input');
+    expect(field).toMatch(/font-family:\s*ui-monospace/);
+    expect(field).toMatch(/font-weight:\s*700/);
+  });
 });

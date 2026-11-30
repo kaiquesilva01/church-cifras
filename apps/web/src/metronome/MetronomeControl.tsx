@@ -36,13 +36,16 @@ export function MetronomeControl({ bpm }: MetronomeControlProps) {
         <MetronomeIcon />
       </button>
       {playing && (
-        <>
+        <div className="metronome-panel">
           <span ref={lightRef} className="metronome-light" aria-hidden="true" />
           <span ref={beatsRef} className="metronome-beats" aria-hidden="true">
             <span>1</span>
             <span>2</span>
             <span>3</span>
             <span>4</span>
+          </span>
+          <span className="metronome-volume-label" aria-hidden="true">
+            VOLUME
           </span>
           <input
             type="range"
@@ -52,7 +55,7 @@ export function MetronomeControl({ bpm }: MetronomeControlProps) {
             value={Math.round(volume * 100)}
             onChange={(e) => setVolume(Number(e.target.value) / 100)}
           />
-        </>
+        </div>
       )}
       {status === 'error' && (
         <p role="alert" className="muted">

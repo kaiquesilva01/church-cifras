@@ -85,7 +85,7 @@ export function BpmSheet({ current, busy, error, onSave, onCancel }: BpmSheetPro
                   setRangeError(null);
                 }}
                 aria-invalid={rangeError ? true : undefined}
-                aria-describedby={rangeError ? `${inputId}-err` : undefined}
+                aria-describedby={rangeError ? `${inputId}-err` : `${inputId}-hint`}
               />
               <button
                 type="button"
@@ -100,9 +100,13 @@ export function BpmSheet({ current, busy, error, onSave, onCancel }: BpmSheetPro
                 +
               </button>
             </div>
-            {rangeError && (
+            {rangeError ? (
               <p id={`${inputId}-err`} className="field-error">
                 {rangeError}
+              </p>
+            ) : (
+              <p id={`${inputId}-hint`} className="field-help">
+                {`De ${BPM_MIN} a ${BPM_MAX}.`}
               </p>
             )}
           </div>
@@ -110,16 +114,6 @@ export function BpmSheet({ current, busy, error, onSave, onCancel }: BpmSheetPro
             <p role="alert" className="error-box">
               {error}
             </p>
-          )}
-          {hasBpm && (
-            <button
-              type="button"
-              className="btn bpm-sheet-remove"
-              disabled={busy}
-              onClick={() => onSave(null)}
-            >
-              Remover BPM
-            </button>
           )}
           <div className="sheet-actions">
             <button type="button" className="btn" onClick={onCancel} disabled={busy}>
@@ -134,6 +128,16 @@ export function BpmSheet({ current, busy, error, onSave, onCancel }: BpmSheetPro
               {busy ? 'Salvando…' : 'Salvar'}
             </button>
           </div>
+          {hasBpm && (
+            <button
+              type="button"
+              className="btn bpm-sheet-remove"
+              disabled={busy}
+              onClick={() => onSave(null)}
+            >
+              Remover BPM
+            </button>
+          )}
         </form>
       </div>
     </div>
