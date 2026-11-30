@@ -274,7 +274,7 @@ O #135 não mudou o que as pessoas viam: a interface seguia na raiz `setlists` e
 
 **Passo de volta (histórico):** reverta só o código (Functions). Os dados copiados para `ministries/` ficam e não afetam o app de hoje, porque a interface ainda não os lê.
 
-## 19. Pacote de ministérios (#136)
+## 19. Pacote de ministérios (#136) (histórico, release do #136)
 
 **Antes do merge do release** (depois do "ok" da pessoa no teste no celular):
 
@@ -286,9 +286,9 @@ O #135 não mudou o que as pessoas viam: a interface seguia na raiz `setlists` e
 - Em Cloud Functions (console), `mirrorSetlists` e `onSetlistWritten` sumiram (o deploy usa `--force`, que as apaga), e `onMinistrySetlistWritten` existe e observa `ministries/{ministryId}/setlists/{setlistId}`.
 - Smoke em `https://louvor-hajaluz.web.app`: como membro e como admin da Haja Luz (repertórios, Mais, Pessoas do ministério) e com uma conta sem ministério, que vê só a entrada.
 
-**Clientes antigos:** o app já instalado mantém a raiz `setlists` congelada até a pessoa aceitar a atualização (o PWA usa `registerType: 'prompt'`). Enquanto isso, edições de admin feitas pelo cliente antigo e as chamadas a `getStats` e `setUserRole` falham. Publique cedo na semana, longe do culto.
+**Clientes antigos:** o app já instalado mantém a raiz `setlists` congelada até a pessoa aceitar a atualização (o PWA usa `registerType: 'prompt'`). Enquanto isso, edições de admin feitas pelo cliente antigo e as chamadas a `getStats` e a chamada antiga a `setUserRole` (removida) falham. Publique cedo na semana, longe do culto.
 
-**Volta:** reverter o release (merge da `develop` na `main`, nunca hotfix). O código antigo volta a instalar `onSetlistWritten` e o espelho; a raiz `setlists` volta a ser a fonte para o app antigo, com os dados parados desde o release. Repertórios editados em `ministries/` depois do pacote não chegam à raiz. Depois do `cleanup:legacy` (§20), a raiz `setlists` e o `role` não existem mais, e voltar ao código anterior ao #136 deixa de ser possível. Voltar ao pacote de #136 deixa de ler os repertórios antigos da raiz; o pacote lê `ministries/hajaluz/setlists`, então o app deve seguir funcionando (a confirmar com a pessoa antes de afirmar).
+**Volta:** reverter o release (merge da `develop` na `main`, nunca hotfix). O código antigo volta a instalar `onSetlistWritten` e o espelho; a raiz `setlists` volta a ser a fonte para o app antigo, com os dados parados desde o release. Repertórios editados em `ministries/` depois do pacote não chegam à raiz. Depois do `cleanup:legacy` (§20), a raiz `setlists` e o `role` não existem mais, e voltar ao código anterior ao #136 deixa de ser possível. Voltar ao pacote de #136 deixa de ler os repertórios antigos da raiz; o pacote lê `ministries/hajaluz/setlists`, então o app segue funcionando: as Rules leem as claims novas por token, e o código de claims tolera `users.role` ausente.
 
 **Papéis depois do release:** o código antigo lê `users/{uid}.role` e o claim `role`, que o fluxo novo não atualiza (e que o `cleanup:legacy` apaga). Quem foi aprovado depois do release fica com `role: viewer` e cai em "Acesso ainda não liberado"; quem foi removido depois do release fica com `role: member` e recupera o acesso. Depois da volta, revise as pessoas aprovadas ou removidas desde o release e corrija os papéis na tela Pessoas antiga.
 
@@ -297,20 +297,20 @@ O #135 não mudou o que as pessoas viam: a interface seguia na raiz `setlists` e
 Apaga dados de produção: recalcula as claims de todas as contas, tira o campo `role` de `users/{uid}` e apaga a raiz `setlists`. Só roda depois do release do #137 (merge feito pela pessoa, fora da janela do culto) e só com o "sim" explícito da pessoa. O script é `cleanup:legacy` (`apps/functions`).
 
 1. Confira em `ADMIN_EMAILS` (seção 5) que só está o e-mail da pessoa dona (spec §4.5).
-2. Depois do release, no Cloud Shell, a partir da raiz do repositório, no commit do release em `main` (`git fetch origin && git checkout --detach origin/main`, com `npm ci` feito, como na seção 12). Simule primeiro:
+2. Depois do release, no Cloud Shell, a partir da raiz do repositório, no commit do release em `main` (`git fetch origin && git checkout --detach origin/main`, com `npm ci` feito, como na seção 12). Antes, `gcloud config set project <id-do-projeto>` (como na seção 7). Simule primeiro:
 
 ```bash
 npm run cleanup:legacy -w @cifras/functions -- --dry-run
 ```
 
-   Confira no cabeçalho que `projeto:` é o `<id-do-projeto>` e que não aparece nenhuma linha `_EMULATOR_HOST`. O script recusa emulador de um lado só (Firestore no emulador e Auth em produção, ou o contrário). Confira as contagens com a pessoa: usuários, claims a recalcular, `role` a tirar, documentos da raiz, contas sem perfil e perfis sem conta.
+   Confira no cabeçalho que `projeto:` é o `<id-do-projeto>` e que não aparece nenhuma linha que começa com `FIRESTORE_EMULATOR_HOST:`, `FIREBASE_STORAGE_EMULATOR_HOST:` ou `FIREBASE_AUTH_EMULATOR_HOST:`; a linha `Auth:` tem de dizer `produção`. O script recusa emulador de um lado só (Firestore no emulador e Auth em produção, ou o contrário). Confira as contagens com a pessoa: usuários, claims a recalcular, `role` a tirar, documentos da raiz, contas sem perfil e perfis sem conta.
 3. Só com o "sim" explícito da pessoa, rode sem `--dry-run`:
 
 ```bash
 npm run cleanup:legacy -w @cifras/functions
 ```
 
-   Se alguma conta falhar, o script não apaga a raiz e lista as falhas; corrija a causa e rode de novo.
+   Se alguma conta falhar, o script não apaga a raiz e lista as falhas; corrija a causa e rode de novo. Se a raiz falhar no meio (a saída diz `raiz setlists: falhou no meio`), os lotes já apagados não voltam; rode de novo até a saída não ter falhas.
 4. Conferência: nenhum `users/{uid}` com `role` e a coleção `setlists` da raiz vazia (no console); um membro e um admin entram e veem o repertório.
 5. Volta: depois do passo 3 não há como restaurar a raiz `setlists`. Antes dele, a volta é o revert do squash da entrega.
 6. O script é idempotente: rodar de novo não muda nada.

@@ -17,7 +17,7 @@ Rotas em `apps/web/src/App.tsx`. Tudo fora de `/login` exige login e liberação
 | `/login` | Login | qualquer um | Entrar com Google. Abrir um link sem estar logado leva ao login e, depois, volta ao destino |
 | `/` | Início | membro e admin do ministério | Cartão "Próximo culto"; abas Músicas, Harpa, Cantores e Repertórios; busca; "＋ Nova cifra" só admin (do ministério ou da app); "＋ Novo repertório" só admin do ministério; convites da aba Músicas (ver PWA) |
 | `/busca`, `/pad` | Busca; Pad | membro e admin | Busca com filtros Tudo, Músicas, Cantores, Harpa e seção "Na letra"; Pad com status, grade de 12 tons, volume e parar |
-| `/mais` | Mais | conforme o papel | Perfil e papel no ministério; Pessoas do ministério e Estatísticas do ministério (admin do ministério); Importar (admin do ministério; admin da app sem ministério, no card Aplicativo); Avisos (membro e admin); Gestão (admin da app); Sair |
+| `/mais` | Mais | conforme o papel | Perfil e papel no ministério; Pessoas do ministério e Estatísticas do ministério (admin do ministério); Importar (admin do ministério; admin da app que não é admin do ministério, no card Aplicativo); Avisos (membro e admin); Gestão (admin da app); Sair |
 | `/cantores/:artistId` | Cantor | membro e admin | Músicas do cantor, com filtro próprio |
 | `/musicas/:songId` | Visualizador | membro e admin | Cifra em PDF, atalhos dos tons salvos, barra de ações, Mudar tom |
 | `/repertorios/:id` | Repertório | membro (edita só admin do ministério) | Louvores com tom; editar data, rótulo e ensaio, reordenar, compartilhar. Id inexistente ou de outro ministério: "Repertório não encontrado" (`SetlistNotFound`) |
@@ -133,7 +133,7 @@ Todas exportadas por `apps/functions/src/index.ts` (algumas definidas em submód
 
 | Função | Gatilho | Papel | Faz |
 | --- | --- | --- | --- |
-| `onUserCreated` | Auth (criação de usuário) | automático | Cria `users/{uid}` como `viewer` (ou `admin` se o e-mail verificado estiver em `ADMIN_EMAILS`) e define os claims; `appAdmin` só para e-mail de `ADMIN_EMAILS` no primeiro login |
+| `onUserCreated` | Auth (criação de usuário) | automático | Cria `users/{uid}` (`appAdmin`, nome, e-mail, foto, data) e define os claims `appAdmin`, `hasMinistry` e `canUploadSong`; `appAdmin` só para e-mail verificado em `ADMIN_EMAILS` no primeiro login; sem papel global |
 | `requestMinistryAccess`, `cancelMinistryRequest` | callable | logado (cancela só o próprio pedido) | Pede entrada num ministério; cancela o pedido |
 | `approveMinistryRequest`, `rejectMinistryRequest`, `setMinistryMemberRole`, `removeMinistryMember` | callable | admin do ministério ou da app | Aprova ou recusa pedidos; muda papel ou remove membro; não deixa o ministério sem admin |
 | `createMinistry`, `updateMinistry`, `setAppAdmin` | callable | admin da app | Cria e edita ministério; promove ou rebaixa admin da app |
