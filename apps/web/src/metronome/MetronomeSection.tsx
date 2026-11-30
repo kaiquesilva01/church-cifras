@@ -89,13 +89,7 @@ export function MetronomeSection() {
               Parar
             </button>
           ) : failed ? (
-            <button
-              type="button"
-              className="met-toggle"
-              aria-label="Tentar ligar o metrônomo de novo"
-              aria-pressed="false"
-              onClick={metronome.toggle}
-            >
+            <button type="button" className="met-toggle" onClick={metronome.toggle}>
               Tentar de novo
             </button>
           ) : (

@@ -202,7 +202,7 @@ Regra dos lembretes do ensaio:
 
 ### Aba Banda
 
-Duas seções: **Pad** (o de sempre) e **Metrônomo**, que toca o clique da música atual (a última cifra aberta, se tiver BPM), com luz de 12 px e volume próprio. Sem BPM manual. Continua entre telas, como o pad; para ao abrir outra cifra (mesmo sem BPM), ao mudar o BPM, ao tocar em Parar, ao sair da conta ou fechar o app. Sem música com BPM, mostra "Abra uma cifra com BPM".
+Duas seções: **Pad** e **Metrônomo** (clique da música atual, a última cifra aberta com BPM), com luz de 12 px e volume próprio; o cartão do metrônomo cresce com o conteúdo. Sem BPM manual. Continua entre telas, como o pad; para ao abrir outra cifra (mesmo sem BPM), ao mudar o BPM, ao tocar em Parar, ao sair da conta ou fechar o app. Sem música com BPM, mostra "Abra uma cifra com BPM"; no erro, "Tentar de novo".
 
 ### PWA e desempenho
 

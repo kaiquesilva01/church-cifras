@@ -80,12 +80,7 @@ export function MetronomeControl({ songId, title, bpm }: MetronomeControlProps) 
           <p role="alert" className="muted">
             {METRONOME_ERROR}
           </p>
-          <button
-            type="button"
-            className="metronome-retry"
-            aria-label="Tentar ligar o metrônomo de novo"
-            onClick={metronome.toggle}
-          >
+          <button type="button" className="metronome-retry" onClick={metronome.toggle}>
             Tentar de novo
           </button>
         </>

@@ -76,9 +76,10 @@ describe('MetronomeSection', () => {
     const { container } = renderSection(fake({ status: 'error', toggle }));
     expect(screen.getByText('Metrônomo indisponível')).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(METRONOME_ERROR);
-    const retry = screen.getByRole('button', { name: 'Tentar ligar o metrônomo de novo' });
+    const retry = screen.getByRole('button', { name: 'Tentar de novo' });
     expect(retry).toHaveTextContent('Tentar de novo');
     expect(retry).toHaveClass('met-toggle');
+    expect(retry).not.toHaveAttribute('aria-pressed');
     expect(screen.queryByRole('button', { name: 'Ligar metrônomo' })).not.toBeInTheDocument();
     fireEvent.click(retry);
     expect(toggle).toHaveBeenCalledTimes(1);

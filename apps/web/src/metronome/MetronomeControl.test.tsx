@@ -159,8 +159,9 @@ describe('MetronomeControl', () => {
       }),
     );
 
-    const retry = screen.getByRole('button', { name: 'Tentar ligar o metrônomo de novo' });
+    const retry = screen.getByRole('button', { name: 'Tentar de novo' });
     expect(retry).toHaveTextContent('Tentar de novo');
+    expect(retry).not.toHaveAttribute('aria-pressed');
     fireEvent.click(retry);
     expect(toggle).toHaveBeenCalledTimes(1);
   });
@@ -173,7 +174,7 @@ describe('MetronomeControl', () => {
       }),
     );
 
-    expect(screen.queryByRole('button', { name: 'Tentar ligar o metrônomo de novo' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull();
   });
 
   it('error for another song shows no alert', () => {
