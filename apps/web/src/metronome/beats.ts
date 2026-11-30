@@ -55,11 +55,15 @@ export function flashLevel(start: number, bpm: number, now: number): number {
 export function createBeatScheduler(start: number, bpm: number) {
   let next = 0;
   return {
-    /** Devolve os tempos ainda não agendados que começam antes de `horizon`, em ordem. */
-    takeUntil(horizon: number): Beat[] {
+    /**
+     * Devolve os tempos ainda não agendados que começam antes de `horizon`, em ordem.
+     * Tempos anteriores a `notBefore` (já passados, por travada) são contados mas não saem:
+     * tocar um clique no passado geraria uma rajada.
+     */
+    takeUntil(horizon: number, notBefore = -Infinity): Beat[] {
       const out: Beat[] = [];
       while (beatTime(start, bpm, next) < horizon) {
-        out.push(beatInfo(start, bpm, next));
+        if (beatTime(start, bpm, next) >= notBefore) out.push(beatInfo(start, bpm, next));
         next += 1;
       }
       return out;

@@ -116,6 +116,21 @@ describe('useMetronome', () => {
     expect(result.current.volume).toBe(0.2);
   });
 
+  it('keeps the new volume when the storage refuses to save it', () => {
+    const storage = {
+      getItem: () => null,
+      setItem: vi.fn(() => {
+        throw new DOMException('quota', 'QuotaExceededError');
+      }),
+    };
+    const { result } = renderHook(() =>
+      useMetronome({ bpm: 120, storage, createContext: () => new FakeAudioContext().asContext() }),
+    );
+
+    expect(() => act(() => result.current.setVolume(0.2))).not.toThrow();
+    expect(result.current.volume).toBe(0.2);
+  });
+
   it('reads the saved volume with a 0.6 default for anything invalid', () => {
     expect(readMetronomeVolume({ getItem: () => '0.3' })).toBe(0.3);
     expect(readMetronomeVolume({ getItem: () => 'x' })).toBe(0.6);

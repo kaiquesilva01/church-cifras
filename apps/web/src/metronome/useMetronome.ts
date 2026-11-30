@@ -158,7 +158,11 @@ export function useMetronome({
     volumeRef.current = next;
     setVolumeState(next);
     engineRef.current?.setVolume(next);
-    storage?.setItem(METRONOME_VOLUME_KEY, String(next));
+    try {
+      storage?.setItem(METRONOME_VOLUME_KEY, String(next));
+    } catch {
+      // quota or private mode: the volume still applies, it just isn't remembered
+    }
   };
 
   const now = useCallback(() => ctxRef.current?.currentTime ?? 0, []);

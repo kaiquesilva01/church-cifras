@@ -85,6 +85,42 @@ describe('metronomeEngine', () => {
     engine.dispose();
   });
 
+  it('does not click in the past after a stalled tick, and resumes on time', () => {
+    const fake = new FakeAudioContext();
+    const engine = createMetronomeEngine({ ctx: fake.asContext() });
+    engine.start(120, 0);
+    const before = fake.oscillators.length;
+
+    // Travada: o relógio anda 1 s sem nenhum tick rodar.
+    fake.advanceBy(1);
+    vi.advanceTimersByTime(25);
+    const late = fake.oscillators.slice(before).map((o) => o.startedAt);
+    expect(late).toEqual([1]);
+
+    run(fake, 1.6);
+    const times = fake.oscillators
+      .slice(before)
+      .map((o) => Math.round((o.startedAt ?? -1) * 1000) / 1000);
+    expect(times).toEqual([1, 1.5, 2, 2.5]);
+    engine.dispose();
+  });
+
+  it('gives up when a context born suspended never resumes', () => {
+    const fake = new FakeAudioContext();
+    fake.state = 'suspended';
+    fake.resumeSucceeds = false;
+    const onGiveUp = vi.fn();
+    const engine = createMetronomeEngine({ ctx: fake.asContext(), onGiveUp });
+    engine.start(120, 0);
+    expect(fake.resumeCalls).toBeGreaterThan(0);
+
+    run(fake, GIVE_UP_MS / 1000 - 0.1);
+    expect(onGiveUp).not.toHaveBeenCalled();
+    run(fake, 0.2);
+    expect(onGiveUp).toHaveBeenCalledTimes(1);
+    engine.dispose();
+  });
+
   it('dispose disconnects the master and stops listening', () => {
     const fake = new FakeAudioContext();
     const engine = createMetronomeEngine({ ctx: fake.asContext() });

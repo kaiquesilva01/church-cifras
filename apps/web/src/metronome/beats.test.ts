@@ -53,6 +53,13 @@ describe('beats', () => {
     expect(flashLevel(0, 120, -1)).toBe(0);
   });
 
+  it('drops beats already in the past but keeps counting them', () => {
+    const scheduler = createBeatScheduler(0, 120);
+    // Tick atrasado: no instante 1 s, os tempos 0 e 0.5 já passaram e não saem.
+    expect(scheduler.takeUntil(1.12, 1).map((b) => b.index)).toEqual([2]);
+    expect(scheduler.takeUntil(1.62, 1).map((b) => b.index)).toEqual([3]);
+  });
+
   it('schedules each beat once, before the horizon', () => {
     const scheduler = createBeatScheduler(0, 60);
     expect(scheduler.takeUntil(2.5).map((b) => b.index)).toEqual([0, 1, 2]);

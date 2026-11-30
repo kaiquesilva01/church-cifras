@@ -570,7 +570,7 @@ export function ViewerPage({
             <p className="muted">{song.artistName}</p>
             {song.bpm !== undefined && <span className="bpm-pill">{`${song.bpm} BPM`}</span>}
           </div>
-          {(admin || canEditBpm) && (
+          {canEditBpm && (
             <ManageMenu
               keyName={selected?.key ?? null}
               open={menuOpen}

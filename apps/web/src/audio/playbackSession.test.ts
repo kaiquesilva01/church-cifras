@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { requestPlaybackAudioSession } from './playbackSession';
 
 afterEach(() => {
@@ -27,11 +27,6 @@ describe('requestPlaybackAudioSession', () => {
       value: session,
       configurable: true,
     });
-    const spy = vi.fn();
-    expect(() => {
-      spy();
-      requestPlaybackAudioSession();
-    }).not.toThrow();
-    expect(spy).toHaveBeenCalled();
+    expect(() => requestPlaybackAudioSession()).not.toThrow();
   });
 });

@@ -87,7 +87,8 @@ export function createMetronomeEngine({ ctx, onGiveUp }: MetronomeEngineDeps): M
   function tick(): void {
     tickTimer = null;
     if (!running || !scheduler) return;
-    for (const beat of scheduler.takeUntil(ctx.currentTime + LOOKAHEAD_SEC)) scheduleClick(beat);
+    const now = ctx.currentTime;
+    for (const beat of scheduler.takeUntil(now + LOOKAHEAD_SEC, now)) scheduleClick(beat);
     tickTimer = setTimeout(tick, TICK_MS);
   }
 
@@ -144,6 +145,7 @@ export function createMetronomeEngine({ ctx, onGiveUp }: MetronomeEngineDeps): M
       masterAuto.linearRampToValueAtTime(volumeSquared, now + FADE.inSec);
       scheduler = createBeatScheduler(startTime, bpm);
       running = true;
+      ensureRunning(); // contexto que nasce suspended: resume, e desiste após GIVE_UP_MS
       tick();
     },
     setVolume(volume) {
