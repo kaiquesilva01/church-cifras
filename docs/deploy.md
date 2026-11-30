@@ -80,15 +80,15 @@ Defina `ADMIN_EMAILS` como variável do repositório (seção 5). O workflow de 
 
 ### Recuperação sem nenhum admin da app
 
-O poder de admin da app é o claim `appAdmin` e o campo `appAdmin` em `users/<uid>`. Não defina só o claim `role`: o legado não concede poder nas Rules e, gravado sozinho, apaga `hasMinistry` e `canUploadSong`. Use a opção (a). A opção (b) só se a migração não puder rodar.
+O poder de admin da app é o claim `appAdmin` e o campo `appAdmin` em `users/<uid>`. Não ajuste só o claim à mão: `setCustomUserClaims` troca o objeto inteiro e apaga `hasMinistry` e `canUploadSong`. Use a opção (a). A opção (b) só se o CLI não puder rodar.
 
-**(a) Migração com `--app-admin` (recomendada).** Não apaga nada e mantém os vínculos.
+**(a) CLI `app-admin:grant` (recomendada).** Não apaga nada e mantém os vínculos.
 
 1. A pessoa precisa ter entrado no app ao menos uma vez (existe `users/<uid>`).
 2. No Cloud Shell, a partir da raiz do repositório (com `npm ci` feito, como na seção 12), aponte o `gcloud` para o projeto de produção: `gcloud config set project <id-do-projeto>`.
-3. Simule primeiro: `npm run ministries:migrate -- --dry-run --app-admin <e-mail-do-admin>`. Confira no cabeçalho que `projeto:` é o `<id-do-projeto>` e que não aparece nenhuma linha `_EMULATOR_HOST`.
-4. Rode sem `--dry-run`, com o mesmo `--app-admin`: `npm run ministries:migrate -- --app-admin <e-mail-do-admin>`.
-5. A migração grava `appAdmin: true` em `users/<uid>` e recalcula os quatro claims de todos os usuários, gravados juntos. Repetir é seguro: não apaga nada, e vínculos, pedidos e repertórios só são criados quando faltam.
+3. Simule primeiro: `npm run app-admin:grant -w @cifras/functions -- --dry-run --email <e-mail>`. Confira no cabeçalho que `projeto:` é o `<id-do-projeto>` e que não aparece nenhuma linha `_EMULATOR_HOST`.
+4. Rode sem `--dry-run`, com o mesmo e-mail: `npm run app-admin:grant -w @cifras/functions -- --email <e-mail>`.
+5. O CLI grava `appAdmin: true` em `users/<uid>` (só atualiza: não cria perfil que não existe) e recalcula os três claims (`appAdmin`, `hasMinistry` e `canUploadSong`), gravados juntos. Repetir é seguro.
 6. A pessoa sai e entra de novo (ou espera o refresh do token) e confirma que a Gestão aparece.
 
 **(b) Conta de `ADMIN_EMAILS` (perde os vínculos).** Use só se a opção (a) não puder rodar.
@@ -257,17 +257,7 @@ O #135 não mudou o que as pessoas viam: a interface seguia na raiz `setlists` e
 - Em Firestore > TTL e índices, a política de `setlists` (campo `expiresAt`) cobre também `ministries/*/setlists`, porque o TTL é por nome de grupo. Confira que continua ativa.
 - **Enquanto os três índices não estiverem "Ativado", não mude papéis em Pessoas.** A troca de papel falha: o recálculo das claims faz consultas de grupo, que sem índice dão erro, e o papel em `users` não é gravado (a ordem é: vínculo da Haja Luz, claims, papel). O vínculo da Haja Luz pode já ter sido ajustado antes do erro. Se aparecer erro ao mudar um papel, espere os três índices ficarem "Ativado" e refaça a mudança: repetir é seguro e corrige o que faltou.
 
-**Migração no Cloud Shell**, a partir da raiz do repositório (com `npm ci` já feito, como na seção 12). Primeiro a simulação:
-
-```bash
-npm run ministries:migrate -- --dry-run --app-admin <e-mail>
-```
-
-Antes, aponte o `gcloud` para o projeto de produção, como na seção 12: `gcloud config set project <id-do-projeto>`. Confira no cabeçalho da saída que o `projeto:` é esse `<id-do-projeto>` e que não aparece nenhuma linha `_EMULATOR_HOST`. Depois rode sem `--dry-run`, com o mesmo `--app-admin`:
-
-```bash
-npm run ministries:migrate -- --app-admin <e-mail>
-```
+**Migração (histórico).** A migração rodava com `npm run ministries:migrate -- --dry-run --app-admin <e-mail>` e depois sem `--dry-run`. O CLI `ministries:migrate` foi removido em #137 e não roda mais; o procedimento fica aqui como registro:
 
 - O `<e-mail>` do admin da app é comparado sem diferenciar maiúsculas e precisa ser de alguém que já entrou no app; senão a migração para antes de gravar.
 - A migração não apaga nada e pode ser rodada de novo com segurança. Não edite repertórios durante a execução.
@@ -282,7 +272,7 @@ npm run ministries:migrate -- --app-admin <e-mail>
 - Abra `https://louvor-hajaluz.web.app` como admin: tudo deve estar igual a antes. Em Pessoas, mude o papel de uma pessoa e confira que o documento `ministries/hajaluz/members/<uid>` mudou.
 - Até o Pacote #136, nada no app grava em `ministries/hajaluz/setlists` além do espelho. Uma cópia divergente é sobrescrita na próxima edição do repertório na raiz.
 
-**Passo de volta:** reverta só o código (Functions). Os dados copiados para `ministries/` ficam e não afetam o app de hoje, porque a interface ainda não os lê.
+**Passo de volta (histórico):** reverta só o código (Functions). Os dados copiados para `ministries/` ficam e não afetam o app de hoje, porque a interface ainda não os lê.
 
 ## 19. Pacote de ministérios (#136)
 
@@ -298,6 +288,29 @@ npm run ministries:migrate -- --app-admin <e-mail>
 
 **Clientes antigos:** o app já instalado mantém a raiz `setlists` congelada até a pessoa aceitar a atualização (o PWA usa `registerType: 'prompt'`). Enquanto isso, edições de admin feitas pelo cliente antigo e as chamadas a `getStats` e `setUserRole` falham. Publique cedo na semana, longe do culto.
 
-**Volta:** reverter o release (merge da `develop` na `main`, nunca hotfix). O código antigo volta a instalar `onSetlistWritten` e o espelho; a raiz `setlists` volta a ser a fonte para o app antigo, com os dados parados desde o release. Repertórios editados em `ministries/` depois do pacote não chegam à raiz.
+**Volta:** reverter o release (merge da `develop` na `main`, nunca hotfix). O código antigo volta a instalar `onSetlistWritten` e o espelho; a raiz `setlists` volta a ser a fonte para o app antigo, com os dados parados desde o release. Repertórios editados em `ministries/` depois do pacote não chegam à raiz. Depois do `cleanup:legacy` (§20), a raiz `setlists` e o `role` não existem mais, e voltar ao código anterior ao #136 deixa de ser possível. Voltar ao pacote de #136 deixa de ler os repertórios antigos da raiz; o pacote lê `ministries/hajaluz/setlists`, então o app deve seguir funcionando (a confirmar com a pessoa antes de afirmar).
 
-**Papéis depois do release:** o código antigo lê `users/{uid}.role` e o claim `role`, que o fluxo novo não atualiza. Quem foi aprovado depois do release fica com `role: viewer` e cai em "Acesso ainda não liberado"; quem foi removido depois do release fica com `role: member` e recupera o acesso. Depois da volta, revise as pessoas aprovadas ou removidas desde o release e corrija os papéis na tela Pessoas antiga.
+**Papéis depois do release:** o código antigo lê `users/{uid}.role` e o claim `role`, que o fluxo novo não atualiza (e que o `cleanup:legacy` apaga). Quem foi aprovado depois do release fica com `role: viewer` e cai em "Acesso ainda não liberado"; quem foi removido depois do release fica com `role: member` e recupera o acesso. Depois da volta, revise as pessoas aprovadas ou removidas desde o release e corrija os papéis na tela Pessoas antiga.
+
+## 20. Limpeza (#137)
+
+Apaga dados de produção: recalcula as claims de todas as contas, tira o campo `role` de `users/{uid}` e apaga a raiz `setlists`. Só roda depois do release do #137 (merge feito pela pessoa, fora da janela do culto) e só com o "sim" explícito da pessoa. O script é `cleanup:legacy` (`apps/functions`).
+
+1. Confira em `ADMIN_EMAILS` (seção 5) que só está o e-mail da pessoa dona (spec §4.5).
+2. Depois do release, no Cloud Shell, a partir da raiz do repositório, no commit do release em `main` (`git fetch origin && git checkout --detach origin/main`, com `npm ci` feito, como na seção 12). Simule primeiro:
+
+```bash
+npm run cleanup:legacy -w @cifras/functions -- --dry-run
+```
+
+   Confira no cabeçalho que `projeto:` é o `<id-do-projeto>` e que não aparece nenhuma linha `_EMULATOR_HOST`. O script recusa emulador de um lado só (Firestore no emulador e Auth em produção, ou o contrário). Confira as contagens com a pessoa: usuários, claims a recalcular, `role` a tirar, documentos da raiz, contas sem perfil e perfis sem conta.
+3. Só com o "sim" explícito da pessoa, rode sem `--dry-run`:
+
+```bash
+npm run cleanup:legacy -w @cifras/functions
+```
+
+   Se alguma conta falhar, o script não apaga a raiz e lista as falhas; corrija a causa e rode de novo.
+4. Conferência: nenhum `users/{uid}` com `role` e a coleção `setlists` da raiz vazia (no console); um membro e um admin entram e veem o repertório.
+5. Volta: depois do passo 3 não há como restaurar a raiz `setlists`. Antes dele, a volta é o revert do squash da entrega.
+6. O script é idempotente: rodar de novo não muda nada.
