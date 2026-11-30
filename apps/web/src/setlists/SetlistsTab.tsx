@@ -31,7 +31,12 @@ function Section({
           const shown = s.items.slice(0, PREVIEW_ITEMS);
           const more = s.items.length - shown.length;
           return (
-            <li key={s.id} className="list-card setlist-card">
+            <li
+              key={s.id}
+              className={`list-card setlist-card${
+                label === 'Realizado' ? ' is-past' : label === 'Agendado' ? ' is-scheduled' : ''
+              }`}
+            >
               <span className={label === 'Próximo' ? 'status-pill is-next' : 'status-pill'}>
                 {label}
               </span>
