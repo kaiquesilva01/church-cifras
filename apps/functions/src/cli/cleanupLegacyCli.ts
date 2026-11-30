@@ -7,25 +7,13 @@ import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import { resolveProjectId } from './projectId';
-import { realCleanupDeps } from './cleanupLegacyDeps';
+import { listAllAuthUids, realCleanupDeps } from './cleanupLegacyDeps';
 import { checkAuthTarget, parseCleanupLegacyArgs } from './cleanupLegacyArgs';
 import { isDirectRun } from './isDirectRun';
 import { describeTarget } from '../lyrics/backfillTarget';
 import { createMinistryDeps } from '../ministries/adminDeps';
 import { recalcClaims } from '../ministries/claims';
 import { cleanupLegacy } from '../ministries/cleanupLegacy';
-
-// Todas as contas do Auth, página a página (listUsers devolve até 1000 por vez).
-async function listAuthUids(): Promise<string[]> {
-  const uids: string[] = [];
-  let pageToken: string | undefined;
-  do {
-    const page = await getAuth().listUsers(1000, pageToken);
-    for (const user of page.users) uids.push(user.uid);
-    pageToken = page.pageToken;
-  } while (pageToken);
-  return uids;
-}
 
 async function main(): Promise<void> {
   const { dryRun } = parseCleanupLegacyArgs(process.argv.slice(2));
@@ -46,7 +34,7 @@ async function main(): Promise<void> {
     return;
   }
   const deps = realCleanupDeps(db, {
-    listAuthUids,
+    listAuthUids: () => listAllAuthUids((pageToken) => getAuth().listUsers(1000, pageToken)),
     recalcClaims: (uid) => recalcClaims(createMinistryDeps(), uid),
   });
   const report = await cleanupLegacy(deps, { dryRun });
@@ -73,7 +61,7 @@ async function main(): Promise<void> {
     console.log(
       `falhas (${report.failed.length}): a raiz setlists NÃO foi tocada. Rode de novo depois de conferir.`,
     );
-    for (const uid of report.failed) console.log(`  uid: ${uid}`);
+    for (const failure of report.failed) console.log(`  uid: ${failure.uid}: ${failure.message}`);
   }
   if (report.rootSkipped) console.log('raiz setlists: pulada por causa das falhas acima.');
   if (report.rootFailure)

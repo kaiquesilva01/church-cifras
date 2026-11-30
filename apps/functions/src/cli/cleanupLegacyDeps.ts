@@ -2,6 +2,23 @@ import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import type { CleanupDeps } from '../ministries/cleanupLegacy';
 import { paths } from '../ministries/model';
 
+// Página do listUsers do Admin SDK: só o que a paginação usa.
+export type AuthUsersPage = { users: Array<{ uid: string }>; pageToken?: string };
+
+// Todas as contas do Auth, página a página. fetchPage recebe o token da página anterior (undefined na primeira).
+export async function listAllAuthUids(
+  fetchPage: (pageToken?: string) => Promise<AuthUsersPage>,
+): Promise<string[]> {
+  const uids: string[] = [];
+  let pageToken: string | undefined;
+  do {
+    const page = await fetchPage(pageToken);
+    for (const user of page.users) uids.push(user.uid);
+    pageToken = page.pageToken;
+  } while (pageToken);
+  return uids;
+}
+
 // Adaptadores do Firestore do cleanup:legacy. A lista de contas do Auth e o recálculo de claims
 // entram de fora, para que o CLI ligue o Admin SDK e os testes usem o emulador sem Auth.
 export function realCleanupDeps(
@@ -29,12 +46,12 @@ export function realCleanupDeps(
         hasRole: profiles.get(uid) === true,
       }));
     },
-    // Conta apagada entre a listagem e o recálculo: conta como sem conta no Auth, não como falha.
+    // Conta apagada entre a listagem e o recálculo vira noAuth (não falha). Outros erros são relançados.
     recalcClaims: async (uid) => {
       try {
-        return await external.recalcClaims(uid);
+        return (await external.recalcClaims(uid)) ? 'written' : 'noProfile';
       } catch (error) {
-        if ((error as { code?: unknown }).code === 'auth/user-not-found') return false;
+        if ((error as { code?: unknown }).code === 'auth/user-not-found') return 'noAuth';
         throw error;
       }
     },

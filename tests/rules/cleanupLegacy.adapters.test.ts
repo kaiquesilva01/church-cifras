@@ -49,13 +49,15 @@ async function seed(entries: Record<string, Record<string, unknown>>): Promise<v
 }
 
 // Auth indisponível no test:rules: `authUids` faz o papel da lista de contas; o recálculo só registra.
-function authStub(authUids: string[]) {
+// `errors` faz o recálculo de um uid falhar com o erro dado (ex.: conta apagada no meio da rodada).
+function authStub(authUids: string[], errors: Record<string, unknown> = {}) {
   const recalculated: string[] = [];
   return {
     recalculated,
     listAuthUids: async () => [...authUids],
     recalcClaims: async (uid: string) => {
       recalculated.push(uid);
+      if (uid in errors) throw errors[uid];
       return authUids.includes(uid);
     },
   };
@@ -117,6 +119,31 @@ describe('cleanupLegacy com adaptadores reais', () => {
     const second = await cleanupLegacy(realCleanupDeps(db, stub), { dryRun: false });
     expect(await snapshotAll()).toEqual(after);
     expect(second).toMatchObject({ roleFieldsRemoved: 0, rootSetlistsDeleted: 0, failed: [] });
+  });
+
+  it('conta apagada no meio da rodada (auth/user-not-found): role sai e cai em withoutAuth', async () => {
+    await seed({ 'users/x': { role: 'member', appAdmin: false } });
+    const stub = authStub(['x'], {
+      x: Object.assign(new Error('There is no user record'), { code: 'auth/user-not-found' }),
+    });
+    const report = await cleanupLegacy(realCleanupDeps(db, stub), { dryRun: false });
+    expect(report).toMatchObject({ withoutAuth: ['x'], withoutProfile: [], failed: [] });
+    expect((await db.doc('users/x').get()).data()).toEqual({ appAdmin: false });
+  });
+
+  it('erro de outro código: o uid vai para failed, o role fica e a raiz não é apagada', async () => {
+    await seed({
+      'users/y': { role: 'member', appAdmin: false },
+      'setlists/z': { label: 'Fica' },
+    });
+    const stub = authStub(['y'], {
+      y: Object.assign(new Error('quota excedida'), { code: 'auth/internal-error' }),
+    });
+    const report = await cleanupLegacy(realCleanupDeps(db, stub), { dryRun: false });
+    expect(report.failed).toEqual([{ uid: 'y', message: 'quota excedida' }]);
+    expect(report.rootSkipped).toBe(true);
+    expect((await db.doc('users/y').get()).data()).toEqual({ role: 'member', appAdmin: false });
+    expect((await db.doc('setlists/z').get()).exists).toBe(true);
   });
 
   it('apaga só o campo role: outros campos ficam, e perfil sem conta no Auth também perde o role', async () => {

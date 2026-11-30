@@ -55,7 +55,12 @@ describe('recalcClaims', () => {
 
   it('usuário inexistente: não grava claims', async () => {
     const { deps, claimCalls } = createFakeMinistryDeps({});
-    await recalcClaims(deps, 'ghost');
+    expect(await recalcClaims(deps, 'ghost')).toBe(false);
     expect(claimCalls).toEqual([]);
+  });
+
+  it('devolve true quando grava as claims', async () => {
+    const { deps } = createFakeMinistryDeps({ 'users/u1': { appAdmin: false } });
+    expect(await recalcClaims(deps, 'u1')).toBe(true);
   });
 });

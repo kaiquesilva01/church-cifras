@@ -11,10 +11,12 @@ export type CleanupUser = {
   hasRole: boolean;
 };
 
+// Desfecho do recálculo: 'written' gravou; 'noProfile' não há users/{uid}; 'noAuth' a conta sumiu do Auth.
+export type RecalcOutcome = 'written' | 'noProfile' | 'noAuth';
+
 export type CleanupDeps = {
   listUsers(): Promise<CleanupUser[]>;
-  // true se gravou as claims; false se não há users/{uid} (nada gravado).
-  recalcClaims(uid: string): Promise<boolean>;
+  recalcClaims(uid: string): Promise<RecalcOutcome>;
   removeRoleField(uid: string): Promise<void>; // update({ role: FieldValue.delete() })
   listRootSetlistIds(): Promise<string[]>;
   deleteRootSetlists(ids: string[]): Promise<void>; // lotes de até 500 (o limite do batch)
@@ -26,7 +28,7 @@ export type CleanupReport = {
   claimsRecomputed: number;
   roleFieldsRemoved: number;
   rootSetlistsDeleted: number;
-  failed: string[];
+  failed: Array<{ uid: string; message: string }>; // mensagem do erro, para o operador
   withoutProfile: string[]; // conta no Auth sem users/{uid}: claims não recalculadas
   withoutAuth: string[]; // users/{uid} sem conta no Auth: só o role é tirado
   rootSkipped: boolean; // raiz não tocada porque a etapa de usuários teve falhas
@@ -63,19 +65,22 @@ export async function cleanupLegacy(
   }
 
   for (const user of users) {
-    let written = false;
+    let outcome: RecalcOutcome | undefined;
     try {
-      if (user.hasAuth) written = await deps.recalcClaims(user.uid);
+      if (user.hasAuth) outcome = await deps.recalcClaims(user.uid);
       if (user.hasRole) await deps.removeRoleField(user.uid);
-    } catch {
+    } catch (error) {
       // Sem claims e sem role removido, a próxima rodada tenta de novo.
-      report.failed.push(user.uid);
+      report.failed.push({
+        uid: user.uid,
+        message: error instanceof Error ? error.message : String(error),
+      });
       continue;
     }
-    if (written) report.claimsRecomputed += 1;
+    if (outcome === 'written') report.claimsRecomputed += 1;
     if (user.hasRole) report.roleFieldsRemoved += 1;
-    if (!user.hasAuth) report.withoutAuth.push(user.uid);
-    else if (!written) report.withoutProfile.push(user.uid);
+    if (!user.hasAuth || outcome === 'noAuth') report.withoutAuth.push(user.uid);
+    else if (outcome === 'noProfile') report.withoutProfile.push(user.uid);
   }
 
   if (report.failed.length > 0) {

@@ -12,7 +12,7 @@ function fakeDeps(users: CleanupUser[], rootIds: string[]) {
     listUsers: vi.fn(async () => users),
     recalcClaims: vi.fn(async (uid: string) => {
       log.push(`claims:${uid}`);
-      return true;
+      return 'written' as const;
     }),
     removeRoleField: vi.fn(async (uid: string) => {
       log.push(`role:${uid}`);
@@ -85,10 +85,10 @@ describe('cleanupLegacy', () => {
     const { deps } = fakeDeps([user('a', { hasRole: true }), user('b', { hasRole: true })], []);
     deps.recalcClaims = vi.fn(async (uid: string) => {
       if (uid === 'a') throw new Error('x');
-      return true;
+      return 'written' as const;
     });
     const report = await cleanupLegacy(deps, { dryRun: false });
-    expect(report.failed).toEqual(['a']);
+    expect(report.failed).toEqual([{ uid: 'a', message: 'x' }]);
     expect(report.claimsRecomputed).toBe(1);
     // Sem claims recalculadas, o role de 'a' fica: a próxima rodada tenta de novo.
     expect(deps.removeRoleField).toHaveBeenCalledTimes(1);
@@ -103,7 +103,11 @@ describe('cleanupLegacy', () => {
     });
     const report = await cleanupLegacy(deps, { dryRun: false });
     expect(deps.deleteRootSetlists).not.toHaveBeenCalled();
-    expect(report).toMatchObject({ failed: ['a'], rootSkipped: true, rootSetlistsDeleted: 0 });
+    expect(report).toMatchObject({
+      failed: [{ uid: 'a', message: 'x' }],
+      rootSkipped: true,
+      rootSetlistsDeleted: 0,
+    });
   });
 
   it('falha no lote da raiz não perde o relatório: para, registra e não lança', async () => {
@@ -121,7 +125,7 @@ describe('cleanupLegacy', () => {
 
   it('conta sem perfil: não recalcula claims, não conta e reporta', async () => {
     const { deps } = fakeDeps([user('p', { hasProfile: false })], []);
-    deps.recalcClaims = vi.fn(async () => false);
+    deps.recalcClaims = vi.fn(async () => 'noProfile' as const);
     const report = await cleanupLegacy(deps, { dryRun: false });
     expect(report.claimsRecomputed).toBe(0);
     expect(report.withoutProfile).toEqual(['p']);
@@ -136,13 +140,32 @@ describe('cleanupLegacy', () => {
     expect(report).toMatchObject({ withoutAuth: ['o'], roleFieldsRemoved: 1, failed: [] });
   });
 
+  it('conta apagada entre a listagem e o recálculo vai para withoutAuth, não withoutProfile', async () => {
+    const { deps } = fakeDeps([user('r', { hasRole: true })], []);
+    deps.recalcClaims = vi.fn(async () => 'noAuth' as const);
+    const report = await cleanupLegacy(deps, { dryRun: false });
+    expect(report.withoutAuth).toEqual(['r']);
+    expect(report.withoutProfile).toEqual([]);
+    expect(report.roleFieldsRemoved).toBe(1);
+    expect(report.failed).toEqual([]);
+  });
+
+  it('guarda a mensagem do erro no relatório da falha', async () => {
+    const { deps } = fakeDeps([user('a')], []);
+    deps.recalcClaims = vi.fn(async () => {
+      throw new Error('auth/internal-error: timeout');
+    });
+    const report = await cleanupLegacy(deps, { dryRun: false });
+    expect(report.failed).toEqual([{ uid: 'a', message: 'auth/internal-error: timeout' }]);
+  });
+
   it('só conta a claim depois que o role também foi tirado', async () => {
     const { deps } = fakeDeps([user('a', { hasRole: true })], []);
     deps.removeRoleField = vi.fn(async () => {
       throw new Error('x');
     });
     const report = await cleanupLegacy(deps, { dryRun: false });
-    expect(report.failed).toEqual(['a']);
+    expect(report.failed.map((f) => f.uid)).toEqual(['a']);
     expect(report.claimsRecomputed).toBe(0);
   });
 
