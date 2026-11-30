@@ -16,7 +16,7 @@ Rotas em `apps/web/src/App.tsx`. Tudo fora de `/login` exige login e liberação
 | --- | --- | --- | --- |
 | `/login` | Login | qualquer um | Entrar com Google. Abrir um link sem estar logado leva ao login e, depois, volta ao destino |
 | `/` | Início | membro e admin do ministério | Cartão "Próximo culto"; abas Músicas, Harpa, Cantores e Repertórios; busca; "＋ Nova cifra" só admin (do ministério ou da app); "＋ Novo repertório" só admin do ministério; convites da aba Músicas (ver PWA) |
-| `/busca`, `/pad` | Busca; Pad | membro e admin | Busca com filtros Tudo, Músicas, Cantores, Harpa e seção "Na letra"; Pad com status, grade de 12 tons, volume e parar |
+| `/busca`, `/pad` | Busca; Banda | membro e admin | Busca com filtros Tudo, Músicas, Cantores, Harpa e seção "Na letra"; Banda com Pad (status, grade de 12 tons, volume e parar) e Metrônomo (ligar e parar o clique da música atual, volume) |
 | `/mais` | Mais | conforme o papel | Perfil e papel no ministério; Pessoas do ministério e Estatísticas do ministério (admin do ministério); Importar (admin do ministério; admin da app que não é admin do ministério, no card Aplicativo); Avisos (membro e admin); Gestão (admin da app); Sair |
 | `/cantores/:artistId` | Cantor | membro e admin | Músicas do cantor, com filtro próprio |
 | `/musicas/:songId` | Visualizador | membro e admin | Cifra em PDF, atalhos dos tons salvos, barra de ações, Mudar tom |
@@ -28,7 +28,7 @@ Rotas em `apps/web/src/App.tsx`. Tudo fora de `/login` exige login e liberação
 | `/gestao`, `/gestao/ministerios`, `/gestao/ministerios/:id`, `/gestao/admins`, `/gestao/estatisticas` | Gestão | admin da app | Ministérios (criar; editar nome e cidade), admins da app, Estatísticas da app (cards e filtro por ministério) |
 | qualquer rota | Entrada (pasta `apps/web/src/ministries/entry`) | logado sem ministério e sem ser admin da app | Escolher o ministério, confirmar o pedido, "Pedido enviado" (cancelar) ou "Pedido recusado" (escolher de novo); Sair. Aprovado, o app abre sem sair e entrar; a URL não muda |
 
-Barra inferior (Músicas, Repertório, Busca, Pad, Mais) só nas 5 telas raiz; as de detalhe e formulários são tela cheia com `‹ Voltar`. Botão sol/lua escolhe tema claro/escuro (lembrado no aparelho; sem escolha, segue o sistema).
+Barra inferior (Músicas, Repertório, Busca, Banda, Mais) só nas 5 telas raiz; as de detalhe e formulários são tela cheia com `‹ Voltar`. Botão sol/lua escolhe tema claro/escuro (lembrado no aparelho; sem escolha, segue o sistema).
 
 ### Início e busca
 
@@ -42,7 +42,7 @@ Barra inferior (Músicas, Repertório, Busca, Pad, Mais) só nas 5 telas raiz; a
 
 - Cabeçalho com música, cantor, tom e, se a música tem BPM, a pílula **N BPM**; PDF em papel branco (também no tema escuro), com botão de tela cheia.
 - Atalhos dos tons salvos (o padrão em âmbar).
-- Barra de ações: WhatsApp (abre a folha de compartilhar do aparelho com o PDF do tom exibido; some se o navegador não compartilha arquivo), **Metrônomo** (só com BPM; liga/desliga o clique no tempo, com luz no tempo; para ao trocar de música e ao sair da cifra), **Pad** (liga/desliga o pad do tom exibido), **Mudar tom** (todo membro).
+- Barra de ações: WhatsApp (abre a folha de compartilhar do aparelho com o PDF do tom exibido; some se o navegador não compartilha arquivo), **Metrônomo** (só com BPM; liga/desliga o clique no tempo, com luz no tempo; continua ao sair da cifra (também na aba Banda); para ao abrir outra cifra, mesmo sem BPM, ao mudar o BPM, ao tocar em Parar, ao sair da conta ou fechar o app; não liga sozinho), **Pad** (liga/desliga o pad do tom exibido), **Mudar tom** (todo membro).
 - Mudar tom: painel inferior com 12 tons (salvos em verde, escolhido em âmbar), ± ½ tom, Cancelar/Confirmar. A prévia é instantânea (só redesenha uma camada sobre o PDF). Se o tom já existe, Confirmar apenas abre; senão gera o PDF no navegador, envia e abre o novo tom.
 - Transposição parte sempre de um PDF feito à mão, nunca de um gerado. Só os acordes e o tom no título (`(X)` ou `Tom: X`) mudam; layout e letra não. Acorde novo que encosta no seguinte empurra o seguinte para a direita, deixando dois espaços (em cadeia, nunca para a esquerda). Vermelho só para o que não coube (vizinho que não é acorde ou margem); não há aviso de "acorde encosta".
 - Aberta pelo repertório (`?repertorio=&item=`): abre no tom do item e mostra "‹ Anterior · N de M · Próxima ›" (navega por `replace`). Trocar o tom na cifra não altera o repertório e mostra "Tom do repertório: X · Voltar ao X".
@@ -194,15 +194,15 @@ Regra dos lembretes do ensaio:
 
 ### Pad ambiente
 
-- Base sustentada no tom da cifra aberta (não é a música em si). Um só timbre; 12 loops (um por nota) de ~1 MB, em `pads/v1/`. Tom menor toca o pad do tom maior relativo (Am toca C, Em toca G); bemóis mapeiam para sustenidos nos arquivos.
-- Liga/desliga pelo botão **Pad** da cifra, pela aba Pad ou pelo controle compacto na tela do repertório. Volume de 0 a 100 % (padrão 60 %), lembrado no aparelho.
-- Sempre com fade: nunca estalo nem corte. O pad começa pelo início original do arquivo (crescimento de ~3,5 s). Troca de tom faz transição cruzada; mesmo tom não reinicia.
-- Segue o tom salvo exibido, nunca a prévia do painel Mudar tom.
-- Continua ao navegar entre cifras e telas; para só ao tocar em Pad de novo (ou Parar), ao sair da conta ou fechar o app. Com o pad tocando, a aba Pad ganha uma bolinha verde na barra inferior.
-- Carrega sob demanda (nada no login); pré-carga em segundo plano do tom exibido e, em repertório, dos tons de todos os itens, só depois da cifra na tela. Passa pelo cache do PWA (`CacheFirst`, cache `cifras-pads`).
-- Falha de download: o botão mostra "Pad indisponível · tentar de novo" e a cifra segue normal. Na troca de tom, se o novo loop não chega, o atual continua.
-- Enquanto toca, o app pede ao navegador para manter a tela acesa (Wake Lock); bloquear a tela à mão pode parar o pad (limite aceito).
-- Os arquivos de áudio nunca vão para o git nem para o Hosting.
+- Base sustentada no tom da cifra aberta (não é a música em si), que segue o tom salvo exibido, nunca a prévia do Mudar tom. Um só timbre; 12 loops (um por nota) de ~1 MB, em `pads/v1/`. Tom menor toca o relativo maior (Am toca C); bemóis mapeiam para sustenidos.
+- Liga/desliga pelo botão **Pad** da cifra, pela aba Banda ou pelo controle compacto do repertório. Volume de 0 a 100 % (padrão 60 %), lembrado no aparelho.
+- Sempre com fade: nunca estalo nem corte; começa pelo início do arquivo (crescimento de ~3,5 s). Troca de tom faz transição cruzada; mesmo tom não reinicia.
+- Continua ao navegar entre cifras e telas; para só ao tocar em Pad de novo (ou Parar), ao sair da conta ou fechar o app. Com o pad tocando, a aba Banda ganha uma bolinha verde na barra inferior. Mantém a tela acesa (Wake Lock); bloquear a tela à mão pode parar o pad (limite aceito).
+- Carrega sob demanda (nada no login), com pré-carga em segundo plano (tom exibido e, em repertório, os tons dos itens) e cache do PWA (`CacheFirst`, `cifras-pads`). Falha de download mostra "Pad indisponível · tentar de novo" e a cifra segue. Os áudios nunca vão para o git nem para o Hosting.
+
+### Aba Banda
+
+Duas seções: **Pad** e **Metrônomo** (clique da música atual, a última cifra aberta com BPM), com luz de 12 px e volume próprio; o cartão do metrônomo cresce com o conteúdo. Sem BPM manual. Continua entre telas, como o pad; para ao abrir outra cifra (mesmo sem BPM), ao mudar o BPM, ao tocar em Parar, ao sair da conta ou fechar o app. Sem música com BPM, mostra "Abra uma cifra com BPM"; no erro, "Tentar de novo".
 
 ### PWA e desempenho
 
@@ -287,15 +287,15 @@ Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 - Limpeza de dados (`cleanup:legacy`, `deploy.md` §20) pendente até o "sim" da pessoa: some a raiz `setlists` e o campo `role` de `users`. Depois dela, voltar ao código anterior ao #136 não funciona.
 - O Paper não mostra o chip Harpa nas telas 03b e 03c da busca por letra (spec da busca por letra).
 - Avisos (push, #85): a tela fica na aba Mais (#99) e só aparece com `VITE_FIREBASE_MESSAGING_SENDER_ID` e `VITE_FIREBASE_VAPID_KEY` no build (`apps/web/src/lib/env.ts`).
-- Roteiro de teste no celular do metrônomo (#159) pendente.
+- Roteiro de teste no celular do metrônomo (#159) e da aba Banda (#160) pendentes.
 - Passos manuais únicos de `deploy.md`: TTL e índice de `setlists` (§10), job do Cloud Scheduler e `setlistUsage` sem TTL (§11), autorizar o domínio e o CORS do site de teste (§13), job do Cloud Scheduler dos lembretes e teste no aparelho do ensaio (§16), índices de grupo e conferência do pacote de ministérios (§19).
 
 ### Divergências entre spec e código (o código vale)
 
 - Cantor "Harpa" / aba Harpa: existe no app (`catalog/search.ts`, `HomePage`, `BuscaPage`) e na busca por letra, e o spec da [busca por letra](superpowers/specs/2026-11-19-busca-por-letra-design.md) descreve o filtro e a aba Harpa; nenhum spec define o critério, que no código é o cantor se chamar "Harpa".
 - Barra da cifra: o spec de compartilhar PDF fala em `⬇ PDF` + `↗` + `Mudar tom`; o redesign (§2) lista ⬇ (ícone), WhatsApp, **Pad** e **Mudar tom**; só o design system ("Sem download") e o código não têm o botão de download.
-- Aba Pad: o redesign (§2) diz "Sem escolha manual de nota"; o design system e `PadPage.tsx` têm grade de 12 tons em que o toque liga o pad ou troca o tom.
+- Aba Banda: o redesign (§2) diz "Sem escolha manual de nota"; o design system e `PadPage.tsx` têm grade de 12 tons em que o toque liga o pad ou troca o tom.
 - Aba Mais: o spec do redesign (§2) deixa Importar em cinza "Em breve"; o código liga Importar (admin) a `/importar`. Pessoas (músicos) saiu da aba; Pessoas do ministério, Estatísticas do ministério e Gestão aparecem conforme o papel (spec do pacote §5.2).
 - Subir cifra: o spec do pacote (§3) diz que só admin sobe; o `create` de PDF no Storage aceita qualquer membro. O bloqueio vale no tom feito à mão (Rules de `arrangements`, `canUploadSong`).
-- Pad ao sair da cifra: o spec do pad (§3 item 5) diz que fora do repertório o pad sai com fade; a tabela do §5.2 do mesmo spec e o design system dizem que ele continua tocando e para pela aba Pad. Vale a segunda leitura.
+- Pad ao sair da cifra: o spec do pad (§3 item 5) diz que fora do repertório o pad sai com fade; a tabela do §5.2 do mesmo spec e o design system dizem que ele continua tocando e para pela aba Banda. Vale a segunda leitura.
 - Funções do spec principal: `onSongDeleted` foi substituída pela callable `deleteSong`; há ainda `getStats`, `countSetlistUsage` e `health`, que o spec principal não lista.

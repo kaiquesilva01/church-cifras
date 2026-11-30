@@ -8,7 +8,8 @@ export interface UseBeatLightOptions {
   /** Relógio do AudioContext, no mesmo eixo de `start`. */
   now: () => number;
   light: RefObject<HTMLElement | null>;
-  beats: RefObject<HTMLElement | null>;
+  /** Opcional: a Banda não mostra o "1 2 3 4" (só a luz). */
+  beats?: RefObject<HTMLElement | null>;
 }
 
 /**
@@ -19,7 +20,7 @@ export function useBeatLight({ active, start, bpm, now, light, beats }: UseBeatL
   useEffect(() => {
     if (!active || start === null) return;
     const lightEl = light.current;
-    const beatsEl = beats.current;
+    const beatsEl = beats?.current ?? null;
     let frame = 0;
 
     const paint = () => {
@@ -35,7 +36,8 @@ export function useBeatLight({ active, start, bpm, now, light, beats }: UseBeatL
 
     return () => {
       cancelAnimationFrame(frame);
-      if (lightEl) lightEl.style.opacity = '0';
+      // Sem valor inline: volta ao repouso do CSS (.met-light a .35; .metronome-light a 0).
+      if (lightEl) lightEl.style.opacity = '';
       if (beatsEl) delete beatsEl.dataset.beat;
     };
   }, [active, start, bpm, now, light, beats]);

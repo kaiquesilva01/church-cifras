@@ -65,6 +65,13 @@ describe('andamento css (#159)', () => {
     expect(label).toMatch(/var\(--color-muted\)/);
   });
 
+  it('gives the error retry button a 44 px touch target in the error token', () => {
+    const rule = section.slice(section.indexOf('.metronome-retry {'));
+    const body = rule.slice(0, rule.indexOf('}'));
+    expect(body).toMatch(/min-height:\s*44px/);
+    expect(body).toMatch(/var\(--color-error\)/);
+  });
+
   it('gives the volume slider a 44 px touch height and the accent color, like the pad', () => {
     const slider = body(`.metronome-control input[type='range']`);
     expect(slider).toMatch(/min-height:\s*44px/);

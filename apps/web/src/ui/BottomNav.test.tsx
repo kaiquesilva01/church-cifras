@@ -45,7 +45,7 @@ describe('BottomNav', () => {
       '/pad',
       '/mais',
     ]);
-    expect(screen.getByRole('link', { name: 'Pad' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Banda' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Músicas' })).not.toHaveAttribute('aria-current');
   });
 
@@ -59,9 +59,9 @@ describe('BottomNav', () => {
     expect(screen.getAllByRole('link')).toHaveLength(4);
   });
 
-  it('shows a green dot on the Pad tab while the pad plays, on any screen', () => {
+  it('shows a green dot on the Banda tab while the pad plays, on any screen', () => {
     const { container } = renderNav(pad('playing'));
-    const tab = screen.getByRole('link', { name: 'Pad, tocando' });
+    const tab = screen.getByRole('link', { name: 'Banda, tocando' });
     expect(tab).toHaveAttribute('href', '/pad');
     expect(tab.querySelector('.bottom-nav-dot')).not.toBeNull();
     expect(container.querySelectorAll('.bottom-nav-dot')).toHaveLength(1);
@@ -70,7 +70,7 @@ describe('BottomNav', () => {
   it.each(['off', 'loading', 'error'] as const)('has no dot while the pad is %s', (status) => {
     const { container } = renderNav(pad(status));
     expect(container.querySelector('.bottom-nav-dot')).toBeNull();
-    expect(screen.getByRole('link', { name: 'Pad' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Banda' })).toBeInTheDocument();
   });
 
   it('has no dot without a pad provider', () => {

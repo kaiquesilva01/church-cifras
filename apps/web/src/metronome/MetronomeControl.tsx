@@ -1,28 +1,46 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { MetronomeIcon } from '../viewer/barIcons';
+import { useMetronomeContext } from './MetronomeContext';
 import { useBeatLight } from './useBeatLight';
-import { METRONOME_ERROR, useMetronome } from './useMetronome';
+import { METRONOME_ERROR, type MetronomeStatus } from './useMetronome';
 
 export interface MetronomeControlProps {
+  songId: string;
+  title: string;
   bpm: number;
 }
 
-/** Botão do metrônomo na barra da cifra: liga/desliga, luz no tempo, volume e erro. */
-export function MetronomeControl({ bpm }: MetronomeControlProps) {
-  const { status, startTime, volume, now, toggle, setVolume } = useMetronome({ bpm });
+const noNow = () => 0;
+
+/**
+ * Botão do metrônomo na barra da cifra. Abrir a cifra com BPM a torna a música atual do provider;
+ * o botão só mostra "tocando" quando o metrônomo toca o andamento desta música. Se o BPM muda,
+ * deixa de ser a atual na mesma renderização (a luz não segue o tempo antigo) e o provider para.
+ */
+export function MetronomeControl({ songId, title, bpm }: MetronomeControlProps) {
+  const metronome = useMetronomeContext();
+  const setTrack = metronome?.setTrack;
   const lightRef = useRef<HTMLSpanElement>(null);
   const beatsRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    setTrack?.({ songId, title, bpm });
+  }, [setTrack, songId, title, bpm]);
+
+  const current = metronome?.track?.songId === songId && metronome.track.bpm === bpm;
+  const status: MetronomeStatus = current && metronome ? metronome.status : 'off';
   const playing = status === 'playing';
 
   useBeatLight({
     active: playing,
-    start: startTime,
+    start: current ? (metronome?.startTime ?? null) : null,
     bpm,
-    now,
+    now: metronome?.now ?? noNow,
     light: lightRef,
     beats: beatsRef,
   });
 
+  if (!metronome) return null;
   return (
     <div className="metronome-control">
       <button
@@ -31,7 +49,7 @@ export function MetronomeControl({ bpm }: MetronomeControlProps) {
         aria-label={playing ? 'Parar metrônomo' : 'Ligar metrônomo'}
         aria-pressed={playing}
         aria-busy={status === 'loading' || undefined}
-        onClick={toggle}
+        onClick={metronome.toggle}
       >
         <MetronomeIcon />
       </button>
@@ -52,15 +70,20 @@ export function MetronomeControl({ bpm }: MetronomeControlProps) {
             min={0}
             max={100}
             aria-label="Volume do metrônomo"
-            value={Math.round(volume * 100)}
-            onChange={(e) => setVolume(Number(e.target.value) / 100)}
+            value={Math.round(metronome.volume * 100)}
+            onChange={(e) => metronome.setVolume(Number(e.target.value) / 100)}
           />
         </div>
       )}
-      {status === 'error' && (
-        <p role="alert" className="muted">
-          {METRONOME_ERROR}
-        </p>
+      {current && status === 'error' && (
+        <>
+          <p role="alert" className="muted">
+            {METRONOME_ERROR}
+          </p>
+          <button type="button" className="metronome-retry" onClick={metronome.toggle}>
+            Tentar de novo
+          </button>
+        </>
       )}
     </div>
   );
