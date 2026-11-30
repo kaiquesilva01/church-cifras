@@ -263,6 +263,19 @@
   background: var(--color-accent);
   opacity: 0;
 }
+/* Erro do metrônomo na barra da cifra: alvo de 44 px no token de erro. */
+.metronome-retry {
+  min-height: 44px;
+  padding: 9px 14px;
+  border: 1px solid color-mix(in srgb, var(--color-error) 40%, transparent);
+  border-radius: 999px;
+  background: var(--color-error-soft);
+  color: var(--color-error);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
 .metronome-beats {
   display: none;
   gap: 6px;

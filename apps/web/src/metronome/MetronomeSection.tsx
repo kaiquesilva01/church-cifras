@@ -53,20 +53,25 @@ export function MetronomeSection() {
           ? 'Metrônomo indisponível'
           : 'Metrônomo desligado';
 
+  const failed = status === 'error';
+  const cardClass = ['pad-card', 'met-card', on && 'is-playing', failed && 'is-error']
+    .filter(Boolean)
+    .join(' ');
+
   return (
     <section>
       <h2 className="pad-label">Metrônomo</h2>
-      <div className={on ? 'pad-card is-playing' : 'pad-card'}>
+      <div className={cardClass}>
         <div className="pad-card-row">
-          <span className="met-box" aria-hidden="true">
+          <span className={failed ? 'met-box is-error' : 'met-box'} aria-hidden="true">
             <span ref={lightRef} className="met-light" />
           </span>
           <div className="pad-card-text">
             <p role="status" className="pad-title">
               {title}
             </p>
-            {status === 'error' ? (
-              <p role="alert" className="pad-context">
+            {failed ? (
+              <p role="alert" className="pad-context met-error">
                 {METRONOME_ERROR}
               </p>
             ) : (
@@ -82,6 +87,16 @@ export function MetronomeSection() {
               onClick={metronome.toggle}
             >
               Parar
+            </button>
+          ) : failed ? (
+            <button
+              type="button"
+              className="met-toggle"
+              aria-label="Tentar ligar o metrônomo de novo"
+              aria-pressed="false"
+              onClick={metronome.toggle}
+            >
+              Tentar de novo
             </button>
           ) : (
             <button

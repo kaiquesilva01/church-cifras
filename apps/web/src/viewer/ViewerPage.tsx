@@ -162,9 +162,10 @@ export function ViewerPage({
   const metronome = useMetronomeContext();
   const openSong = metronome?.openSong;
   const loadedSongId = song?.id;
+  const loadedBpm = song?.bpm;
   useEffect(() => {
-    if (loadedSongId !== undefined) openSong?.(loadedSongId);
-  }, [openSong, loadedSongId]);
+    if (loadedSongId !== undefined) openSong?.(loadedSongId, loadedBpm);
+  }, [openSong, loadedSongId, loadedBpm]);
   const artistNames = useMemo(() => deriveArtists(songs).map((a) => a.name), [songs]);
   const { status: arrStatus, arrangements } = useSongArrangements(api, song ? song.id : null);
   const wide = useWide(matchMedia);

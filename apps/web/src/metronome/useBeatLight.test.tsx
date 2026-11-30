@@ -87,7 +87,8 @@ describe('useBeatLight', () => {
 
     rerender(<Harness active={false} start={1} bpm={120} now={() => 1.0} />);
 
-    expect(getByTestId('light').style.opacity).toBe('0');
+    // Sem valor inline: a luz volta ao repouso do CSS (.met-light, .metronome-light), não a 0.
+    expect(getByTestId('light').style.opacity).toBe('');
     expect(getByTestId('beats').dataset.beat).toBeUndefined();
   });
 });

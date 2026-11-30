@@ -48,17 +48,12 @@ function Page({ api }: { api: ReturnType<typeof fakeCatalogApi> }) {
 
 const appAdmin = (): AuthState => ({ ...authStateFor('admin'), appAdmin: true });
 
-function setup(
-  song: ReturnType<typeof makeSong>,
+function tree(
+  api: ReturnType<typeof fakeCatalogApi>,
   auth: AuthState,
-  overrides: Parameters<typeof fakeCatalogApi>[1] = {},
-  metronome: MetronomeContextValue | null = null,
+  metronome: MetronomeContextValue | null,
 ) {
-  const api = fakeCatalogApi([song], {
-    updateSongBpm: vi.fn(() => Promise.resolve()),
-    ...overrides,
-  });
-  render(
+  return (
     <AuthContext.Provider value={auth}>
       <MetronomeContext.Provider value={metronome}>
         <MemoryRouter initialEntries={['/musicas/s1?tom=G']}>
@@ -74,9 +69,27 @@ function setup(
           </Routes>
         </MemoryRouter>
       </MetronomeContext.Provider>
-    </AuthContext.Provider>,
+    </AuthContext.Provider>
   );
-  return api;
+}
+
+function setup(
+  song: ReturnType<typeof makeSong>,
+  auth: AuthState,
+  overrides: Parameters<typeof fakeCatalogApi>[1] = {},
+  metronome: MetronomeContextValue | null = null,
+) {
+  const build = (next: ReturnType<typeof makeSong>) =>
+    fakeCatalogApi([next], {
+      updateSongBpm: vi.fn(() => Promise.resolve()),
+      ...overrides,
+    });
+  const api = build(song);
+  const { rerender } = render(tree(api, auth, metronome));
+  // Next catalog snapshot (e.g. the song without its BPM); the provider resubscribes to the new api.
+  const update = (next: ReturnType<typeof makeSong>) =>
+    rerender(tree(build(next), auth, metronome));
+  return Object.assign(api, { update });
 }
 
 const baseSong = {
@@ -110,7 +123,28 @@ describe('ViewerPage BPM', () => {
     setup(makeSong(baseSong), authStateFor('member'), {}, metronome);
 
     await screen.findByTestId('pdf-pages');
-    expect(metronome.openSong).toHaveBeenCalledWith('s1');
+    expect(metronome.openSong).toHaveBeenCalledWith('s1', undefined);
+  });
+
+  it('tells the metronome the BPM, and tells it again without one when the BPM is removed', async () => {
+    const metronome = {
+      status: 'off',
+      track: null,
+      startTime: null,
+      volume: 0.6,
+      now: () => 0,
+      toggle: vi.fn(),
+      setVolume: vi.fn(),
+      setTrack: vi.fn(),
+      openSong: vi.fn(),
+    } satisfies MetronomeContextValue;
+    const api = setup(makeSong({ ...baseSong, bpm: 120 }), authStateFor('member'), {}, metronome);
+
+    await screen.findByText('120 BPM');
+    expect(metronome.openSong).toHaveBeenLastCalledWith('s1', 120);
+
+    api.update(makeSong(baseSong));
+    await waitFor(() => expect(metronome.openSong).toHaveBeenLastCalledWith('s1', undefined));
   });
 
   it('member sees the BPM pill and the metronome when the song has BPM', async () => {

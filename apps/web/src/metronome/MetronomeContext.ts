@@ -21,10 +21,11 @@ export interface MetronomeContextValue {
   /** A cifra aberta com BPM informa a música atual. Não liga nada. */
   setTrack: (track: MetronomeTrack) => void;
   /**
-   * Uma cifra foi aberta (com ou sem BPM). Se o metrônomo toca outra música, para; na mesma
-   * música (ou na Banda, que não chama isto) continua.
+   * Uma cifra foi aberta, com o BPM atual dela (undefined: sem BPM). Se o metrônomo toca outra
+   * música (ou a mesma com outro BPM, ou sem BPM), para; na mesma música com o mesmo BPM continua.
+   * Se a música atual perdeu o BPM, deixa de ser a música atual.
    */
-  openSong: (songId: string) => void;
+  openSong: (songId: string, bpm: number | undefined) => void;
 }
 
 export const MetronomeContext = createContext<MetronomeContextValue | null>(null);

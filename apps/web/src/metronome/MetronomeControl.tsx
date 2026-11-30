@@ -76,9 +76,19 @@ export function MetronomeControl({ songId, title, bpm }: MetronomeControlProps) 
         </div>
       )}
       {current && status === 'error' && (
-        <p role="alert" className="muted">
-          {METRONOME_ERROR}
-        </p>
+        <>
+          <p role="alert" className="muted">
+            {METRONOME_ERROR}
+          </p>
+          <button
+            type="button"
+            className="metronome-retry"
+            aria-label="Tentar ligar o metrônomo de novo"
+            onClick={metronome.toggle}
+          >
+            Tentar de novo
+          </button>
+        </>
       )}
     </div>
   );

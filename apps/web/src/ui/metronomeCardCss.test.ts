@@ -23,8 +23,37 @@ describe('metronome card css (#160)', () => {
     expect(body('.met-box')).toMatch(/width:\s*40px/);
   });
 
+  it('rests the light at .35 (off, no BPM, loading); the script overrides it only while on', () => {
+    expect(body('.met-light')).toMatch(/opacity:\s*0\.35/);
+    expect(body('.met-light')).not.toMatch(/opacity:\s*0[;\s]/);
+  });
+
+  it('dims the Ligar button while it is loading (aria-busy)', () => {
+    expect(body(".met-toggle[aria-busy='true']")).toMatch(/opacity:\s*0\.6/);
+  });
+
   it('gives the Ligar/Parar button a 44 px touch target', () => {
     expect(body('.met-toggle')).toMatch(/min-height:\s*44px/);
+  });
+
+  it('sizes the card to its content (44 row + 12 gap + 30 volume + 28 padding + 2 border = 116)', () => {
+    const card = body('.met-card');
+    expect(card).toMatch(/height:\s*auto/);
+    expect(card).toMatch(/min-height:\s*116px/);
+    expect(section).not.toMatch(/cartão do pad \(112 px\)/);
+  });
+
+  it('wraps the error message instead of truncating it', () => {
+    const error = body('.met-error');
+    expect(error).toMatch(/white-space:\s*normal/);
+    expect(error).not.toMatch(/nowrap/);
+    expect(error).not.toMatch(/ellipsis/);
+    expect(error).toMatch(/overflow:\s*visible/);
+  });
+
+  it('paints the error icon box in the error-soft token and the dot in the error token', () => {
+    expect(body('.met-box.is-error')).toMatch(/background:\s*var\(--color-error-soft\)/);
+    expect(body('.met-box.is-error .met-light')).toMatch(/background:\s*var\(--color-error\)/);
   });
 
   it('has no transition or animation (the light follows the audio clock)', () => {

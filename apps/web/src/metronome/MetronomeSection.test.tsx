@@ -71,11 +71,24 @@ describe('MetronomeSection', () => {
     );
   });
 
-  it('error shows the failure title and the alert with the error copy', () => {
-    renderSection(fake({ status: 'error' }));
+  it('error shows the failure title, the alert with the error copy and a visible retry', () => {
+    const toggle = vi.fn();
+    const { container } = renderSection(fake({ status: 'error', toggle }));
     expect(screen.getByText('Metrônomo indisponível')).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(METRONOME_ERROR);
-    expect(screen.getByRole('button', { name: 'Ligar metrônomo' })).toBeInTheDocument();
+    const retry = screen.getByRole('button', { name: 'Tentar ligar o metrônomo de novo' });
+    expect(retry).toHaveTextContent('Tentar de novo');
+    expect(retry).toHaveClass('met-toggle');
+    expect(screen.queryByRole('button', { name: 'Ligar metrônomo' })).not.toBeInTheDocument();
+    fireEvent.click(retry);
+    expect(toggle).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('.met-card')).toHaveClass('is-error');
+    expect(container.querySelector('.met-box')).toHaveClass('is-error');
+  });
+
+  it('the error message is a single alert paragraph (wraps, not truncated by a shared class)', () => {
+    renderSection(fake({ status: 'error' }));
+    expect(screen.getByRole('alert')).toHaveClass('met-error');
   });
 
   it('Ligar calls toggle and the volume calls setVolume', () => {

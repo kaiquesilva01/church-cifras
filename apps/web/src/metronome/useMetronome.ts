@@ -73,13 +73,14 @@ export function useMetronome({
     bpmRef.current = bpm;
   }, [bpm]);
 
-  const setPhase = (next: MetronomeStatus) => {
+  // Funções estáveis (useCallback): o provider e os efeitos que dependem delas não rodam a cada render.
+  const setPhase = useCallback((next: MetronomeStatus) => {
     statusRef.current = next;
     setStatus(next);
-  };
+  }, []);
 
   /** Libera o motor e o contexto e invalida qualquer carregamento em curso. */
-  const release = () => {
+  const release = useCallback(() => {
     if (releaseTimerRef.current !== null) clearTimeout(releaseTimerRef.current);
     releaseTimerRef.current = null;
     runRef.current += 1;
@@ -94,15 +95,15 @@ export function useMetronome({
         // already closed
       }
     }
-  };
+  }, []);
 
-  const fail = () => {
+  const fail = useCallback(() => {
     release();
     setPhase('error');
     setStartTime(null);
-  };
+  }, [release, setPhase]);
 
-  const stop = () => {
+  const stop = useCallback(() => {
     runRef.current += 1;
     setStartTime(null);
     setPhase('off');
@@ -113,9 +114,9 @@ export function useMetronome({
     }
     engine.stop();
     releaseTimerRef.current = setTimeout(release, RELEASE_DELAY_MS);
-  };
+  }, [release, setPhase]);
 
-  const toggle = () => {
+  const toggle = useCallback(() => {
     if (statusRef.current === 'playing' || statusRef.current === 'loading') {
       stop();
       return;
@@ -154,18 +155,21 @@ export function useMetronome({
       .catch(() => {
         if (aliveRef.current && runRef.current === run) fail();
       });
-  };
+  }, [createContext, loadEngine, fail, release, setPhase, stop]);
 
-  const setVolume = (next: number) => {
-    volumeRef.current = next;
-    setVolumeState(next);
-    engineRef.current?.setVolume(next);
-    try {
-      storage?.setItem(METRONOME_VOLUME_KEY, String(next));
-    } catch {
-      // quota or private mode: the volume still applies, it just isn't remembered
-    }
-  };
+  const setVolume = useCallback(
+    (next: number) => {
+      volumeRef.current = next;
+      setVolumeState(next);
+      engineRef.current?.setVolume(next);
+      try {
+        storage?.setItem(METRONOME_VOLUME_KEY, String(next));
+      } catch {
+        // quota or private mode: the volume still applies, it just isn't remembered
+      }
+    },
+    [storage],
+  );
 
   const now = useCallback(() => ctxRef.current?.currentTime ?? 0, []);
 
@@ -175,8 +179,8 @@ export function useMetronome({
       aliveRef.current = false;
       release();
     };
-    // release só toca refs; o efeito roda uma vez.
-  }, []);
+    // release é estável (só toca refs): o efeito roda uma vez.
+  }, [release]);
 
   useWakeLock(status === 'playing');
 

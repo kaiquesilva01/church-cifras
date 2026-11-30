@@ -36,7 +36,8 @@ export function useBeatLight({ active, start, bpm, now, light, beats }: UseBeatL
 
     return () => {
       cancelAnimationFrame(frame);
-      if (lightEl) lightEl.style.opacity = '0';
+      // Sem valor inline: volta ao repouso do CSS (.met-light a .35; .metronome-light a 0).
+      if (lightEl) lightEl.style.opacity = '';
       if (beatsEl) delete beatsEl.dataset.beat;
     };
   }, [active, start, bpm, now, light, beats]);

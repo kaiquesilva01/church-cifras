@@ -149,6 +149,33 @@ describe('MetronomeControl', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(METRONOME_ERROR);
   });
 
+  it('error for this song offers a visible retry that calls toggle', () => {
+    const toggle = vi.fn();
+    renderControl(
+      value({
+        status: 'error',
+        toggle,
+        track: { songId: 's1', title: 'Aurora', bpm: 120 },
+      }),
+    );
+
+    const retry = screen.getByRole('button', { name: 'Tentar ligar o metrônomo de novo' });
+    expect(retry).toHaveTextContent('Tentar de novo');
+    fireEvent.click(retry);
+    expect(toggle).toHaveBeenCalledTimes(1);
+  });
+
+  it('error for another song shows no retry', () => {
+    renderControl(
+      value({
+        status: 'error',
+        track: { songId: 'outra', title: 'Outra', bpm: 90 },
+      }),
+    );
+
+    expect(screen.queryByRole('button', { name: 'Tentar ligar o metrônomo de novo' })).toBeNull();
+  });
+
   it('error for another song shows no alert', () => {
     renderControl(
       value({
