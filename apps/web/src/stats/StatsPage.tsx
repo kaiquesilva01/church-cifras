@@ -75,7 +75,9 @@ function useStatsLoad(api: StatsApi, ministryId: string | undefined, enabled: bo
   useEffect(() => {
     if (!enabled) return;
     let active = true;
-    const request = ministryId === undefined ? api.getStats() : api.getStats(ministryId);
+    // Sem filtro, o geral; com ministério, só o ranking dele (scope 'ministry' pula os gerais no servidor).
+    const request =
+      ministryId === undefined ? api.getStats() : api.getStats(ministryId, 'ministry');
     request.then(
       (result) => {
         if (!active) return;

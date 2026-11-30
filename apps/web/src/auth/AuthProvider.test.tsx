@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeGateway, testUser, type FakeGateway } from '../test/fakeGateway';
-import { AuthProvider, type Membership } from './AuthProvider';
+import { AuthProvider, CLAIM_READ_TIMEOUT_MS, type Membership } from './AuthProvider';
 import { useAuth } from './useAuth';
 
 const NONE = { appAdmin: false, hasMinistry: false, canUploadSong: false };
@@ -17,6 +17,8 @@ function Probe() {
     accessFailed: a.accessFailed,
     ministryMissing: a.ministryMissing,
     ministryPending: a.ministryPending,
+    ministryLoading: a.ministryLoading,
+    membershipsFailed: a.membershipsFailed,
     status: a.status,
     keys: Object.keys(a),
   });
@@ -228,7 +230,39 @@ describe('AuthProvider', () => {
     warn.mockRestore();
   });
 
-  it('não assina o documento do ministério enquanto o acesso está bloqueado', async () => {
+  it('admin da app sem vínculos carregados: ministryLoading falso (sem skeleton), ministryPending verdadeiro', async () => {
+    const gateway = setup();
+    gateway.claims = { appAdmin: true, hasMinistry: false, canUploadSong: true };
+    await enter(gateway, true);
+    expect(read().ministryPending).toBe(true);
+    expect(read().ministryLoading).toBe(false);
+  });
+
+  it('vínculo com documento carregando: ministryLoading verdadeiro até o documento chegar', async () => {
+    const gateway = setup();
+    gateway.claims = { appAdmin: true, hasMinistry: true, canUploadSong: true };
+    await enter(gateway, true);
+    await act(async () => gateway.emitMemberships([{ ministryId: 'hajaluz', role: 'member' }]));
+    expect(read().ministryLoading).toBe(true);
+    act(() => gateway.emitMinistry({ name: 'Haja Luz', city: 'São Paulo' }));
+    expect(read().ministryLoading).toBe(false);
+  });
+
+  it('falha ao ler os vínculos de admin da app: membershipsFailed verdadeiro', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const gateway = setup();
+    gateway.claims = { appAdmin: true, hasMinistry: false, canUploadSong: true };
+    gateway.onMemberships = (_uid, _cb, onError) => {
+      onError(new Error('rede'));
+      return () => undefined;
+    };
+    await enter(gateway, true);
+    expect(read().membershipsFailed).toBe(true);
+    expect(read().ministryPending).toBe(false);
+    warn.mockRestore();
+  });
+
+  it('não assina o documento do ministério enquanto o acesso está checking (aguardando o claim)', async () => {
     const gateway = setup();
     gateway.claims = NONE;
     gateway.refreshToken = vi.fn(() => new Promise<void>(() => undefined));
@@ -403,6 +437,32 @@ describe('AuthProvider', () => {
     afterEach(() => {
       vi.useRealTimers();
     });
+
+    it.each(['refreshToken', 'getClaims'] as const)(
+      '%s que nunca resolve: depois do limite vira erro de acesso, não checking para sempre',
+      async (method) => {
+        const gateway = setup();
+        gateway.claims = NONE;
+        if (method === 'refreshToken') {
+          gateway.refreshToken = vi.fn(() => new Promise<void>(() => undefined));
+        } else {
+          // A primeira leitura (ao entrar) responde; a da releitura nunca.
+          let reads = 0;
+          gateway.getClaims = () => {
+            reads += 1;
+            return reads === 1 ? Promise.resolve(NONE) : new Promise(() => undefined);
+          };
+        }
+        await enter(gateway);
+        await act(async () => gateway.emitMemberships([{ ministryId: 'hajaluz', role: 'member' }]));
+        expect(read().access).toBe('checking');
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(CLAIM_READ_TIMEOUT_MS);
+        });
+        expect(read().access).toBe('blocked');
+        expect(read().accessFailed).toBe(true);
+      },
+    );
 
     it('8. claim que não chega: tenta de novo com espera crescente e para em 6 leituras', async () => {
       const gateway = setup();

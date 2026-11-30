@@ -543,6 +543,42 @@ describe('ActiveSetlistProvider: chamadas de uma API antiga depois da troca', ()
     expect(text()).toBe('r1|ready|B|false|false');
   });
 
+  it('a rejeição de A não reverte o repertório de B, mesmo com B editando e recebendo dados novos', async () => {
+    const baseA = makeSetlist({ id: 'r1', label: 'A', items: [item('a')] });
+    let rejectA!: (e: unknown) => void;
+    const a = fakeSetlistApi([baseA], {
+      applyOp: () =>
+        new Promise((_resolve, reject) => {
+          rejectA = reject;
+        }),
+    });
+    // B: uma edição já confirmada (base X = [b, x]), depois um dado novo do servidor (Y = [b, y]).
+    const b = fakeSetlistApi([makeSetlist({ id: 'r1', label: 'B', items: [item('b')] })]);
+    const { rerender } = render(tree(a));
+    await act(async () => {
+      void current!.edit({ type: 'remove', itemId: 'a' });
+    });
+    rerender(tree(b));
+    await act(async () => {
+      await current!.edit({ type: 'add', item: item('x') });
+    });
+    expect(current?.shown?.items.map((i) => i.id)).toEqual(['b', 'x']);
+    act(() =>
+      b.push('r1', {
+        setlist: makeSetlist({ id: 'r1', label: 'B', items: [item('b'), item('y')] }),
+        fromCache: false,
+      }),
+    );
+    act(() => current?.accept());
+    expect(current?.shown?.items.map((i) => i.id)).toEqual(['b', 'y']);
+    await act(async () => {
+      rejectA(new Error('rede'));
+    });
+    // A rejeição de A não pode trazer de volta a base antiga de B (X), só o que B mostra (Y).
+    expect(current?.shown?.items.map((i) => i.id)).toEqual(['b', 'y']);
+    expect(text()).toBe('r1|ready|B|false|false');
+  });
+
   it('a rejeição tardia de A não conta como fim de uma edição em voo de B', async () => {
     const baseA = makeSetlist({ id: 'r1', label: 'A', items: [item('a')] });
     const baseB = makeSetlist({ id: 'r1', label: 'B', items: [item('b')] });

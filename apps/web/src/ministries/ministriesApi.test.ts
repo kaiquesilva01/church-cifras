@@ -213,6 +213,10 @@ describe('callables de ministérios', () => {
     expect(m.callFn).toHaveBeenLastCalledWith({ ministryId: 'hajaluz' });
     await api.callable.getStats();
     expect(m.callFn).toHaveBeenLastCalledWith({});
+    await api.callable.getStats('hajaluz', 'ministry');
+    expect(m.callFn).toHaveBeenLastCalledWith({ ministryId: 'hajaluz', scope: 'ministry' });
+    await api.callable.getStats(undefined, 'ministry');
+    expect(m.callFn).toHaveBeenLastCalledWith({});
   });
 
   it('erro conhecido do servidor chega com a mensagem dele', async () => {

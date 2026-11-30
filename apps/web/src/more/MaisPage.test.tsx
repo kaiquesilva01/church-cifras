@@ -13,7 +13,7 @@ interface Options {
   ministry?: MinistryRole | null;
   appAdmin?: boolean;
   canUploadSong?: boolean;
-  ministryPending?: boolean;
+  ministryLoading?: boolean;
   ministryFailed?: boolean;
   push?: PushService | null;
   api?: MinistriesApi;
@@ -29,7 +29,7 @@ function renderMais(options: Options = {}) {
       ...base,
       appAdmin: o.appAdmin ?? false,
       canUploadSong: o.canUploadSong ?? base.canUploadSong,
-      ministryPending: o.ministryPending ?? false,
+      ministryLoading: o.ministryLoading ?? false,
       ministryFailed: o.ministryFailed ?? false,
       signOut,
     };
@@ -97,7 +97,7 @@ describe('MaisPage perfil', () => {
   });
 
   it('não mostra pílula de ministério enquanto o ministério carrega', () => {
-    renderMais({ ministry: null, ministryPending: true });
+    renderMais({ ministry: null, ministryLoading: true });
     expect(screen.queryByText(/· Membro|· Admin/)).not.toBeInTheDocument();
   });
 });
@@ -151,7 +151,7 @@ describe('MaisPage linhas por papel', () => {
   });
 
   it('nenhuma linha do ministério aparece enquanto o ministério carrega', () => {
-    const { api } = renderMais({ ministry: null, ministryPending: true, push: pushService() });
+    const { api } = renderMais({ ministry: null, ministryLoading: true, push: pushService() });
     expect(screen.queryByText('Avisos')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Pessoas do ministério/ })).not.toBeInTheDocument();
     expect(api.countPending).not.toHaveBeenCalled();
@@ -275,7 +275,7 @@ describe('MaisPage contadores de pedidos', () => {
 
 describe('MaisPage carregamento do ministério', () => {
   it('mostra o esqueleto com "Carregando…" para leitor de tela', () => {
-    const { container } = renderMais({ ministry: null, ministryPending: true });
+    const { container } = renderMais({ ministry: null, ministryLoading: true });
     expect(screen.getByRole('status')).toHaveTextContent('Carregando…');
     expect(container.querySelectorAll('.skeleton').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: /Sair/ })).toBeInTheDocument();
@@ -284,7 +284,7 @@ describe('MaisPage carregamento do ministério', () => {
   it('admin da app: carregando → sem ministério mantém Aplicativo, Gestão e Sair', () => {
     const { rerender, container } = renderMais({
       ministry: null,
-      ministryPending: true,
+      ministryLoading: true,
       appAdmin: true,
       push: pushService(),
     });
@@ -305,7 +305,7 @@ describe('MaisPage carregamento do ministério', () => {
   it('admin da app: carregando → ministério carregado põe o eyebrow sem mover a Gestão', () => {
     const { rerender, container } = renderMais({
       ministry: null,
-      ministryPending: true,
+      ministryLoading: true,
       appAdmin: true,
     });
     const gestao = screen.getByRole('link', { name: /^Gestão/ });

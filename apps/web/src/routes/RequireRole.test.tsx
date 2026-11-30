@@ -76,6 +76,39 @@ describe('RequireRole', () => {
     expect(screen.queryByText('Página protegida')).not.toBeInTheDocument();
   });
 
+  it('gate de rota espera os vínculos mesmo quando a UI não marca ministryLoading', () => {
+    const waiting = withAuth(authStateFor(null), { ministryPending: true, ministryLoading: false });
+    renderAt('/pessoas', waiting, 'ministryAdmin');
+    expect(screen.getByRole('status')).toHaveTextContent('Carregando…');
+    expect(screen.queryByText('Início')).not.toBeInTheDocument();
+  });
+
+  it('deniedAs="notFound": quem não tem ministério vê "Repertório não encontrado", sem Início', () => {
+    const appAdmin = withAuth(authStateFor(null), { appAdmin: true });
+    render(
+      <AuthContext.Provider value={appAdmin}>
+        <MemoryRouter initialEntries={['/repertorios/x']}>
+          <Routes>
+            <Route path="/" element={<p>Início</p>} />
+            <Route element={<RequireRole when="listSetlists" deniedAs="notFound" />}>
+              <Route path="/repertorios/:id" element={<p>Página protegida</p>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    );
+    expect(screen.getByRole('heading', { name: 'Repertório não encontrado' })).toBeInTheDocument();
+    expect(screen.queryByText('Início')).not.toBeInTheDocument();
+  });
+
+  it('com membershipsFailed, admin da app vê o erro com "Tentar de novo", sem redirecionar', () => {
+    const failed = withAuth(authStateFor(null), { appAdmin: true, membershipsFailed: true });
+    renderAt('/pessoas', failed, 'ministryAdmin');
+    expect(screen.getByRole('alert')).toHaveTextContent('Tentar de novo');
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument();
+    expect(screen.queryByText('Início')).not.toBeInTheDocument();
+  });
+
   it('RequireRole com ministryPending: admin da app vê "Carregando…" em /repertorios, não Início', () => {
     const appAdmin = withAuth(authStateFor(null), { appAdmin: true, ministryPending: true });
     renderAt('/repertorios/r1', appAdmin, 'listSetlists');

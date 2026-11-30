@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import { reloadPage } from '../lib/reloadPage';
 import { signInAs, type Scenario } from '../test/authState';
@@ -50,6 +50,49 @@ async function setup(path: string, signedIn?: Role) {
 }
 
 describe('routes', () => {
+  beforeEach(() => {
+    // Mocks de módulo não vazam entre testes (ex.: o repertório de um teste não serve ao seguinte).
+    vi.mocked(createSetlistApi).mockReset();
+    vi.mocked(reloadPage).mockReset();
+  });
+
+  it('admin da app sem ministério abre /repertorios/:id: "Repertório não encontrado", sem ir para Início', async () => {
+    await setup('/repertorios/r1', 'appAdmin');
+    expect(screen.getByRole('heading', { name: 'Repertório não encontrado' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('searchbox', { name: 'Buscar música, cantor ou letra…' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('admin da app cuja leitura de vínculos falha: vê o erro com "Tentar de novo", sem Início', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const failing = createFakeGateway();
+    failing.onMemberships = (_uid, _cb, onError) => {
+      onError(new Error('rede'));
+      return () => undefined;
+    };
+    render(
+      <App
+        gateway={failing}
+        statsApi={fakeStatsApi()}
+        catalogApi={fakeCatalogApi()}
+        services={services}
+        ministriesApi={createFakeMinistriesApi()}
+        initialPath="/pessoas"
+      />,
+    );
+    failing.claims = { appAdmin: true, hasMinistry: false, canUploadSong: true };
+    await act(async () => failing.emitUser(testUser));
+    await act(async () => failing.emitProfile({ appAdmin: true }));
+    await act(async () => undefined);
+    expect(screen.getByRole('alert')).toHaveTextContent('Tentar de novo');
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('searchbox', { name: 'Buscar música, cantor ou letra…' }),
+    ).not.toBeInTheDocument();
+    warn.mockRestore();
+  });
+
   it('redirects signed-out user to login', async () => {
     await setup('/');
     expect(screen.getByText('Entrar com Google')).toBeInTheDocument();
@@ -466,12 +509,13 @@ describe('tabela de rotas por papel (C7)', () => {
     },
   );
 
-  it('/repertorios/:id: admin da app sem ministério espera os vínculos e cai na Início', async () => {
+  it('/repertorios/:id: admin da app sem ministério espera os vínculos e vê "Repertório não encontrado"', async () => {
     const gateway = await openAppAdminBeforeMemberships('/repertorios/r1', false);
     expect(screen.getByText('Carregando…')).toBeInTheDocument();
     await act(async () => gateway.emitMemberships([]));
     await act(async () => undefined);
-    expect(homeMarker()).toBeInTheDocument();
+    expect(homeMarker()).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Repertório não encontrado' })).toBeInTheDocument();
     expect(screen.queryByText('Carregando…')).toBeNull();
   });
 
@@ -481,7 +525,7 @@ describe('tabela de rotas por papel (C7)', () => {
     expect(screen.queryByText('Carregando…')).toBeNull();
   });
 
-  it('/repertorios/:id: membro abre o repertório; admin da app sem ministério cai na Início', async () => {
+  it('/repertorios/:id: membro abre o repertório; admin da app sem ministério vê "Repertório não encontrado"', async () => {
     const setlistApi = fakeSetlistApi([makeSetlist({ id: 'r1', label: 'Culto de domingo' })]);
     vi.mocked(createSetlistApi).mockReturnValue(setlistApi);
     await setup('/repertorios/r1', 'member');
@@ -490,7 +534,8 @@ describe('tabela de rotas por papel (C7)', () => {
     ).toBeInTheDocument();
     cleanup();
     await setup('/repertorios/r1', 'appAdmin');
-    expect(homeMarker()).toBeInTheDocument();
+    expect(homeMarker()).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Repertório não encontrado' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 1, name: 'Culto de domingo' })).toBeNull();
   });
 });

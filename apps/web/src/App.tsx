@@ -111,7 +111,7 @@ function AppRoutes({
                 </ErrorBoundary>
               }
             />
-            <Route element={<RequireRole when="listSetlists" />}>
+            <Route element={<RequireRole when="listSetlists" deniedAs="notFound" />}>
               <Route
                 path="/repertorios/:id"
                 element={

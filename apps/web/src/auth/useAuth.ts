@@ -27,6 +27,13 @@ export interface AuthState {
    */
   ministryPending: boolean;
   /**
+   * Só para a UI (skeleton da Mais, aba Repertórios, Início): há vínculo e o documento do ministério
+   * ainda carrega. Sem vínculo não há o que esperar, então é falso (o admin da app sem ministério não pisca).
+   */
+  ministryLoading: boolean;
+  /** A leitura dos vínculos falhou: o gate de rota mostra o erro com "Tentar de novo". */
+  membershipsFailed: boolean;
+  /**
    * Bloqueado por falha, não por falta de liberação: a leitura dos vínculos falhou, ou há vínculo e
    * o claim hasMinistry não acompanhou depois das releituras (ou o refresh falhou). Tem retry e Sair.
    */

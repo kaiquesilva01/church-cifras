@@ -20,13 +20,16 @@ export interface Stats {
 }
 
 export interface StatsApi {
-  /** Sem `ministryId`, o servidor devolve só os gerais (admin da app); com ele, também o ranking do ministério. */
-  getStats(ministryId?: string): Promise<StatsCallerResult>;
+  /**
+   * Sem `ministryId`, o servidor devolve só os gerais (admin da app); com ele, também o ranking do ministério.
+   * `scope: 'ministry'` pula os gerais e só vale com `ministryId` (sem ele, o servidor recusa).
+   */
+  getStats(ministryId?: string, scope?: 'all' | 'ministry'): Promise<StatsCallerResult>;
 }
 
 export function createStatsApi({ loadFunctions }: FirebaseServices): StatsApi {
   return {
-    getStats: (ministryId?: string) =>
+    getStats: (ministryId?: string, scope?: 'all' | 'ministry') =>
       callCallable<StatsCallerResult>(async () => {
         const [{ httpsCallable }, functions] = await Promise.all([
           import('firebase/functions'),
@@ -35,7 +38,10 @@ export function createStatsApi({ loadFunctions }: FirebaseServices): StatsApi {
         return httpsCallable<{ ministryId?: string }, StatsCallerResult>(
           functions,
           'getStats',
-        )(ministryId === undefined ? {} : { ministryId });
+        )({
+          ...(ministryId === undefined ? {} : { ministryId }),
+          ...(ministryId !== undefined && scope ? { scope } : {}),
+        });
       }),
   };
 }

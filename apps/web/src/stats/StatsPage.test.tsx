@@ -100,7 +100,7 @@ describe('StatsPage (variante app)', () => {
     await screen.findByRole('heading', { level: 1, name: 'Estatísticas' });
     await openMinistryMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Haja Luz' }));
-    await waitFor(() => expect(api.getStats).toHaveBeenLastCalledWith('hajaluz'));
+    await waitFor(() => expect(api.getStats).toHaveBeenLastCalledWith('hajaluz', 'ministry'));
     const items = within(screen.getByRole('list')).getAllByRole('listitem');
     expect(items).toHaveLength(1);
     expect(items[0]).toHaveTextContent('Galileu');
@@ -275,7 +275,7 @@ describe('StatsPage (variante ministry)', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Estatísticas' }),
     ).toBeInTheDocument();
-    expect(api.getStats).toHaveBeenCalledWith('hajaluz');
+    expect(api.getStats).toHaveBeenCalledWith('hajaluz', 'ministry');
     expect(screen.queryByText('PDFs')).not.toBeInTheDocument();
     expect(screen.queryByText('no acervo')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Ministério/ })).not.toBeInTheDocument();

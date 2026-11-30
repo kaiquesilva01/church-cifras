@@ -41,6 +41,16 @@ export interface AuthGateway {
 /** Esperas (ms) entre releituras do token enquanto o gatilho que grava os claims não termina (~31 s ao todo). */
 export const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 16000];
 const NO_CLAIMS: Claims = { appAdmin: false, hasMinistry: false, canUploadSong: false };
+/** Tempo máximo de cada leitura do token na releitura: sem ele, um refresh travado deixaria "checking" para sempre. */
+export const CLAIM_READ_TIMEOUT_MS = 8000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('timeout ao ler o token')), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
 
 type Session = { resolved: false } | { resolved: true; user: SessionUser | null };
 type Loaded<T> = { loaded: boolean; value: T };
@@ -212,8 +222,8 @@ export function AuthProvider({ gateway, children }: { gateway: AuthGateway; chil
       };
       for (let attempt = 0; ; attempt += 1) {
         try {
-          await gateway.refreshToken();
-          const value = await gateway.getClaims();
+          await withTimeout(gateway.refreshToken(), CLAIM_READ_TIMEOUT_MS);
+          const value = await withTimeout(gateway.getClaims(), CLAIM_READ_TIMEOUT_MS);
           if (!active) return;
           last = value;
           setClaims({ loaded: true, value });
@@ -260,6 +270,10 @@ export function AuthProvider({ gateway, children }: { gateway: AuthGateway; chil
     granted &&
     !ministryFailed &&
     (!memberships.loaded || (first !== undefined && ministryInfo === null));
+  // UI: o vínculo existe e o documento do ministério ainda carrega (sem vínculo, não há o que esperar).
+  const ministryLoading =
+    granted && !ministryFailed && first !== undefined && ministryInfo === null;
+  const membershipsFailed = memberships.failed;
 
   // Estável entre mudanças de sessão: a tela de entrada aquece o popup uma vez só.
   const prepareSignIn = useCallback(() => gateway.prepareSignIn(), [gateway]);
@@ -284,6 +298,8 @@ export function AuthProvider({ gateway, children }: { gateway: AuthGateway; chil
       ministryFailed,
       ministryMissing,
       ministryPending,
+      ministryLoading,
+      membershipsFailed,
       accessFailed,
       prepareSignIn,
       signIn: () => gateway.signIn(),
@@ -299,6 +315,8 @@ export function AuthProvider({ gateway, children }: { gateway: AuthGateway; chil
     ministryFailed,
     ministryMissing,
     ministryPending,
+    ministryLoading,
+    membershipsFailed,
     accessFailed,
     gateway,
     prepareSignIn,

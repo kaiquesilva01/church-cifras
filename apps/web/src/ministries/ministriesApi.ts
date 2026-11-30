@@ -73,7 +73,7 @@ export interface MinistriesApi {
     createMinistry(name: string, city: string): Promise<{ ministryId: string }>;
     updateMinistry(ministryId: string, name: string, city: string): Promise<void>;
     setAppAdmin(uid: string, appAdmin: boolean): Promise<void>;
-    getStats(ministryId?: string): Promise<StatsCallerResult>;
+    getStats(ministryId?: string, scope?: 'all' | 'ministry'): Promise<StatsCallerResult>;
   };
 }
 
@@ -220,7 +220,8 @@ export function createMinistriesApi({ db, loadFunctions }: FirebaseServices): Mi
       updateMinistry: (ministryId, name, city) =>
         call('updateMinistry', { ministryId, name, city }),
       setAppAdmin: (uid, appAdmin) => call('setAppAdmin', { uid, appAdmin }),
-      getStats: (ministryId) => call('getStats', ministryId ? { ministryId } : {}),
+      getStats: (ministryId, scope) =>
+        call('getStats', ministryId ? { ministryId, ...(scope ? { scope } : {}) } : {}),
     },
   };
 }
