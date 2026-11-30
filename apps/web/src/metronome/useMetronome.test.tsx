@@ -61,6 +61,23 @@ describe('useMetronome', () => {
     expect(fake.closed).toBe(true);
   });
 
+  it('stop fades the engine out and frees it', async () => {
+    const fake = new FakeAudioContext();
+    const engine = fakeEngine();
+    const { result } = renderHook(() =>
+      useMetronome({
+        bpm: 120,
+        createContext: () => fake.asContext(),
+        loadEngine: () => Promise.resolve({ createMetronomeEngine: () => engine }),
+      }),
+    );
+    act(() => result.current.toggle());
+    await waitFor(() => expect(result.current.status).toBe('playing'));
+    act(() => result.current.stop());
+    expect(result.current.status).toBe('off');
+    expect(engine.stop).toHaveBeenCalledTimes(1);
+  });
+
   it('goes to error and closes the context when the engine does not load', async () => {
     const fake = new FakeAudioContext();
     const { result } = renderHook(() =>

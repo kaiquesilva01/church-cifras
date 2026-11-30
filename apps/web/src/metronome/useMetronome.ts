@@ -35,6 +35,8 @@ export interface UseMetronome {
   now: () => number;
   toggle: () => void;
   setVolume: (volume: number) => void;
+  /** Para com a rampa de saída (sem estalo), libera o motor; no-op se já está parado. */
+  stop: () => void;
 }
 
 const defaultCreateContext = () => new AudioContext({ latencyHint: 'interactive' });
@@ -178,5 +180,5 @@ export function useMetronome({
 
   useWakeLock(status === 'playing');
 
-  return { status, startTime, volume, now, toggle, setVolume };
+  return { status, startTime, volume, now, toggle, setVolume, stop };
 }

@@ -31,7 +31,13 @@ describe('activeNavTab', () => {
   });
 
   it('lists the tabs in the design order', () => {
-    expect(NAV_TABS.map((t) => t.label)).toEqual(['Músicas', 'Repertório', 'Busca', 'Pad', 'Mais']);
+    expect(NAV_TABS.map((t) => t.label)).toEqual([
+      'Músicas',
+      'Repertório',
+      'Busca',
+      'Banda',
+      'Mais',
+    ]);
   });
 
   it('drops Repertório from the bar when it is hidden', () => {

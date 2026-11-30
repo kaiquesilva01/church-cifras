@@ -74,7 +74,7 @@ Novo token: crie nos **dois** blocos, na mesma mudança, e na tabela acima e no 
 ## 4a. Estrutura dos estilos
 
 `ui/styles.css` é a base (tokens e componentes antigos). Os arquivos `redesign*.css` refinam por cima e são
-importados em `main.tsx` **nesta ordem**: `redesign.css` (cabeçalhos, barra inferior, Mais, Busca, Pad, listas),
+importados em `main.tsx` **nesta ordem**: `redesign.css` (cabeçalhos, barra inferior, Mais, Busca, Banda, listas),
 `redesign-cifra.css` (barra de ações e painel Mudar tom), `redesign-setlists.css` (repertórios),
 `redesign-forms.css` (login, formulários, diálogos), `redesign-states.css` (alertas, avisos, aviso de
 atualização), `redesign-stats.css` (estatísticas), `redesign-install.css` (convites de instalação e de avisos, classe `.convite`, componente `ConviteCard`), `redesign-push.css` (linha de avisos), `redesign-access.css` (`.access-screen` e `.access-exit`: falha de carregamento do `RequireAccess` e Sair), `redesign-ministries.css` (telas de ministério). Área nova → arquivo novo (ou seção dele), importado depois dos existentes, **escopado** pelo
@@ -87,7 +87,7 @@ Prefixos das telas de ministério (`redesign-ministries.css`): `mn-*` (perfil, t
 | Padrão | Como é | Onde no código |
 |---|---|---|
 | **Cabeçalho de tela** | sobretítulo + título grande à esquerda; botão sol/lua (44 px, círculo) à direita | `ScreenHeader` |
-| **Barra inferior** | 5 abas (Músicas, Repertório, Busca, Pad, Mais), pílula flutuante, aba ativa com fundo suave; **só nas 5 telas raiz**. Com o pad tocando, **bolinha verde** (`--color-success`, 8 px) no canto do ícone da aba Pad, em qualquer tela com a barra | `BottomNav`, `navTabs.ts` |
+| **Barra inferior** | 5 abas (Músicas, Repertório, Busca, Banda, Mais), pílula flutuante, aba ativa com fundo suave; **só nas 5 telas raiz**. Com o pad tocando, **bolinha verde** (`--color-success`, 8 px) no canto do ícone da aba Banda, em qualquer tela com a barra | `BottomNav`, `navTabs.ts` |
 | **Telas de detalhe** | tela cheia, sem barra inferior, link `‹ Voltar` (cifra, repertório, cantor, Nova cifra, Importar, Pessoas). O `‹` da cifra volta pelo histórico à tela anterior (mesma busca, aba e tipo); sem entrada anterior no app (link direto), vai para `/`. Repertório volta sempre ao repertório | cada página, `useViewerSetlist` |
 | **Linha de música** | tile `TOM` (tom padrão) + título/cantor + chevron; pílulas dos tons salvos embaixo (padrão em âmbar suave) | `SongList`, `KeyChips compact` |
 | **Cantor** | círculo com 2 iniciais + nome + contagem | `ArtistList`, `ui/initials.ts` |
@@ -100,7 +100,7 @@ Prefixos das telas de ministério (`redesign-ministries.css`): `mn-*` (perfil, t
 | **Anterior · N de M · Próxima** | pílulas dentro da barra da cifra; avisos de repertório flutuam sem empurrar o PDF | `SetlistBar` |
 | **Compartilhar repertório** | botão redondo 48 px no canto inferior esquerdo da tela do repertório (glifo WhatsApp verde, qualquer papel; some em repertório removido). Abre a folha de compartilhar com a lista e o link; sem Web Share (computador) copia e mostra "Link copiado." por alguns segundos | `SetlistPage`, `setlists/shareMessage.ts`, `redesign-setlists.css` |
 | **Painel Mudar tom** | folha inferior: 12 tons (salvos em verde, escolhido em âmbar), − ½ / + ½, Cancelar/Confirmar; **sem** stepper − + no cabeçalho | `KeyPanel` |
-| **Aba Pad** | **status, grade de 12 tons e volume**: card de status de **112 px fixos** (desligado e tocando; uma linha sob o título: dica "Toque em um tom para tocar", música/repertório ou aviso de falha), toque num tom para tocar (ou trocar com transição, se já toca), sequência do repertório, Parar. Rótulo "Tons · toque para trocar" acima da grade 3 × 4 nos dois estados. Tom atual em âmbar com ATIVO; tom **já salvo no aparelho** (cache do pad) e que não toca, com **borda âmbar** (`.is-cached`). O pad iniciado pela aba é de origem livre e não para ao trocar de tela | `PadPage`, `padStaysOn` (origem `free`), `.pad-tones` |
+| **Aba Banda** | duas seções, cada uma com rótulo `pad-label` ("Pad", "Metrônomo"). **Pad**: status, grade de 12 tons e volume, como antes (card de status de **112 px fixos**; dica "Toque em um tom para tocar", música/repertório ou aviso de falha; toque num tom para tocar ou trocar com transição; sequência do repertório; Parar; "Tons · toque para trocar"; tom atual em âmbar com ATIVO; tom salvo no aparelho com **borda âmbar**; origem livre, não para ao trocar de tela). **Metrônomo**: mesmo cartão de 112 px; caixa de 40 px em `--color-accent-soft` com luz de 12 px em `--color-accent` (acende no clique; caixa a 50 % quando desligado); título "Metrônomo desligado" ou "N BPM", "Carregando metrônomo…", "Metrônomo indisponível"; linha de apoio com o título da música atual ou "Abra uma cifra com BPM" (sem botão nem volume); botão "Ligar" / "Parar" de 44 px (`.met-toggle`, Parar em vermelho); volume próprio (`.pad-volume`, "Volume do metrônomo"). Sem BPM manual | `PadPage`, `metronome/MetronomeSection`, `.met-*` em `redesign.css` |
 | **Aba Mais** | perfil + selo de papel; **Pessoas do ministério** e **Estatísticas do ministério** (admin do ministério), **Importar** (admin do ministério ou da app → importação em lote), **Avisos** (linha de menu com ação e estado; membro e admin), **Gestão** (admin da app, com as telas Ministérios, Admins da app e Estatísticas da app), Sair; sem "Em breve" | `MaisPage` |
 | **Linha de menu com ação e estado** | `.menu-row` com ícone à esquerda, título + apoio (muted) no meio e pílula de 44 px à direita. Pílula primária (`.btn-primary`, âmbar) para Ativar; secundária (`--color-elevated`) para Desativar; sem pílula em bloqueado, iPhone fora da tela inicial e sem suporte. Com avisos ativos, segunda linha "Enviar aviso de teste" (texto em `--color-accent-text`). Estados: carregando, pode ativar, ativando, ativa, desativando, bloqueada, iPhone fora da tela inicial, sem suporte, erro (texto muted igual a "pode ativar", com pílula "Tentar de novo"). Ver `src/push/AvisosRow.tsx`, `ui/redesign-push.css` | `AvisosRow`, `redesign-push.css` |
 | **Aviso do sistema** | título e corpo; `tag` por repertório e tipo (`setlist-<id>-novo` para o repertório novo, `setlist-<id>-ensaio` para os três lembretes do ensaio, que se substituem; com `renotify`, o aviso que substitui outro alerta de novo; `aviso-teste` para o teste; ver `apps/functions/src/push/newSetlist.ts` e `rehearsal.ts`); badge monocromático (`/icons/badge-96.png`: branco com transparência); ícone da PWA (`/icons/icon-192.png`) | notificação do sistema (`firebase-messaging-sw.js`) |
@@ -156,19 +156,20 @@ Estados obrigatórios por tela: **carregando, vazio, erro**. Ver a tela "Estados
 
 ## 8. Paper: mapa das telas
 
-Linha 1 (originais): `01 Músicas`, `02 Repertório`, `03 Busca`, `04 Pad (tocando; bolinha verde na aba)`, `05 Mais (admin)`,
-`06 Cifra (overlay)`. Demais: `04b Pad (desligado, layout antigo)`, `04c Pad (desligado, como no app; tons salvos com borda âmbar)`, `05b Mais (membro/visitante; obsoleta: visitante não vê Mais)`, `07 Músicas (membro)`,
+Linha 1 (originais): `01 Músicas`, `02 Repertório`, `03 Busca`, `04 Banda (tocando; bolinha verde na aba)`, `05 Mais (admin)`,
+`06 Cifra (overlay)`. Demais: `04b Banda (desligado, layout antigo)`, `04c Banda (desligado, como no app; tons salvos com borda âmbar)`, `05b Mais (membro/visitante; obsoleta: visitante não vê Mais)`, `07 Músicas (membro)`,
 `08 Cantores`, `09 Cantor`, `10 Cifra (PDF)`, `10b Cifra (PDF em tela cheia)`, `11 Mudar tom (painel)`, `12 Repertório (editar)`,
 `13 Repertório (visitante; obsoleta: visitante não vê repertórios)`, `14 Adicionar louvor`, `15 Tom do item`, `16 Repertório · menu e diálogos`,
 `17 Cifra no repertório`, `18 Cifra · menu admin`, `19 Admin · editar e apagar`, `20 Login`, `21 Nova cifra`,
 `22 Nova cifra · escolher / erro`, `23 Importar em lote`, `24 Pessoas`, `25 Estados e avisos`,
 `28 · Músicas · convite para instalar`, `29 · Músicas · convite para instalar (iPhone)`, `32 · Músicas · convite para ativar avisos`, `30 · Avisos · estados`, `31 · Aviso do sistema`, `33 · Visitante sem acesso` (obsoleta: a entrada agora é a 34, Escolha seu ministério).
 Pacote dos ministérios (escuro): `34 Escolha seu ministério`, `35 Confirmar pedido`, `36 Pedido enviado`, `37 Pedido recusado`, `38 Mais (membro)`, `39 Mais (admin do ministério)`, `40 Mais (admin da app e da Haja Luz)`, `41 Pessoas do ministério`, `42 Gestão`, `43 Ministérios`, `44 Novo ministério`, `45 Ministério (detalhe)`, `46 Estatísticas da app`, `47 Estatísticas do ministério`, `48 Admins da app`, `49 Repertório não encontrado`, `50 Ministérios · estados`.
-**Tema claro:** `L1 Músicas`, `L2 Repertório`, `L3 Cifra`, `L4 Mudar tom`, `L5 Pad tocando (bolinha verde na aba)`, `L6 Mais (admin)`,
-`L7 · Músicas · convite para instalar (claro)`, `L8 · Músicas · convite para instalar (iPhone, claro)`, `L9 · Avisos · estados (claro)`, `L10 · Músicas · convite para ativar avisos (claro)`, `L11 · Mais (membro, claro)`, `L12 · Mais (admin do ministério, claro)`, `L13 · Mais (admin da app e da Haja Luz, claro)`
+**Tema claro:** `L1 Músicas`, `L2 Repertório`, `L3 Cifra`, `L4 Mudar tom`, `L5 Banda tocando (bolinha verde na aba)`, `L6 Mais (admin)`,
+`L7 · Músicas · convite para instalar (claro)`, `L8 · Músicas · convite para instalar (iPhone, claro)`, `L9 · Avisos · estados (claro)`, `L10 · Músicas · convite para ativar avisos (claro)`, `L11 · Mais (membro, claro)`, `L12 · Mais (admin do ministério, claro)`, `L13 · Mais (admin da app e da Haja Luz, claro)`, `L16 · Banda (claro)`
 (tokens `--color-light-*`; o Paper não troca variáveis por artboard, então o claro são artboards próprios).
 
 Cifra com BPM e metrônomo (só escuro; a cifra não é tela raiz, então sem `L14`/`L15`): `51 · Cifra com BPM`, `52 · Cifra · metrônomo ligado`, `52b · Cifra · metrônomo ligado (reduzir movimento)`, `53 · Definir BPM (folha: válido, com Remover)`, `53b · Definir BPM (folha: inválido)`.
+Aba Banda (escuro): `54 · Banda` (Pad e Metrônomo, metrônomo desligado) e `55 · Banda · estados` (tocando com "120 BPM", carregando, vazio, erro). `04`, `04b`, `04c` e `L5` são o layout anterior ao cartão do metrônomo; `54`, `55` e `L16` são o atual.
 Numeração nova continua a sequência; telas claras seguem `L<n>`.
 
 ## 9. Fluxo: Paper sempre em dia
