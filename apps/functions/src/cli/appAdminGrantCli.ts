@@ -9,6 +9,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { resolveProjectId } from './projectId';
 import { realAppAdminGrantDeps } from './appAdminGrantDeps';
 import { parseAppAdminGrantArgs } from './appAdminGrantArgs';
+import { checkAuthTarget } from './cleanupLegacyArgs';
 import { isDirectRun } from './isDirectRun';
 import { describeTarget } from '../lyrics/backfillTarget';
 import { createMinistryDeps } from '../ministries/adminDeps';
@@ -17,6 +18,14 @@ import { grantAppAdmin } from '../ministries/appAdminGrant';
 
 async function main(): Promise<void> {
   const { dryRun, email } = parseAppAdminGrantArgs(process.argv.slice(2));
+  // Antes de qualquer leitura: Firestore e Auth precisam estar no mesmo alvo (ver checkAuthTarget).
+  const auth = checkAuthTarget(process.env);
+  if (!auth.canProceed) {
+    for (const line of auth.lines) console.log(line);
+    console.log('');
+    process.exitCode = 1;
+    return;
+  }
   // O projeto vem do ADC; sem gcloud configurado (ex.: emulador) use GOOGLE_CLOUD_PROJECT.
   const projectId = process.env.GOOGLE_CLOUD_PROJECT ?? process.env.GCLOUD_PROJECT;
   initializeApp({ projectId });
@@ -26,7 +35,7 @@ async function main(): Promise<void> {
     dryRun,
     env: process.env,
   });
-  for (const line of target.lines) console.log(line);
+  for (const line of [...target.lines, ...auth.lines]) console.log(line);
   console.log('');
   if (!target.canProceed) {
     process.exitCode = 1;

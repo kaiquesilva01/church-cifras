@@ -63,13 +63,22 @@ function StorageIcon() {
  * Carrega as estatísticas para a chave (ministério e tentativa). Estado guardado com a chave:
  * enquanto a chave não bate com a atual, está carregando (sem setState síncrono no efeito).
  * `general` guarda o último geral recebido, para os cartões não voltarem a esqueleto ao trocar de ministério.
+ * Na variante `app`, o escopo 'ministry' só vai com o geral já recebido: sem ele, pede sem escopo, que
+ * devolve geral e ranking (senão os cartões ficariam vazios para sempre).
  */
-function useStatsLoad(api: StatsApi, ministryId: string | undefined, enabled: boolean) {
+function useStatsLoad(
+  api: StatsApi,
+  ministryId: string | undefined,
+  enabled: boolean,
+  variant: 'app' | 'ministry',
+) {
   const [attempt, setAttempt] = useState(0);
   const [load, setLoad] = useState<
     { key: string; result: StatsCallerResult } | { key: string; failed: true } | null
   >(null);
   const [general, setGeneral] = useState<Stats | null>(null);
+  // Espelha `general` para o efeito ler o valor atual sem entrar nas dependências (não refaz a carga).
+  const generalRef = useRef<Stats | null>(null);
   const key = `${ministryId ?? ''}|${attempt}|${enabled ? 'on' : 'off'}`;
 
   useEffect(() => {
@@ -77,12 +86,19 @@ function useStatsLoad(api: StatsApi, ministryId: string | undefined, enabled: bo
     let active = true;
     // Sem filtro, o geral; com ministério, só o ranking dele (scope 'ministry' pula os gerais no servidor).
     const request =
-      ministryId === undefined ? api.getStats() : api.getStats(ministryId, 'ministry');
+      ministryId === undefined
+        ? api.getStats()
+        : variant === 'app' && generalRef.current === null
+          ? api.getStats(ministryId)
+          : api.getStats(ministryId, 'ministry');
     request.then(
       (result) => {
         if (!active) return;
         setLoad({ key, result });
-        if (result.general) setGeneral(result.general);
+        if (result.general) {
+          generalRef.current = result.general;
+          setGeneral(result.general);
+        }
       },
       () => {
         if (active) setLoad({ key, failed: true });
@@ -91,7 +107,7 @@ function useStatsLoad(api: StatsApi, ministryId: string | undefined, enabled: bo
     return () => {
       active = false;
     };
-  }, [api, ministryId, enabled, key]);
+  }, [api, ministryId, enabled, key, variant]);
 
   const current = load?.key === key ? load : null;
   return {
@@ -367,7 +383,7 @@ function AppStatsPage({
 }) {
   const [ministryId, setMinistryId] = useState<string | undefined>(undefined);
   const [ministries, setMinistries] = useState<MinistryItem[]>([]);
-  const { result, general, failed, retry } = useStatsLoad(api, ministryId, true);
+  const { result, general, failed, retry } = useStatsLoad(api, ministryId, true, 'app');
 
   useEffect(() => {
     if (!ministriesApi) return;
@@ -406,7 +422,7 @@ function AppStatsPage({
 
 function MinistryStatsPage({ api }: { api: StatsApi }) {
   const { ministry } = useAuth();
-  const { result, failed, retry } = useStatsLoad(api, ministry?.id, ministry !== null);
+  const { result, failed, retry } = useStatsLoad(api, ministry?.id, ministry !== null, 'ministry');
   const noMinistry = ministry === null;
   return (
     <StatsScreen
