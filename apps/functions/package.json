@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "lyrics:backfill": "tsup --config tsup.backfill.config.ts && node lib/backfillCli.mjs",
-    "app-admin:grant": "tsup --config tsup.cli.config.ts && node lib/appAdminGrantCli.mjs"
+    "app-admin:grant": "tsup --config tsup.cli.config.ts && node lib/appAdminGrantCli.mjs",
+    "cleanup:legacy": "tsup --config tsup.cli.config.ts && node lib/cleanupLegacyCli.mjs"
   },
   "devDependencies": {
     "@types/node": "22.20.5",
