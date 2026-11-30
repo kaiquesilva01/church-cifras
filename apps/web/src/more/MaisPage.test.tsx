@@ -140,7 +140,7 @@ describe('MaisPage linhas por papel', () => {
     expect(screen.queryByRole('link', { name: /Importar/ })).not.toBeInTheDocument();
   });
 
-  it('admin da app sem ministério vê só Gestão e Sair, sem Avisos', () => {
+  it('admin da app sem ministério vê Gestão, Importar e Sair, sem Avisos', () => {
     renderMais({ ministry: null, appAdmin: true, push: pushService() });
     const gestao = screen.getByRole('link', { name: /Gestão/ });
     expect(gestao).toHaveAttribute('href', '/gestao');
@@ -148,6 +148,29 @@ describe('MaisPage linhas por papel', () => {
     expect(screen.getByRole('button', { name: /Sair/ })).toBeInTheDocument();
     expect(screen.queryByText('Avisos')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Pessoas do ministério/ })).not.toBeInTheDocument();
+  });
+
+  it('admin da app sem ministério: "Importar" dentro de Aplicativo, abaixo de Gestão, com o mesmo texto', () => {
+    renderMais({ ministry: null, appAdmin: true });
+    const importar = screen.getByRole('link', { name: /Importar/ });
+    expect(importar).toHaveAttribute('href', '/importar');
+    expect(importar).toHaveTextContent('Importar várias cifras em PDF de uma vez');
+    expect(importar.querySelector('svg')).not.toBeNull();
+    // Mesmo cartão da Gestão ("Aplicativo"), logo depois dela.
+    const card = screen.getByText('Aplicativo').nextElementSibling as HTMLElement;
+    expect(card).toContainElement(importar);
+    const links = screen.getAllByRole('link');
+    expect(links.indexOf(screen.getByRole('link', { name: /Gestão/ }))).toBeLessThan(
+      links.indexOf(importar),
+    );
+  });
+
+  it('admin da app que também é admin do ministério vê Importar uma única vez (no cartão do ministério)', () => {
+    renderMais({ ministry: 'admin', appAdmin: true, canUploadSong: true });
+    const importar = screen.getAllByRole('link', { name: /Importar/ });
+    expect(importar).toHaveLength(1);
+    const aplicativo = screen.getByText('Aplicativo').nextElementSibling as HTMLElement;
+    expect(aplicativo).not.toContainElement(importar[0]!);
   });
 
   it('nenhuma linha do ministério aparece enquanto o ministério carrega', () => {

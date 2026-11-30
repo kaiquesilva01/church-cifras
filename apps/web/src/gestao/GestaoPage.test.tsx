@@ -81,6 +81,16 @@ describe('GestaoPage (tela 42)', () => {
     expect(await screen.findByText('Nenhum pedido pendente')).toBeInTheDocument();
   });
 
+  it('"Tentar de novo" da carga é botão primário âmbar (btn btn-primary, 44 px)', async () => {
+    renderPage({
+      listAllPendingRequests: vi.fn(() => Promise.reject(new Error('offline'))) as never,
+    });
+    expect(await screen.findByRole('button', { name: 'Tentar de novo' })).toHaveClass(
+      'btn',
+      'btn-primary',
+    );
+  });
+
   it('aprova inline no ministério de destino e tira o cartão da lista', async () => {
     const api = renderPage();
     await screen.findByText('Camila Moreira');

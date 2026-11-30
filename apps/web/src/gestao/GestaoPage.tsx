@@ -88,7 +88,7 @@ export function GestaoPage({ api }: { api: MinistriesApi }) {
       {actionError && (
         <div role="alert" className="error-box">
           <span>{actionError.message}</span>
-          <button type="button" className="btn" onClick={actionError.retry}>
+          <button type="button" className="btn btn-primary" onClick={actionError.retry}>
             Tentar de novo
           </button>
         </div>

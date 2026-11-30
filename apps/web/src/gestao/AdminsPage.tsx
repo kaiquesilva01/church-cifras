@@ -86,7 +86,7 @@ export function AdminsPage({ api, selfUid }: { api: MinistriesApi; selfUid: stri
           <span>{actionError.message}</span>
           <button
             type="button"
-            className="btn"
+            className="btn btn-primary"
             onClick={() => {
               const user = users?.find((u) => u.uid === actionError.uid);
               if (user) void setAdmin(user, actionError.to);
@@ -126,7 +126,11 @@ export function AdminsPage({ api, selfUid }: { api: MinistriesApi; selfUid: stri
                     <span className="person-row-name">{name}</span>
                     {isSelf && <span className="person-row-you"> (você)</span>}
                     <span className="person-row-email">
-                      {`Admin da app: ${user.appAdmin ? 'sim' : 'não'}`}
+                      {isSelf ? (
+                        <span className="muted">Admin da app</span>
+                      ) : (
+                        `Admin da app: ${user.appAdmin ? 'sim' : 'não'}`
+                      )}
                     </span>
                   </div>
                   <button

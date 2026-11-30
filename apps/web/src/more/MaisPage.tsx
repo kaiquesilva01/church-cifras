@@ -119,6 +119,18 @@ function usePendingCounts(
   };
 }
 
+/** Linha "Importar" (ícone de download). Mesma linha nos dois cartões: ministério e Aplicativo. */
+function ImportarLink() {
+  return (
+    <MenuLink
+      to="/importar"
+      icon={<path d="M12 3v12m0 0l-4-4m4 4l4-4M5 20h14" />}
+      title="Importar"
+      hint="Importar várias cifras em PDF de uma vez"
+    />
+  );
+}
+
 function MenuCard({
   eyebrow,
   placeholder = false,
@@ -206,14 +218,7 @@ export function MaisPage({ api }: { api: MinistriesApi }) {
         title="Estatísticas do ministério"
         hint={`Cifras mais usadas nos repertórios da ${ministry.name}`}
       />
-      {canUpload(auth) && (
-        <MenuLink
-          to="/importar"
-          icon={<path d="M12 3v12m0 0l-4-4m4 4l4-4M5 20h14" />}
-          title="Importar"
-          hint="Importar várias cifras em PDF de uma vez"
-        />
-      )}
+      {canUpload(auth) && <ImportarLink />}
     </>
   );
 
@@ -268,6 +273,8 @@ export function MaisPage({ api }: { api: MinistriesApi }) {
             hint="Pedidos, ministérios e estatísticas da app"
             pending={appCount}
           />
+          {/* Só depois de carregar o vínculo: senão a linha apareceria e sumiria para o admin do ministério. */}
+          {!loading && !ministryAdmin && <ImportarLink />}
         </MenuCard>
       )}
       {loading ? (
