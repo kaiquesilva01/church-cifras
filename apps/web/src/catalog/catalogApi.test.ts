@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ArrangementExistsError, saveUpload, type CatalogApi } from './catalogApi';
+import {
+  ArrangementExistsError,
+  saveUpload,
+  toSongSummary,
+  type CatalogApi,
+} from './catalogApi';
 import type { UploadPlan } from './types';
 
 function fakeApi(overrides: Partial<CatalogApi> = {}): CatalogApi {
@@ -20,6 +25,7 @@ function fakeApi(overrides: Partial<CatalogApi> = {}): CatalogApi {
     replaceArrangement: vi.fn(() => Promise.resolve()),
     createGeneratedArrangement: vi.fn(() => Promise.resolve()),
     updateSongMeta: vi.fn(() => Promise.resolve()),
+    updateSongBpm: vi.fn(() => Promise.resolve()),
     deleteArrangement: vi.fn(() => Promise.resolve()),
     deleteSong: vi.fn(() => Promise.resolve()),
     getPdfBytes: vi.fn(() => Promise.resolve(new Uint8Array([37, 80, 68, 70]))),
@@ -30,6 +36,22 @@ function fakeApi(overrides: Partial<CatalogApi> = {}): CatalogApi {
 
 const file = new Blob(['%PDF'], { type: 'application/pdf' });
 const base = { file, key: 'G' as const, chordCount: 12 };
+
+describe('toSongSummary: bpm', () => {
+  it('lê um bpm válido', () => {
+    expect(toSongSummary('s1', { title: 'T', bpm: 120 })).toMatchObject({ id: 's1', bpm: 120 });
+  });
+
+  it('ignora bpm inválido, que vira undefined', () => {
+    for (const bpm of ['120', 120.5, 39, 221, null]) {
+      expect(toSongSummary('s1', { bpm }).bpm).toBeUndefined();
+    }
+  });
+
+  it('sem bpm, o campo não existe no resumo', () => {
+    expect('bpm' in toSongSummary('s1', {})).toBe(false);
+  });
+});
 
 describe('saveUpload', () => {
   it('saveUpload creates song and arrangement', async () => {

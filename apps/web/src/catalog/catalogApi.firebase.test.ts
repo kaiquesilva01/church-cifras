@@ -196,6 +196,12 @@ describe('createCatalogApi payloads', () => {
     expect(callable).toHaveBeenCalledWith({ storagePath: 'songs/s1/G-abc.pdf' });
   });
 
+  it('updateSongBpm chama a callable com songId e bpm (null apaga)', async () => {
+    await createCatalogApi(services).updateSongBpm('s1', null);
+    expect(httpsCallable).toHaveBeenCalledWith(fakeFunctions, 'updateSongBpm');
+    expect(callable).toHaveBeenCalledWith({ songId: 's1', bpm: null });
+  });
+
   it('subscribeArrangements maps docs, skips unknown source and sorts by key', () => {
     const unsubscribe = vi.fn();
     vi.mocked(onSnapshot).mockImplementationOnce(((
