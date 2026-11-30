@@ -41,3 +41,14 @@ export function ShrinkIcon() {
     </svg>
   );
 }
+
+/** Metrônomo: trapézio com o pêndulo. Cor herdada (currentColor). */
+export function MetronomeIcon() {
+  return (
+    <svg {...frameIconProps} width={20} height={20}>
+      <path d="M8 21h8L14.5 4h-5z" />
+      <path d="M12 16l4-9" />
+      <path d="M11 9h2" />
+    </svg>
+  );
+}

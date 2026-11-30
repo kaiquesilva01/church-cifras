@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { KeyName } from '@cifras/chords';
+import { requestPlaybackAudioSession } from '../audio/playbackSession';
 import type { PadEngine } from './padEngine';
 import { noteForPadPath, readCachedPadNotes } from './padCache';
 import { padNoteFor, type PadNote } from './padNotes';
@@ -32,20 +33,6 @@ function closeQuietly(ctx: AudioContext): void {
     void Promise.resolve(ctx.close()).catch(() => {});
   } catch {
     // already closed or unsupported: nothing to release
-  }
-}
-
-/**
- * iOS plays Web Audio in the "ambient" session category by default, which the Ring/Silent
- * switch mutes. Phones are often silenced during a service, so ask for "playback" (Audio
- * Session API, recent Safari). Synchronous, inside the tap; absent or failing is harmless.
- */
-function requestPlaybackAudioSession(): void {
-  try {
-    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
-    if (session) session.type = 'playback';
-  } catch {
-    // unsupported or refused: the pad just follows the default session
   }
 }
 

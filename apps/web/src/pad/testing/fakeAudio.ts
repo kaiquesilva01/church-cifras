@@ -158,12 +158,38 @@ export class FakeBufferSource {
   }
 }
 
+export class FakeOscillator {
+  type = 'sine';
+  frequency = { value: 440 };
+  startedAt: number | null = null;
+  stopAt: number | null = null;
+  disconnected = false;
+  connectedTo: unknown = null;
+
+  connect(target: unknown): unknown {
+    this.connectedTo = target;
+    return target;
+  }
+  start(when = 0): void {
+    this.startedAt = when;
+  }
+  stop(when = 0): void {
+    this.stopAt = when;
+  }
+  disconnect(): void {
+    this.disconnected = true;
+    this.connectedTo = null;
+  }
+}
+
 export class FakeAudioContext {
   currentTime = 0;
   state: AudioContextState = 'running';
+  closed = false;
   readonly destination = { kind: 'destination' };
   readonly gains: FakeGainNode[] = [];
   readonly sources: FakeBufferSource[] = [];
+  readonly oscillators: FakeOscillator[] = [];
   resumeCalls = 0;
   /** When false, resume() leaves the state unchanged (simulates a stuck/blocked context). */
   resumeSucceeds = true;
@@ -184,6 +210,15 @@ export class FakeAudioContext {
     const s = new FakeBufferSource();
     this.sources.push(s);
     return s;
+  }
+  createOscillator(): FakeOscillator {
+    const o = new FakeOscillator();
+    this.oscillators.push(o);
+    return o;
+  }
+  async close(): Promise<void> {
+    this.closed = true;
+    this.state = 'closed';
   }
   async decodeAudioData(): Promise<AudioBuffer> {
     return {} as AudioBuffer;

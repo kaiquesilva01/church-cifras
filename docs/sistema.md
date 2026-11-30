@@ -40,9 +40,9 @@ Barra inferior (Músicas, Repertório, Busca, Pad, Mais) só nas 5 telas raiz; a
 
 ### Visualizador (cifra)
 
-- Cabeçalho com música, cantor e tom; PDF em papel branco (também no tema escuro), com botão de tela cheia.
+- Cabeçalho com música, cantor, tom e, se a música tem BPM, a pílula **N BPM**; PDF em papel branco (também no tema escuro), com botão de tela cheia.
 - Atalhos dos tons salvos (o padrão em âmbar).
-- Barra de ações: WhatsApp (abre a folha de compartilhar do aparelho com o PDF do tom exibido; some se o navegador não compartilha arquivo), **Pad** (liga/desliga o pad do tom exibido), **Mudar tom** (todo membro).
+- Barra de ações: WhatsApp (abre a folha de compartilhar do aparelho com o PDF do tom exibido; some se o navegador não compartilha arquivo), **Metrônomo** (só com BPM; liga/desliga o clique no tempo, com luz no tempo; para ao trocar de música e ao sair da cifra), **Pad** (liga/desliga o pad do tom exibido), **Mudar tom** (todo membro).
 - Mudar tom: painel inferior com 12 tons (salvos em verde, escolhido em âmbar), ± ½ tom, Cancelar/Confirmar. A prévia é instantânea (só redesenha uma camada sobre o PDF). Se o tom já existe, Confirmar apenas abre; senão gera o PDF no navegador, envia e abre o novo tom.
 - Transposição parte sempre de um PDF feito à mão, nunca de um gerado. Só os acordes e o tom no título (`(X)` ou `Tom: X`) mudam; layout e letra não. Acorde novo que encosta no seguinte empurra o seguinte para a direita, deixando dois espaços (em cadeia, nunca para a esquerda). Vermelho só para o que não coube (vizinho que não é acorde ou margem); não há aviso de "acorde encosta".
 - Aberta pelo repertório (`?repertorio=&item=`): abre no tom do item e mostra "‹ Anterior · N de M · Próxima ›" (navega por `replace`). Trocar o tom na cifra não altera o repertório e mostra "Tom do repertório: X · Voltar ao X".
@@ -68,6 +68,7 @@ Barra inferior (Músicas, Repertório, Busca, Pad, Mais) só nas 5 telas raiz; a
 ### Administração
 
 - Admin da app apaga um tom, apaga a música inteira, corrige título e cantor (só metadados; o título impresso no PDF não muda). Não pode apagar o último tom feito à mão enquanto existirem tons gerados.
+- Gerenciar › Definir BPM / Editar BPM (admin do ministério ou da app): folha de 40 a 220, "Remover BPM". O BPM é do catálogo global (vale para todos os ministérios).
 - Avisos (membro e admin): ativar e desativar os avisos neste aparelho e enviar aviso de teste; quem não tem ministério não vê.
 - Estatísticas da app (admin da app): cards de tons e músicas (feitos à mão × gerados), armazenamento dos PDFs de `songs/` (o pad fica de fora), top 10 cifras, e filtro de ministério (pílula com menu, que reusa `.action-menu`). Estatísticas do ministério (admin do ministério): só o ranking. "Uso" = a música estar em repertório já fechado (ver "Functions e jobs").
 
@@ -225,7 +226,7 @@ Cada item aponta para o spec e a seção de origem. Para reabrir um deles, o don
 | Anotações por louvor; link público, exportar o repertório em um PDF ou imprimir | [repertórios](superpowers/specs/2026-11-16-repertorios-design.md) §3 |
 | Histórico de versões ou "desfazer" no repertório; gesto de deslizar para trocar de cifra; permissões por repertório | [repertórios](superpowers/specs/2026-11-16-repertorios-design.md) §3 |
 | Tocar a música em si, mixer, equalizador, efeitos, escolha de timbre | [pad](superpowers/specs/2026-11-17-pad-design.md) §3 e §8 |
-| Camadas de som, metrônomo, andamento; sincronizar o pad entre aparelhos | [pad](superpowers/specs/2026-11-17-pad-design.md) §3 |
+| Camadas de som; sincronizar o pad entre aparelhos | [pad](superpowers/specs/2026-11-17-pad-design.md) §3 |
 | Tela de administração de pads (envio só por script) | [pad](superpowers/specs/2026-11-17-pad-design.md) §3 |
 | Tocar o pad com a tela bloqueada (controle de mídia do sistema) | [pad](superpowers/specs/2026-11-17-pad-design.md) §5.6 e §8 |
 | Link público da cifra ou envio por `wa.me`/texto sem anexar o PDF | [compartilhar PDF](superpowers/specs/2026-11-17-compartilhar-pdf-design.md) "Não-objetivos" |
@@ -237,7 +238,7 @@ Cada item aponta para o spec e a seção de origem. Para reabrir um deles, o don
 | Estatísticas por tom, por pessoa ou por abertura da cifra; gráficos, exportação, filtro de período; histórico anterior ao deploy | [estatísticas](superpowers/specs/2026-11-19-estatisticas-admin-design.md) "Não-objetivos" |
 | Mudança de regra de negócio no redesign (só visual) | [redesign mobile](superpowers/specs/2026-11-18-redesign-mobile-design.md) §1 |
 
-Notificação push estava nesta lista como "Notificação push, escala de músicos/líder, comentários" ([repertórios](superpowers/specs/2026-11-16-repertorios-design.md) §3). Foi reaberta pela [#85](https://github.com/kaiquesilva01/church-cifras/issues/85), em 21/11/2026: a base dos avisos está nas Functions (`registerDevice`, `unregisterDevice`, `sendTestPush`); a tela está na #99. Escala de músicos/líder e comentários continuam fora.
+Notificação push estava nesta lista como "Notificação push, escala de músicos/líder, comentários" ([repertórios](superpowers/specs/2026-11-16-repertorios-design.md) §3). Foi reaberta pela [#85](https://github.com/kaiquesilva01/church-cifras/issues/85), em 21/11/2026: a base dos avisos está nas Functions (`registerDevice`, `unregisterDevice`, `sendTestPush`); a tela está na #99. Escala de músicos/líder e comentários continuam fora. Metrônomo e andamento também saíram da lista: reabertos pela [#84](https://github.com/kaiquesilva01/church-cifras/issues/84) em 30/11/2026 (BPM e clique na cifra, #159).
 
 Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 
@@ -259,14 +260,12 @@ Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 - Edições do repertório vão ao servidor uma de cada vez; com rede muito ruim, as seguintes esperam a anterior terminar.
 - Troca de tom por sobreposição: o texto antigo dos acordes continua no conteúdo do PDF gerado, sob a camada desenhada (copiar texto traz o acorde velho). A abordagem de reescrever o conteúdo (`RewriteWriter`) segue só em esqueleto.
 - Os PDFs reais do acervo não vão para o git (letras com direitos autorais; repositório público). A CI usa PDFs sintéticos; a amostra real é pequena, então a importação em lote serve de teste em massa.
-- Corridas de identidade: renomear ou criar músicas ao mesmo tempo pode gerar duas com a mesma identidade (`titleNormalized + artistId`); resolve o admin à mão.
+- Corridas de escrita: renomear ou criar músicas ao mesmo tempo pode gerar duas com a mesma identidade (`titleNormalized + artistId`), resolvido pelo admin à mão; BPM (#158), se dois admins gravarem, vale o último, sem bloqueio.
 - Papel novo só vale depois do refresh do token; o cliente força o refresh quando o claim diverge do vínculo (sem isso, até cerca de 1 h).
-- BPM (#158): admin de ministério edita o catálogo global (a música é a mesma para todos os ministérios); se dois admins gravarem, vale o último, sem bloqueio.
-- Ministérios: cifra subida por admin da app sem ministério fica sem `createdInMinistry`; PDF pode ficar órfão no Storage se o cliente falhar entre o upload e a gravação do tom (`discardUpload` cobre o caso comum). O filtro de destinatários do aviso de repertório novo tem só testes unitários, sem E2E.
-- Ministérios: o aparelho só é apagado sem ministério nenhum (quem troca segue com os avisos do atual). Histórico: a migração (#135) criou pedidos pendentes para os antigos visitantes.
+- Ministérios: cifra subida por admin da app sem ministério fica sem `createdInMinistry`; PDF pode ficar órfão no Storage se o cliente falhar entre o upload e a gravação do tom (`discardUpload` cobre o caso comum). O filtro de destinatários do aviso de repertório novo tem só testes unitários, sem E2E. O aparelho só é apagado sem ministério nenhum (quem troca segue com os avisos do atual); a migração (#135) criou pedidos pendentes para os antigos visitantes.
 - A guarda de `ministryIdOf` ignora documentos da raiz `setlists` até o `cleanup:legacy` rodar em produção; depois é só defesa.
 - As Rules de `setlists` não iteram sobre `items`: não validam cada item nem a existência da música (risco aceito, só admin escreve). O padrão de `date` aceita datas impossíveis; o cliente valida.
-- Pad: bloquear a tela à mão pode parar o áudio, sobretudo no iOS. Wake Lock cobre o resto. Só 12 loops de um timbre.
+- Pad: bloquear a tela à mão pode parar o áudio, sobretudo no iOS. Wake Lock cobre o resto. Só 12 loops de um timbre. Metrônomo (#159): iOS com a chave de silêncio ligada não toca; tela bloqueada pode parar o clique; Bluetooth atrasa 100 a 300 ms; compasso 4/4 fixo; só verificável no aparelho.
 - Estatísticas: se o agendador ficasse parado por mais de cerca de 28 dias, repertórios expirariam sem contagem. Repertório já contado e depois re-datado não é contado de novo.
 - O TTL do Firestore pode demorar um dia ou mais para apagar; o cliente já esconde os expirados.
 - Acervo acima de cerca de 2.000 músicas pede revisão da busca em memória.
@@ -288,6 +287,7 @@ Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 - Limpeza de dados (`cleanup:legacy`, `deploy.md` §20) pendente até o "sim" da pessoa: some a raiz `setlists` e o campo `role` de `users`. Depois dela, voltar ao código anterior ao #136 não funciona.
 - O Paper não mostra o chip Harpa nas telas 03b e 03c da busca por letra (spec da busca por letra).
 - Avisos (push, #85): a tela fica na aba Mais (#99) e só aparece com `VITE_FIREBASE_MESSAGING_SENDER_ID` e `VITE_FIREBASE_VAPID_KEY` no build (`apps/web/src/lib/env.ts`).
+- Roteiro de teste no celular do metrônomo (#159) pendente.
 - Passos manuais únicos de `deploy.md`: TTL e índice de `setlists` (§10), job do Cloud Scheduler e `setlistUsage` sem TTL (§11), autorizar o domínio e o CORS do site de teste (§13), job do Cloud Scheduler dos lembretes e teste no aparelho do ensaio (§16), índices de grupo e conferência do pacote de ministérios (§19).
 
 ### Divergências entre spec e código (o código vale)

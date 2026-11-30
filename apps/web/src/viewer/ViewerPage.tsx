@@ -12,12 +12,13 @@ import {
 import type { CSSProperties } from 'react';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { canChangeKey, canManageSongs } from '../auth/permissions';
+import { canChangeKey, canManageSongs, canUpload } from '../auth/permissions';
 import { useAuth } from '../auth/useAuth';
 import type { CatalogApi } from '../catalog/catalogApi';
 import { deriveArtists } from '../catalog/search';
 import { useSongsContext } from '../catalog/SongsProvider';
 import { KeyChips } from '../search/KeyChips';
+import { MetronomeControl } from '../metronome/MetronomeControl';
 import { PadControl } from '../pad/PadControl';
 import { padOwnerFor } from '../pad/padRoute';
 import { usePadViewerSync } from '../pad/usePadViewerSync';
@@ -26,6 +27,8 @@ import { SetlistBar } from '../setlists/SetlistBar';
 import { useActiveSetlist } from '../setlists/useActiveSetlist';
 import { pdfFileName } from './fileName';
 import { createDocCache } from './docCache';
+import { BpmSheet } from './BpmSheet';
+import { BPM_RANGE_MESSAGE } from './bpmInput';
 import { ConfirmDialog } from './ConfirmDialog';
 import { EditSongDialog } from './EditSongDialog';
 import { KeyPanel } from './KeyPanel';
@@ -310,6 +313,7 @@ export function ViewerPage({
   const [notice, setNotice] = useState<{ key: string } | null>(null);
   const [manage, setManage] = useState<ManageState | null>(null);
   const [metaSaved, setMetaSaved] = useState(false);
+  const [bpmSaved, setBpmSaved] = useState<'saved' | 'removed' | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [canShare] = useState(canSharePdf);
   const [sharing, setSharing] = useState(false);
@@ -350,6 +354,7 @@ export function ViewerPage({
     setNotice(null);
     setManage(null);
     setMetaSaved(false);
+    setBpmSaved(null);
     setMenuOpen(false);
     setShareError(null);
     setSharing(false);
@@ -422,11 +427,13 @@ export function ViewerPage({
   };
 
   const admin = canManageSongs(auth);
+  const canEditBpm = admin || canUpload(auth);
   // The Mudar tom panel and the manage menu/dialogs are never open together.
   const managing = menuOpen || manage !== null;
   const closeManage = (): void => setManage(null);
   const startManage = (action: ManageAction): void => {
     setMetaSaved(false);
+    setBpmSaved(null);
     setManage({
       action,
       key: action === 'delete-key' ? (selected?.key ?? null) : null,
@@ -464,6 +471,29 @@ export function ViewerPage({
           errorCode(error) === 'already-exists'
             ? 'Já existe uma música com esse nome e cantor.'
             : 'Não foi possível salvar. Tente de novo.',
+      });
+    }
+  };
+
+  const saveBpm = async (value: number | null): Promise<void> => {
+    if (value === (song.bpm ?? null)) {
+      setManage(null);
+      return;
+    }
+    setManage({ action: 'edit-bpm', key: null, busy: true, error: null });
+    try {
+      await api.updateSongBpm(songId, value);
+      setManage(null);
+      setBpmSaved(value === null ? 'removed' : 'saved');
+    } catch (error) {
+      setManage({
+        action: 'edit-bpm',
+        key: null,
+        busy: false,
+        error:
+          errorCode(error) === 'invalid-argument'
+            ? BPM_RANGE_MESSAGE
+            : 'Não foi possível salvar o BPM. Tente de novo.',
       });
     }
   };
@@ -536,13 +566,19 @@ export function ViewerPage({
             </Link>
             <h1>{song.title}</h1>
           </div>
-          <p className="muted">{song.artistName}</p>
-          {admin && (
+          <div className="viewer-meta">
+            <p className="muted">{song.artistName}</p>
+            {song.bpm !== undefined && <span className="bpm-pill">{`${song.bpm} BPM`}</span>}
+          </div>
+          {canEditBpm && (
             <ManageMenu
               keyName={selected?.key ?? null}
               open={menuOpen}
               onOpenChange={setMenuOpen}
               disabled={panelOpen}
+              canManage={admin}
+              canEditBpm={canEditBpm}
+              hasBpm={song.bpm !== undefined}
               onSelect={startManage}
             />
           )}
@@ -558,6 +594,11 @@ export function ViewerPage({
         {metaSaved && (
           <p role="status" className="notice">
             Dados atualizados.
+          </p>
+        )}
+        {bpmSaved && (
+          <p role="status" className="notice">
+            {bpmSaved === 'saved' ? 'BPM salvo.' : 'BPM removido.'}
           </p>
         )}
         {notice && notice.key === keyFromSlug(tomSlug ?? '') && (
@@ -612,6 +653,9 @@ export function ViewerPage({
               <WhatsAppIcon />
             </button>
           )}
+          {song.bpm !== undefined && (
+            <MetronomeControl key={`${song.id}:${song.bpm}`} bpm={song.bpm} />
+          )}
           <PadControl keyName={selected?.key ?? null} owner={padOwner} />
           {canChange && (
             <button
@@ -657,6 +701,15 @@ export function ViewerPage({
         >
           {`Apagar o tom ${manage.key} de “${song.title}”? O PDF será removido.`}
         </ConfirmDialog>
+      )}
+      {manage?.action === 'edit-bpm' && (
+        <BpmSheet
+          current={song.bpm ?? null}
+          busy={manage.busy}
+          error={manage.error}
+          onSave={(value) => void saveBpm(value)}
+          onCancel={closeManage}
+        />
       )}
       {manage?.action === 'delete-song' && (
         <ConfirmDialog

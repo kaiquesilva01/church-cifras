@@ -1,7 +1,7 @@
 import { useCallback, useRef } from 'react';
 import { useDismissable } from '../ui/useDismissable';
 
-export type ManageAction = 'edit' | 'delete-key' | 'delete-song';
+export type ManageAction = 'edit' | 'edit-bpm' | 'delete-key' | 'delete-song';
 
 export interface ManageMenuProps {
   /** Key currently open; null when the song has no PDF. */
@@ -10,6 +10,12 @@ export interface ManageMenuProps {
   onOpenChange: (open: boolean) => void;
   /** Another panel is open: the button is inert. */
   disabled?: boolean;
+  /** Admin da app: nome/cantor, apagar tom e apagar música. */
+  canManage: boolean;
+  /** Admin da app ou do ministério: definir/editar o BPM. */
+  canEditBpm: boolean;
+  /** A música já tem BPM (muda o rótulo do item). */
+  hasBpm: boolean;
   onSelect: (action: ManageAction) => void;
 }
 
@@ -19,6 +25,9 @@ export function ManageMenu({
   open,
   onOpenChange,
   disabled = false,
+  canManage,
+  canEditBpm,
+  hasBpm,
   onSelect,
 }: ManageMenuProps) {
   const root = useRef<HTMLDivElement>(null);
@@ -48,21 +57,30 @@ export function ManageMenu({
       </button>
       {open && (
         <div role="group" aria-label="Gerenciar música" className="manage-menu">
-          <button type="button" className="manage-item" onClick={() => choose('edit')}>
-            Editar nome e cantor
-          </button>
-          {keyName && (
+          {canEditBpm && (
+            <button type="button" className="manage-item" onClick={() => choose('edit-bpm')}>
+              {hasBpm ? 'Editar BPM' : 'Definir BPM'}
+            </button>
+          )}
+          {canManage && (
+            <button type="button" className="manage-item" onClick={() => choose('edit')}>
+              Editar nome e cantor
+            </button>
+          )}
+          {canManage && keyName && (
             <button type="button" className="manage-item" onClick={() => choose('delete-key')}>
               {`Apagar tom ${keyName}`}
             </button>
           )}
-          <button
-            type="button"
-            className="manage-item danger"
-            onClick={() => choose('delete-song')}
-          >
-            Apagar música
-          </button>
+          {canManage && (
+            <button
+              type="button"
+              className="manage-item danger"
+              onClick={() => choose('delete-song')}
+            >
+              Apagar música
+            </button>
+          )}
         </div>
       )}
     </div>
