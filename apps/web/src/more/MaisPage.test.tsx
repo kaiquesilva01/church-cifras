@@ -161,10 +161,16 @@ describe('MaisPage linhas por papel', () => {
     expect(screen.getByRole('link', { name: /Importar/ })).toBeInTheDocument();
   });
 
-  it('admin da app que é admin do ministério nunca vê Importar no Aplicativo, nem durante a espera', () => {
-    renderMais({ ministry: 'admin', appAdmin: true, canUploadSong: true, ministryPending: true });
-    const aplicativo = screen.getByText('Aplicativo').nextElementSibling as HTMLElement;
-    expect(aplicativo.querySelectorAll('a[href="/importar"]')).toHaveLength(0);
+  it('admin da app que é admin do ministério: fora do Aplicativo na espera e depois, uma vez no ministério', () => {
+    const { rerender } = renderMais({ ministry: null, appAdmin: true, ministryPending: true });
+    const aplicativo = () => screen.getByText('Aplicativo').nextElementSibling as HTMLElement;
+    expect(aplicativo().querySelectorAll('a[href="/importar"]')).toHaveLength(0);
+
+    rerender({ ministry: 'admin', appAdmin: true, canUploadSong: true, ministryPending: false });
+    expect(aplicativo().querySelectorAll('a[href="/importar"]')).toHaveLength(0);
+    const importar = screen.getAllByRole('link', { name: /Importar/ });
+    expect(importar).toHaveLength(1);
+    expect(aplicativo()).not.toContainElement(importar[0]!);
   });
 
   it('admin da app sem ministério: "Importar" dentro de Aplicativo, abaixo de Gestão, com o mesmo texto', () => {
