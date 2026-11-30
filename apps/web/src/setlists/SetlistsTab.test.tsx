@@ -120,7 +120,7 @@ describe('SetlistsTab', () => {
     expect(pills).toEqual(['Próximo', 'Agendado']);
   });
 
-  it('marks each card by state so CSS can color scheduled and past setlists (#147)', () => {
+  it('marks past setlists so CSS can gray them (#147)', () => {
     renderTab([
       makeSetlist({ id: 'a', date: '2026-11-22', label: 'Primeiro' }),
       makeSetlist({ id: 'b', date: '2026-11-29', label: 'Segundo' }),
@@ -128,8 +128,8 @@ describe('SetlistsTab', () => {
     ]);
     const state = (label: string) =>
       screen.getByText(new RegExp(label)).closest('li.setlist-card')?.className;
-    expect(state('Primeiro')).not.toMatch(/is-scheduled|is-past/);
-    expect(state('Segundo')).toContain('is-scheduled');
+    expect(state('Primeiro')).not.toContain('is-past');
+    expect(state('Segundo')).not.toContain('is-past');
     expect(state('Passado')).toContain('is-past');
   });
 

@@ -81,12 +81,6 @@
   color: var(--color-success);
 }
 
-/* Agendado: só o selo em âmbar; borda, data e nomes das músicas seguem neutros. */
-.setlist-card.is-scheduled .status-pill {
-  background: var(--color-accent-soft);
-  color: var(--color-accent-text);
-}
-
 /* Realizado: tudo em cinza, para não competir com o que ainda vai acontecer. */
 .setlist-card.is-past .song-title,
 .setlist-card.is-past .setlist-track-title,
