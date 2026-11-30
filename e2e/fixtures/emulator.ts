@@ -57,11 +57,17 @@ export interface SeededSong {
   artist: string;
 }
 
+export interface SeedSongOptions {
+  /** Andamento da música (40 a 220). Sem ele, a música não tem BPM. */
+  bpm?: number;
+}
+
 /** Creates a song with one synthetic PDF per key (Firestore docs and Storage objects). */
 export async function seedSong(
   title: string,
   artist: string,
   keys: SeedKey[],
+  options: SeedSongOptions = {},
 ): Promise<SeededSong> {
   const id = `e2e-${normalizeText(title).replace(/\s+/g, '-')}-${artistIdFromName(artist)}`.slice(
     0,
@@ -80,6 +86,7 @@ export async function seedSong(
           keys: strings(keys.map((k) => k.key)),
           handmadeKeys: strings(keys.filter((k) => k.source !== 'generated').map((k) => k.key)),
           createdBy: str('e2e-seed'),
+          ...(options.bpm !== undefined ? { bpm: { integerValue: String(options.bpm) } } : {}),
         },
       },
       updateTransforms: [
