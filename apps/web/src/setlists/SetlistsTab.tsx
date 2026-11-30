@@ -28,14 +28,14 @@ function Section({
           // Only the soonest date (the next culto) is "Próximo"; later ones are just scheduled.
           const label =
             status === 'past' ? 'Realizado' : s.date === setlists[0]?.date ? 'Próximo' : 'Agendado';
+          const tone =
+            label === 'Realizado' ? ' is-past' : label === 'Agendado' ? ' is-scheduled' : '';
           const shown = s.items.slice(0, PREVIEW_ITEMS);
           const more = s.items.length - shown.length;
           return (
             <li
               key={s.id}
-              className={`list-card setlist-card${
-                label === 'Realizado' ? ' is-past' : label === 'Agendado' ? ' is-scheduled' : ''
-              }`}
+              className={`list-card setlist-card${tone}`}
             >
               <span className={label === 'Próximo' ? 'status-pill is-next' : 'status-pill'}>
                 {label}
