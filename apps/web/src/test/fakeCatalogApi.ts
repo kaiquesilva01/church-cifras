@@ -81,6 +81,7 @@ export function fakeCatalogApi(
     replaceArrangement: vi.fn(() => Promise.resolve()),
     createGeneratedArrangement: vi.fn(() => Promise.resolve()),
     updateSongMeta: vi.fn(() => Promise.resolve()),
+    updateSongBpm: vi.fn(() => Promise.resolve()),
     deleteArrangement: vi.fn(() => Promise.resolve()),
     deleteSong: vi.fn(() => Promise.resolve()),
     getPdfBytes: vi.fn(() => Promise.resolve(new Uint8Array([37, 80, 68, 70]))),

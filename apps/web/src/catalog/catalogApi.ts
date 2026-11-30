@@ -1,6 +1,7 @@
 import {
   artistIdFromName,
   compareKeys,
+  isValidBpm,
   keySlug,
   normalizeText,
   type KeyName,
@@ -60,6 +61,8 @@ export interface CatalogApi {
   ): Promise<void>;
   /** Admin: corrige título/cantor (callable `updateSongMeta`); não altera PDFs. */
   updateSongMeta(songId: string, input: { title: string; artistName: string }): Promise<void>;
+  /** Admin de ministério ou da app: grava o BPM (40 a 220); `null` apaga (callable `updateSongBpm`). */
+  updateSongBpm(songId: string, bpm: number | null): Promise<void>;
   /** Admin: apaga um tom e o PDF (callable `deleteArrangement`). */
   deleteArrangement(songId: string, key: KeyName): Promise<void>;
   /** Admin: apaga a música com todos os tons (callable `deleteSong`). */
@@ -75,7 +78,7 @@ function toKeys(value: unknown): KeyName[] {
   return Array.isArray(value) ? ([...value] as KeyName[]).sort(compareKeys) : [];
 }
 
-function toSongSummary(id: string, data: Record<string, unknown>): SongSummary {
+export function toSongSummary(id: string, data: Record<string, unknown>): SongSummary {
   return {
     id,
     title: String(data.title ?? ''),
@@ -84,6 +87,7 @@ function toSongSummary(id: string, data: Record<string, unknown>): SongSummary {
     artistName: String(data.artistName ?? ''),
     keys: toKeys(data.keys),
     handmadeKeys: toKeys(data.handmadeKeys),
+    ...(isValidBpm(data.bpm) ? { bpm: data.bpm } : {}),
   };
 }
 
@@ -258,6 +262,9 @@ export function createCatalogApi({
     },
     updateSongMeta: async (songId, { title, artistName }) => {
       await call('updateSongMeta', { songId, title, artistName });
+    },
+    updateSongBpm: async (songId, bpm) => {
+      await call('updateSongBpm', { songId, bpm });
     },
     deleteArrangement: async (songId, key) => {
       await call('deleteArrangement', { songId, key });

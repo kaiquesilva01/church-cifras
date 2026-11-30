@@ -21,4 +21,9 @@ describe('exportações do pacote de ministérios', () => {
   it('o callable getStats repassa o escopo ao caller', () => {
     expect(src).toMatch(/\(request\.data \?\? \{\}\)\.scope/);
   });
+  it('updateSongBpm é callable com requireUploader e adaptador que apaga com null', () => {
+    expect(src).toMatch(/export const updateSongBpm = onCall[\s\S]*?requireUploader\(guardDeps/);
+    expect(src).toMatch(/setSongBpm: async/);
+    expect(src).toMatch(/FieldValue\.delete\(\)/);
+  });
 });

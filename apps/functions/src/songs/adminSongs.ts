@@ -1,4 +1,11 @@
-import { artistIdFromName, keySlug, normalizeText, parseKey, type KeyName } from '@cifras/chords';
+import {
+  artistIdFromName,
+  isValidBpm,
+  keySlug,
+  normalizeText,
+  parseKey,
+  type KeyName,
+} from '@cifras/chords';
 import { HttpsError } from 'firebase-functions/v2/https';
 
 export type ArrangementInfo = { slug: string; key: string; source: string; storagePath: string };
@@ -22,6 +29,8 @@ export type AdminDeps = {
   /** Ids (até 2) das músicas com essa identidade (título normalizado + cantor). */
   findSongsByIdentity(titleNormalized: string, artistId: string): Promise<string[]>;
   updateSong(songId: string, data: Record<string, unknown>): Promise<void>;
+  /** Grava `bpm` e `updatedAt`; com `null` apaga o campo (no adaptador, FieldValue.delete()). */
+  setSongBpm(songId: string, bpm: number | null, updatedAt: Date): Promise<void>;
   now(): Date;
 };
 
@@ -40,6 +49,12 @@ function validName(value: unknown, label: string): string {
     throw new HttpsError('invalid-argument', `Invalid ${label}.`);
   }
   return text;
+}
+
+function validBpm(value: unknown): number | null {
+  if (value === null) return null;
+  if (!isValidBpm(value)) throw new HttpsError('invalid-argument', 'Invalid bpm.');
+  return value;
 }
 
 async function removeFile(deps: AdminDeps, path: string): Promise<void> {
@@ -72,6 +87,17 @@ export async function updateSongMeta(
     artistId,
     updatedAt: deps.now(),
   });
+  return { songId };
+}
+
+export async function updateSongBpm(
+  deps: AdminDeps,
+  input: { songId: unknown; bpm: unknown },
+): Promise<{ songId: string }> {
+  const songId = validSongId(input.songId);
+  const bpm = validBpm(input.bpm);
+  if (!(await deps.getSong(songId))) throw new HttpsError('not-found', 'Song not found.');
+  await deps.setSongBpm(songId, bpm, deps.now());
   return { songId };
 }
 

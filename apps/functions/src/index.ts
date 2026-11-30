@@ -1,6 +1,6 @@
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import { getFirestore } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { defineString } from 'firebase-functions/params';
 import * as functionsV1 from 'firebase-functions/v1';
@@ -42,6 +42,7 @@ import { parseAdminEmails } from './adminEmails';
 import {
   deleteArrangement as deleteArrangementLogic,
   deleteSong as deleteSongLogic,
+  updateSongBpm as updateSongBpmLogic,
   updateSongMeta as updateSongMetaLogic,
   type AdminDeps,
 } from './songs/adminSongs';
@@ -209,6 +210,11 @@ const adminDeps: AdminDeps = {
   updateSong: async (songId, data) => {
     await getFirestore().doc(`songs/${songId}`).update(data);
   },
+  setSongBpm: async (songId, bpm, updatedAt) => {
+    await getFirestore()
+      .doc(`songs/${songId}`)
+      .update({ bpm: bpm === null ? FieldValue.delete() : bpm, updatedAt });
+  },
   now: () => new Date(),
 };
 
@@ -220,6 +226,12 @@ export const updateSongMeta = onCall({ region: REGION }, async (request) => {
     title: data.title,
     artistName: data.artistName,
   });
+});
+
+export const updateSongBpm = onCall({ region: REGION }, async (request) => {
+  await requireUploader(guardDeps, request.auth?.uid);
+  const data = (request.data ?? {}) as Record<string, unknown>;
+  return updateSongBpmLogic(adminDeps, { songId: data.songId, bpm: data.bpm });
 });
 
 export const deleteArrangement = onCall({ region: REGION }, async (request) => {
