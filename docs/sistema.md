@@ -102,7 +102,7 @@ Leitura: membro do ministério (pelo documento do ministério) ou admin da app, 
 | Coleção | Campos principais | Escrita pelo cliente |
 | --- | --- | --- |
 | `users/{uid}` | `displayName`, `email`, `photoURL`, `appAdmin` (booleano; admin da app), `createdAt` | nenhuma (só Functions) |
-| `songs/{songId}` | `title`, `titleNormalized`, `artistId` (slug), `artistName`, `keys` (tons salvos, mantido por função), `handmadeKeys`, `createdBy`, `createdAt`, `updatedAt` | só `create` por membro/admin; sem update nem delete |
+| `songs/{songId}` | `title`, `titleNormalized`, `artistId` (slug), `artistName`, `keys` (tons salvos, mantido por função), `handmadeKeys`, `bpm` (opcional, inteiro de 40 a 220; gravado só por `updateSongBpm`), `createdBy`, `createdAt`, `updatedAt` | só `create` por membro/admin, sem `bpm`; sem update nem delete |
 | `songs/{songId}/arrangements/{slug}` | `key` (um dos 24 tons), `storagePath`, `source` (`handmade`/`generated`), `derivedFromKey` (só gerado), `writer` (`upload`/`overlay`), `chordCount`, `collisions`, `createdBy`, `createdAt` | só `create` por membro/admin; sem update nem delete |
 | `songLyrics/{songId}` | `text` (1–20.000 caracteres), `createdBy`, `createdAt` | só `create` por membro/admin, com a música existindo na mesma operação |
 | `setlists/{setlistId}` (raiz, legado; removida em #137 pelo `cleanup:legacy`) | campos antigos de repertório (`date`, `label`, `items[]`, `expiresAt`, `rehearsalAt`, `origin`) | nenhuma: as Rules negam tudo; os documentos somem com o script (até lá, ainda existem em produção) |
@@ -141,6 +141,7 @@ Todas exportadas por `apps/functions/src/index.ts` (algumas definidas em submód
 | `replaceArrangement` | callable | admin do ministério ou da app (`requireUploader`) | Troca um tom gerado por um feito à mão recém-enviado; recusa se o existente é feito à mão |
 | `discardUpload` | callable | membro, admin | Apaga arquivo enviado e ainda não referenciado; só o autor do upload |
 | `updateSongMeta` | callable | admin da app | Corrige título/cantor e recalcula `titleNormalized`/`artistId`; recusa identidade já usada; não altera PDFs |
+| `updateSongBpm` | callable | admin do ministério ou da app (`requireUploader`) | Grava o BPM (inteiro de 40 a 220) ou apaga com `null`; recusa outro valor com `invalid-argument`; não altera outros campos |
 | `deleteArrangement` | callable | admin da app | Apaga um tom e o arquivo; recusa apagar o último feito à mão se houver gerados |
 | `deleteSong` | callable | admin da app | Apaga música, tons, arquivos e `songLyrics`; idempotente |
 | `getStats` | callable | admin da app (geral) ou admin do ministério (ranking do seu) | Conta repertórios fechados (idempotente); devolve `{ general, ministry }`. Com `scope: 'ministry'` e `ministryId` devolve só o ranking (sem o geral nem a contagem de fechados); o cliente usa isso na troca de filtro. Padrão `'all'` |
@@ -260,6 +261,7 @@ Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 - Os PDFs reais do acervo não vão para o git (letras com direitos autorais; repositório público). A CI usa PDFs sintéticos; a amostra real é pequena, então a importação em lote serve de teste em massa.
 - Corridas de identidade: renomear ou criar músicas ao mesmo tempo pode gerar duas com a mesma identidade (`titleNormalized + artistId`); resolve o admin à mão.
 - Papel novo só vale depois do refresh do token; o cliente força o refresh quando o claim diverge do vínculo (sem isso, até cerca de 1 h).
+- BPM (#158): admin de ministério edita o catálogo global (a música é a mesma para todos os ministérios); se dois admins gravarem, vale o último, sem bloqueio.
 - Ministérios: cifra subida por admin da app sem ministério fica sem `createdInMinistry`; PDF pode ficar órfão no Storage se o cliente falhar entre o upload e a gravação do tom (`discardUpload` cobre o caso comum). O filtro de destinatários do aviso de repertório novo tem só testes unitários, sem E2E.
 - Ministérios: o aparelho só é apagado sem ministério nenhum (quem troca segue com os avisos do atual). Histórico: a migração (#135) criou pedidos pendentes para os antigos visitantes.
 - A guarda de `ministryIdOf` ignora documentos da raiz `setlists` até o `cleanup:legacy` rodar em produção; depois é só defesa.
