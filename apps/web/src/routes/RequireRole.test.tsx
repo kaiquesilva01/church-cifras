@@ -104,7 +104,9 @@ describe('RequireRole', () => {
   it('com membershipsFailed, admin da app vê o erro com "Tentar de novo", sem redirecionar', () => {
     const failed = withAuth(authStateFor(null), { appAdmin: true, membershipsFailed: true });
     renderAt('/pessoas', failed, 'ministryAdmin');
-    expect(screen.getByRole('alert')).toHaveTextContent('Tentar de novo');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Não foi possível verificar o seu acesso. Tente de novo.',
+    );
     expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument();
     expect(screen.queryByText('Início')).not.toBeInTheDocument();
   });

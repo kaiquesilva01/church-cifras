@@ -60,6 +60,13 @@ describe('createStatsApi', () => {
     expect(m.callFn).toHaveBeenLastCalledWith({ ministryId: 'hajaluz', scope: 'ministry' });
   });
 
+  it('ministryId vazio conta como sem ministério: nunca manda ministryId vazio nem scope', async () => {
+    m.callFn.mockResolvedValue({ data: RESULT });
+    const api = createStatsApi(services);
+    await api.getStats('', 'ministry');
+    expect(m.callFn).toHaveBeenLastCalledWith({});
+  });
+
   it('nunca manda scope sem ministryId (o servidor recusa)', async () => {
     m.callFn.mockResolvedValue({ data: RESULT });
     const api = createStatsApi(services);

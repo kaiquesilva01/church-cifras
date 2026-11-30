@@ -221,7 +221,10 @@ export function createMinistriesApi({ db, loadFunctions }: FirebaseServices): Mi
         call('updateMinistry', { ministryId, name, city }),
       setAppAdmin: (uid, appAdmin) => call('setAppAdmin', { uid, appAdmin }),
       getStats: (ministryId, scope) =>
-        call('getStats', ministryId ? { ministryId, ...(scope ? { scope } : {}) } : {}),
+        call(
+          'getStats',
+          ministryId ? { ministryId, ...(scope === 'ministry' ? { scope } : {}) } : {},
+        ),
     },
   };
 }

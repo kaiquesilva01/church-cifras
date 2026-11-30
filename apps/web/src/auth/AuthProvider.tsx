@@ -92,7 +92,7 @@ export function AuthProvider({ gateway, children }: { gateway: AuthGateway; chil
   useEffect(() => {
     if (!uid) return;
     let active = true;
-    gateway.getClaims().then(
+    withTimeout(gateway.getClaims(), CLAIM_READ_TIMEOUT_MS).then(
       (value) => {
         if (active) setClaims({ loaded: true, value });
       },

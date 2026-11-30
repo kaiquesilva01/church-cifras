@@ -48,7 +48,7 @@ export function RequireRole({
     }
     // Leitura dos vínculos falhou (inclusive para o admin da app): erro com retry, sem redirecionar.
     if (auth.membershipsFailed) {
-      return <MinistryLoadError missing={false} />;
+      return <MinistryLoadError access />;
     }
     // Falha ao carregar o documento do ministério: erro com retry, sem redirecionar.
     if (auth.access === 'granted' && auth.ministryFailed) {

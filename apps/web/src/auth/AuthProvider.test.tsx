@@ -438,6 +438,20 @@ describe('AuthProvider', () => {
       vi.useRealTimers();
     });
 
+    it('getClaims de entrada que nunca resolve: depois do limite sai de checking para o estado de falha', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const gateway = setup();
+      gateway.getClaims = () => new Promise(() => undefined);
+      await enter(gateway);
+      await act(async () => gateway.emitMemberships([]));
+      expect(read().access).toBe('checking');
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(CLAIM_READ_TIMEOUT_MS);
+      });
+      expect(read().access).toBe('blocked');
+      warn.mockRestore();
+    });
+
     it.each(['refreshToken', 'getClaims'] as const)(
       '%s que nunca resolve: depois do limite vira erro de acesso, não checking para sempre',
       async (method) => {

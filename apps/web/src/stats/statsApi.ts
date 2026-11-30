@@ -35,13 +35,10 @@ export function createStatsApi({ loadFunctions }: FirebaseServices): StatsApi {
           import('firebase/functions'),
           loadFunctions(),
         ]);
-        return httpsCallable<{ ministryId?: string }, StatsCallerResult>(
+        return httpsCallable<{ ministryId?: string; scope?: 'ministry' }, StatsCallerResult>(
           functions,
           'getStats',
-        )({
-          ...(ministryId === undefined ? {} : { ministryId }),
-          ...(ministryId !== undefined && scope ? { scope } : {}),
-        });
+        )(ministryId ? { ministryId, ...(scope === 'ministry' ? { scope } : {}) } : {});
       }),
   };
 }

@@ -531,27 +531,6 @@ describe('ActiveSetlistProvider: chamadas de uma API antiga depois da troca', ()
           rejectA = reject;
         }),
     });
-    const b = fakeSetlistApi([makeSetlist({ id: 'r1', label: 'B', items: [item('b')] })]);
-    const { rerender } = render(tree(a));
-    await act(async () => {
-      void current!.edit({ type: 'remove', itemId: 'a' });
-    });
-    rerender(tree(b));
-    await act(async () => {
-      rejectA(new Error('rede'));
-    });
-    expect(text()).toBe('r1|ready|B|false|false');
-  });
-
-  it('a rejeição de A não reverte o repertório de B, mesmo com B editando e recebendo dados novos', async () => {
-    const baseA = makeSetlist({ id: 'r1', label: 'A', items: [item('a')] });
-    let rejectA!: (e: unknown) => void;
-    const a = fakeSetlistApi([baseA], {
-      applyOp: () =>
-        new Promise((_resolve, reject) => {
-          rejectA = reject;
-        }),
-    });
     // B: uma edição já confirmada (base X = [b, x]), depois um dado novo do servidor (Y = [b, y]).
     const b = fakeSetlistApi([makeSetlist({ id: 'r1', label: 'B', items: [item('b')] })]);
     const { rerender } = render(tree(a));
