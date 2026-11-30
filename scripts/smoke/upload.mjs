@@ -203,6 +203,12 @@ async function main() {
   const adminSdk = await signInSdk('admin@cifras.local', 'smoke-admin', `admin-${runId}`);
   log('admin signed in with appAdmin claim');
 
+  step = 'ministries/hajaluz existe';
+  const hajaluz = await fetch(`${DOCS}/ministries/hajaluz`, {
+    headers: { Authorization: 'Bearer owner' },
+  });
+  if (!hajaluz.ok) fail('ministério hajaluz não existe; semeie o emulador');
+
   step = 'sign in as viewer';
   const viewer = await signIn('viewer@cifras.local', 'smoke-viewer');
   const viewerSdk = await signInSdk('viewer@cifras.local', 'smoke-viewer', `viewer-${runId}`);
@@ -318,12 +324,6 @@ async function main() {
   const keptStatus = await fileStatus(admin, cPath);
   if (keptStatus !== 200) fail(`referenced file expected 200, got ${keptStatus}`);
   log('discardUpload on referenced file -> FAILED_PRECONDITION');
-
-  step = 'ministries/hajaluz existe';
-  const hajaluz = await fetch(`${DOCS}/ministries/hajaluz`, {
-    headers: { Authorization: 'Bearer owner' },
-  });
-  if (!hajaluz.ok) fail('ministério hajaluz não existe; semeie o emulador');
 
   await generatedKeysScenario(admin, adminSdk, adminUid);
   const member = await foreignFileScenario(admin, adminSdk, adminUid);

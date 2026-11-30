@@ -338,9 +338,10 @@ describe('getStatsForCaller', () => {
   it('scope ministry não chama as contagens gerais nem countSettledSetlists', async () => {
     const countSongs = vi.fn(async () => 0);
     const listSettledSetlists = vi.fn(async () => []);
+    const recordUsage = vi.fn(async () => 'created' as const);
     const base = deps({ chefe: { appAdmin: true } });
     const result = await getStatsForCaller(
-      { ...base, countSongs, listSettledSetlists },
+      { ...base, countSongs, listSettledSetlists, recordUsage },
       'chefe',
       'hajaluz',
       'ministry',
@@ -349,6 +350,29 @@ describe('getStatsForCaller', () => {
     expect(result.ministry?.id).toBe('hajaluz');
     expect(countSongs).not.toHaveBeenCalled();
     expect(listSettledSetlists).not.toHaveBeenCalled();
+    expect(recordUsage).not.toHaveBeenCalled();
+  });
+
+  it('app admin com scope ministry e ministério inexistente é not-found', async () => {
+    await expect(
+      getStatsForCaller(
+        deps({ chefe: { appAdmin: true } }, {}, { missingMinistries: ['fantasma'] }),
+        'chefe',
+        'fantasma',
+        'ministry',
+      ),
+    ).rejects.toMatchObject({ code: 'not-found' });
+  });
+
+  it('membro comum com scope ministry é permission-denied', async () => {
+    await expect(
+      getStatsForCaller(
+        deps({ ana: { appAdmin: false } }, { 'ana|hajaluz': 'member' }),
+        'ana',
+        'hajaluz',
+        'ministry',
+      ),
+    ).rejects.toMatchObject({ code: 'permission-denied' });
   });
 
   it('scope ministry sem ministryId é invalid-argument', async () => {
