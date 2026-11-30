@@ -1,9 +1,9 @@
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { isDirectRun } from './migrateCli';
+import { isDirectRun } from './isDirectRun';
 
-const MODULE_PATH = fileURLToPath(new URL('./migrateCli.ts', import.meta.url));
+const MODULE_PATH = fileURLToPath(new URL('./isDirectRun.ts', import.meta.url));
 const MODULE_URL = pathToFileURL(MODULE_PATH).href;
 
 describe('isDirectRun', () => {
