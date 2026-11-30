@@ -208,3 +208,33 @@
     animation-duration: 2.4s;
   }
 }
+
+/* Andamento (issue 159): pílula N BPM no cabeçalho, metrônomo na barra, luz do tempo e folha Definir BPM. */
+.viewer-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bpm-pill {
+  display: inline-flex; align-items: center; min-height: 28px; padding: 0 12px;
+  border: 1px solid var(--color-border-strong); border-radius: 999px;
+  background: var(--color-elevated); color: var(--color-text);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 0.8125rem; font-weight: 700;
+}
+.metronome-control { display: inline-flex; align-items: center; gap: 8px; }
+.metronome-control .btn[aria-pressed='true'] { border-color: var(--color-accent); background: var(--color-accent-soft); }
+.metronome-light { flex-shrink: 0; width: 12px; height: 12px; border-radius: 999px; background: var(--color-accent); opacity: 0; }
+.metronome-beats {
+  display: none; gap: 6px; color: var(--color-muted);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 0.8125rem; font-weight: 700;
+}
+.metronome-beats span { min-width: 14px; text-align: center; }
+.metronome-beats[data-beat='0'] span:nth-child(1),
+.metronome-beats[data-beat='1'] span:nth-child(2),
+.metronome-beats[data-beat='2'] span:nth-child(3),
+.metronome-beats[data-beat='3'] span:nth-child(4) { color: var(--color-accent-text); }
+.metronome-control input[type='range'] { width: 84px; }
+.bpm-stepper { display: flex; align-items: center; gap: 8px; }
+.bpm-stepper .btn { min-width: 44px; min-height: 44px; }
+.bpm-stepper .input { text-align: center; }
+.bpm-sheet-remove { color: var(--color-error); }
+@media (prefers-reduced-motion: reduce) {
+  .metronome-light { display: none; }
+  .metronome-beats { display: inline-flex; }
+}
