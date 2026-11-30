@@ -8,6 +8,8 @@ export interface SongSummary {
   artistName: string;
   keys: KeyName[];
   handmadeKeys: KeyName[];
+  /** BPM (inteiro de 40 a 220), quando a música tem. Ausente se nunca foi marcado ou o valor gravado é inválido. */
+  bpm?: number;
 }
 
 export interface ArrangementSummary {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   deleteArrangement,
   deleteSong,
+  updateSongBpm,
   updateSongMeta,
   type AdminDeps,
   type ArrangementInfo,
@@ -26,6 +27,7 @@ function setup(
   const log: string[] = [];
   let guardCalls = 0;
   const updates: Array<[string, Record<string, unknown>]> = [];
+  const bpmWrites: Array<[string, number | null, Date]> = [];
   const deps: AdminDeps = {
     getSong: async () => (opts.song === false ? null : { title: 'Old', artistName: 'Old' }),
     listArrangements: async () => opts.arrangements ?? [],
@@ -54,10 +56,71 @@ function setup(
     updateSong: async (songId, data) => {
       updates.push([songId, data]);
     },
+    setSongBpm: async (songId, bpm, updatedAt) => {
+      bpmWrites.push([songId, bpm, updatedAt]);
+    },
     now: () => NOW,
   };
-  return { deps, log, updates, guardCalls: () => guardCalls };
+  return { deps, log, updates, bpmWrites, guardCalls: () => guardCalls };
 }
+
+describe('updateSongBpm', () => {
+  it('grava bpm e updatedAt pelo adaptador e não usa updateSong', async () => {
+    const { deps, bpmWrites, updates } = setup();
+    await expect(updateSongBpm(deps, { songId: 's1', bpm: 120 })).resolves.toEqual({
+      songId: 's1',
+    });
+    expect(bpmWrites).toEqual([['s1', 120, NOW]]);
+    expect(updates).toEqual([]);
+  });
+
+  it('aceita 40 e 220 e recusa 39 e 221', async () => {
+    const { deps, bpmWrites } = setup();
+    await updateSongBpm(deps, { songId: 's1', bpm: 40 });
+    await updateSongBpm(deps, { songId: 's1', bpm: 220 });
+    expect(bpmWrites.map(([, bpm]) => bpm)).toEqual([40, 220]);
+    for (const bpm of [39, 221]) {
+      await expect(updateSongBpm(deps, { songId: 's1', bpm })).rejects.toMatchObject({
+        code: 'invalid-argument',
+      });
+    }
+    expect(bpmWrites).toHaveLength(2);
+  });
+
+  it('recusa string, fração, NaN, Infinity e ausência', async () => {
+    const { deps, bpmWrites } = setup();
+    for (const bpm of ['120', 120.5, NaN, Infinity, undefined]) {
+      await expect(updateSongBpm(deps, { songId: 's1', bpm })).rejects.toMatchObject({
+        code: 'invalid-argument',
+      });
+    }
+    expect(bpmWrites).toEqual([]);
+  });
+
+  it('null vai ao adaptador como null (apaga o campo)', async () => {
+    const { deps, bpmWrites } = setup();
+    await expect(updateSongBpm(deps, { songId: 's1', bpm: null })).resolves.toEqual({
+      songId: 's1',
+    });
+    expect(bpmWrites).toEqual([['s1', null, NOW]]);
+  });
+
+  it('música inexistente é not-found e não grava', async () => {
+    const { deps, bpmWrites } = setup({ song: false });
+    await expect(updateSongBpm(deps, { songId: 's1', bpm: 120 })).rejects.toMatchObject({
+      code: 'not-found',
+    });
+    expect(bpmWrites).toEqual([]);
+  });
+
+  it('songId inválido é invalid-argument, antes de checar a música', async () => {
+    const { deps, bpmWrites } = setup();
+    await expect(updateSongBpm(deps, { songId: '../x', bpm: 120 })).rejects.toMatchObject({
+      code: 'invalid-argument',
+    });
+    expect(bpmWrites).toEqual([]);
+  });
+});
 
 describe('updateSongMeta', () => {
   it('updates title and artist with normalized fields', async () => {
