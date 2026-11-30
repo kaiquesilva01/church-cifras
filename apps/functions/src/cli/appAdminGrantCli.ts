@@ -7,13 +7,13 @@ import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import { resolveProjectId } from './projectId';
+import { realAppAdminGrantDeps } from './appAdminGrantDeps';
+import { parseAppAdminGrantArgs } from './appAdminGrantArgs';
+import { isDirectRun } from './isDirectRun';
 import { describeTarget } from '../lyrics/backfillTarget';
 import { createMinistryDeps } from '../ministries/adminDeps';
 import { recalcClaims } from '../ministries/claims';
-import { grantAppAdmin, type AppAdminGrantDeps } from '../ministries/appAdminGrant';
-import { paths } from '../ministries/model';
-import { parseAppAdminGrantArgs } from './appAdminGrantArgs';
-import { isDirectRun } from './isDirectRun';
+import { grantAppAdmin } from '../ministries/appAdminGrant';
 
 async function main(): Promise<void> {
   const { dryRun, email } = parseAppAdminGrantArgs(process.argv.slice(2));
@@ -32,20 +32,26 @@ async function main(): Promise<void> {
     process.exitCode = 1;
     return;
   }
-  const deps: AppAdminGrantDeps = {
-    resolveUidByEmail: async (address) => (await getAuth().getUserByEmail(address)).uid,
-    readAppAdmin: async (uid) => (await db.doc(paths.user(uid)).get()).get('appAdmin') === true,
-    // update (não set merge): não cria users/{uid} que não existe.
-    setAppAdmin: async (uid) => {
-      await db.doc(paths.user(uid)).update({ appAdmin: true });
+  const deps = realAppAdminGrantDeps(db, {
+    resolveUidByEmail: async (address) => {
+      try {
+        return (await getAuth().getUserByEmail(address)).uid;
+      } catch (error) {
+        if ((error as { code?: unknown }).code === 'auth/user-not-found') {
+          throw new Error('Nenhum usuário do Auth tem esse e-mail. Nada foi gravado.', {
+            cause: error,
+          });
+        }
+        throw error;
+      }
     },
     recalcClaims: (uid) => recalcClaims(createMinistryDeps(), uid),
-  };
+  });
   const report = await grantAppAdmin(deps, { email, dryRun });
-  const pending = report.dryRun ? ' (a gravar)' : '';
   console.log(report.dryRun ? '[dry-run] nada foi gravado.' : 'Concluído.');
   console.log(`uid: ${report.uid}`);
-  console.log(`admin da app${pending}: ${report.alreadyAppAdmin ? 'já era' : 'gravado'}`);
+  const state = report.alreadyAppAdmin ? 'já era' : dryRun ? 'a gravar' : 'gravado';
+  console.log(`admin da app: ${state}`);
   console.log(`claims${report.dryRun ? ' (a recalcular)' : ' recalculadas'}`);
 }
 

@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { createMinistryDeps } from '../../apps/functions/src/ministries/adminDeps';
+import { realAppAdminGrantDeps } from '../../apps/functions/src/cli/appAdminGrantDeps';
 
 const PROJECT_ID = 'demo-church-cifras';
 
@@ -117,5 +118,44 @@ describe('createMinistryDeps.runTransaction: listAdminUids transacional', () => 
     );
 
     expect([...admins].sort()).toEqual(['a1', 'a2']);
+  });
+});
+
+describe('realAppAdminGrantDeps (emulador)', () => {
+  // O Auth e o recálculo de claims ficam fora: só as leituras e escritas do Firestore.
+  const auth = {
+    resolveUidByEmail: async () => 'uid-nao-usado',
+    recalcClaims: async () => {},
+  };
+
+  it('setAppAdmin falha e não cria users/{uid} quando o perfil não existe', async () => {
+    const deps = realAppAdminGrantDeps(db, auth);
+    await expect(deps.setAppAdmin('u-sem-perfil')).rejects.toThrow();
+    expect((await db.doc('users/u-sem-perfil').get()).exists).toBe(false);
+  });
+
+  it('com perfil existente grava appAdmin true e preserva os outros campos', async () => {
+    await seed({
+      'users/u-perfil': { displayName: 'Dona Sintética', email: 'dona@example.test' },
+    });
+    await realAppAdminGrantDeps(db, auth).setAppAdmin('u-perfil');
+    expect((await db.doc('users/u-perfil').get()).data()).toEqual({
+      displayName: 'Dona Sintética',
+      email: 'dona@example.test',
+      appAdmin: true,
+    });
+  });
+
+  it('profileExists e readAppAdmin devolvem false quando o documento está ausente', async () => {
+    const deps = realAppAdminGrantDeps(db, auth);
+    expect(await deps.profileExists('u-ausente')).toBe(false);
+    expect(await deps.readAppAdmin('u-ausente')).toBe(false);
+  });
+
+  it('readAppAdmin devolve true só quando appAdmin é true', async () => {
+    await seed({ 'users/u-admin': { appAdmin: true }, 'users/u-comum': { appAdmin: false } });
+    const deps = realAppAdminGrantDeps(db, auth);
+    expect(await deps.readAppAdmin('u-admin')).toBe(true);
+    expect(await deps.readAppAdmin('u-comum')).toBe(false);
   });
 });

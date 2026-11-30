@@ -5,6 +5,7 @@ function fakeDeps(overrides: Partial<AppAdminGrantDeps> = {}) {
   const calls = { set: [] as string[], recalc: [] as string[] };
   const deps: AppAdminGrantDeps = {
     resolveUidByEmail: vi.fn(async () => 'uid-dona'),
+    profileExists: vi.fn(async () => true),
     readAppAdmin: vi.fn(async () => false),
     setAppAdmin: vi.fn(async (uid: string) => {
       calls.set.push(uid);
@@ -47,5 +48,27 @@ describe('grantAppAdmin', () => {
     });
     await expect(grantAppAdmin(deps, { email: 'x@exemplo.test', dryRun: false })).rejects.toThrow();
     expect(calls.set).toEqual([]);
+  });
+  it('sem perfil em users: erro também no dry-run, nada gravado', async () => {
+    for (const dryRun of [false, true]) {
+      const { deps, calls } = fakeDeps({ profileExists: vi.fn(async () => false) });
+      await expect(grantAppAdmin(deps, { email: 'dona@exemplo.test', dryRun })).rejects.toThrow(
+        'O admin da app precisa ter entrado no app ao menos uma vez.',
+      );
+      expect(calls.set).toEqual([]);
+      expect(calls.recalc).toEqual([]);
+    }
+  });
+  it('falha no recálculo: diz o que foi gravado e pede para rodar de novo', async () => {
+    const { deps, calls } = fakeDeps({
+      recalcClaims: vi.fn(async () => {
+        throw new Error('permission denied');
+      }),
+    });
+    const attempt = grantAppAdmin(deps, { email: 'dona@exemplo.test', dryRun: false });
+    await expect(attempt).rejects.toThrow(
+      'appAdmin gravado para uid-dona, mas as claims falharam: permission denied. Rode o mesmo comando de novo.',
+    );
+    expect(calls.set).toEqual(['uid-dona']);
   });
 });
