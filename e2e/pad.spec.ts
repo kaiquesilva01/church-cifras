@@ -164,3 +164,83 @@ test('pad continues across the songs of a setlist and shows the compact control'
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(aurora.title);
   await expect(padButton(page)).toHaveAttribute('aria-pressed', 'true');
 });
+
+const LIGAR_METRONOMO = { name: 'Ligar metrônomo', exact: true };
+const PARAR_METRONOMO = { name: 'Parar metrônomo', exact: true };
+
+test('aba Banda: o metrônomo da última cifra com BPM segue entre telas e para ao trocar de música', async ({
+  page,
+}) => {
+  const tag = lettersTag();
+  const aurora = await seedSong(`Andamento Aurora ${tag}`, `Cantor Teste ${tag}`, [{ key: 'C' }], {
+    bpm: 120,
+  });
+  const brisa = await seedSong(`Andamento Brisa ${tag}`, `Cantor Teste ${tag}`, [{ key: 'G' }], {
+    bpm: 96,
+  });
+  await signInAs(page, 'member');
+
+  // Sem cifra aberta nesta sessão: a Banda mostra as duas seções e só a dica do metrônomo.
+  await page.goto('/pad');
+  await expect(page.getByRole('heading', { level: 1, name: 'Banda' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Pad', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Metrônomo', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText('Abra uma cifra com BPM')).toBeVisible();
+  await expect(page.getByRole('button', LIGAR_METRONOMO)).toHaveCount(0);
+
+  // Ligar na cifra; sair para a home não para; a aba Banda mostra o andamento e o botão.
+  await page.goto(`/musicas/${aurora.id}`);
+  await expect(page.getByRole('heading', { name: aurora.title })).toBeVisible();
+  await page.getByRole('button', LIGAR_METRONOMO).click();
+  await expect(page.getByRole('button', PARAR_METRONOMO)).toHaveAttribute('aria-pressed', 'true');
+  await goHome(page);
+  await page
+    .getByRole('navigation', { name: 'Principal' })
+    .getByRole('link', { name: 'Banda', exact: true })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Banda' })).toBeVisible();
+  await expect(page.getByText('120 BPM', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', PARAR_METRONOMO)).toHaveAttribute('aria-pressed', 'true');
+
+  // Parar e ligar pela aba.
+  await page.getByRole('button', PARAR_METRONOMO).click();
+  await expect(page.getByText('Metrônomo desligado')).toBeVisible();
+  await page.getByRole('button', LIGAR_METRONOMO).click();
+  await expect(page.getByRole('button', PARAR_METRONOMO)).toHaveAttribute('aria-pressed', 'true');
+
+  // Voltar à mesma música não para; abrir outra com BPM para.
+  await goHome(page);
+  await openFromSearch(page, aurora.title);
+  await expect(page.getByRole('button', PARAR_METRONOMO)).toHaveAttribute('aria-pressed', 'true');
+  await goHome(page);
+  await openFromSearch(page, brisa.title);
+  await expect(page.getByRole('button', LIGAR_METRONOMO)).toHaveAttribute('aria-pressed', 'false');
+
+  // Recarregar a página zera a música atual: a aba volta à dica.
+  await page.goto('/pad');
+  await expect(page.getByText('Abra uma cifra com BPM')).toBeVisible();
+});
+
+test('aba Banda: a música com BPM aparece com o metrônomo desligado e o botão Ligar', async ({
+  page,
+}) => {
+  const tag = lettersTag();
+  const song = await seedSong(`Ligar Banda ${tag}`, `Cantor Teste ${tag}`, [{ key: 'E' }], {
+    bpm: 100,
+  });
+  await signInAs(page, 'member');
+  await page.goto(`/musicas/${song.id}`);
+  await expect(page.getByRole('heading', { name: song.title })).toBeVisible();
+  await goHome(page);
+  await page
+    .getByRole('navigation', { name: 'Principal' })
+    .getByRole('link', { name: 'Banda', exact: true })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Banda' })).toBeVisible();
+  await expect(page.getByText('Abra uma cifra com BPM')).toHaveCount(0);
+  await expect(page.getByText('Metrônomo desligado')).toBeVisible();
+  await expect(page.getByRole('button', LIGAR_METRONOMO)).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('button', PARAR_METRONOMO)).toHaveCount(0);
+});

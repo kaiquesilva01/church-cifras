@@ -9,6 +9,7 @@ import { GestaoPage } from './gestao/GestaoPage';
 import { AdminsPage } from './gestao/AdminsPage';
 import { MinistriesPage } from './gestao/MinistriesPage';
 import { MinistryDetailPage } from './gestao/MinistryDetailPage';
+import { MetronomeProvider } from './metronome/MetronomeProvider';
 import { PadProvider } from './pad/PadProvider';
 import { PushProvider } from './push/PushProvider';
 import type { PushService } from './push/types';
@@ -88,9 +89,11 @@ function AppRoutes({
               <SongsProvider api={catalogApi}>
                 <LyricsProvider api={catalogApi}>
                   <MinistryScope services={services}>
-                    <PadProvider fetchBytes={catalogApi.getPdfBytes}>
-                      <AppShell />
-                    </PadProvider>
+                    <MetronomeProvider>
+                      <PadProvider fetchBytes={catalogApi.getPdfBytes}>
+                        <AppShell />
+                      </PadProvider>
+                    </MetronomeProvider>
                   </MinistryScope>
                 </LyricsProvider>
               </SongsProvider>
