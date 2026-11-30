@@ -129,7 +129,7 @@ describe('SetlistsTab', () => {
     const state = (label: string) =>
       screen.getByText(new RegExp(label)).closest('li.setlist-card')?.className;
     expect(state('Primeiro')).not.toContain('is-past');
-    expect(state('Segundo')).not.toContain('is-past');
+    expect(state('Segundo')).toContain('is-scheduled');
     expect(state('Passado')).toContain('is-past');
   });
 
