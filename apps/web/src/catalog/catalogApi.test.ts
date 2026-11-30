@@ -1,10 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import {
-  ArrangementExistsError,
-  saveUpload,
-  toSongSummary,
-  type CatalogApi,
-} from './catalogApi';
+import { ArrangementExistsError, saveUpload, toSongSummary, type CatalogApi } from './catalogApi';
 import type { UploadPlan } from './types';
 
 function fakeApi(overrides: Partial<CatalogApi> = {}): CatalogApi {
