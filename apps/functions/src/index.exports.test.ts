@@ -11,7 +11,7 @@ describe('exportações do pacote de ministérios', () => {
     expect(src).not.toMatch(/\bonSetlistWritten\b/);
     expect(src).toMatch(/onMinistrySetlistWritten/);
   });
-  it('confere papel por guards, não por requireRole', () => {
+  it('confere guards e claims, sem requireRole', () => {
     expect(src).not.toMatch(/getStatsForAdmin/);
     expect(src).toMatch(/requireAppAdmin\(guardDeps/);
     expect(src).toMatch(/requireUploader\(guardDeps/);

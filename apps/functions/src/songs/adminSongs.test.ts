@@ -238,4 +238,3 @@ describe('deleteSong', () => {
     expect(log).toEqual(['doc:s1/G', 'lyrics:s1', 'song:s1']);
   });
 });
-

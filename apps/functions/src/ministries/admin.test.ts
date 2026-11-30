@@ -3,9 +3,9 @@ import { createMinistry, setAppAdmin, updateMinistry } from './admin';
 import { createFakeMinistryDeps, NOW } from './fakeDeps';
 
 const base = {
-  'users/app': { role: 'viewer', appAdmin: true, displayName: 'App', email: null, photoURL: null },
-  'users/adm': { role: 'admin', appAdmin: false, displayName: 'Adm', email: null, photoURL: null },
-  'users/u1': { role: 'viewer', appAdmin: false, displayName: 'U1', email: null, photoURL: null },
+  'users/app': { appAdmin: true, displayName: 'App', email: null, photoURL: null },
+  'users/adm': { appAdmin: false, displayName: 'Adm', email: null, photoURL: null },
+  'users/u1': { appAdmin: false, displayName: 'U1', email: null, photoURL: null },
   'ministries/hajaluz': { name: 'Haja Luz', nameNormalized: 'haja luz', city: 'São Paulo' },
 };
 

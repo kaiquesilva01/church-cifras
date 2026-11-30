@@ -31,9 +31,7 @@ describe('createUserProfile', () => {
       { uid: 'u1', email: 'a@x.com', emailVerified: true, displayName: 'A', photoURL: 'p' },
       ['admin@cifras.local'],
     );
-    expect(claims).toEqual([
-      ['u1', { appAdmin: false, hasMinistry: false, canUploadSong: false }],
-    ]);
+    expect(claims).toEqual([['u1', { appAdmin: false, hasMinistry: false, canUploadSong: false }]]);
     expect(writes).toHaveLength(1);
     expect(writes[0]?.[1]).toEqual({
       displayName: 'A',
@@ -53,9 +51,7 @@ describe('createUserProfile', () => {
       { uid: 'adm', email: 'admin@cifras.local', emailVerified: true },
       ['admin@cifras.local'],
     );
-    expect(claims).toEqual([
-      ['adm', { appAdmin: true, hasMinistry: false, canUploadSong: true }],
-    ]);
+    expect(claims).toEqual([['adm', { appAdmin: true, hasMinistry: false, canUploadSong: true }]]);
     expect(writes[0]?.[1]).toMatchObject({ appAdmin: true });
     expect(writes[0]?.[1]).not.toHaveProperty('role');
   });
@@ -67,9 +63,7 @@ describe('createUserProfile', () => {
       { uid: 'u9', email: 'admin@cifras.local', emailVerified: false },
       ['admin@cifras.local'],
     );
-    expect(claims).toEqual([
-      ['u9', { appAdmin: false, hasMinistry: false, canUploadSong: false }],
-    ]);
+    expect(claims).toEqual([['u9', { appAdmin: false, hasMinistry: false, canUploadSong: false }]]);
   });
 
   it('does not overwrite an existing profile', async () => {

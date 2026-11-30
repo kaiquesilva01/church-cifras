@@ -15,10 +15,6 @@ describe('isAppAdminEmail', () => {
     expect(isAppAdminEmail(undefined, true, ['admin@cifras.local'])).toBe(false);
   });
 
-  it('does not grant admin to unverified email', () => {
-    expect(isAppAdminEmail('admin@cifras.local', false, ['admin@cifras.local'])).toBe(false);
-  });
-
   it('e-mail verificado na lista vira admin da app', () => {
     expect(isAppAdminEmail('dona@exemplo.test', true, ['dona@exemplo.test'])).toBe(true);
   });

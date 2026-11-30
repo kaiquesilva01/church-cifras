@@ -6,7 +6,7 @@ const HAJA = {
   'ministries/hajaluz': { name: 'Haja Luz', nameNormalized: 'haja luz', city: 'São Paulo' },
 };
 const usuario = (uid: string, appAdmin = false) => ({
-  [`users/${uid}`]: { role: 'viewer', appAdmin, displayName: uid, email: null, photoURL: null },
+  [`users/${uid}`]: { appAdmin, displayName: uid, email: null, photoURL: null },
 });
 const vinculo = (mid: string, uid: string, role: 'member' | 'admin') => ({
   [`ministries/${mid}/members/${uid}`]: {
