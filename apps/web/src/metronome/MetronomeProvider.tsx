@@ -213,6 +213,18 @@ export function MetronomeProvider({
     [applyLive],
   );
 
+  const setMeter = useCallback(
+    (numerator: number, denominator: Denominator, accents: readonly Accent[]) => {
+      applyLive(tempoRef.current, {
+        ...shapeRef.current,
+        numerator,
+        denominator,
+        accents: [...accents],
+      });
+    },
+    [applyLive],
+  );
+
   const cycleAccent = useCallback(
     (index: number) => {
       const s = shapeRef.current;
@@ -292,6 +304,7 @@ export function MetronomeProvider({
       useTrack,
       setNumerator,
       setDenominator,
+      setMeter,
       cycleAccent,
       setSubdivision,
       applyPreset,
@@ -320,6 +333,7 @@ export function MetronomeProvider({
       useTrack,
       setNumerator,
       setDenominator,
+      setMeter,
       cycleAccent,
       setSubdivision,
       applyPreset,

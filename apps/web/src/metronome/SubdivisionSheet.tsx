@@ -10,7 +10,7 @@ export interface SubdivisionSheetProps {
 }
 
 /** Ícones da referência (sem cor fixa: herdam `currentColor`). */
-const ICONS: Record<Subdivision, ReactElement> = {
+export const SUBDIVISION_ICONS: Record<Subdivision, ReactElement> = {
   quarter: (
     <svg width="24" height="26" viewBox="0 0 28 32" fill="currentColor" aria-hidden="true">
       <ellipse cx="11" cy="24" rx="5.2" ry="3.8" transform="rotate(-22 11 24)" />
@@ -136,7 +136,7 @@ function SubdivisionSheetBody({ value, onConfirm, onClose }: Omit<SubdivisionShe
                 className={selected ? 'met-option is-selected' : 'met-option'}
                 onClick={() => setChosen(option.id)}
               >
-                {ICONS[option.id]}
+                {SUBDIVISION_ICONS[option.id]}
                 <span>{option.name}</span>
               </button>
             );

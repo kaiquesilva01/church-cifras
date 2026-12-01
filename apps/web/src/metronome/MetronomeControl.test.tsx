@@ -67,35 +67,59 @@ describe('MetronomeControl', () => {
     expect(screen.queryByRole('slider', { name: 'Volume do metrônomo' })).toBeNull();
   });
 
-  it('click starts following this song', () => {
+  it('click while off starts following this song', () => {
     const v = value();
     renderControl(v);
 
     fireEvent.click(screen.getByRole('button', { name: 'Ligar metrônomo' }));
 
     expect(v.toggleFromSong).toHaveBeenCalledWith(SONG);
+    expect(v.toggle).not.toHaveBeenCalled();
   });
 
-  it('playing for this song: Parar, pressed, light and beats 1234', () => {
-    renderControl(
-      value({
-        status: 'playing',
-        anchor: ANCHOR,
-        track: { songId: 's1', title: 'Aurora', bpm: 120 },
-      }),
-    );
+  it('lit by this song: Parar, pressed, light and beats 1234; click calls toggle', () => {
+    const v = value({
+      status: 'playing',
+      anchor: ANCHOR,
+      playingSongId: 's1',
+      track: { songId: 's1', title: 'Aurora', bpm: 120 },
+    });
+    renderControl(v);
 
     const button = screen.getByRole('button', { name: 'Parar metrônomo' });
     expect(button).toHaveAttribute('aria-pressed', 'true');
     expect(document.querySelector('.metronome-light')).not.toBeNull();
     expect(document.querySelector('.metronome-beats')).toHaveTextContent('1234');
     expect(screen.getByRole('slider', { name: 'Volume do metrônomo' })).toHaveValue('60');
+
+    fireEvent.click(button);
+    expect(v.toggle).toHaveBeenCalledTimes(1);
+    expect(v.toggleFromSong).not.toHaveBeenCalled();
+  });
+
+  it('the beats follow the numerator: 5 beats for 5/4', () => {
+    renderControl(
+      value({
+        status: 'playing',
+        anchor: {
+          ...ANCHOR,
+          pattern: { ...ANCHOR.pattern, numerator: 5, accents: [3, 1, 1, 1, 1] },
+        },
+        pattern: { ...ANCHOR.pattern, numerator: 5, accents: [3, 1, 1, 1, 1] },
+        playingSongId: 's1',
+        track: { songId: 's1', title: 'Aurora', bpm: 120 },
+      }),
+    );
+
+    expect(document.querySelector('.metronome-beats')).toHaveTextContent('12345');
+    expect(document.querySelectorAll('.metronome-beats > span')).toHaveLength(5);
   });
 
   it('volume slider calls setVolume', () => {
     const v = value({
       status: 'playing',
       anchor: ANCHOR,
+      playingSongId: 's1',
       track: { songId: 's1', title: 'Aurora', bpm: 120 },
     });
     renderControl(v);
@@ -107,11 +131,29 @@ describe('MetronomeControl', () => {
     expect(v.setVolume).toHaveBeenCalledWith(0.3);
   });
 
+  it('playing from the Banda (not by this song): shows Ligar, no light', () => {
+    renderControl(
+      value({
+        status: 'playing',
+        anchor: ANCHOR,
+        playingSongId: null,
+        track: { songId: 's1', title: 'Aurora', bpm: 120 },
+      }),
+    );
+
+    expect(screen.getByRole('button', { name: 'Ligar metrônomo' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    expect(document.querySelector('.metronome-light')).toBeNull();
+  });
+
   it('playing for another song: shows Ligar, no panel', () => {
     renderControl(
       value({
         status: 'playing',
         anchor: ANCHOR,
+        playingSongId: 'outra',
         track: { songId: 'outra', title: 'Outra', bpm: 90 },
       }),
     );
@@ -128,6 +170,7 @@ describe('MetronomeControl', () => {
       value({
         status: 'playing',
         anchor: ANCHOR,
+        playingSongId: 's1',
         track: { songId: 's1', title: 'Aurora', bpm: 96 },
       }),
     );

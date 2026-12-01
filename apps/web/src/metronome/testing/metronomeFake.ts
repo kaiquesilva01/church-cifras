@@ -32,6 +32,7 @@ export function metronomeFake(over: Partial<MetronomeContextValue> = {}): Metron
     useTrack: vi.fn(),
     setNumerator: vi.fn(),
     setDenominator: vi.fn(),
+    setMeter: vi.fn(),
     cycleAccent: vi.fn(),
     setSubdivision: vi.fn(),
     applyPreset: vi.fn(),

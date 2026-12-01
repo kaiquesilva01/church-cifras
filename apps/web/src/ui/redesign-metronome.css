@@ -394,8 +394,9 @@
   font-size: 0.8125rem;
 }
 
-/* Visor e teclado numérico da folha do BPM. */
-.met-visor {
+/* Visor e teclado numérico da folha do BPM (issue 166). */
+.met-visor,
+.met-bpm-display {
   min-height: 64px;
   padding: 8px 14px;
   border-radius: 12px;
@@ -465,4 +466,89 @@
   color: var(--color-text);
   font: inherit;
   cursor: pointer;
+}
+
+/* Volume: rótulo, e a linha com o mudo e o controle deslizante. */
+.met-volume-head {
+  display: flex;
+  justify-content: space-between;
+}
+
+.met-volume-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.met-volume-row input[type='range'] {
+  flex: 1;
+}
+
+.met-mute {
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-elevated);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+/* Opções: duas linhas de texto nas opções de timbre (nome e descrição). */
+.met-option small {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.met-switches {
+  display: grid;
+  gap: 8px;
+}
+
+/* Predefinidos: lista de fábrica e da pessoa, e o formulário de salvar. */
+.met-preset-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.met-preset-row {
+  display: grid;
+  grid-template-columns: 1fr auto 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--color-elevated);
+  color: var(--color-text);
+}
+
+.met-preset-row > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.met-preset-meta {
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
+.met-preset-load {
+  min-height: 44px;
+}
+
+.met-preset-save {
+  display: grid;
+  gap: 8px;
+}
+
+.met-preset-save .input {
+  min-height: 44px;
 }

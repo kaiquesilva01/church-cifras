@@ -35,6 +35,8 @@ export interface MetronomeContextValue {
   useTrack: () => void;
   setNumerator: (numerator: number) => void;
   setDenominator: (denominator: Denominator) => void;
+  /** Compasso inteiro de uma vez (folha do compasso): numerador, denominador e blocos. */
+  setMeter: (numerator: number, denominator: Denominator, accents: readonly Accent[]) => void;
   cycleAccent: (index: number) => void;
   setSubdivision: (subdivision: Subdivision) => void;
   applyPreset: (preset: Preset) => void;

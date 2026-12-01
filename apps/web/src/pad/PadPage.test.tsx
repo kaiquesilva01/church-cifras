@@ -129,17 +129,20 @@ describe('PadPage', () => {
     ).toBeTruthy();
   });
 
-  it('shows the metronome of the current track (off, with its song)', () => {
+  it('shows the metronome panel of the current track (manual, with the song to use)', () => {
     renderPage(fake(), metronomeFakeWithTrack());
-    expect(screen.getByText('Metrônomo desligado')).toBeInTheDocument();
-    expect(screen.getByText('Aurora')).toBeInTheDocument();
+    expect(screen.getByText('Manual')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Usar da cifra · Aurora · 120 BPM' }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ligar metrônomo' })).toBeInTheDocument();
     expect(screen.getAllByText('60%')).toHaveLength(2);
   });
 
-  it('shows the hint for the metronome without a track', () => {
-    renderPage(fake());
-    expect(screen.getByText('Abra uma cifra com BPM')).toBeInTheDocument();
+  it('shows the metronome panel without a track (manual, 100 BPM)', () => {
+    renderPage(fake(), metronomeFakeWithTrack({ track: null }));
+    expect(screen.getByText('Manual')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Digitar o BPM' })).toHaveTextContent('100');
   });
 });
 

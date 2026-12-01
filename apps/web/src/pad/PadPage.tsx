@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import { useSongsContext } from '../catalog/SongsProvider';
 import { shortDate } from '../setlists/format';
 import { useSetlistsContext } from '../setlists/SetlistsProvider';
-import { MetronomeSection } from '../metronome/MetronomeSection';
+import { MetronomePanel } from '../metronome/MetronomePanel';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { PAD_NOTES, padNoteFor, type PadNote } from './padNotes';
 import type { PadOwner } from './padRoute';
@@ -155,7 +155,10 @@ export function PadPage() {
           </ol>
         </div>
       )}
-      <MetronomeSection />
+      <section>
+        <h2 className="pad-label">Metrônomo</h2>
+        <MetronomePanel />
+      </section>
     </section>
   );
 }
