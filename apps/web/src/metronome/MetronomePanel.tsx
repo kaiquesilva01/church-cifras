@@ -232,7 +232,7 @@ export function MetronomePanel() {
           <button
             type="button"
             className="met-mute"
-            aria-label={muted ? 'Reativar o som' : 'Silenciar'}
+            aria-label="Silenciar o metrônomo"
             aria-pressed={muted}
             onClick={() => metronome.setMuted(!muted)}
           >

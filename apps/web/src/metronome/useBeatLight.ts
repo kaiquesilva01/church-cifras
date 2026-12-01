@@ -1,5 +1,5 @@
 import { useEffect, type RefObject } from 'react';
-import { type Anchor, beatFlashesNow, flashLevel, tempoNow } from './beats';
+import { type Anchor, beatFlashesNow, beatRingsNow, flashLevel, tempoNow } from './beats';
 
 export interface UseBeatLightOptions {
   anchor: Anchor | null;
@@ -12,7 +12,8 @@ export interface UseBeatLightOptions {
   light: RefObject<HTMLElement | null>;
   /**
    * Opcional: recebe `data-beat` (tempo no compasso). Com `markChildren`, o filho do tempo atual
-   * ganha `data-current`, e `data-flash` quando o tempo pisca (só com `enabled`).
+   * ganha `data-current` quando o plano de piscadas o manda (independe de `enabled`), e
+   * `data-flash` quando o tempo pisca (só com `enabled`).
    */
   beats?: RefObject<HTMLElement | null>;
   markChildren?: boolean;
@@ -45,10 +46,12 @@ export function useBeatLight({
         const { beatInBar } = tempo;
         beatsEl.dataset.beat = String(beatInBar);
         if (markChildren) {
-          // Só o tempo que pisca e com a chave ligada ganha `data-flash`; os demais, só o anel.
+          // O anel segue o plano de piscadas (acima de 3 por segundo, só o tempo 1), com ou sem a
+          // chave. `data-flash` só com a chave ligada e o tempo piscando.
+          const ringed = beatRingsNow(anchor, t);
           const flashing = enabled && beatFlashesNow(anchor, t);
           Array.from(beatsEl.children).forEach((child, i) => {
-            if (i === beatInBar) {
+            if (i === beatInBar && ringed) {
               child.setAttribute('data-current', 'true');
               if (flashing) child.setAttribute('data-flash', 'true');
               else child.removeAttribute('data-flash');

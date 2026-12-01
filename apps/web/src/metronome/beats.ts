@@ -207,6 +207,16 @@ export function beatFlashesNow(anchor: Anchor, now: number): boolean {
   return flashingTempoAt(anchor, now) !== null;
 }
 
+/**
+ * O tempo em andamento em `now` leva o anel (marcador de posição)? Segue o mesmo plano de piscadas
+ * (`flashPlan`), sem o portão e sem a chave de piscar: acima do limite só o tempo 1 ganha o anel.
+ */
+export function beatRingsNow(anchor: Anchor, now: number): boolean {
+  const grid = gridAt(anchor, now);
+  if (grid === null) return false;
+  return tempoFlashes(gridPlan(grid), tempoAt(grid, indexIn(grid, now)));
+}
+
 export interface TempoScheduler {
   /** Tempos ainda não agendados que começam antes de `horizon`, em ordem. Os anteriores a `notBefore` são pulados. */
   takeUntil(horizon: number, notBefore?: number): Tempo[];

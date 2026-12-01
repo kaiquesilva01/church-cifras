@@ -173,8 +173,69 @@ describe('useBeatLight', () => {
       }),
     );
     frame?.();
-    // 240 BPM em 4/4: o tempo 2 (0,25 s a 0,5 s) não pisca; ganha só o anel
+    // 240 BPM em 4/4: o tempo 2 (0,25 s a 0,5 s) não pisca nem ganha anel (só o tempo 1 ganha)
+    expect(beats.current.children[1]?.getAttribute('data-current')).toBeNull();
+    expect(beats.current.children[1]?.getAttribute('data-flash')).toBeNull();
+  });
+
+  it('above 3 tempos per second only the tempo 1 gets the ring, with the flash switch off too', () => {
+    const beats = fourBeats();
+    const fast: Anchor = { start: 0, pattern: { ...anchor.pattern, bpm: 240 } };
+    let t = 0.01;
+    renderHook(() =>
+      useBeatLight({
+        anchor: fast,
+        active: true,
+        enabled: false,
+        now: () => t,
+        light: { current: null },
+        beats,
+        markChildren: true,
+      }),
+    );
+    frame?.();
+    expect(beats.current.children[0]?.getAttribute('data-current')).toBe('true');
+    t = 0.3;
+    frame?.();
+    expect(beats.current.children[0]?.getAttribute('data-current')).toBeNull();
+    expect(beats.current.children[1]?.getAttribute('data-current')).toBeNull();
+  });
+
+  it('below the limit every tempo gets the ring, even with the flash switch off', () => {
+    const beats = fourBeats();
+    const t = 0.7;
+    renderHook(() =>
+      useBeatLight({
+        anchor,
+        active: true,
+        enabled: false,
+        now: () => t,
+        light: { current: null },
+        beats,
+        markChildren: true,
+      }),
+    );
+    frame?.();
     expect(beats.current.children[1]?.getAttribute('data-current')).toBe('true');
     expect(beats.current.children[1]?.getAttribute('data-flash')).toBeNull();
+  });
+
+  it('a muted tempo that flashes keeps the ring together with data-flash', () => {
+    const beats = fourBeats();
+    const muted: Anchor = { start: 0, pattern: { ...anchor.pattern, accents: [3, 0, 1, 1] } };
+    renderHook(() =>
+      useBeatLight({
+        anchor: muted,
+        active: true,
+        enabled: true,
+        now: () => 0.6,
+        light: { current: null },
+        beats,
+        markChildren: true,
+      }),
+    );
+    frame?.();
+    expect(beats.current.children[1]?.getAttribute('data-flash')).toBe('true');
+    expect(beats.current.children[1]?.getAttribute('data-current')).toBe('true');
   });
 });

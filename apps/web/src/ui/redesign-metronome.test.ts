@@ -134,11 +134,25 @@ describe('redesign-metronome.css (issue 166)', () => {
     );
   });
 
-  it('rings the beat of the moment in the accent color only when it does not flash', () => {
-    const rule = body(".met-block[data-current='true']:not([data-flash='true'])");
+  it('rings the beat of the moment in the accent color, flashing or not, at offset 0', () => {
+    const rule = body(".met-block[data-current='true']");
     expect(rule).toMatch(/outline:\s*2px solid var\(--color-accent\)/);
+    expect(rule).toMatch(/outline-offset:\s*0/);
     expect(rule).toMatch(/border-radius:\s*7px/);
     expect(rule).not.toMatch(/filter|brightness/);
+    expect(code).not.toMatch(/data-current='true'\]:not/);
+  });
+
+  it('draws the focus of a block at offset 2px, in the global focus color, above the beat ring', () => {
+    const focus = body('.met-blocks .met-block:focus-visible');
+    expect(focus).toMatch(/outline:\s*2px solid var\(--color-accent\)/);
+    expect(focus).toMatch(/outline-offset:\s*2px/);
+    // a especificidade do foco (classe + classe + pseudo-classe) passa a do anel (classe + atributo)
+    const specificity = (selector: string) =>
+      (selector.match(/\.[\w-]+|\[[^\]]+\]|:[\w-]+/g) ?? []).length;
+    expect(specificity('.met-blocks .met-block:focus-visible')).toBeGreaterThan(
+      specificity(".met-block[data-current='true']"),
+    );
   });
 
   it('is 60 px wide in the compasso sheet', () => {

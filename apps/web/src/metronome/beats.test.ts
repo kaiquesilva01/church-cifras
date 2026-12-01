@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { Pattern } from './pattern';
+import type { Accent, Pattern } from './pattern';
 import {
   beatFlashesNow,
+  beatRingsNow,
   createBeatScheduler,
   flashLevel,
   flashPlan,
@@ -285,5 +286,55 @@ describe('retime does not stack shadow links at the same instant', () => {
     let links = 0;
     for (let grid: Anchor | undefined = anchor; grid !== undefined; grid = grid.prev) links += 1;
     expect(links).toBeLessThanOrEqual(2);
+  });
+});
+
+describe('beatRingsNow (anel: mesmo plano de flashPlan, sem chave nem portão)', () => {
+  const grid = (
+    bpm: number,
+    numerator: Pattern['numerator'],
+    denominator: Pattern['denominator'],
+    accents?: Accent[],
+  ): Anchor => ({
+    start: 0,
+    pattern: P({
+      bpm,
+      numerator,
+      denominator,
+      accents: accents ?? [3, 1, 1, 1],
+    }),
+  });
+
+  it('4/4 at 240 BPM: only tempo 1 of each bar rings (4 tempos per second, above the limit)', () => {
+    const anchor = grid(240, 4, 4);
+    expect(beatRingsNow(anchor, 0.01)).toBe(true);
+    expect(beatRingsNow(anchor, 0.26)).toBe(false);
+    expect(beatRingsNow(anchor, 0.51)).toBe(false);
+    expect(beatRingsNow(anchor, 0.76)).toBe(false);
+    expect(beatRingsNow(anchor, 1.01)).toBe(true);
+  });
+
+  it('4/4 at 100 BPM: every tempo rings (below the limit)', () => {
+    const anchor = grid(100, 4, 4);
+    expect(beatRingsNow(anchor, 0.01)).toBe(true);
+    expect(beatRingsNow(anchor, 0.61)).toBe(true);
+    expect(beatRingsNow(anchor, 1.21)).toBe(true);
+    expect(beatRingsNow(anchor, 1.81)).toBe(true);
+  });
+
+  it('/16 at 240 BPM: tempo 1 rings only in every other bar (16 tempos per second)', () => {
+    const anchor = grid(240, 4, 16);
+    expect(beatRingsNow(anchor, 0.01)).toBe(true);
+    expect(beatRingsNow(anchor, 0.07)).toBe(false);
+    expect(beatRingsNow(anchor, 0.26)).toBe(false);
+    expect(beatRingsNow(anchor, 0.51)).toBe(true);
+  });
+
+  it('rings a muted tempo (accent 0) when it is due', () => {
+    expect(beatRingsNow(grid(120, 4, 4, [0, 1, 1, 1]), 0.01)).toBe(true);
+  });
+
+  it('does not ring before the first grid starts', () => {
+    expect(beatRingsNow({ start: 5, pattern: P() }, 1)).toBe(false);
   });
 });

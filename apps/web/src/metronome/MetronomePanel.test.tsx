@@ -140,13 +140,28 @@ describe('MetronomePanel', () => {
       target: { value: '30' },
     });
     expect(v.setVolume).toHaveBeenCalledWith(0.3);
-    fireEvent.click(screen.getByRole('button', { name: 'Silenciar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Silenciar o metrônomo' }));
     expect(v.setMuted).toHaveBeenCalledWith(true);
     unmount();
 
     renderPanel(value({ muted: true }));
     expect(screen.getByText('Mudo')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Reativar o som' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Silenciar o metrônomo' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('the mute button keeps one fixed label and states muted only through aria-pressed', () => {
+    const { unmount } = renderPanel(value());
+    expect(screen.getByRole('button', { name: 'Silenciar o metrônomo' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    unmount();
+    renderPanel(value({ muted: true }));
+    expect(screen.queryByRole('button', { name: 'Reativar o som' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Silenciar o metrônomo' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -154,7 +169,7 @@ describe('MetronomePanel', () => {
 
   it('the volume pill has the speaker icon as the mute button and the label "Volume"', () => {
     renderPanel(value());
-    const mute = screen.getByRole('button', { name: 'Silenciar' });
+    const mute = screen.getByRole('button', { name: 'Silenciar o metrônomo' });
     expect(mute.querySelector('svg')).not.toBeNull();
     expect(mute.textContent).toBe('');
     expect(screen.getByText('Volume')).toBeInTheDocument();

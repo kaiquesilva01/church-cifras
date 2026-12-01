@@ -180,11 +180,23 @@
   border-color: var(--color-accent);
 }
 
-/* Sem piscar (chave desligada, reduzir movimento ou tempo que não pisca): só um anel. */
-.met-block[data-current='true']:not([data-flash='true']) {
+/*
+ * Anel da batida (marcador de posição): segue o plano de piscadas, então acima de 3 por segundo só
+ * o tempo 1 ganha o anel. Vale com a batida piscando ou não (chave, reduzir movimento, tempo mudo).
+ */
+.met-block[data-current='true'] {
   outline: 2px solid var(--color-accent);
   outline-offset: 0;
   border-radius: 7px;
+}
+
+/*
+ * Foco de teclado: a cor de foco global, com 2 px de afastamento para não se confundir com o anel
+ * (offset 0). Especificidade acima do anel, que sem isso o encobriria.
+ */
+.met-blocks .met-block:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
 
 /* Folha de Compasso: a coluna tem 60 px. */
