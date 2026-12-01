@@ -53,7 +53,6 @@ function writePersonal(storage: Pick<Storage, 'setItem'> | undefined, presets: P
 export function MetronomePanel() {
   const metronome = useMetronomeContext();
   const reducedMotion = useReducedMotion();
-  const lightRef = useRef<HTMLSpanElement>(null);
   const blocksRef = useRef<HTMLDivElement>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [storage] = useState(() => localStorageOrUndefined(window));
@@ -71,7 +70,6 @@ export function MetronomePanel() {
     active: status === 'playing',
     enabled: (prefs?.flash ?? false) && !reducedMotion,
     now,
-    light: lightRef,
     beats: blocksRef,
     markChildren: true,
   });
@@ -166,20 +164,32 @@ export function MetronomePanel() {
         </button>
       </div>
 
-      <button
-        type="button"
-        className="met-bpm"
-        aria-label="Digitar o BPM"
-        onClick={() => setSheet('bpm')}
-      >
-        <span ref={lightRef} className="met-light" aria-hidden="true" />
-        <span className="met-tempo">{tempoMarking(bpm)}</span>
-        <span className="met-value">{bpm}</span>
-        <span className="met-bpm-unit">
-          <span>BPM</span>
-          <PencilIcon />
-        </span>
-      </button>
+      <div className="met-display">
+        <button
+          type="button"
+          className="met-bpm"
+          aria-label="Digitar o BPM"
+          onClick={() => setSheet('bpm')}
+        >
+          <span className="met-tempo">{tempoMarking(bpm)}</span>
+          <span className="met-value">{bpm}</span>
+          <span className="met-bpm-unit">
+            <span>BPM</span>
+            <PencilIcon />
+          </span>
+        </button>
+        {origin === 'manual' && track && (
+          <button
+            type="button"
+            className="met-use-song"
+            aria-label={`Usar da cifra · ${track.title} · ${track.bpm} BPM`}
+            onClick={metronome.followTrack}
+          >
+            <span className="met-use-title">Usar da cifra</span>
+            <span className="met-use-meta">{`${track.title} · ${track.bpm}`}</span>
+          </button>
+        )}
+      </div>
 
       <div className="met-wheel-row">
         <button
@@ -190,7 +200,12 @@ export function MetronomePanel() {
         >
           <StepIcon plus={false} />
         </button>
-        <BpmWheel bpm={bpm} onChange={metronome.setBpm} onDetent={metronome.playDetent} />
+        <BpmWheel
+          bpm={bpm}
+          onChange={metronome.setBpm}
+          onDetent={metronome.playDetent}
+          playing={status === 'playing'}
+        />
         <button
           type="button"
           className="met-step"
@@ -200,12 +215,6 @@ export function MetronomePanel() {
           <StepIcon plus />
         </button>
       </div>
-
-      {origin === 'manual' && track && (
-        <button type="button" className="met-use-song" onClick={metronome.followTrack}>
-          {`Usar da cifra · ${track.title} · ${track.bpm} BPM`}
-        </button>
-      )}
 
       {status === 'loading' && <p role="status">Carregando metrônomo…</p>}
       {status === 'error' && (
@@ -238,7 +247,7 @@ export function MetronomePanel() {
           >
             <SpeakerIcon muted={muted} />
           </button>
-          <div className="met-volume-body">
+          <div className={muted ? 'met-volume-body is-muted' : 'met-volume-body'}>
             <div className="met-volume-head">
               <span className="met-volume-label">Volume</span>
               <span className="met-volume-value">{muted ? 'Mudo' : `${percent}%`}</span>
@@ -249,9 +258,13 @@ export function MetronomePanel() {
               max={100}
               step={1}
               aria-label="Volume do metrônomo"
-              value={percent}
-              style={{ ['--met-fill' as string]: `${percent}%` }}
-              onChange={(event) => metronome.setVolume(Number(event.currentTarget.value) / 100)}
+              value={muted ? 0 : percent}
+              style={{ ['--met-fill' as string]: `${muted ? 0 : percent}%` }}
+              onChange={(event) => {
+                // Mexer no volume com o mudo ligado também tira o mudo: o controle não trava em 0.
+                if (muted) metronome.setMuted(false);
+                metronome.setVolume(Number(event.currentTarget.value) / 100);
+              }}
             />
           </div>
         </div>

@@ -46,13 +46,18 @@
   flex-direction: column;
   gap: 10px;
   width: 100%;
-  padding: 8px 0;
+  /* O contêiner da Banda já tem 16 px: 16 + 4 = 20 px da borda do aparelho, 350 px úteis em 390. */
+  padding: 8px 4px;
+  box-sizing: border-box;
 }
 
+/* Topo (44 px): reset, chip de origem no meio e Preset. */
 .met-top {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
+  height: 44px;
 }
 
 .met-reset {
@@ -71,16 +76,23 @@
   cursor: pointer;
 }
 
+/* Chip de origem: pílula informativa de 28 px (não é campo, não cresce). */
 .met-origin {
-  flex: 1;
-  min-width: 0;
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  box-sizing: border-box;
+  max-width: 60%;
+  height: 28px;
+  padding-inline: 12px;
   overflow: hidden;
-  padding: 10px 14px;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-strong);
   border-radius: 999px;
   background: var(--color-elevated);
-  color: var(--color-muted);
-  font-size: 0.8125rem;
+  color: var(--color-text);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -88,9 +100,10 @@
 .met-origin.is-cifra {
   border-color: var(--color-accent-border);
   background: var(--color-accent-soft);
-  color: var(--color-accent-text);
+  color: var(--color-accent);
 }
 
+/* Preset: pílula de 44 px em --color-elevated, sem âmbar. */
 .met-preset-btn {
   display: inline-flex;
   flex-shrink: 0;
@@ -102,12 +115,13 @@
   padding-bottom: 0;
   padding-left: 10px;
   padding-right: 16px;
-  border: 0;
+  border: 1px solid var(--color-border-strong);
   border-radius: 999px;
-  background: var(--color-accent-soft);
-  color: var(--color-accent-text);
+  background: var(--color-elevated);
+  color: var(--color-text);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 14px;
+  line-height: 18px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -205,10 +219,11 @@
 }
 
 /* Bloco de acento com rótulo acima (folha de Compasso) e dica abaixo. */
+/* Blocos (44 px, com barras de 40) e a dica de 16 px: 60 px sem vão. */
 .met-accent {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 0;
 }
 
 .met-accent-label {
@@ -222,46 +237,77 @@
   text-transform: uppercase;
 }
 
-/* Trio: fórmula, subdivisão e Tap (o Tap é o maior). */
+/* Trio (64 px): fórmula e subdivisão de 52 px, e o Tap, o maior (1 : 1 : 2). */
 .met-trio {
   display: grid;
   grid-template-columns: 1fr 1fr 2fr;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
+  height: 64px;
 }
 
-.met-trio button {
+.met-trio > button {
+  height: 52px;
   min-height: 44px;
-  border: 0;
-  border-radius: 12px;
+  padding: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 18px;
   background: var(--color-elevated);
   color: var(--color-text);
-  font: inherit;
-  font-weight: 600;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 700;
   cursor: pointer;
 }
 
+/* Tap: 64 px, borda de 1,5 px em accent-border e "TAP" em caixa-alta espaçada. */
 .met-trio .met-tap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 64px;
+  border: 1.5px solid var(--color-accent-border);
+  border-radius: 20px;
   background: var(--color-accent-soft);
-  color: var(--color-accent-text);
+  color: var(--color-accent);
+  font-family: inherit;
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 
 .met-trio .tap-active {
   background: var(--color-accent-border);
-  color: var(--color-accent-text);
+  color: var(--color-accent);
 }
 
 .met-tap-hint {
   display: block;
-  color: var(--color-accent-text);
-  font-size: 0.6875rem;
-  font-weight: 400;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
-/* BPM e marcação de andamento. */
+/* Mostrador (84 px): andamento, número do BPM e "BPM ✎", com o "Usar da cifra" à direita. */
+.met-display {
+  position: relative;
+  height: 84px;
+}
+
 .met-bpm {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 84px;
   min-height: 44px;
   border: 0;
   background: none;
@@ -272,85 +318,112 @@
 
 .met-bpm .met-value {
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  font-size: 3rem;
+  font-size: 48px;
+  line-height: 50px;
   font-weight: 700;
-  line-height: 1;
+  letter-spacing: -0.03em;
 }
 
 .met-tempo {
   color: var(--color-muted);
+  font-size: 14px;
+  line-height: 18px;
   font-style: italic;
+  font-weight: 500;
 }
 
 .met-bpm-unit {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
 }
 
 .met-bpm-unit svg {
   color: var(--color-muted);
 }
 
-/* Roda giratória. */
+/*
+ * Roda giratória: SVG de 192 unidades = 192 px. Trilho e arco por fora; disco, marcas, prato e
+ * covinha por dentro. Só as marcas e a covinha giram (o rotor); o arco não.
+ */
 .met-wheel {
   position: relative;
-  aspect-ratio: 1;
-  width: 100%;
-  max-width: min(236px, 26vh);
-  margin: 0 auto;
+  flex: 0 0 auto;
+  width: 192px;
+  height: 192px;
   border-radius: 999px;
-  background: var(--color-surface);
-  border: 2px solid var(--color-border-strong);
   touch-action: none;
-  overflow: hidden;
   cursor: grab;
 }
 
 .met-wheel:focus-visible {
-  outline: 2px solid var(--color-accent-text);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 
-.met-rotor {
-  position: absolute;
-  inset: 0;
-  will-change: transform;
-}
-
-.met-ticks {
+.met-svg {
+  display: block;
   width: 100%;
   height: 100%;
-  color: var(--color-border);
 }
 
-/* Linha da roda: −1, roda, +1. */
-.met-progress {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
+.met-track {
+  fill: none;
+  stroke: var(--color-border-strong);
+  stroke-width: 4;
+  stroke-linecap: round;
 }
 
 .met-arc {
   fill: none;
   stroke: var(--color-accent);
-  stroke-width: 3;
+  stroke-width: 4;
   stroke-linecap: round;
 }
 
 .met-dot {
   fill: var(--color-accent);
-  stroke: var(--color-surface);
+}
+
+.met-disc {
+  fill: var(--color-surface);
+  stroke: var(--color-border-strong);
   stroke-width: 1.5;
 }
 
+.met-plate {
+  fill: var(--color-elevated);
+  stroke: var(--color-border-strong);
+  stroke-width: 1.5;
+}
+
+.met-marks {
+  stroke: var(--color-border);
+}
+
+.met-dimple {
+  fill: var(--color-surface);
+  stroke: var(--color-border-strong);
+  stroke-width: 1.5;
+}
+
+/* Tocando: a covinha do prato acende em accent. */
+.met-wheel.is-playing .met-dimple {
+  fill: var(--color-accent);
+  stroke: var(--color-accent);
+}
+
+/* Linha da roda (192 px): −1 e +1 de 44 px nas pontas, a roda no meio. */
 .met-wheel-row {
-  display: grid;
-  grid-template-columns: 44px 1fr 44px;
+  display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  height: 192px;
 }
 
 .met-step {
@@ -368,16 +441,36 @@
   cursor: pointer;
 }
 
-/* Usar da cifra. */
+/* Usar da cifra: bloco à direita do mostrador, em duas linhas, alvo de 44 px. */
 .met-use-song {
+  position: absolute;
+  right: 0;
+  top: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  height: 44px;
   min-height: 44px;
+  max-width: 128px;
+  padding: 0;
   border: 0;
-  border-radius: 12px;
-  background: var(--color-accent-soft);
-  color: var(--color-accent-text);
+  background: none;
+  color: var(--color-accent);
   font: inherit;
+  font-size: 13px;
+  line-height: 16px;
   font-weight: 600;
   cursor: pointer;
+}
+
+.met-use-title,
+.met-use-meta {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Rodapé (56 px): play, pílula de volume e "···". */
@@ -482,7 +575,8 @@
   display: block;
   width: 100%;
   height: 44px;
-  margin: 0;
+  /* 16 px do rótulo + 44 px do controle = 60: sobe 6 px para caber nos 54 úteis da pílula. */
+  margin: -6px 0 0;
   padding: 0;
   background: transparent;
   cursor: pointer;
@@ -543,6 +637,19 @@
   cursor: pointer;
 }
 
+/* Mudo: sem preenchimento e com o polegar em --color-muted, no zero (o valor mostrado é 0). */
+.met-volume-body.is-muted input[type='range']::-webkit-slider-thumb {
+  background: var(--color-muted);
+}
+
+.met-volume-body.is-muted input[type='range']::-moz-range-thumb {
+  background: var(--color-muted);
+}
+
+.met-volume-body.is-muted input[type='range']::-moz-range-progress {
+  background: transparent;
+}
+
 /* Excluir preset: lixeira de 18 px em alvo de 44 px, na cor de erro. */
 .met-trash {
   display: inline-flex;
@@ -556,22 +663,6 @@
   background: none;
   color: var(--color-error);
   cursor: pointer;
-}
-
-/* Luz do tempo: sem transição e sem animação; com reduced motion some. */
-.met-light {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  border-radius: 999px;
-  background: var(--color-accent);
-  opacity: 0.35;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .met-light {
-    display: none;
-  }
 }
 
 /* Opções das folhas (subdivisão, timbre) e chaves. */

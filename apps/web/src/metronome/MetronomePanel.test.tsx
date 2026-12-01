@@ -355,3 +355,66 @@ describe('MetronomePanel tap feedback', () => {
     expect(screen.getByRole('button', { name: 'Tap tempo' })).not.toHaveClass('tap-active');
   });
 });
+
+describe('MetronomePanel layout (issue 166, Paper 58b)', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      vi.fn(() => 1),
+    );
+    vi.stubGlobal('cancelAnimationFrame', vi.fn());
+    window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.localStorage.clear();
+  });
+
+  it('has no loose beat light above the wheel: the beats carry the beat', () => {
+    const { container } = renderPanel(value());
+    expect(container.querySelector('.met-light')).toBeNull();
+  });
+
+  it('shows the "Usar da cifra" block as two lines, keeping the full accessible name', () => {
+    renderPanel(value({ origin: 'manual', track: TRACK }));
+    const use = screen.getByRole('button', { name: 'Usar da cifra · Aurora · 120 BPM' });
+    expect(use).toHaveClass('met-use-song');
+    expect(use).toHaveTextContent('Usar da cifra');
+    expect(use).toHaveTextContent('Aurora · 120');
+  });
+
+  it('keeps the BPM number and the "Usar da cifra" block in the same 84 px display', () => {
+    renderPanel(value({ origin: 'manual', track: TRACK }));
+    const bpm = screen.getByRole('button', { name: 'Digitar o BPM' });
+    expect(bpm.parentElement).toHaveClass('met-display');
+    expect(bpm.parentElement).toContainElement(
+      screen.getByRole('button', { name: 'Usar da cifra · Aurora · 120 BPM' }),
+    );
+  });
+
+  it('gives the wheel the playing state only while the metronome plays', () => {
+    const { unmount } = renderPanel(value({ status: 'playing' }));
+    expect(screen.getByRole('slider', { name: 'Ajustar o BPM' })).toHaveClass('is-playing');
+    unmount();
+    renderPanel(value({ status: 'off' }));
+    expect(screen.getByRole('slider', { name: 'Ajustar o BPM' })).not.toHaveClass('is-playing');
+  });
+
+  it('shows the muted volume at 0 with the fixed "Mudo" label', () => {
+    renderPanel(value({ muted: true }));
+    const slider = screen.getByRole('slider', { name: 'Volume do metrônomo' });
+    expect(slider).toHaveValue('0');
+    expect(screen.getByText('Mudo')).toBeInTheDocument();
+  });
+
+  it('moving the volume while muted also unmutes, so the slider is never stuck at 0', () => {
+    const v = value({ muted: true });
+    renderPanel(v);
+    fireEvent.change(screen.getByRole('slider', { name: 'Volume do metrônomo' }), {
+      target: { value: '30' },
+    });
+    expect(v.setMuted).toHaveBeenCalledWith(false);
+    expect(v.setVolume).toHaveBeenCalledWith(0.3);
+  });
+});

@@ -20,21 +20,8 @@ describe('redesign-metronome.css (issue 166)', () => {
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
   });
 
-  it('never animates or transitions the beat light', () => {
-    expect(body('.met-light')).not.toMatch(/transition|animation/);
-    expect(code).not.toMatch(/\.met-light[^{]*\{[^}]*(transition|animation)/);
-  });
-
-  it('sizes the beat light at 12 px and rests it at .35', () => {
-    expect(body('.met-light')).toMatch(/width:\s*12px/);
-    expect(body('.met-light')).toMatch(/height:\s*12px/);
-    expect(body('.met-light')).toMatch(/opacity:\s*0\.35/);
-  });
-
-  it('hides the beat light under reduced motion', () => {
-    const at = code.indexOf('prefers-reduced-motion: reduce');
-    expect(at).toBeGreaterThan(-1);
-    expect(code.slice(at)).toMatch(/\.met-light\s*\{\s*display:\s*none;?\s*\}/);
+  it('has no loose beat light above the wheel (the accent blocks carry the beat)', () => {
+    expect(code).not.toMatch(/\.met-light/);
   });
 
   it('draws the switch as a 52x30 track with a knob, in accent when on', () => {
@@ -64,9 +51,120 @@ describe('redesign-metronome.css (issue 166)', () => {
     expect(code.slice(at)).toMatch(/\.met-switch-knob\s*\{\s*transition:\s*none;?\s*\}/);
   });
 
-  it('makes the wheel ignore touch scrolling', () => {
+  it('makes the wheel a 192 px square that ignores touch scrolling', () => {
     expect(body('.met-wheel')).toMatch(/touch-action:\s*none/);
-    expect(body('.met-wheel')).toMatch(/aspect-ratio:\s*1/);
+    expect(body('.met-wheel')).toMatch(/width:\s*192px/);
+    expect(body('.met-wheel')).toMatch(/height:\s*192px/);
+  });
+
+  it('sets the wheel row as 192 px high with the −/+ buttons at the edges', () => {
+    expect(body('.met-wheel-row')).toMatch(/height:\s*192px/);
+    expect(body('.met-wheel-row')).toMatch(/justify-content:\s*space-between/);
+    expect(body('.met-wheel-row')).toMatch(/align-items:\s*center/);
+  });
+
+  it('paints the wheel in tokens: track and marks, the surface disc, the plate and the dimple', () => {
+    expect(body('.met-track')).toMatch(/var\(--color-border-strong\)/);
+    expect(body('.met-arc')).toMatch(/stroke:\s*var\(--color-accent\)/);
+    expect(body('.met-dot')).toMatch(/fill:\s*var\(--color-accent\)/);
+    expect(body('.met-disc')).toMatch(/var\(--color-surface\)/);
+    expect(body('.met-plate')).toMatch(/var\(--color-elevated\)/);
+    expect(body('.met-marks')).toMatch(/var\(--color-border\)/);
+    expect(body('.met-dimple')).toMatch(/var\(--color-surface\)/);
+    // tocando: a covinha ganha a cor de accent
+    expect(body('.met-wheel.is-playing .met-dimple')).toMatch(/fill:\s*var\(--color-accent\)/);
+    expect(body('.met-wheel.is-playing .met-dimple')).toMatch(/stroke:\s*var\(--color-accent\)/);
+  });
+
+  it('lays the top row as a 44 px line with the chip as a small pill, not a field', () => {
+    expect(body('.met-top')).toMatch(/justify-content:\s*space-between/);
+    expect(body('.met-top')).toMatch(/height:\s*44px/);
+    const chip = body('.met-origin');
+    expect(chip).not.toMatch(/flex:\s*1/);
+    expect(chip).toMatch(/height:\s*28px/);
+    expect(chip).toMatch(/padding-inline:\s*12px/);
+    expect(chip).toMatch(/font-size:\s*12px/);
+    expect(chip).toMatch(/font-weight:\s*700/);
+    expect(chip).toMatch(/var\(--color-elevated\)/);
+    expect(chip).toMatch(/border:\s*1px solid var\(--color-border-strong\)/);
+    expect(chip).toMatch(/color:\s*var\(--color-text\)/);
+    const cifra = body('.met-origin.is-cifra');
+    expect(cifra).toMatch(/var\(--color-accent-soft\)/);
+    expect(cifra).toMatch(/var\(--color-accent-border\)/);
+    expect(cifra).toMatch(/color:\s*var\(--color-accent\)/);
+  });
+
+  it('draws the Preset pill without amber: elevated, strong border, 14 px label', () => {
+    const preset = body('.met-preset-btn');
+    expect(preset).toMatch(/var\(--color-elevated\)/);
+    expect(preset).toMatch(/border:\s*1px solid var\(--color-border-strong\)/);
+    expect(preset).toMatch(/color:\s*var\(--color-text\)/);
+    expect(preset).toMatch(/font-size:\s*14px/);
+    expect(preset).toMatch(/line-height:\s*18px/);
+    expect(preset).toMatch(/border-radius:\s*999px/);
+  });
+
+  it('gives the Tap the 64 px height, the 1.5 px accent border and the spaced TAP capitals', () => {
+    const tap = body('.met-trio .met-tap');
+    expect(tap).toMatch(/height:\s*64px/);
+    expect(tap).toMatch(/border-radius:\s*20px/);
+    expect(tap).toMatch(/border:\s*1\.5px solid var\(--color-accent-border\)/);
+    expect(tap).toMatch(/var\(--color-accent-soft\)/);
+    expect(tap).toMatch(/font-size:\s*28px/);
+    expect(tap).toMatch(/font-weight:\s*800/);
+    expect(tap).toMatch(/letter-spacing:\s*0\.14em/);
+    expect(tap).toMatch(/text-transform:\s*uppercase/);
+    expect(body('.met-tap-hint')).toMatch(/var\(--color-muted\)/);
+  });
+
+  it('lays the trio in a 64 px row, 1:1:2, with 52 px cells for 4/4 and the subdivision', () => {
+    expect(body('.met-trio')).toMatch(/grid-template-columns:\s*1fr 1fr 2fr/);
+    expect(body('.met-trio')).toMatch(/gap:\s*10px/);
+    expect(body('.met-trio')).toMatch(/height:\s*64px/);
+    expect(body('.met-trio > button')).toMatch(/height:\s*52px/);
+    expect(body('.met-trio > button')).toMatch(/border-radius:\s*18px/);
+    expect(body('.met-trio > button')).toMatch(/border:\s*1px solid var\(--color-border-strong\)/);
+    expect(body('.met-trio > button')).toMatch(/var\(--color-elevated\)/);
+    expect(body('.met-trio > button')).toMatch(/font-size:\s*20px/);
+    expect(body('.met-trio > button')).toMatch(/font-weight:\s*700/);
+  });
+
+  it('stacks the accent blocks and their hint with no gap, so the group is 60 px', () => {
+    expect(body('.met-accent')).toMatch(/gap:\s*0/);
+    expect(body('.met-blocks')).toMatch(/gap:\s*8px/);
+  });
+
+  it('draws the display as an 84 px column with the BPM number at 48 px and the "Usar da cifra" block', () => {
+    expect(body('.met-display')).toMatch(/position:\s*relative/);
+    expect(body('.met-display')).toMatch(/height:\s*84px/);
+    expect(body('.met-bpm')).toMatch(/height:\s*84px/);
+    expect(body('.met-bpm .met-value')).toMatch(/font-size:\s*48px/);
+    expect(body('.met-bpm .met-value')).toMatch(/line-height:\s*50px/);
+    expect(body('.met-bpm .met-value')).toMatch(/letter-spacing:\s*-0\.03em/);
+    expect(body('.met-tempo')).toMatch(/font-size:\s*14px/);
+    expect(body('.met-tempo')).toMatch(/line-height:\s*18px/);
+    expect(body('.met-bpm-unit')).toMatch(/gap:\s*5px/);
+    expect(body('.met-bpm-unit')).toMatch(/letter-spacing:\s*0\.12em/);
+    const use = body('.met-use-song');
+    expect(use).toMatch(/position:\s*absolute/);
+    expect(use).toMatch(/right:\s*0/);
+    expect(use).toMatch(/top:\s*20px/);
+    expect(use).toMatch(/height:\s*44px/);
+    expect(use).toMatch(/var\(--color-accent\)/);
+  });
+
+  it('keeps the panel at 350 px of content in 390 px (16 px of the Banda container + 4 px), so it fits without scrolling', () => {
+    expect(body('.met-panel')).toMatch(/padding:\s*8px 4px/);
+  });
+
+  it('keeps the volume label and the slider inside the 56 px pill', () => {
+    expect(body(".met-volume-body input[type='range']")).toMatch(/margin:\s*-6px 0 0/);
+  });
+
+  it('mutes the volume with the fill gone and the thumb in the muted token', () => {
+    expect(code).toMatch(
+      /\.met-volume-body\.is-muted input\[type='range'\]::-webkit-slider-thumb\s*\{[^}]*var\(--color-muted\)/,
+    );
   });
 
   it('gives the tabs, blocks and options a 44 px minimum target', () => {

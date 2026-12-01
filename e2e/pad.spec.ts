@@ -236,6 +236,27 @@ test('aba Metrônomo sem cifra: BPM manual 100, "Manual" e Ligar desligado', asy
   await expect(page.getByRole('button', PARAR_METRONOMO)).toHaveCount(0);
 });
 
+test('aba Metrônomo cabe em 390x844 sem rolar: o painel termina acima da barra inferior', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signInAs(page, 'member');
+  await page.goto('/pad');
+  await abaMetronomo(page).click();
+  await expect(painelBpm(page)).toBeVisible();
+
+  const painel = await page.locator('.met-panel').boundingBox();
+  const barra = await page.locator('.bottom-nav').boundingBox();
+  expect(painel).not.toBeNull();
+  expect(barra).not.toBeNull();
+  expect(painel!.y + painel!.height).toBeLessThanOrEqual(barra!.y);
+  // A página não ganha rolagem vertical: o que cabe no 390x844 é tudo do painel.
+  const rolagem = await page.evaluate(
+    () => document.documentElement.scrollHeight - window.innerHeight,
+  );
+  expect(rolagem).toBeLessThanOrEqual(0);
+});
+
 test('aba Metrônomo: o teclado aceita 40 a 240 e recusa 300; −1 e +1 mudam o BPM', async ({
   page,
 }) => {

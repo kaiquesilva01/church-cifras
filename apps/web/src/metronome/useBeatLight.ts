@@ -9,7 +9,8 @@ export interface UseBeatLightOptions {
   enabled: boolean;
   /** Relógio do AudioContext, no mesmo eixo de `anchor.start`. */
   now: () => number;
-  light: RefObject<HTMLElement | null>;
+  /** Opcional: a luz solta acima da roda saiu da tela (issue 166); o marcador vive nos blocos. */
+  light?: RefObject<HTMLElement | null>;
   /**
    * Opcional: recebe `data-beat` (tempo no compasso). Com `markChildren`, o filho do tempo atual
    * ganha `data-current` quando o plano de piscadas o manda (independe de `enabled`), e
@@ -34,7 +35,7 @@ export function useBeatLight({
 }: UseBeatLightOptions): void {
   useEffect(() => {
     if (!active || anchor === null) return;
-    const lightEl = light.current;
+    const lightEl = light?.current ?? null;
     const beatsEl = beats?.current ?? null;
     let frame = 0;
 
