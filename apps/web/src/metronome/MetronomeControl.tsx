@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { MetronomeIcon } from '../viewer/barIcons';
 import { useMetronomeContext } from './MetronomeContext';
 import { useBeatLight } from './useBeatLight';
-import { METRONOME_ERROR, type MetronomeStatus } from './useMetronome';
+import { useReducedMotion } from './useReducedMotion';
+import { METRONOME_ERROR, patternForBpm, type MetronomeStatus } from './useMetronome';
 
 export interface MetronomeControlProps {
   songId: string;
@@ -31,10 +32,17 @@ export function MetronomeControl({ songId, title, bpm }: MetronomeControlProps) 
   const status: MetronomeStatus = current && metronome ? metronome.status : 'off';
   const playing = status === 'playing';
 
+  const startTime = current ? (metronome?.startTime ?? null) : null;
+  const anchor = useMemo(
+    () => (startTime === null ? null : { start: startTime, pattern: patternForBpm(bpm) }),
+    [startTime, bpm],
+  );
+  const reducedMotion = useReducedMotion();
+
   useBeatLight({
     active: playing,
-    start: current ? (metronome?.startTime ?? null) : null,
-    bpm,
+    anchor,
+    enabled: !reducedMotion,
     now: metronome?.now ?? noNow,
     light: lightRef,
     beats: beatsRef,

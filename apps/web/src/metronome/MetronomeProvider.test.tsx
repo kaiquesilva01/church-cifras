@@ -9,7 +9,15 @@ const AURORA: MetronomeTrack = { songId: 'a', title: 'Aurora', bpm: 120 };
 const BRISA: MetronomeTrack = { songId: 'b', title: 'Brisa', bpm: 96 };
 
 function setup(options: { createContext?: () => AudioContext } = {}) {
-  const engine = { start: vi.fn(), setVolume: vi.fn(), stop: vi.fn(), dispose: vi.fn() };
+  const engine = {
+    start: vi.fn(),
+    update: vi.fn(),
+    setVolume: vi.fn(),
+    setTimbre: vi.fn(),
+    playDetent: vi.fn(),
+    stop: vi.fn(),
+    dispose: vi.fn(),
+  };
   const fake = new FakeAudioContext();
   const createContext = vi.fn(options.createContext ?? (() => fake.asContext()));
   const createMetronomeEngine = vi.fn(() => engine);
@@ -43,7 +51,7 @@ describe('MetronomeProvider', () => {
     act(() => ctx().setTrack(AURORA));
     act(() => ctx().toggle());
     await waitFor(() => expect(ctx().status).toBe('playing'));
-    expect(engine.start).toHaveBeenCalledWith(120, 0.05);
+    expect(engine.start).toHaveBeenCalledWith(expect.objectContaining({ bpm: 120 }), 0.05);
   });
 
   it('does not start by itself when the track changes', () => {
@@ -169,7 +177,7 @@ describe('MetronomeProvider', () => {
     act(() => ctx().toggle());
     await waitFor(() => expect(ctx().status).toBe('playing'));
     expect(createContext).toHaveBeenCalledTimes(2);
-    expect(engine.start).toHaveBeenLastCalledWith(120, 0.05);
+    expect(engine.start).toHaveBeenLastCalledWith(expect.objectContaining({ bpm: 120 }), 0.05);
   });
 
   it('keeps openSong and toggle stable across unrelated state changes', () => {

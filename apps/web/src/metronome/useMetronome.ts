@@ -2,8 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { requestPlaybackAudioSession } from '../audio/playbackSession';
 import { useWakeLock } from '../pad/useWakeLock';
 import type { MetronomeEngine, createMetronomeEngine } from './metronomeEngine';
+import type { Pattern } from './pattern';
 
 export type MetronomeStatus = 'off' | 'loading' | 'playing' | 'error';
+
+/**
+ * Padrão 4/4 de semínimas com acento no tempo 1, só a partir do BPM. Ponte até o `toggle` receber o
+ * padrão completo (G4); a UI do padrão ainda não existe.
+ */
+export function patternForBpm(bpm: number): Pattern {
+  return { bpm, numerator: 4, denominator: 4, accents: [3, 1, 1, 1], subdivision: 'quarter' };
+}
 
 export const METRONOME_VOLUME_KEY = 'cifras.metronome.volume';
 export const START_DELAY_SEC = 0.05;
@@ -148,7 +157,7 @@ export function useMetronome({
         engineRef.current = engine;
         engine.setVolume(volumeRef.current);
         const at = ctx.currentTime + START_DELAY_SEC;
-        engine.start(bpmRef.current, at);
+        engine.start(patternForBpm(bpmRef.current), at);
         setStartTime(at);
         setPhase('playing');
       })

@@ -11,7 +11,10 @@ import {
 function fakeEngine() {
   return {
     start: vi.fn(),
+    update: vi.fn(),
     setVolume: vi.fn(),
+    setTimbre: vi.fn(),
+    playDetent: vi.fn(),
     stop: vi.fn(),
     dispose: vi.fn(),
   };
@@ -35,7 +38,7 @@ describe('useMetronome', () => {
     expect(createContext).toHaveBeenCalledTimes(1);
 
     await waitFor(() => expect(result.current.status).toBe('playing'));
-    expect(engine.start).toHaveBeenCalledWith(120, 0.05);
+    expect(engine.start).toHaveBeenCalledWith(expect.objectContaining({ bpm: 120 }), 0.05);
     expect(result.current.startTime).toBe(0.05);
   });
 
