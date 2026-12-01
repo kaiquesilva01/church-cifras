@@ -552,3 +552,21 @@
 .met-preset-save .input {
   min-height: 44px;
 }
+
+/* Esqueleto enquanto o painel do metrônomo carrega (lazy). */
+.banda-skeleton {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 16px 0;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.banda-skeleton-bar {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--color-elevated);
+}

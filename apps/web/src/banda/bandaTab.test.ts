@@ -11,10 +11,16 @@ describe('bandaTab', () => {
     );
   });
 
-  it('with both or none playing, opens the last one used, and Pad the first time', () => {
-    expect(initialBandaTab({ padPlaying: true, metronomePlaying: true, stored: 'metronomo' })).toBe(
+  it('with both playing, opens Metrônomo', () => {
+    expect(initialBandaTab({ padPlaying: true, metronomePlaying: true, stored: 'pad' })).toBe(
       'metronomo',
     );
+    expect(initialBandaTab({ padPlaying: true, metronomePlaying: true, stored: null })).toBe(
+      'metronomo',
+    );
+  });
+
+  it('with none playing, opens the last one used, and Pad the first time', () => {
     expect(
       initialBandaTab({ padPlaying: false, metronomePlaying: false, stored: 'metronomo' }),
     ).toBe('metronomo');
