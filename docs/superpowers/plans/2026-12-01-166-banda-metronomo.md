@@ -1104,8 +1104,8 @@ describe('bandaTab', () => {
     expect(initialBandaTab({ padPlaying: false, metronomePlaying: true, stored: 'pad' })).toBe('metronomo');
   });
 
-  it('with both or none playing, opens the last one used, and Pad the first time', () => {
-    expect(initialBandaTab({ padPlaying: true, metronomePlaying: true, stored: 'metronomo' })).toBe('metronomo');
+  it('with both playing opens Metrônomo; with none, the last one used, and Pad the first time', () => {
+    expect(initialBandaTab({ padPlaying: true, metronomePlaying: true, stored: 'pad' })).toBe('metronomo');
     expect(initialBandaTab({ padPlaying: false, metronomePlaying: false, stored: 'metronomo' })).toBe('metronomo');
     expect(initialBandaTab({ padPlaying: false, metronomePlaying: false, stored: null })).toBe('pad');
   });
@@ -1197,12 +1197,13 @@ export function writeStoredTab(storage: Write | undefined, tab: BandaTab): void 
   }
 }
 
-/** Aba inicial: a que toca; com as duas tocando (ou nenhuma), a última usada; na primeira vez, Pad. */
+/** Aba inicial: com as duas tocando, Metrônomo; a que toca, se só uma; senão, a última usada; na primeira vez, Pad. */
 export function initialBandaTab(input: {
   padPlaying: boolean;
   metronomePlaying: boolean;
   stored: BandaTab | null;
 }): BandaTab {
+  if (input.padPlaying && input.metronomePlaying) return 'metronomo';
   if (input.padPlaying !== input.metronomePlaying) return input.padPlaying ? 'pad' : 'metronomo';
   return input.stored ?? 'pad';
 }
@@ -2008,7 +2009,7 @@ Regras do hook:
 - `a manual BPM survives opening another cifra` (origem manual não para).
 - `opening another cifra stops the followed clique` (usa `setTrack`/`openSong`).
 - `opening a cifra without BPM stops the followed clique and keeps its BPM as the track`.
-- `useTrack ("Usar da cifra") brings the cifra BPM back and keeps playing`.
+- `followTrack ("Usar da cifra") brings the cifra BPM back and keeps playing`.
 - `setBpm while playing updates the engine and keeps playing`.
 - `reset stops and goes back to 4/4, accents default, quarter and the cifra or 100 BPM`.
 - `applyPreset sets the BPM, the meter and the subdivision`.
@@ -2055,7 +2056,7 @@ export interface MetronomeContextValue {
   /** Cifra aberta com BPM (`undefined`: sem BPM). Para se o clique segue outra música. */
   openSong: (songId: string, bpm: number | undefined) => void;
   setBpm: (bpm: number) => void;
-  useTrack: () => void;
+  followTrack: () => void;
   setNumerator: (numerator: number) => void;
   setDenominator: (denominator: Denominator) => void;
   cycleAccent: (index: number) => void;
@@ -2088,7 +2089,7 @@ Regras do provider (`MetronomeProvider.tsx`):
 - `toggle()`: se `status` é `playing` ou `loading`: zera `started` e `metronome.stop()`; senão `startedRef = startedFrom(tempoRef.current)`, `setStarted`, `metronome.toggle(pattern())`.
 - `toggleFromSong(track)`: se tocando, mesmo que `toggle` com `stop`; senão `t = withFollow(withTrack(tempoRef.current, track))`, `commit(t, shapeRef.current)`, `startedRef = startedFrom(t)`, `metronome.toggle(buildPattern(t, shapeRef.current))`.
 - `setBpm(bpm)`: `applyLive(withManualBpm(...), shape)`; se `startedRef.current`, `startedRef = startedFrom(t)` (vira manual, não para ao trocar de cifra).
-- `useTrack()`: `t = withFollow(tempo)`; `applyLive(t, shape)`; se tocando, `startedRef = startedFrom(t)`.
+- `followTrack()`: `t = withFollow(tempo)`; `applyLive(t, shape)`; se tocando, `startedRef = startedFrom(t)`.
 - `setNumerator(n)`: `shape' = {...shape, numerator: n, accents: resizeAccents(shape.accents, n)}`, `applyLive`.
 - `setDenominator(d)`: `shape' = {...shape, denominator: d}`, `applyLive`.
 - `cycleAccent(i)`: `accents[i] = cycleAccent(accents[i])`, `applyLive`.
@@ -2258,7 +2259,7 @@ Estrutura, de cima para baixo (textos exatos em pt-BR):
 3. **Trio** (`.met-trio`): "{numerador}/{denominador}" (`aria-label="Fórmula de compasso"`) → `CompassoSheet`; ícone da subdivisão (`aria-label="Subdivisão"`) → `SubdivisionSheet`; "Tap" (`aria-label="Tap tempo"`) → `addTap` + `tapBpm`; a cada cálculo `setBpm`. Tap tem o toque de `tap-active` por 130 ms (classe).
 4. **BPM** (`.met-bpm`, botão `aria-label="Digitar o BPM"`): nome italiano (`tempoMarking`), número e a unidade "BPM". Toque → `MetronomeBpmSheet`.
 5. **Roda**: linha com `−1` (`aria-label="Diminuir 1 BPM"`), `BpmWheel` (`onChange={setBpm}`, `onDetent={playDetent}`), `+1` (`aria-label="Aumentar 1 BPM"`). Os três em 44 px.
-6. **Usar da cifra**: só com origem manual e `track` (`.met-use-song`, 44 px): "Usar da cifra · {track.title} · {track.bpm} BPM" → `useTrack()`.
+6. **Usar da cifra**: só com origem manual e `track` (`.met-use-song`, 44 px): "Usar da cifra · {track.title} · {track.bpm} BPM" → `followTrack()`.
 7. **Estado**: `role="status"`: "Carregando metrônomo…" (loading); com erro, `role="alert"` com `METRONOME_ERROR` e "Tentar de novo" (`toggle`).
 8. **Rodapé** (`.met-dock`): play/pause (`aria-label` "Ligar metrônomo" ou "Parar metrônomo", `aria-pressed`, `aria-busy` com loading) → `toggle()`; mudo (`aria-label` "Silenciar metrônomo" ou "Ativar o som do metrônomo") → `setMuted`; rótulo "VOLUME" e o percentual, ou "Mudo" quando mudo; `input type="range"` (`aria-label="Volume do metrônomo"`, 44 px de altura) → `setVolume`; "···" (`aria-label="Timbre e tátil"`) → `TimbreSheet`.
 

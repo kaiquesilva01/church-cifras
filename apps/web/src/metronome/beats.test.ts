@@ -12,6 +12,7 @@ import {
   tempoPeriod,
   type Anchor,
 } from './beats';
+import { simulateFlashes } from './testing/flashSimulation';
 
 const P = (over: Partial<Pattern> = {}): Pattern => ({
   bpm: 120,
@@ -145,6 +146,15 @@ describe('live retime never flashes before its own grid starts', () => {
     expect(tempoIndexAt(anchor, 0.6)).toBe(0);
   });
 
+  it('the old click that falls on the retime instant does not light before it', () => {
+    // troca de compasso em 1.0 s: o tempo 1 da grade antiga cai nesse instante e não pode acender antes
+    const scheduler = createBeatScheduler(0, P({ bpm: 60 }));
+    scheduler.takeUntil(0.6);
+    const anchor = scheduler.retime(P({ bpm: 60, numerator: 3, accents: [3, 1, 1] }));
+    expect(flashLevel(anchor, 1 - 1e-10)).toBe(0);
+    expect(flashLevel(anchor, 1)).toBeCloseTo(1);
+  });
+
   it('lights the next click of the new grid from the retime instant', () => {
     const anchor = retimed();
     // tempo 1 da grade nova cai em 1.0 s, acento normal (metade da força)
@@ -188,5 +198,40 @@ describe('live retime never flashes before its own grid starts', () => {
       }
     }
     expect(flashes).toBeGreaterThan(0);
+  });
+});
+
+describe('a grid change never puts 4 flashes in less than 1 s (WCAG 2.3.1)', () => {
+  // Simulação do revisor: ticks de 25 ms, lookahead 0,12 s, arrastes a cada 16 ms, luz amostrada a cada 2 ms.
+  it('4/4 crossing 180 BPM', () => {
+    const result = simulateFlashes('cross180', 150);
+    expect(result.violations).toBe(0);
+    expect(result.noClick).toBe(0);
+  });
+
+  it('1/16 with the BPM varying', () => {
+    const result = simulateFlashes('sixteenth', 150);
+    expect(result.violations).toBe(0);
+    expect(result.noClick).toBe(0);
+  });
+
+  it('random meters, denominators and tempos', () => {
+    const result = simulateFlashes('random', 300);
+    expect(result.violations).toBe(0);
+    expect(result.noClick).toBe(0);
+  });
+});
+
+describe('retime does not stack shadow links at the same instant', () => {
+  it('60 Hz drags at 40 BPM keep the chain short', () => {
+    const scheduler = createBeatScheduler(0, P({ bpm: 40 }));
+    let anchor: Anchor = scheduler.anchor();
+    for (let t = 0; t < 1; t += 0.016) {
+      scheduler.takeUntil(t + LOOKAHEAD_SEC, t);
+      anchor = scheduler.retime(P({ bpm: 40 + Math.round(t * 10) }));
+    }
+    let links = 0;
+    for (let grid: Anchor | undefined = anchor; grid !== undefined; grid = grid.prev) links += 1;
+    expect(links).toBeLessThanOrEqual(2);
   });
 });

@@ -22,6 +22,11 @@ export interface Anchor {
    */
   from?: number;
   prev?: Anchor;
+  /**
+   * Último piscar emitido antes de `from` (ou de `start`), em qualquer grade anterior. Um tempo
+   * desta grade só pisca a até 1/MAX s dele: a troca de grade não empilha piscadas (WCAG 2.3.1).
+   */
+  lastFlash?: number;
 }
 
 export interface Tempo {
@@ -57,9 +62,12 @@ function validFrom(anchor: Anchor): number {
 
 /** A grade sem a anterior: a grade anterior já não vale depois do próprio `from`. */
 function segment(anchor: Anchor): Anchor {
-  return anchor.from === undefined
-    ? { start: anchor.start, pattern: anchor.pattern }
-    : { start: anchor.start, pattern: anchor.pattern, from: anchor.from };
+  return {
+    start: anchor.start,
+    pattern: anchor.pattern,
+    ...(anchor.from === undefined ? {} : { from: anchor.from }),
+    ...(anchor.lastFlash === undefined ? {} : { lastFlash: anchor.lastFlash }),
+  };
 }
 
 /** Corta as grades anteriores que já não valem desde `now`: a luz só consulta o que ainda vale. */
@@ -114,14 +122,58 @@ export function flashPlan(bpm: number, numerator: number, denominator: number): 
   };
 }
 
+/** Intervalo mínimo entre duas piscadas emitidas, inclusive na troca de grade. */
+const MIN_FLASH_GAP_SEC = 1 / MAX_FLASHES_PER_SEC;
+
+function gridPlan(grid: Anchor): FlashPlan {
+  return flashPlan(grid.pattern.bpm, grid.pattern.numerator, grid.pattern.denominator);
+}
+
+function tempoFlashes(plan: FlashPlan, tempo: Tempo): boolean {
+  return plan.everyTempo || (tempo.beatInBar === 0 && tempo.bar % plan.barEvery === 0);
+}
+
+/** Primeiro instante em que a grade pode piscar: 1/MAX s depois do último piscar anterior. */
+function flashGate(grid: Anchor): number {
+  return grid.lastFlash === undefined ? -Infinity : grid.lastFlash + MIN_FLASH_GAP_SEC;
+}
+
+/**
+ * Tempo que pisca mais recente de `grid` antes de `before` e dentro da grade (desde `from`), ou
+ * `null`. Só consulta o que a própria grade cobre: o resto fica com `lastFlash`.
+ */
+function latestFlashingBefore(grid: Anchor, before: number): number | null {
+  const plan = gridPlan(grid);
+  const from = validFrom(grid);
+  const period = tempoPeriod(grid.pattern.bpm, grid.pattern.denominator);
+  let index = Math.floor((before - grid.start) / period);
+  while (index >= 0 && tempoAt(grid, index).time >= before) index -= 1;
+  // um piscar se repete em até `numerator * barEvery` tempos: a busca para aí
+  const steps = grid.pattern.numerator * plan.barEvery + 1;
+  for (let step = 0; step < steps && index >= 0; step += 1, index -= 1) {
+    const tempo = tempoAt(grid, index);
+    if (tempo.time < from) return null;
+    if (tempoFlashes(plan, tempo)) return tempo.time;
+  }
+  return null;
+}
+
+/** Último piscar emitido de `grid` (e da história anterior) estritamente antes de `at`. */
+function lastEmittedBefore(grid: Anchor, at: number): number {
+  const latest = latestFlashingBefore(grid, at);
+  if (latest !== null && latest >= flashGate(grid)) return latest;
+  return grid.lastFlash ?? -Infinity;
+}
+
 function anchorFlashLevel(anchor: Anchor, now: number): number {
   const grid = gridAt(anchor, now);
   if (grid === null) return 0;
-  const { pattern } = grid;
-  const plan = flashPlan(pattern.bpm, pattern.numerator, pattern.denominator);
   const tempo = tempoAt(grid, indexIn(grid, now));
-  const flashes = plan.everyTempo || (tempo.beatInBar === 0 && tempo.bar % plan.barEvery === 0);
-  if (!flashes) return 0;
+  // a tolerância de `indexIn` pode trazer o tempo até 1e-9 período antes do seu instante: ainda não começou
+  if (tempo.time > now) return 0;
+  if (!tempoFlashes(gridPlan(grid), tempo)) return 0;
+  // o tempo novo cai logo depois do último piscar da grade anterior: fica só sem luz (o clique segue)
+  if (tempo.time < flashGate(grid)) return 0;
   const peak = tempo.accent === 3 ? STRONG_LEVEL : OTHER_LEVEL;
   return Math.max(0, 1 - (now - tempo.time) / FLASH_DECAY_SEC) * peak;
 }
@@ -159,16 +211,22 @@ function createTempoScheduler(start: number, pattern: Pattern): TempoScheduler {
       const at = current.start + next * tempoPeriod(old.bpm, old.denominator);
       const sameMeter =
         old.numerator === pattern.numerator && old.denominator === pattern.denominator;
-      const prev = pruneAnchor(current, lastNow);
+      // Dois arrastes antes do mesmo instante: a grade atual nunca vale (vale desde `at`, como a nova),
+      // então a anterior dela é que segue na cadeia, sem elo sombreado empilhado.
+      const shadowed = current.from === at ? current.prev : undefined;
+      const prev = pruneAnchor(shadowed ?? current, lastNow);
+      // a grade sombra nunca piscou: vale o último piscar que já vinha da história
+      const lastFlash = current.from === at ? current.lastFlash : lastEmittedBefore(current, at);
       if (sameMeter) {
         current = {
           start: at - next * tempoPeriod(pattern.bpm, pattern.denominator),
           pattern,
           from: at,
           prev,
+          lastFlash,
         };
       } else {
-        current = { start: at, pattern, from: at, prev };
+        current = { start: at, pattern, from: at, prev, lastFlash };
         next = 0;
       }
       return current;
