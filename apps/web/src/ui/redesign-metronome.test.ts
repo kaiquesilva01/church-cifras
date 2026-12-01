@@ -37,6 +37,33 @@ describe('redesign-metronome.css (issue 166)', () => {
     expect(code.slice(at)).toMatch(/\.met-light\s*\{\s*display:\s*none;?\s*\}/);
   });
 
+  it('draws the switch as a 52x30 track with a knob, in accent when on', () => {
+    expect(body('.met-switch-track')).toMatch(/width:\s*52px/);
+    expect(body('.met-switch-track')).toMatch(/height:\s*30px/);
+    expect(body('.met-switch-track')).toMatch(/border-radius:\s*999px/);
+    expect(body('.met-switch-track')).toMatch(/var\(--color-border-strong\)/);
+    expect(body(".met-switch[aria-checked='true'] .met-switch-track")).toMatch(
+      /background:\s*var\(--color-accent\)/,
+    );
+    expect(body('.met-switch-knob')).toMatch(/var\(--color-text\)/);
+    expect(body(".met-switch[aria-checked='true'] .met-switch-knob")).toMatch(
+      /var\(--color-on-accent\)/,
+    );
+    expect(body(".met-switch[aria-checked='true'] .met-switch-knob")).toMatch(/translateX\(22px\)/);
+  });
+
+  it('moves the switch knob with a short transform and color transition only', () => {
+    expect(body('.met-switch-track')).not.toMatch(/transition:\s*all/);
+    expect(body('.met-switch-knob')).not.toMatch(/transition:\s*all/);
+    expect(body('.met-switch-knob')).toMatch(/transition:\s*transform\s+\d+ms/);
+  });
+
+  it('turns the switch transition off under reduced motion', () => {
+    const at = code.indexOf('prefers-reduced-motion: reduce');
+    expect(code.slice(at)).toMatch(/\.met-switch-track\s*\{\s*transition:\s*none;?\s*\}/);
+    expect(code.slice(at)).toMatch(/\.met-switch-knob\s*\{\s*transition:\s*none;?\s*\}/);
+  });
+
   it('makes the wheel ignore touch scrolling', () => {
     expect(body('.met-wheel')).toMatch(/touch-action:\s*none/);
     expect(body('.met-wheel')).toMatch(/aspect-ratio:\s*1/);

@@ -7,7 +7,7 @@ export interface MetronomePrefs {
   timbre: Timbre;
   /** Clique mecânico da roda giratória. */
   tick: boolean;
-  /** "Piscar no tempo". Desligado: nenhuma luz pisca. */
+  /** "Piscar os blocos na batida". Desligado: nenhuma luz pisca. */
   flash: boolean;
 }
 

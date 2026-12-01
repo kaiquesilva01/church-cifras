@@ -5,7 +5,7 @@ export interface UseBeatLightOptions {
   anchor: Anchor | null;
   /** Tocando (a luz só anda com o clique ligado). */
   active: boolean;
-  /** Piscar: "Piscar no tempo" ligado e sem reduzir movimento. Desligado, a luz fica em repouso. */
+  /** Piscar: "Piscar os blocos na batida" ligado e sem reduzir movimento. Desligado, a luz fica em repouso. */
   enabled: boolean;
   /** Relógio do AudioContext, no mesmo eixo de `anchor.start`. */
   now: () => number;

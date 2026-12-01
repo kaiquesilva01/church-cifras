@@ -16,6 +16,42 @@ export function TimbreSheet(props: TimbreSheetProps) {
   return <TimbreSheetBody {...props} />;
 }
 
+interface SwitchRowProps {
+  title: string;
+  desc: string;
+  checked: boolean;
+  onToggle(): void;
+}
+
+/** Linha inteira é o interruptor: nome = título; a descrição vai em aria-describedby. */
+function SwitchRow({ title, desc, checked, onToggle }: SwitchRowProps) {
+  const titleId = useId();
+  const descId = useId();
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-labelledby={titleId}
+      aria-describedby={descId}
+      className="met-switch"
+      onClick={onToggle}
+    >
+      <span className="met-switch-text">
+        <span id={titleId} className="met-switch-title">
+          {title}
+        </span>
+        <small id={descId} className="met-switch-desc">
+          {desc}
+        </small>
+      </span>
+      <span className="met-switch-track" aria-hidden="true">
+        <span className="met-switch-knob" />
+      </span>
+    </button>
+  );
+}
+
 function TimbreSheetBody({ prefs, onPrefs, onClose }: Omit<TimbreSheetProps, 'open'>) {
   const titleId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -54,24 +90,18 @@ function TimbreSheetBody({ prefs, onPrefs, onClose }: Omit<TimbreSheetProps, 'op
           })}
         </div>
         <div className="met-switches">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={prefs.tick}
-            className="met-switch"
-            onClick={() => onPrefs({ tick: !prefs.tick })}
-          >
-            Clique mecânico na roda giratória
-          </button>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={prefs.flash}
-            className="met-switch"
-            onClick={() => onPrefs({ flash: !prefs.flash })}
-          >
-            Piscar no tempo
-          </button>
+          <SwitchRow
+            title="Clique mecânico na roda"
+            desc="Um estalo curto a cada passo do BPM"
+            checked={prefs.tick}
+            onToggle={() => onPrefs({ tick: !prefs.tick })}
+          />
+          <SwitchRow
+            title="Piscar os blocos na batida"
+            desc="Acima de 180 BPM, só o tempo 1 pisca"
+            checked={prefs.flash}
+            onToggle={() => onPrefs({ flash: !prefs.flash })}
+          />
         </div>
         <div className="sheet-actions">
           <button type="button" className="btn btn-primary sheet-actions-primary" onClick={onClose}>

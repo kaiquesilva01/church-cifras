@@ -206,7 +206,7 @@ describe('MetronomePanel', () => {
     renderPanel(v);
 
     fireEvent.click(screen.getByRole('button', { name: 'Timbre e tátil' }));
-    fireEvent.click(screen.getByRole('switch', { name: 'Piscar no tempo' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Piscar os blocos na batida' }));
 
     expect(v.setPrefs).toHaveBeenCalledWith({ flash: false });
   });

@@ -36,8 +36,8 @@ describe('TimbreSheet', () => {
 
   it('toggles the mechanical click and the flash as switches', () => {
     const { onPrefs } = setup({ ...DEFAULT_PREFS, tick: true, flash: true });
-    const tick = screen.getByRole('switch', { name: 'Clique mecânico na roda giratória' });
-    const flash = screen.getByRole('switch', { name: 'Piscar no tempo' });
+    const tick = screen.getByRole('switch', { name: 'Clique mecânico na roda' });
+    const flash = screen.getByRole('switch', { name: 'Piscar os blocos na batida' });
     expect(tick).toHaveAttribute('aria-checked', 'true');
     expect(flash).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(tick);
@@ -48,9 +48,36 @@ describe('TimbreSheet', () => {
 
   it('shows switches off when the preference is off', () => {
     setup({ ...DEFAULT_PREFS, tick: false, flash: false });
+    expect(screen.getByRole('switch', { name: 'Clique mecânico na roda' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+    expect(screen.getByRole('switch', { name: 'Piscar os blocos na batida' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+  });
+
+  it('describes each switch with its short text, outside the name', () => {
+    setup();
     expect(
-      screen.getByRole('switch', { name: 'Clique mecânico na roda giratória' }),
-    ).toHaveAttribute('aria-checked', 'false');
+      screen.getByRole('switch', { name: 'Clique mecânico na roda' }),
+    ).toHaveAccessibleDescription('Um estalo curto a cada passo do BPM');
+    expect(
+      screen.getByRole('switch', { name: 'Piscar os blocos na batida' }),
+    ).toHaveAccessibleDescription('Acima de 180 BPM, só o tempo 1 pisca');
+  });
+
+  it('draws a track with a knob, hidden from assistive tech, in each switch', () => {
+    const { container } = render(
+      <TimbreSheet open prefs={DEFAULT_PREFS} onPrefs={vi.fn()} onClose={vi.fn()} />,
+    );
+    const tracks = container.querySelectorAll('.met-switch .met-switch-track');
+    expect(tracks).toHaveLength(2);
+    for (const track of tracks) {
+      expect(track).toHaveAttribute('aria-hidden', 'true');
+      expect(track.querySelector('.met-switch-knob')).not.toBeNull();
+    }
   });
 
   it('closes with Concluir', () => {
