@@ -154,7 +154,7 @@ function SubdivisionSheetBody({ value, onConfirm, onClose }: Omit<SubdivisionShe
               onClose();
             }}
           >
-            Confirmar
+            Aplicar
           </button>
         </div>
       </div>

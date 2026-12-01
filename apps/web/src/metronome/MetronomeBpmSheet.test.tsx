@@ -37,7 +37,7 @@ describe('MetronomeBpmSheet', () => {
     press('3');
     press('2');
     expect(display()).toHaveTextContent('132');
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
     expect(onConfirm).toHaveBeenCalledWith(132);
     expect(onClose).toHaveBeenCalled();
   });
@@ -64,7 +64,7 @@ describe('MetronomeBpmSheet', () => {
     press('3');
     press('0');
     press('0');
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Use um valor de 40 a 240.');
     expect(onConfirm).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
@@ -74,7 +74,7 @@ describe('MetronomeBpmSheet', () => {
     const { onConfirm } = setup(100);
     press('1');
     press('2');
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Use um valor de 40 a 240.');
     expect(onConfirm).not.toHaveBeenCalled();
   });

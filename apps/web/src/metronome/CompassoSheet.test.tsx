@@ -41,7 +41,7 @@ describe('CompassoSheet', () => {
 
     expect(screen.getByRole('button', { name: 'Tempo 5: normal. Toque para mudar' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Tempo 1: forte. Toque para mudar' })).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
     expect(onConfirm).toHaveBeenCalledWith({
       numerator: 5,
       denominator: 4,
@@ -53,7 +53,7 @@ describe('CompassoSheet', () => {
     const { onConfirm } = renderSheet();
 
     fireEvent.click(screen.getByRole('button', { name: 'Menos tempos' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
 
     expect(onConfirm).toHaveBeenCalledWith({ numerator: 3, denominator: 4, accents: [3, 1, 1] });
   });
@@ -77,7 +77,7 @@ describe('CompassoSheet', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Denominador anterior' }));
     fireEvent.click(screen.getByRole('button', { name: 'Denominador anterior' }));
     fireEvent.click(screen.getByRole('button', { name: 'Denominador anterior' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
 
     expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ denominator: 2 }));
   });
@@ -91,7 +91,7 @@ describe('CompassoSheet', () => {
     const { onConfirm } = renderSheet();
 
     fireEvent.click(screen.getByRole('button', { name: 'Tempo 1: forte. Toque para mudar' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
 
     expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ accents: [2, 1, 1, 1] }));
   });

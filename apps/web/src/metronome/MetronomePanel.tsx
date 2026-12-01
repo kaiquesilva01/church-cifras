@@ -113,7 +113,7 @@ export function MetronomePanel() {
         >
           ×
         </button>
-        <span className="met-origin">
+        <span className={origin === 'cifra' && track ? 'met-origin is-cifra' : 'met-origin'}>
           {origin === 'cifra' && track ? `Da cifra · ${trackLabel}` : 'Manual'}
         </span>
         <button
@@ -145,10 +145,11 @@ export function MetronomePanel() {
         <button
           type="button"
           aria-label="Tap tempo"
-          className={tapping ? 'tap-active' : undefined}
+          className={tapping ? 'met-tap tap-active' : 'met-tap'}
           onClick={tap}
         >
           Tap
+          <span className="met-tap-hint">toque no ritmo</span>
         </button>
       </div>
 
@@ -161,7 +162,24 @@ export function MetronomePanel() {
         <span ref={lightRef} className="met-light" aria-hidden="true" />
         <span className="met-tempo">{tempoMarking(bpm)}</span>
         <span className="met-value">{bpm}</span>
-        <span>BPM</span>
+        <span className="met-bpm-unit">
+          <span>BPM</span>
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+          </svg>
+        </span>
       </button>
 
       <div className="met-wheel-row">

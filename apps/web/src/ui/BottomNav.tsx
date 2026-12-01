@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
+import { useMetronomeContext } from '../metronome/MetronomeContext';
 import { usePad } from '../pad/usePad';
 import { type NavTab, visibleNavTabs } from './navTabs';
 
@@ -43,7 +44,11 @@ const ICONS: Record<NavTab, ReactNode> = {
 
 /** Floating bottom bar with the root screens; Repertório only when `showRepertorio`. */
 export function BottomNav({ active, showRepertorio }: { active: NavTab; showRepertorio: boolean }) {
-  const padPlaying = usePad()?.status === 'playing';
+  // A Banda toca quando o pad ou o metrônomo toca (o ponto é um só).
+  // Os dois hooks sempre rodam (um `||` pularia o segundo e quebraria a ordem dos hooks).
+  const padStatus = usePad()?.status;
+  const metronomeStatus = useMetronomeContext()?.status;
+  const bandPlaying = padStatus === 'playing' || metronomeStatus === 'playing';
   return (
     <nav className="bottom-nav" aria-label="Principal">
       {visibleNavTabs(showRepertorio).map((tab) => (
@@ -52,7 +57,7 @@ export function BottomNav({ active, showRepertorio }: { active: NavTab; showRepe
           to={tab.to}
           className="bottom-nav-tab"
           aria-current={tab.id === active ? 'page' : undefined}
-          aria-label={tab.id === 'pad' && padPlaying ? `${tab.label}, tocando` : undefined}
+          aria-label={tab.id === 'pad' && bandPlaying ? `${tab.label}, tocando` : undefined}
         >
           <svg
             width="21"
@@ -67,7 +72,9 @@ export function BottomNav({ active, showRepertorio }: { active: NavTab; showRepe
           >
             {ICONS[tab.id]}
           </svg>
-          {tab.id === 'pad' && padPlaying && <span className="bottom-nav-dot" aria-hidden="true" />}
+          {tab.id === 'pad' && bandPlaying && (
+            <span className="bottom-nav-dot" aria-hidden="true" />
+          )}
           <span>{tab.label}</span>
         </Link>
       ))}

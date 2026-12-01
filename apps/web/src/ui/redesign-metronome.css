@@ -44,9 +44,9 @@
 .met-panel {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 10px;
   width: 100%;
-  padding: 16px 0;
+  padding: 8px 0;
 }
 
 .met-top {
@@ -75,12 +75,19 @@
   min-width: 0;
   overflow: hidden;
   padding: 10px 14px;
+  border: 1px solid var(--color-border);
   border-radius: 999px;
   background: var(--color-elevated);
   color: var(--color-muted);
   font-size: 0.8125rem;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.met-origin.is-cifra {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
 }
 
 .met-preset-btn {
@@ -167,9 +174,21 @@
   cursor: pointer;
 }
 
-.met-trio .tap-active {
+.met-trio .met-tap {
   background: var(--color-accent-soft);
   color: var(--color-accent-text);
+}
+
+.met-trio .tap-active {
+  background: var(--color-accent-border);
+  color: var(--color-accent-text);
+}
+
+.met-tap-hint {
+  display: block;
+  color: var(--color-accent-text);
+  font-size: 0.6875rem;
+  font-weight: 400;
 }
 
 /* BPM e marcação de andamento. */
@@ -187,7 +206,7 @@
 
 .met-bpm .met-value {
   font-family: ui-monospace, monospace;
-  font-size: 3.5rem;
+  font-size: 3rem;
   font-weight: 700;
   line-height: 1;
 }
@@ -197,12 +216,22 @@
   font-style: italic;
 }
 
+.met-bpm-unit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.met-bpm-unit svg {
+  color: var(--color-muted);
+}
+
 /* Roda giratória. */
 .met-wheel {
   position: relative;
   aspect-ratio: 1;
   width: 100%;
-  max-width: 280px;
+  max-width: min(236px, 26vh);
   margin: 0 auto;
   border-radius: 999px;
   background: var(--color-surface);
@@ -230,6 +259,27 @@
 }
 
 /* Linha da roda: −1, roda, +1. */
+.met-progress {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.met-arc {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.met-dot {
+  fill: var(--color-accent);
+  stroke: var(--color-surface);
+  stroke-width: 1.5;
+}
+
 .met-wheel-row {
   display: grid;
   grid-template-columns: 44px 1fr 44px;

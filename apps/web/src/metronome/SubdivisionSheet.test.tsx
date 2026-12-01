@@ -51,7 +51,7 @@ describe('SubdivisionSheet', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tercina' }));
     expect(onConfirm).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Tercina' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
     expect(onConfirm).toHaveBeenCalledWith('triplet');
     expect(onClose).toHaveBeenCalled();
   });

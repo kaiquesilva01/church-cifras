@@ -92,7 +92,7 @@ function BpmSheetBody({ bpm, onConfirm, onClose }: Omit<MetronomeBpmSheetProps, 
             Cancelar
           </button>
           <button type="button" className="btn btn-primary sheet-actions-primary" onClick={confirm}>
-            Confirmar
+            Aplicar
           </button>
         </div>
       </div>

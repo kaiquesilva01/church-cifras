@@ -175,7 +175,8 @@ const acentos = (page: Page) => page.getByRole('button', { name: /^Tempo \d+:/ }
 async function abrirBanda(page: Page): Promise<void> {
   await page
     .getByRole('navigation', { name: 'Principal' })
-    .getByRole('link', { name: 'Banda', exact: true })
+    // "Banda, tocando" quando o pad ou o metrônomo toca (o ponto da barra).
+    .getByRole('link', { name: /^Banda(, tocando)?$/ })
     .click();
   await expect(page.getByRole('heading', { level: 1, name: 'Banda' })).toBeVisible();
 }
@@ -186,7 +187,7 @@ async function digitarBpm(page: Page, digitos: string): Promise<void> {
   for (const digito of digitos) {
     await folha.getByRole('button', { name: digito, exact: true }).click();
   }
-  await folha.getByRole('button', { name: 'Confirmar', exact: true }).click();
+  await folha.getByRole('button', { name: 'Aplicar', exact: true }).click();
 }
 
 test('aba Banda: abre em Pad na primeira vez e lembra a última aba, mesmo após recarregar', async ({
@@ -243,7 +244,7 @@ test('aba Metrônomo: o teclado aceita 40 a 240 e recusa 300; −1 e +1 mudam o 
   for (const digito of '300') {
     await folha.getByRole('button', { name: digito, exact: true }).click();
   }
-  await folha.getByRole('button', { name: 'Confirmar', exact: true }).click();
+  await folha.getByRole('button', { name: 'Aplicar', exact: true }).click();
   await expect(folha.getByRole('alert')).toHaveText('Use um valor de 40 a 240.');
   await folha.getByRole('button', { name: 'Cancelar', exact: true }).click();
   await expect(painelBpm(page)).toHaveAttribute('aria-valuenow', '132');
@@ -301,7 +302,7 @@ test('aba Metrônomo: Compasso troca 4/4 por 3/4 e os blocos de acento acompanha
   const folha = page.getByRole('dialog', { name: 'Fórmula de compasso' });
   await folha.getByRole('button', { name: 'Menos tempos', exact: true }).click();
   await expect(folha.getByLabel('Numerador', { exact: true })).toHaveText('3');
-  await folha.getByRole('button', { name: 'Confirmar', exact: true }).click();
+  await folha.getByRole('button', { name: 'Aplicar', exact: true }).click();
 
   await expect(page.getByRole('button', { name: 'Fórmula de compasso', exact: true })).toHaveText(
     '3/4',
@@ -317,12 +318,12 @@ test('aba Metrônomo: Subdivisão seleciona e confirma a opção', async ({ page
   await page.getByRole('button', { name: 'Subdivisão', exact: true }).click();
   const folha = page.getByRole('dialog', { name: 'Subdivisão' });
   await folha.getByRole('button', { name: 'Colcheias', exact: true }).click();
-  // Marcar não confirma: só o Confirmar grava.
+  // Marcar não confirma: só o Aplicar grava.
   await expect(folha.getByRole('button', { name: 'Colcheias', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
-  await folha.getByRole('button', { name: 'Confirmar', exact: true }).click();
+  await folha.getByRole('button', { name: 'Aplicar', exact: true }).click();
   await expect(folha).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Subdivisão', exact: true }).click();

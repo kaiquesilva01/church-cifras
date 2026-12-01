@@ -176,7 +176,7 @@ describe('MetronomePanel', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: '1' }));
     fireEvent.click(within(dialog).getByRole('button', { name: '3' }));
     fireEvent.click(within(dialog).getByRole('button', { name: '2' }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirmar' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Aplicar' }));
 
     expect(v.setBpm).toHaveBeenCalledWith(132);
   });
@@ -188,7 +188,7 @@ describe('MetronomePanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Fórmula de compasso' }));
     const dialog = screen.getByRole('dialog', { name: 'Fórmula de compasso' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Mais tempos' }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirmar' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Aplicar' }));
 
     expect(v.setMeter).toHaveBeenCalledWith(5, 4, [3, 1, 1, 1, 1]);
   });
@@ -236,5 +236,32 @@ describe('MetronomePanel', () => {
       name: string;
     }[];
     expect(saved.map((p) => p.name)).toEqual(['Louvor lento']);
+  });
+
+  it('the origin pill is amber with a border when it follows the song, neutral when manual', () => {
+    const { unmount } = renderPanel(value({ origin: 'cifra', track: TRACK }));
+    expect(screen.getByText('Da cifra · Aurora')).toHaveClass('met-origin', 'is-cifra');
+    unmount();
+    renderPanel(value({ origin: 'manual' }));
+    const manual = screen.getByText('Manual');
+    expect(manual).toHaveClass('met-origin');
+    expect(manual).not.toHaveClass('is-cifra');
+  });
+
+  it('the Tap button is soft amber and carries the "toque no ritmo" hint line', () => {
+    renderPanel(value());
+    const tap = screen.getByRole('button', { name: 'Tap tempo' });
+    expect(tap).toHaveClass('met-tap');
+    expect(tap).toHaveTextContent('Tap');
+    expect(tap).toHaveTextContent('toque no ritmo');
+  });
+
+  it('the BPM display ends with a decorative pencil icon after the BPM label', () => {
+    renderPanel(value());
+    const display = screen.getByRole('button', { name: 'Digitar o BPM' });
+    const pencil = display.querySelector('svg');
+    expect(pencil).not.toBeNull();
+    expect(pencil).toHaveAttribute('aria-hidden', 'true');
+    expect(pencil?.previousElementSibling).toHaveTextContent('BPM');
   });
 });

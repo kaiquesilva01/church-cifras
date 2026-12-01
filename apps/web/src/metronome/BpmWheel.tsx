@@ -16,6 +16,36 @@ interface Gesture {
 
 const TICKS = Array.from({ length: 48 }, (_, i) => i);
 
+/** Raio do arco de progresso (em unidades do viewBox 100), logo dentro do anel de marcas. */
+const ARC_R = 34;
+const ARC_LENGTH = 2 * Math.PI * ARC_R;
+
+export interface WheelProgress {
+  /** Parte da faixa 40-240 já percorrida, de 0 a 1. */
+  fraction: number;
+  /** `stroke-dasharray` do arco: o trecho desenhado e o resto do círculo. */
+  dasharray: string;
+  circumference: number;
+  dotX: number;
+  dotY: number;
+}
+
+/**
+ * Geometria do arco e da bolinha: começam no topo e andam no sentido horário, como o ponteiro
+ * de um relógio. Função pura, sem re-render a cada toque.
+ */
+export function wheelProgress(bpm: number): WheelProgress {
+  const fraction = (clampBpm(bpm) - BPM_MIN) / (BPM_MAX - BPM_MIN);
+  const angle = -Math.PI / 2 + fraction * 2 * Math.PI;
+  return {
+    fraction,
+    dasharray: `${fraction * ARC_LENGTH} ${ARC_LENGTH}`,
+    circumference: ARC_LENGTH,
+    dotX: 50 + ARC_R * Math.cos(angle),
+    dotY: 50 + ARC_R * Math.sin(angle),
+  };
+}
+
 function sampleAt(el: HTMLElement, e: PointerEvent<HTMLElement>): WheelSample {
   const rect = el.getBoundingClientRect();
   return {
@@ -86,6 +116,8 @@ export function BpmWheel({ bpm, onChange, onDetent }: BpmWheelProps) {
     if (next !== bpm) onDetent?.();
   };
 
+  const progress = wheelProgress(bpm);
+
   return (
     <div
       role="slider"
@@ -118,6 +150,18 @@ export function BpmWheel({ bpm, onChange, onDetent }: BpmWheelProps) {
           ))}
         </svg>
       </div>
+      {/* Fora do rotor: o progresso não gira com o gesto. */}
+      <svg className="met-progress" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+        <circle
+          className="met-arc"
+          cx="50"
+          cy="50"
+          r={ARC_R}
+          strokeDasharray={progress.dasharray}
+          transform="rotate(-90 50 50)"
+        />
+        <circle className="met-dot" cx={progress.dotX} cy={progress.dotY} r="3.5" />
+      </svg>
     </div>
   );
 }
