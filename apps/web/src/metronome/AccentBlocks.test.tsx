@@ -31,6 +31,19 @@ describe('AccentBlocks', () => {
     expect(buttons[1]?.querySelector('.met-bar')).toHaveClass('is-on');
   });
 
+  it('exposes the level of each block as data-level, which the CSS uses to hide the ring on filled beats', () => {
+    render(<AccentBlocks accents={[3, 2, 1, 0]} onCycle={() => {}} />);
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.map((b) => b.getAttribute('data-level'))).toEqual(['3', '2', '1', '0']);
+  });
+
+  it('gives data-level 1 to an out-of-range accent, the same as it shows', () => {
+    render(<AccentBlocks accents={[9, 3] as Accent[]} onCycle={() => {}} />);
+    const buttons = screen.getAllByRole('button');
+    expect(buttons[0]?.getAttribute('data-level')).toBe('1');
+    expect(buttons[1]?.getAttribute('data-level')).toBe('3');
+  });
+
   it('marks each block with its accent class', () => {
     render(<AccentBlocks accents={[3, 2, 1, 0]} onCycle={() => {}} />);
     const buttons = screen.getAllByRole('button');

@@ -40,6 +40,7 @@ export function AccentBlocks({ accents, onCycle, beatsRef, label }: AccentBlocks
             key={index}
             type="button"
             className={`met-block is-${css}`}
+            data-level={level}
             aria-label={`Tempo ${index + 1}: ${name}. Toque para mudar`}
             onClick={() => onCycle(index)}
           >

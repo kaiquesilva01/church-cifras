@@ -232,7 +232,21 @@ describe('redesign-metronome.css (issue 166)', () => {
     );
   });
 
-  it('rings the beat of the moment in the accent color, flashing or not, at offset 0', () => {
+  it('hides the ring on a flashing beat with filled bars: there the bars are the marker', () => {
+    const rule = body(
+      ".met-block[data-current='true'][data-flash='true']:not([data-level='0']):not(:focus-visible)",
+    );
+    expect(rule).toMatch(/outline:\s*none/);
+  });
+
+  it('keeps the ring as a position marker when the beat does not flash or is muted', () => {
+    expect(body(".met-block[data-current='true']")).toMatch(
+      /outline:\s*2px solid var\(--color-accent\)/,
+    );
+    expect(code).not.toMatch(/\.met-block\[data-current='true'\]\[data-flash='true'\]\s*\{/);
+  });
+
+  it('rings the beat of the moment in the accent color, at offset 0, as a position marker', () => {
     const rule = body(".met-block[data-current='true']");
     expect(rule).toMatch(/outline:\s*2px solid var\(--color-accent\)/);
     expect(rule).toMatch(/outline-offset:\s*0/);

@@ -137,6 +137,8 @@ describe('useBeatLight', () => {
     );
     frame?.();
     expect(beats.current.children[1]?.getAttribute('data-flash')).toBe('true');
+    // O anel continua marcado; o CSS o esconde no bloco que pisca com barras preenchidas.
+    expect(beats.current.children[1]?.getAttribute('data-current')).toBe('true');
     expect(beats.current.children[0]?.getAttribute('data-flash')).toBeNull();
   });
 

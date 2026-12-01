@@ -196,12 +196,21 @@
 
 /*
  * Anel da batida (marcador de posição): segue o plano de piscadas, então acima de 3 por segundo só
- * o tempo 1 ganha o anel. Vale com a batida piscando ou não (chave, reduzir movimento, tempo mudo).
+ * o tempo 1 ganha o anel. Sem piscar (chave, reduzir movimento) ou em tempo mudo, o anel é a
+ * marcação do tempo da vez.
  */
 .met-block[data-current='true'] {
   outline: 2px solid var(--color-accent);
   outline-offset: 0;
   border-radius: 7px;
+}
+
+/*
+ * Batida que pisca com barras preenchidas (data-level acima de 0): as barras em accent já marcam o
+ * tempo, então o anel some. Fora do foco de teclado, que mantém o próprio contorno.
+ */
+.met-block[data-current='true'][data-flash='true']:not([data-level='0']):not(:focus-visible) {
+  outline: none;
 }
 
 /*
