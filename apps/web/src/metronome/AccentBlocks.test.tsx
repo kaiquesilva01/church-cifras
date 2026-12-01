@@ -10,14 +10,25 @@ describe('AccentBlocks', () => {
     expect(screen.getAllByRole('button')).toHaveLength(4);
   });
 
-  it('shows the beat number as text and names the accent in the label', () => {
+  it('shows no number or text inside the block; the name of the accent is in the label', () => {
     render(<AccentBlocks accents={[3, 2, 1, 0]} onCycle={() => {}} />);
     const buttons = screen.getAllByRole('button');
-    expect(buttons[0]).toHaveTextContent('1');
+    expect(buttons[0]?.textContent).toBe('');
     expect(buttons[0]).toHaveAccessibleName('Tempo 1: forte. Toque para mudar');
     expect(buttons[1]).toHaveAccessibleName('Tempo 2: médio. Toque para mudar');
     expect(buttons[2]).toHaveAccessibleName('Tempo 3: normal. Toque para mudar');
     expect(buttons[3]).toHaveAccessibleName('Tempo 4: mudo. Toque para mudar');
+  });
+
+  it('stacks three bars per block and fills from the bottom by the accent level', () => {
+    render(<AccentBlocks accents={[3, 2, 1, 0]} onCycle={() => {}} />);
+    const buttons = screen.getAllByRole('button');
+    for (const button of buttons) {
+      expect(button.querySelectorAll('.met-bar')).toHaveLength(3);
+    }
+    expect(buttons.map((b) => b.querySelectorAll('.met-bar.is-on').length)).toEqual([3, 2, 1, 0]);
+    // A primeira barra do DOM é a de baixo (coluna invertida no CSS).
+    expect(buttons[1]?.querySelector('.met-bar')).toHaveClass('is-on');
   });
 
   it('marks each block with its accent class', () => {

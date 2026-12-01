@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { ConfirmDialog } from '../viewer/ConfirmDialog';
 import { useFocusTrap } from '../viewer/useFocusTrap';
+import { TrashIcon } from './icons';
 import type { Pattern } from './pattern';
 import {
   cleanPresetName,
@@ -49,11 +50,11 @@ function PresetRow({
       {onDelete && (
         <button
           type="button"
-          className="btn btn-icon"
+          className="met-trash"
           aria-label={`Apagar preset ${preset.name}`}
           onClick={onDelete}
         >
-          ×
+          <TrashIcon />
         </button>
       )}
     </li>

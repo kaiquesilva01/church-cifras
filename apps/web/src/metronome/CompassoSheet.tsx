@@ -75,61 +75,76 @@ function CompassoSheetBody({
         </h2>
         <div className="met-drum">
           <div className="met-drum-col">
-            <button
-              type="button"
-              className="met-drum-btn"
-              aria-label="Mais tempos"
-              disabled={numerator >= NUMERATOR_MAX}
-              onClick={() => changeNumerator(numerator + 1)}
-            >
-              ▲
-            </button>
+            {numerator > NUMERATOR_MIN ? (
+              <button
+                type="button"
+                className="met-drum-prev"
+                aria-label="Menos tempos"
+                onClick={() => changeNumerator(numerator - 1)}
+              >
+                {numerator - 1}
+              </button>
+            ) : (
+              <span className="met-drum-gap" aria-hidden="true" />
+            )}
             <output className="met-drum-value" aria-label="Numerador">
               {numerator}
             </output>
-            <button
-              type="button"
-              className="met-drum-btn"
-              aria-label="Menos tempos"
-              disabled={numerator <= NUMERATOR_MIN}
-              onClick={() => changeNumerator(numerator - 1)}
-            >
-              ▼
-            </button>
+            {numerator < NUMERATOR_MAX ? (
+              <button
+                type="button"
+                className="met-drum-next"
+                aria-label="Mais tempos"
+                onClick={() => changeNumerator(numerator + 1)}
+              >
+                {numerator + 1}
+              </button>
+            ) : (
+              <span className="met-drum-gap" aria-hidden="true" />
+            )}
           </div>
           <div className="met-drum-col">
-            <button
-              type="button"
-              className="met-drum-btn"
-              aria-label="Denominador anterior"
-              disabled={denominatorIndex <= 0}
-              onClick={() => changeDenominator(-1)}
-            >
-              ▲
-            </button>
+            {denominatorIndex > 0 ? (
+              <button
+                type="button"
+                className="met-drum-prev"
+                aria-label="Denominador anterior"
+                onClick={() => changeDenominator(-1)}
+              >
+                {DENOMINATORS[denominatorIndex - 1]}
+              </button>
+            ) : (
+              <span className="met-drum-gap" aria-hidden="true" />
+            )}
             <output className="met-drum-value" aria-label="Denominador">
               {denominator}
             </output>
-            <button
-              type="button"
-              className="met-drum-btn"
-              aria-label="Denominador seguinte"
-              disabled={denominatorIndex >= DENOMINATORS.length - 1}
-              onClick={() => changeDenominator(1)}
-            >
-              ▼
-            </button>
+            {denominatorIndex < DENOMINATORS.length - 1 ? (
+              <button
+                type="button"
+                className="met-drum-next"
+                aria-label="Denominador seguinte"
+                onClick={() => changeDenominator(1)}
+              >
+                {DENOMINATORS[denominatorIndex + 1]}
+              </button>
+            ) : (
+              <span className="met-drum-gap" aria-hidden="true" />
+            )}
           </div>
         </div>
-        <AccentBlocks
-          accents={accents}
-          onCycle={(index) =>
-            setAccents((current) =>
-              current.map((accent, i) => (i === index ? cycleAccent(accent) : accent)),
-            )
-          }
-        />
-        <p className="met-hint">Toque num bloco para mudar o acento</p>
+        <div className="met-accent">
+          <p className="met-accent-label">ACENTO DE CADA TEMPO</p>
+          <AccentBlocks
+            accents={accents}
+            onCycle={(index) =>
+              setAccents((current) =>
+                current.map((accent, i) => (i === index ? cycleAccent(accent) : accent)),
+              )
+            }
+          />
+          <p className="met-hint">Toque num bloco para mudar o acento</p>
+        </div>
         <div className="sheet-actions">
           <button type="button" className="btn" onClick={onClose}>
             Cancelar

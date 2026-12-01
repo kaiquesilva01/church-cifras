@@ -115,4 +115,66 @@ describe('useBeatLight', () => {
     expect(beats.current.children[1]?.getAttribute('data-current')).toBe('true');
     expect(beats.current.children[0]?.getAttribute('data-current')).toBeNull();
   });
+
+  function fourBeats() {
+    const beats = { current: document.createElement('div') };
+    for (let i = 0; i < 4; i += 1) beats.current.appendChild(document.createElement('button'));
+    return beats;
+  }
+
+  it('flags the current block as flashing when flashing is on and the tempo flashes', () => {
+    const beats = fourBeats();
+    renderHook(() =>
+      useBeatLight({
+        anchor,
+        active: true,
+        enabled: true,
+        now: () => 0.6,
+        light: { current: null },
+        beats,
+        markChildren: true,
+      }),
+    );
+    frame?.();
+    expect(beats.current.children[1]?.getAttribute('data-flash')).toBe('true');
+    expect(beats.current.children[0]?.getAttribute('data-flash')).toBeNull();
+  });
+
+  it('does not flag data-flash when flashing is off, so the block keeps only the ring', () => {
+    const beats = fourBeats();
+    renderHook(() =>
+      useBeatLight({
+        anchor,
+        active: true,
+        enabled: false,
+        now: () => 0.6,
+        light: { current: null },
+        beats,
+        markChildren: true,
+      }),
+    );
+    frame?.();
+    expect(beats.current.children[1]?.getAttribute('data-current')).toBe('true');
+    expect(beats.current.children[1]?.getAttribute('data-flash')).toBeNull();
+  });
+
+  it('does not flag data-flash on a tempo that does not flash above 180 BPM', () => {
+    const beats = fourBeats();
+    const fast: Anchor = { start: 0, pattern: { ...anchor.pattern, bpm: 240 } };
+    renderHook(() =>
+      useBeatLight({
+        anchor: fast,
+        active: true,
+        enabled: true,
+        now: () => 0.3,
+        light: { current: null },
+        beats,
+        markChildren: true,
+      }),
+    );
+    frame?.();
+    // 240 BPM em 4/4: o tempo 2 (0,25 s a 0,5 s) não pisca; ganha só o anel
+    expect(beats.current.children[1]?.getAttribute('data-current')).toBe('true');
+    expect(beats.current.children[1]?.getAttribute('data-flash')).toBeNull();
+  });
 });

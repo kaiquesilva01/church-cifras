@@ -3,6 +3,16 @@ import { localStorageOrUndefined } from '../pwa/installPolicy';
 import { BpmWheel } from './BpmWheel';
 import { AccentBlocks } from './AccentBlocks';
 import { CompassoSheet } from './CompassoSheet';
+import {
+  MoreIcon,
+  PauseIcon,
+  PencilIcon,
+  PlayIcon,
+  PlusSmallIcon,
+  ResetIcon,
+  SpeakerIcon,
+  StepIcon,
+} from './icons';
 import { MetronomeBpmSheet } from './MetronomeBpmSheet';
 import { useMetronomeContext } from './MetronomeContext';
 import { clampBpm, tempoMarking } from './pattern';
@@ -111,7 +121,7 @@ export function MetronomePanel() {
           aria-label="Parar e restaurar padrão"
           onClick={metronome.reset}
         >
-          ×
+          <ResetIcon />
         </button>
         <span className={origin === 'cifra' && track ? 'met-origin is-cifra' : 'met-origin'}>
           {origin === 'cifra' && track ? `Da cifra · ${trackLabel}` : 'Manual'}
@@ -122,11 +132,14 @@ export function MetronomePanel() {
           aria-label="Gerenciar presets"
           onClick={() => setSheet('presets')}
         >
-          + Preset
+          <span className="met-preset-plus" aria-hidden="true">
+            <PlusSmallIcon />
+          </span>
+          Preset
         </button>
       </div>
 
-      <div>
+      <div className="met-accent">
         <AccentBlocks
           accents={pattern.accents}
           onCycle={metronome.cycleAccent}
@@ -164,21 +177,7 @@ export function MetronomePanel() {
         <span className="met-value">{bpm}</span>
         <span className="met-bpm-unit">
           <span>BPM</span>
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <path d="M12 20h9" />
-            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-          </svg>
+          <PencilIcon />
         </span>
       </button>
 
@@ -189,7 +188,7 @@ export function MetronomePanel() {
           aria-label="Diminuir 1 BPM"
           onClick={() => metronome.setBpm(clampBpm(bpm - 1))}
         >
-          −1
+          <StepIcon plus={false} />
         </button>
         <BpmWheel bpm={bpm} onChange={metronome.setBpm} onDetent={metronome.playDetent} />
         <button
@@ -198,7 +197,7 @@ export function MetronomePanel() {
           aria-label="Aumentar 1 BPM"
           onClick={() => metronome.setBpm(clampBpm(bpm + 1))}
         >
-          +1
+          <StepIcon plus />
         </button>
       </div>
 
@@ -227,23 +226,23 @@ export function MetronomePanel() {
           aria-busy={status === 'loading' || undefined}
           onClick={metronome.toggle}
         >
-          {playing ? '❚❚' : '▶'}
+          {playing ? <PauseIcon /> : <PlayIcon />}
         </button>
-        <div className="met-volume">
-          <div className="met-volume-head">
-            <span>VOLUME</span>
-            <span>{muted ? 'Mudo' : `${percent}%`}</span>
-          </div>
-          <div className="met-volume-row">
-            <button
-              type="button"
-              className="met-mute"
-              aria-label={muted ? 'Ativar o som do metrônomo' : 'Silenciar metrônomo'}
-              aria-pressed={muted}
-              onClick={() => metronome.setMuted(!muted)}
-            >
-              {muted ? 'Som' : 'Mudo'}
-            </button>
+        <div className="met-volume-pill">
+          <button
+            type="button"
+            className="met-mute"
+            aria-label={muted ? 'Reativar o som' : 'Silenciar'}
+            aria-pressed={muted}
+            onClick={() => metronome.setMuted(!muted)}
+          >
+            <SpeakerIcon muted={muted} />
+          </button>
+          <div className="met-volume-body">
+            <div className="met-volume-head">
+              <span className="met-volume-label">Volume</span>
+              <span className="met-volume-value">{muted ? 'Mudo' : `${percent}%`}</span>
+            </div>
             <input
               type="range"
               min={0}
@@ -251,6 +250,7 @@ export function MetronomePanel() {
               step={1}
               aria-label="Volume do metrônomo"
               value={percent}
+              style={{ ['--met-fill' as string]: `${percent}%` }}
               onChange={(event) => metronome.setVolume(Number(event.currentTarget.value) / 100)}
             />
           </div>
@@ -261,7 +261,7 @@ export function MetronomePanel() {
           aria-label="Timbre e tátil"
           onClick={() => setSheet('timbre')}
         >
-          ···
+          <MoreIcon />
         </button>
       </div>
 

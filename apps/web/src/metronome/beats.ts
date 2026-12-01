@@ -174,17 +174,37 @@ function lastEmittedBefore(grid: Anchor, at: number): number {
   return grid.lastFlash ?? -Infinity;
 }
 
-function anchorFlashLevel(anchor: Anchor, now: number): number {
+/**
+ * Tempo em andamento em `now` se ele pisca (plano de piscadas e portão após o último piscar), ou
+ * `null`. Quem decide se o tempo pisca é só esta função; o decaimento da luz fica por conta de quem
+ * chama.
+ */
+function flashingTempoAt(anchor: Anchor, now: number): { grid: Anchor; tempo: Tempo } | null {
   const grid = gridAt(anchor, now);
-  if (grid === null) return 0;
+  if (grid === null) return null;
   const tempo = tempoAt(grid, indexIn(grid, now));
   // a tolerância de `indexIn` pode trazer o tempo até 1e-9 período antes do seu instante: ainda não começou
-  if (tempo.time > now) return 0;
-  if (!tempoFlashes(gridPlan(grid), tempo)) return 0;
+  if (tempo.time > now) return null;
+  if (!tempoFlashes(gridPlan(grid), tempo)) return null;
   // o tempo novo cai logo depois do último piscar da grade anterior: fica só sem luz (o clique segue)
-  if (tempo.time < flashGate(grid)) return 0;
+  if (tempo.time < flashGate(grid)) return null;
+  return { grid, tempo };
+}
+
+function anchorFlashLevel(anchor: Anchor, now: number): number {
+  const flashing = flashingTempoAt(anchor, now);
+  if (flashing === null) return 0;
+  const { tempo } = flashing;
   const peak = tempo.accent === 3 ? STRONG_LEVEL : OTHER_LEVEL;
   return Math.max(0, 1 - (now - tempo.time) / FLASH_DECAY_SEC) * peak;
+}
+
+/**
+ * O tempo em andamento em `now` pisca? Vale para o tempo inteiro (até o próximo), e não só no
+ * decaimento de 120 ms: é o que os blocos de acento usam para "acender" a coluna da batida.
+ */
+export function beatFlashesNow(anchor: Anchor, now: number): boolean {
+  return flashingTempoAt(anchor, now) !== null;
 }
 
 export interface TempoScheduler {

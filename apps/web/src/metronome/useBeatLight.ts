@@ -1,5 +1,5 @@
 import { useEffect, type RefObject } from 'react';
-import { type Anchor, flashLevel, tempoNow } from './beats';
+import { type Anchor, beatFlashesNow, flashLevel, tempoNow } from './beats';
 
 export interface UseBeatLightOptions {
   anchor: Anchor | null;
@@ -10,7 +10,10 @@ export interface UseBeatLightOptions {
   /** Relógio do AudioContext, no mesmo eixo de `anchor.start`. */
   now: () => number;
   light: RefObject<HTMLElement | null>;
-  /** Opcional: recebe `data-beat` (tempo no compasso) e, com `markChildren`, `data-current` no filho atual. Não pisca. */
+  /**
+   * Opcional: recebe `data-beat` (tempo no compasso). Com `markChildren`, o filho do tempo atual
+   * ganha `data-current`, e `data-flash` quando o tempo pisca (só com `enabled`).
+   */
   beats?: RefObject<HTMLElement | null>;
   markChildren?: boolean;
 }
@@ -42,9 +45,17 @@ export function useBeatLight({
         const { beatInBar } = tempo;
         beatsEl.dataset.beat = String(beatInBar);
         if (markChildren) {
+          // Só o tempo que pisca e com a chave ligada ganha `data-flash`; os demais, só o anel.
+          const flashing = enabled && beatFlashesNow(anchor, t);
           Array.from(beatsEl.children).forEach((child, i) => {
-            if (i === beatInBar) child.setAttribute('data-current', 'true');
-            else child.removeAttribute('data-current');
+            if (i === beatInBar) {
+              child.setAttribute('data-current', 'true');
+              if (flashing) child.setAttribute('data-flash', 'true');
+              else child.removeAttribute('data-flash');
+            } else {
+              child.removeAttribute('data-current');
+              child.removeAttribute('data-flash');
+            }
           });
         }
       }
@@ -58,7 +69,10 @@ export function useBeatLight({
       if (lightEl) lightEl.style.opacity = '';
       if (beatsEl) {
         delete beatsEl.dataset.beat;
-        Array.from(beatsEl.children).forEach((child) => child.removeAttribute('data-current'));
+        Array.from(beatsEl.children).forEach((child) => {
+          child.removeAttribute('data-current');
+          child.removeAttribute('data-flash');
+        });
       }
     };
   }, [active, anchor, enabled, now, light, beats, markChildren]);

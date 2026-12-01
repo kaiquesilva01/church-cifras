@@ -140,13 +140,56 @@ describe('MetronomePanel', () => {
       target: { value: '30' },
     });
     expect(v.setVolume).toHaveBeenCalledWith(0.3);
-    fireEvent.click(screen.getByRole('button', { name: 'Silenciar metrônomo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Silenciar' }));
     expect(v.setMuted).toHaveBeenCalledWith(true);
     unmount();
 
     renderPanel(value({ muted: true }));
     expect(screen.getByText('Mudo')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Ativar o som do metrônomo' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reativar o som' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('the volume pill has the speaker icon as the mute button and the label "Volume"', () => {
+    renderPanel(value());
+    const mute = screen.getByRole('button', { name: 'Silenciar' });
+    expect(mute.querySelector('svg')).not.toBeNull();
+    expect(mute.textContent).toBe('');
+    expect(screen.getByText('Volume')).toBeInTheDocument();
+    expect(screen.getByText('60%')).toBeInTheDocument();
+  });
+
+  it('the dock play button is a round SVG icon, without a text glyph', () => {
+    renderPanel(value());
+    const play = screen.getByRole('button', { name: 'Ligar metrônomo' });
+    expect(play.querySelector('svg')).not.toBeNull();
+    expect(play.textContent).toBe('');
+  });
+
+  it('the wheel steps, reset and the more button are SVG icons, keeping their labels', () => {
+    renderPanel(value());
+    for (const name of [
+      'Diminuir 1 BPM',
+      'Aumentar 1 BPM',
+      'Parar e restaurar padrão',
+      'Timbre e tátil',
+    ]) {
+      const button = screen.getByRole('button', { name });
+      expect(button.querySelector('svg'), name).not.toBeNull();
+      expect(button.textContent, name).toBe('');
+    }
+    expect(
+      screen.getByRole('button', { name: 'Timbre e tátil' }).querySelectorAll('circle'),
+    ).toHaveLength(3);
+  });
+
+  it('the preset button shows a plus icon and the word Preset', () => {
+    renderPanel(value());
+    const preset = screen.getByRole('button', { name: 'Gerenciar presets' });
+    expect(preset.querySelector('svg')).not.toBeNull();
+    expect(preset).toHaveTextContent('Preset');
   });
 
   it('error shows the alert and a retry that calls toggle', () => {
@@ -262,6 +305,7 @@ describe('MetronomePanel', () => {
     const pencil = display.querySelector('svg');
     expect(pencil).not.toBeNull();
     expect(pencil).toHaveAttribute('aria-hidden', 'true');
+    expect(pencil).toHaveAttribute('width', '10');
     expect(pencil?.previousElementSibling).toHaveTextContent('BPM');
   });
 });

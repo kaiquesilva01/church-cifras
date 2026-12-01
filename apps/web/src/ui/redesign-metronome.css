@@ -62,7 +62,8 @@
   justify-content: center;
   width: 44px;
   height: 44px;
-  border: 0;
+  padding: 0;
+  border: 1px solid var(--color-border-strong);
   border-radius: 999px;
   background: var(--color-elevated);
   color: var(--color-text);
@@ -91,9 +92,16 @@
 }
 
 .met-preset-btn {
+  display: inline-flex;
   flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
   min-height: 44px;
-  padding: 0 14px;
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-left: 10px;
+  padding-right: 16px;
   border: 0;
   border-radius: 999px;
   background: var(--color-accent-soft);
@@ -104,56 +112,102 @@
   cursor: pointer;
 }
 
-/* Blocos de acento. */
+/* Círculo de 24 px com o "+" do botão Preset. */
+.met-preset-plus {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--color-text);
+}
+
+.met-plus {
+  fill: none;
+  stroke: var(--color-bg);
+  stroke-width: 3.2;
+  stroke-linecap: round;
+}
+
+/* Blocos de acento: pilha de 3 barras, preenchidas de baixo para cima. */
 .met-blocks {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  justify-content: center;
+  gap: 8px;
 }
 
 .met-block {
-  display: inline-flex;
+  display: flex;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  min-width: 44px;
+  width: 66px;
   min-height: 44px;
-  padding: 0 10px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 12px;
-  background: var(--color-elevated);
-  color: var(--color-text);
-  font: inherit;
-  font-weight: 600;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
   cursor: pointer;
 }
 
-.met-block.is-forte {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: var(--color-on-accent);
+.met-bars {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  width: 100%;
+  height: 40px;
 }
 
-.met-block.is-medio {
-  border-color: var(--color-accent-soft);
-  background: var(--color-accent-soft);
-  color: var(--color-accent-text);
-}
-
-.met-block.is-normal {
-  background: var(--color-elevated);
-}
-
-.met-block.is-mudo {
+.met-bar {
+  flex: 1 1 0;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
   background: transparent;
-  color: var(--color-muted);
+}
+
+.met-bar.is-on {
+  background: var(--color-elevated);
   border-color: var(--color-border-strong);
 }
 
-/* Tempo atual: contorno de 2 px, sem mudar o brilho. */
-.met-block[data-current='true'] {
-  outline: 2px solid var(--color-text);
-  outline-offset: 2px;
+/* A batida que pisca: as barras preenchidas do tempo da vez em accent. */
+.met-block[data-flash='true'] .met-bar.is-on {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+/* Sem piscar (chave desligada, reduzir movimento ou tempo que não pisca): só um anel. */
+.met-block[data-current='true']:not([data-flash='true']) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 0;
+  border-radius: 7px;
+}
+
+/* Folha de Compasso: a coluna tem 60 px. */
+.met-compasso-sheet .met-block {
+  width: 60px;
+}
+
+/* Bloco de acento com rótulo acima (folha de Compasso) e dica abaixo. */
+.met-accent {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.met-accent-label {
+  margin: 0 0 6px;
+  color: var(--color-muted);
+  font-size: 11px;
+  line-height: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
 }
 
 /* Trio: fórmula, subdivisão e Tap (o Tap é o maior). */
@@ -219,7 +273,7 @@
 .met-bpm-unit {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .met-bpm-unit svg {
@@ -288,14 +342,17 @@
 }
 
 .met-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 44px;
   height: 44px;
+  padding: 0;
   border: 0;
   border-radius: 999px;
   background: var(--color-elevated);
   color: var(--color-text);
   font: inherit;
-  font-size: 1.25rem;
   cursor: pointer;
 }
 
@@ -311,60 +368,181 @@
   cursor: pointer;
 }
 
-/* Rodapé: play, volume e "···". */
+/* Rodapé (56 px): play, pílula de volume e "···". */
 .met-dock {
-  display: grid;
-  grid-template-columns: 64px 1fr 64px;
+  display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  height: 56px;
 }
 
 .met-play {
-  min-width: 64px;
-  min-height: 64px;
+  display: inline-flex;
+  flex: 0 0 56px;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 56px;
+  height: 56px;
+  padding: 0;
   border: 0;
   border-radius: 999px;
   background: var(--color-accent);
   color: var(--color-on-accent);
-  font: inherit;
-  font-weight: 700;
   cursor: pointer;
 }
 
+/* Pausa: fundo suave de erro e borda de erro a 40%. */
 .met-play.is-stop {
-  background: var(--color-error);
-  color: var(--color-on-accent);
+  background: var(--color-error-soft);
+  border: 1px solid color-mix(in srgb, var(--color-error) 40%, transparent);
+  color: var(--color-error);
 }
 
 .met-play[aria-busy='true'] {
   opacity: 0.6;
 }
 
-.met-volume {
+/* Pílula de volume: alto-falante (mudo), rótulo e percentual, e o controle deslizante. */
+.met-volume-pill {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  color: var(--color-muted);
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 56px;
+  padding-inline: 16px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--color-elevated);
 }
 
-.met-volume input[type='range'] {
+.met-mute {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-inline: -12px -12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.met-mute[aria-pressed='true'] {
+  color: var(--color-muted);
+}
+
+.met-volume-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.met-volume-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.met-volume-label {
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+}
+
+.met-volume-value {
+  color: var(--color-text);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+}
+
+/* Trilha de 6 px (raio 999) com preenchimento em accent até a posição; bolinha de 18 px. */
+.met-volume-body input[type='range'] {
+  appearance: none;
+  display: block;
   width: 100%;
-  min-height: 44px;
-  accent-color: var(--color-accent);
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.met-volume-body input[type='range']::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--color-accent) var(--met-fill, 0%),
+    var(--color-bg) var(--met-fill, 0%)
+  );
+}
+
+.met-volume-body input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -6px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-accent);
+}
+
+.met-volume-body input[type='range']::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--color-bg);
+}
+
+.met-volume-body input[type='range']::-moz-range-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--color-accent);
+}
+
+.met-volume-body input[type='range']::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-accent);
 }
 
 .met-more {
-  min-width: 64px;
-  min-height: 64px;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
   border: 0;
   border-radius: 999px;
   background: var(--color-elevated);
   color: var(--color-text);
-  font: inherit;
-  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+/* Excluir preset: lixeira de 18 px em alvo de 44 px, na cor de erro. */
+.met-trash {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-error);
   cursor: pointer;
 }
 
@@ -498,7 +676,10 @@
 .met-hint {
   margin: 0;
   color: var(--color-muted);
-  font-size: 0.8125rem;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  text-align: center;
 }
 
 /* Visor e teclado numérico da folha do BPM (issue 166). */
@@ -543,7 +724,8 @@
   white-space: normal;
 }
 
-/* Compasso: tambor do numerador e do denominador. */
+/* Compasso: tambor do numerador e do denominador. O valor atual fica no centro, com o anterior
+   e o seguinte tocáveis acima e abaixo. */
 .met-drum {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -554,54 +736,63 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  isolation: isolate;
+}
+
+.met-drum-prev {
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.met-drum-next {
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+/* Lugar de um vizinho que não existe (no limite do numerador ou do denominador). */
+.met-drum-gap {
+  display: block;
+  width: 100%;
+  min-height: 44px;
 }
 
 .met-drum-value {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 46px;
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  font-size: 2rem;
+  font-size: 26px;
   font-weight: 700;
   color: var(--color-text);
 }
 
-.met-drum-btn {
-  width: 44px;
-  height: 44px;
-  border: 0;
+/* Pílula de realce atrás do valor atual. */
+.met-drum-value::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
   border-radius: 999px;
   background: var(--color-elevated);
-  color: var(--color-text);
-  font: inherit;
-  cursor: pointer;
-}
-
-/* Volume: rótulo, e a linha com o mudo e o controle deslizante. */
-.met-volume-head {
-  display: flex;
-  justify-content: space-between;
-}
-
-.met-volume-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.met-volume-row input[type='range'] {
-  flex: 1;
-}
-
-.met-mute {
-  flex-shrink: 0;
-  min-width: 44px;
-  min-height: 44px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--color-elevated);
-  color: var(--color-text);
-  font: inherit;
-  font-size: 0.75rem;
-  cursor: pointer;
 }
 
 /* Opções: duas linhas de texto nas opções de timbre (nome e descrição). */

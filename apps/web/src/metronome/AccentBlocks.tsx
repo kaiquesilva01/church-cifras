@@ -4,7 +4,7 @@ import { type Accent, toAccent } from './pattern';
 interface AccentBlocksProps {
   accents: readonly Accent[];
   onCycle(index: number): void;
-  /** Ligado ao `useBeatLight` (marca o tempo atual com `data-current`). */
+  /** Ligado ao `useBeatLight` (marca o tempo atual com `data-current` e, pisca, `data-flash`). */
   beatsRef?: RefObject<HTMLDivElement | null>;
   label?: string;
 }
@@ -16,7 +16,13 @@ const ACCENT_NAME: Record<Accent, { css: string; name: string }> = {
   0: { css: 'mudo', name: 'mudo' },
 };
 
-/** Blocos dos tempos do compasso. Tocar num bloco avança o acento (forte, médio, normal, mudo). */
+const BARS = [0, 1, 2] as const;
+
+/**
+ * Blocos dos tempos do compasso: cada um é uma pilha de 3 barras, preenchidas de baixo para cima
+ * conforme o acento (3 forte, 2 médio, 1 normal, 0 mudo). Sem número nem texto visível. Tocar num
+ * bloco avança o acento (forte, médio, normal, mudo).
+ */
 export function AccentBlocks({ accents, onCycle, beatsRef, label }: AccentBlocksProps) {
   return (
     <div
@@ -27,7 +33,8 @@ export function AccentBlocks({ accents, onCycle, beatsRef, label }: AccentBlocks
     >
       {accents.map((accent, index) => {
         // Valor fora de 0 a 3 (dado externo) mostra como normal, sem quebrar o grupo.
-        const { css, name } = ACCENT_NAME[toAccent(accent)];
+        const level = toAccent(accent);
+        const { css, name } = ACCENT_NAME[level];
         return (
           <button
             key={index}
@@ -36,7 +43,11 @@ export function AccentBlocks({ accents, onCycle, beatsRef, label }: AccentBlocks
             aria-label={`Tempo ${index + 1}: ${name}. Toque para mudar`}
             onClick={() => onCycle(index)}
           >
-            {index + 1}
+            <span className="met-bars" aria-hidden="true">
+              {BARS.map((bar) => (
+                <i key={bar} className={bar < level ? 'met-bar is-on' : 'met-bar'} />
+              ))}
+            </span>
           </button>
         );
       })}

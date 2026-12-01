@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Pattern } from './pattern';
 import {
+  beatFlashesNow,
   createBeatScheduler,
   flashLevel,
   flashPlan,
@@ -90,6 +91,37 @@ describe('flashLevel', () => {
     expect(flashLevel(anchor, 0.5)).toBe(0);
     // 200 BPM in 4/4: only tempo 1 (bar 0, bar 1, ...) flashes; tempo 2 at 1.3 s does not
     expect(flashLevel(anchor, 1 + 0.3 + 0.01)).toBe(0);
+  });
+});
+
+describe('beatFlashesNow (o tempo da vez pisca, sem o decaimento da luz)', () => {
+  it('is true for every tempo while the tempo rate fits the limit', () => {
+    const anchor: Anchor = { start: 0, pattern: P() };
+    expect(beatFlashesNow(anchor, 0.1)).toBe(true);
+    expect(beatFlashesNow(anchor, 0.6)).toBe(true);
+  });
+
+  it('is true only for tempo 1 above 180 BPM in 4/4', () => {
+    const anchor: Anchor = { start: 0, pattern: P({ bpm: 240 }) };
+    expect(beatFlashesNow(anchor, 0.05)).toBe(true);
+    expect(beatFlashesNow(anchor, 0.3)).toBe(false);
+  });
+
+  it('stays true for the whole tempo, not only while the light decays', () => {
+    const anchor: Anchor = { start: 0, pattern: P() };
+    expect(flashLevel(anchor, 0.3)).toBe(0);
+    expect(beatFlashesNow(anchor, 0.3)).toBe(true);
+  });
+
+  it('is false before the grid starts', () => {
+    expect(beatFlashesNow({ start: 1, pattern: P() }, 0.5)).toBe(false);
+  });
+
+  it('is false while the gate after the previous flash holds the tempo back', () => {
+    // 120 BPM: o tempo 2 (0,5 s) cai antes do fim de 1/3 s após o último piscar em 0,45 s
+    const anchor: Anchor = { start: 0, pattern: P(), lastFlash: 0.45 };
+    expect(beatFlashesNow(anchor, 0.6)).toBe(false);
+    expect(beatFlashesNow(anchor, 1.0)).toBe(true);
   });
 });
 

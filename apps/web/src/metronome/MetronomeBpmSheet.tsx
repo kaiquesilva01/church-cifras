@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import { useFocusTrap } from '../viewer/useFocusTrap';
+import { BackspaceIcon } from './icons';
 import { BPM_MAX, BPM_MIN } from './pattern';
 
 export interface MetronomeBpmSheetProps {
@@ -84,7 +85,7 @@ function BpmSheetBody({ bpm, onConfirm, onClose }: Omit<MetronomeBpmSheetProps, 
             </button>
           ))}
           <button type="button" className="met-key" aria-label="Apagar" onClick={erase}>
-            ⌫
+            <BackspaceIcon />
           </button>
         </div>
         <div className="sheet-actions">

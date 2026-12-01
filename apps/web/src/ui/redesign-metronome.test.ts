@@ -83,23 +83,137 @@ describe('redesign-metronome.css (issue 166)', () => {
     }
   });
 
-  it('gives the round and dock buttons a 44 px box or the 64 px play', () => {
+  it('gives the reset a 44 px round box and the play a 56 px circle', () => {
     expect(body('.met-reset')).toMatch(/width:\s*44px/);
     expect(body('.met-reset')).toMatch(/height:\s*44px/);
-    expect(body('.met-play')).toMatch(/min-height:\s*64px/);
+    expect(body('.met-reset')).toMatch(/var\(--color-border-strong\)/);
+    expect(body('.met-play')).toMatch(/width:\s*56px/);
+    expect(body('.met-play')).toMatch(/height:\s*56px/);
+    expect(body('.met-play')).toMatch(/var\(--color-accent\)/);
   });
 
-  it('paints the strong block with the accent and the muted one without fill', () => {
-    expect(body('.met-block.is-forte')).toMatch(/background:\s*var\(--color-accent\)/);
-    expect(body('.met-block.is-forte')).toMatch(/color:\s*var\(--color-on-accent\)/);
-    expect(body('.met-block.is-mudo')).toMatch(/background:\s*transparent/);
-    expect(body('.met-block.is-mudo')).toMatch(/border-color:\s*var\(--color-border-strong\)/);
+  it('paints the pause circle in the error soft token with a 40% error border', () => {
+    expect(body('.met-play.is-stop')).toMatch(/background:\s*var\(--color-error-soft\)/);
+    expect(body('.met-play.is-stop')).toMatch(/color:\s*var\(--color-error\)/);
+    expect(body('.met-play.is-stop')).toMatch(/color-mix\(in srgb, var\(--color-error\) 40%/);
   });
 
-  it('outlines the current block with a 2 px text-colored ring and no brightness change', () => {
-    const rule = body(".met-block[data-current='true']");
-    expect(rule).toMatch(/2px solid var\(--color-text\)|outline:\s*2px solid var\(--color-text\)/);
+  it('stacks three bars per block in a 40 px column, filled from the bottom', () => {
+    expect(body('.met-block')).toMatch(/width:\s*66px/);
+    expect(body('.met-block')).toMatch(/min-height:\s*44px/);
+    expect(body('.met-block')).toMatch(/display:\s*flex/);
+    expect(body('.met-block')).toMatch(/justify-content:\s*center/);
+    expect(body('.met-bars')).toMatch(/height:\s*40px/);
+    expect(body('.met-bars')).toMatch(/gap:\s*2px/);
+    expect(body('.met-bars')).toMatch(/flex-direction:\s*column-reverse/);
+    expect(body('.met-bar')).toMatch(/flex:\s*1 1 0/);
+    expect(body('.met-bar')).toMatch(/border-radius:\s*4px/);
+    expect(body('.met-bar')).toMatch(/var\(--color-border\)/);
+  });
+
+  it('lays the blocks out in a centered, wrapping row with 8 px gaps', () => {
+    expect(body('.met-blocks')).toMatch(/display:\s*flex/);
+    expect(body('.met-blocks')).toMatch(/gap:\s*8px/);
+    expect(body('.met-blocks')).toMatch(/justify-content:\s*center/);
+    expect(body('.met-blocks')).toMatch(/flex-wrap:\s*wrap/);
+  });
+
+  it('fills a resting bar with the elevated token and the strong border, and leaves empty bars clear', () => {
+    expect(body('.met-bar.is-on')).toMatch(/background:\s*var\(--color-elevated\)/);
+    expect(body('.met-bar.is-on')).toMatch(/border-color:\s*var\(--color-border-strong\)/);
+    expect(body('.met-bar')).toMatch(/background:\s*transparent/);
+    expect(code).not.toMatch(/\.met-block\.is-(forte|medio|normal|mudo)\s*\{/);
+  });
+
+  it('lights the filled bars of the beat that flashes in the accent color', () => {
+    expect(body(".met-block[data-flash='true'] .met-bar.is-on")).toMatch(
+      /background:\s*var\(--color-accent\)/,
+    );
+    expect(body(".met-block[data-flash='true'] .met-bar.is-on")).toMatch(
+      /border-color:\s*var\(--color-accent\)/,
+    );
+  });
+
+  it('rings the beat of the moment in the accent color only when it does not flash', () => {
+    const rule = body(".met-block[data-current='true']:not([data-flash='true'])");
+    expect(rule).toMatch(/outline:\s*2px solid var\(--color-accent\)/);
+    expect(rule).toMatch(/border-radius:\s*7px/);
     expect(rule).not.toMatch(/filter|brightness/);
+  });
+
+  it('is 60 px wide in the compasso sheet', () => {
+    expect(body('.met-compasso-sheet .met-block')).toMatch(/width:\s*60px/);
+  });
+
+  it('sets the hint and the compasso caption in the type scale of the spec', () => {
+    expect(body('.met-hint')).toMatch(/font-size:\s*12px/);
+    expect(body('.met-hint')).toMatch(/line-height:\s*16px/);
+    expect(body('.met-hint')).toMatch(/text-align:\s*center/);
+    expect(body('.met-accent-label')).toMatch(/font-size:\s*11px/);
+    expect(body('.met-accent-label')).toMatch(/letter-spacing:\s*0\.08em/);
+    expect(body('.met-accent-label')).toMatch(/text-transform:\s*uppercase/);
+    expect(body('.met-accent-label')).toMatch(/var\(--color-muted\)/);
+  });
+
+  it('sets the dock as a 56 px flex row with 10 px gaps', () => {
+    expect(body('.met-dock')).toMatch(/display:\s*flex/);
+    expect(body('.met-dock')).toMatch(/gap:\s*10px/);
+    expect(body('.met-dock')).toMatch(/height:\s*56px/);
+  });
+
+  it('draws the volume pill at 56 px with 16 px side padding and a strong border', () => {
+    const pill = body('.met-volume-pill');
+    expect(pill).toMatch(/flex:\s*1/);
+    expect(pill).toMatch(/height:\s*56px/);
+    expect(pill).toMatch(/padding-inline:\s*16px/);
+    expect(pill).toMatch(/gap:\s*12px/);
+    expect(pill).toMatch(/border-radius:\s*999px/);
+    expect(pill).toMatch(/var\(--color-elevated\)/);
+    expect(pill).toMatch(/var\(--color-border-strong\)/);
+  });
+
+  it('gives the mute icon a 44 px area with negative side margins, and the "···" 56 px', () => {
+    expect(body('.met-mute')).toMatch(/width:\s*44px/);
+    expect(body('.met-mute')).toMatch(/height:\s*44px/);
+    expect(body('.met-mute')).toMatch(/margin-inline:\s*-12px -12px/);
+    expect(body('.met-more')).toMatch(/width:\s*56px/);
+    expect(body('.met-more')).toMatch(/height:\s*56px/);
+  });
+
+  it('draws the volume track 6 px high in the bg token and the thumb 18 px in accent', () => {
+    expect(code).toMatch(
+      /\.met-volume-body input\[type='range'\]::-webkit-slider-runnable-track\s*\{[^}]*height:\s*6px/,
+    );
+    expect(code).toMatch(/::-webkit-slider-thumb\s*\{[^}]*width:\s*18px[^}]*height:\s*18px/);
+    expect(code).toMatch(/::-webkit-slider-thumb\s*\{[^}]*var\(--color-accent\)/);
+  });
+
+  it('shows the preset pill at 44 px with a 24 px text circle and 14 px label', () => {
+    expect(body('.met-preset-btn')).toMatch(/height:\s*44px/);
+    expect(body('.met-preset-btn')).toMatch(/padding-left:\s*10px/);
+    expect(body('.met-preset-btn')).toMatch(/padding-right:\s*16px/);
+    expect(body('.met-preset-btn')).toMatch(/gap:\s*8px/);
+    expect(body('.met-preset-plus')).toMatch(/width:\s*24px/);
+    expect(body('.met-preset-plus')).toMatch(/var\(--color-text\)/);
+    expect(body('.met-plus')).toMatch(/var\(--color-bg\)/);
+    expect(body('.met-plus')).toMatch(/stroke-width:\s*3\.2/);
+  });
+
+  it('draws the delete icon as a 44 px target in the error token', () => {
+    expect(body('.met-trash')).toMatch(/width:\s*44px/);
+    expect(body('.met-trash')).toMatch(/height:\s*44px/);
+    expect(body('.met-trash')).toMatch(/var\(--color-error\)/);
+  });
+
+  it('sets the drum neighbours at 18 px muted and the current value at 26 px with a 46 px pill', () => {
+    expect(body('.met-drum-prev')).toMatch(/font-size:\s*18px/);
+    expect(body('.met-drum-next')).toMatch(/font-size:\s*18px/);
+    expect(body('.met-drum-prev')).toMatch(/var\(--color-muted\)/);
+    expect(body('.met-drum-value')).toMatch(/font-size:\s*26px/);
+    expect(body('.met-drum-value')).toMatch(/font-weight:\s*700/);
+    expect(body('.met-drum-value')).toMatch(/height:\s*46px/);
+    expect(body('.met-drum-value::before')).toMatch(/inset:\s*0/);
+    expect(body('.met-drum-value::before')).toMatch(/var\(--color-elevated\)/);
   });
 
   it('marks the play button in the error color while stopping', () => {

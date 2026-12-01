@@ -58,14 +58,33 @@ describe('CompassoSheet', () => {
     expect(onConfirm).toHaveBeenCalledWith({ numerator: 3, denominator: 4, accents: [3, 1, 1] });
   });
 
-  it('numerator stays within 1 and 16', () => {
+  it('numerator stays within 1 and 16: at 16 there is no value above to tap', () => {
     renderSheet({ numerator: 16, accents: Array.from({ length: 16 }, () => 1) as Accent[] });
-    expect(screen.getByRole('button', { name: 'Mais tempos' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Mais tempos' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Menos tempos' })).toHaveTextContent('15');
   });
 
-  it('numerator cannot go below 1', () => {
+  it('numerator cannot go below 1: at 1 there is no value below to tap', () => {
     renderSheet({ numerator: 1, accents: [3] });
-    expect(screen.getByRole('button', { name: 'Menos tempos' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Menos tempos' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Mais tempos' })).toHaveTextContent('2');
+  });
+
+  it('the neighbouring values are tappable and select that value', () => {
+    const { onConfirm } = renderSheet({ numerator: 4 });
+    expect(screen.getByLabelText('Numerador')).toHaveTextContent('4');
+    expect(screen.getByRole('button', { name: 'Menos tempos' })).toHaveTextContent('3');
+    expect(screen.getByRole('button', { name: 'Mais tempos' })).toHaveTextContent('5');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Menos tempos' }));
+    expect(screen.getByLabelText('Numerador')).toHaveTextContent('3');
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+    expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ numerator: 3 }));
+  });
+
+  it('shows the caption "ACENTO DE CADA TEMPO" above the blocks', () => {
+    renderSheet();
+    expect(screen.getByText('ACENTO DE CADA TEMPO')).toBeInTheDocument();
   });
 
   it('denominator follows 2, 4, 8, 16 with the seguinte and anterior buttons', () => {
@@ -73,7 +92,7 @@ describe('CompassoSheet', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Denominador seguinte' }));
     fireEvent.click(screen.getByRole('button', { name: 'Denominador seguinte' }));
-    expect(screen.getByRole('button', { name: 'Denominador seguinte' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Denominador seguinte' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Denominador anterior' }));
     fireEvent.click(screen.getByRole('button', { name: 'Denominador anterior' }));
     fireEvent.click(screen.getByRole('button', { name: 'Denominador anterior' }));
@@ -84,7 +103,8 @@ describe('CompassoSheet', () => {
 
   it('denominator cannot go before 2', () => {
     renderSheet({ denominator: 2 });
-    expect(screen.getByRole('button', { name: 'Denominador anterior' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Denominador anterior' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Denominador seguinte' })).toHaveTextContent('4');
   });
 
   it('tapping a block cycles its accent', () => {
