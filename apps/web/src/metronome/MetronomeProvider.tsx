@@ -154,9 +154,15 @@ export function MetronomeProvider({
     startEngine(buildPattern(t, s));
   }, [status, setStarted, startEngine, stop]);
 
+  /**
+   * Botão da cifra: para só se o clique já parte desta cifra; em qualquer outro caso liga (ou
+   * troca ao vivo) com o BPM e o padrão desta cifra, com origem "Da cifra".
+   */
   const toggleFromSong = useCallback(
     (track: TrackInfo) => {
-      if (status === 'playing' || status === 'loading') {
+      const running = status === 'playing' || status === 'loading';
+      const current = startedRef.current;
+      if (running && current?.follow && current.songId === track.songId) {
         setStarted(null);
         stop();
         return;
@@ -165,9 +171,12 @@ export function MetronomeProvider({
       const s = shapeRef.current;
       commit(t, s);
       setStarted(startedFrom(t));
-      startEngine(buildPattern(t, s));
+      // Já tocando (ou carregando): troca o padrão sem recomeçar. `update` guarda o padrão para
+      // o início quando ainda carrega; o motor só reage se estiver tocando.
+      if (running) update(buildPattern(t, s));
+      else startEngine(buildPattern(t, s));
     },
-    [status, commit, setStarted, startEngine, stop],
+    [status, commit, setStarted, startEngine, stop, update],
   );
 
   const setBpm = useCallback(

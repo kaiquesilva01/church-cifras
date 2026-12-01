@@ -1,0 +1,59 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { createRef } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { AccentBlocks } from './AccentBlocks';
+import type { Accent } from './pattern';
+
+describe('AccentBlocks', () => {
+  it('renders one button per accent', () => {
+    render(<AccentBlocks accents={[3, 1, 1, 2]} onCycle={() => {}} />);
+    expect(screen.getAllByRole('button')).toHaveLength(4);
+  });
+
+  it('shows the beat number as text and names the accent in the label', () => {
+    render(<AccentBlocks accents={[3, 2, 1, 0]} onCycle={() => {}} />);
+    const buttons = screen.getAllByRole('button');
+    expect(buttons[0]).toHaveTextContent('1');
+    expect(buttons[0]).toHaveAccessibleName('Tempo 1: forte. Toque para mudar');
+    expect(buttons[1]).toHaveAccessibleName('Tempo 2: médio. Toque para mudar');
+    expect(buttons[2]).toHaveAccessibleName('Tempo 3: normal. Toque para mudar');
+    expect(buttons[3]).toHaveAccessibleName('Tempo 4: mudo. Toque para mudar');
+  });
+
+  it('marks each block with its accent class', () => {
+    render(<AccentBlocks accents={[3, 2, 1, 0]} onCycle={() => {}} />);
+    const buttons = screen.getAllByRole('button');
+    expect(buttons[0]).toHaveClass('met-block', 'is-forte');
+    expect(buttons[1]).toHaveClass('is-medio');
+    expect(buttons[2]).toHaveClass('is-normal');
+    expect(buttons[3]).toHaveClass('is-mudo');
+  });
+
+  it('calls onCycle with the index of the tapped block', () => {
+    const onCycle = vi.fn();
+    render(<AccentBlocks accents={[3, 1, 1, 1]} onCycle={onCycle} />);
+    fireEvent.click(screen.getAllByRole('button')[2]!);
+    expect(onCycle).toHaveBeenCalledWith(2);
+  });
+
+  it('labels the group with the given label or the default one', () => {
+    const { unmount } = render(<AccentBlocks accents={[1]} onCycle={() => {}} />);
+    expect(screen.getByRole('group', { name: 'Acentos do compasso' })).toBeInTheDocument();
+    unmount();
+    render(<AccentBlocks accents={[1]} onCycle={() => {}} label="Acentos da Banda" />);
+    expect(screen.getByRole('group', { name: 'Acentos da Banda' })).toBeInTheDocument();
+  });
+
+  it('keeps a ref to the group for the beat light', () => {
+    const beatsRef = createRef<HTMLDivElement>();
+    render(<AccentBlocks accents={[1, 1]} onCycle={() => {}} beatsRef={beatsRef} />);
+    expect(beatsRef.current).toBe(screen.getByRole('group'));
+    expect(beatsRef.current).toHaveClass('met-blocks');
+  });
+
+  it('works without a beats ref', () => {
+    expect(() =>
+      render(<AccentBlocks accents={[1, 2] as Accent[]} onCycle={() => {}} />),
+    ).not.toThrow();
+  });
+});

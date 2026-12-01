@@ -121,6 +121,52 @@ describe('MetronomeProvider', () => {
     expect(ctx().status).toBe('playing');
   });
 
+  it('toggleFromSong on the cifra that is already playing it stops the clique', async () => {
+    const { ctx, engine } = setup();
+    act(() => ctx().toggleFromSong(AURORA));
+    await waitFor(() => expect(ctx().status).toBe('playing'));
+    act(() => ctx().toggleFromSong(AURORA));
+    expect(ctx().status).toBe('off');
+    expect(ctx().playingSongId).toBeNull();
+    expect(engine.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('toggleFromSong while a manual metronome plays switches to the cifra BPM without restarting', async () => {
+    const { ctx, engine } = setup();
+    act(() => ctx().setBpm(90));
+    act(() => ctx().toggle());
+    await waitFor(() => expect(ctx().status).toBe('playing'));
+    act(() => ctx().toggleFromSong(AURORA));
+    expect(ctx().status).toBe('playing');
+    expect(ctx().origin).toBe('cifra');
+    expect(ctx().playingSongId).toBe('a');
+    expect(engine.update).toHaveBeenLastCalledWith(expect.objectContaining({ bpm: 120 }));
+    expect(engine.start).toHaveBeenCalledTimes(1);
+    expect(engine.stop).not.toHaveBeenCalled();
+  });
+
+  it('toggleFromSong on another cifra while following one switches to this cifra BPM live', async () => {
+    const { ctx, engine } = setup();
+    act(() => ctx().toggleFromSong(AURORA));
+    await waitFor(() => expect(ctx().status).toBe('playing'));
+    act(() => ctx().toggleFromSong({ songId: 'b', title: 'Outra', bpm: 96 }));
+    expect(ctx().status).toBe('playing');
+    expect(ctx().playingSongId).toBe('b');
+    expect(ctx().pattern.bpm).toBe(96);
+    expect(engine.update).toHaveBeenLastCalledWith(expect.objectContaining({ bpm: 96 }));
+    expect(engine.start).toHaveBeenCalledTimes(1);
+    expect(engine.stop).not.toHaveBeenCalled();
+  });
+
+  it('toggleFromSong on a stopped metronome starts it with the cifra BPM', async () => {
+    const { ctx, engine } = setup();
+    act(() => ctx().setBpm(90));
+    act(() => ctx().toggleFromSong(AURORA));
+    await waitFor(() => expect(ctx().status).toBe('playing'));
+    expect(ctx().origin).toBe('cifra');
+    expect(engine.start).toHaveBeenLastCalledWith(expect.objectContaining({ bpm: 120 }), 0.05);
+  });
+
   it('setTrack with a changed BPM for the followed song stops the clique', async () => {
     const { ctx, engine } = setup();
     act(() => ctx().toggleFromSong(AURORA));
