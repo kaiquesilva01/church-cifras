@@ -1,8 +1,8 @@
-import { type CSSProperties, useMemo, useRef } from 'react';
+import { type CSSProperties, useRef } from 'react';
 import { useMetronomeContext } from './MetronomeContext';
 import { useBeatLight } from './useBeatLight';
 import { useReducedMotion } from './useReducedMotion';
-import { METRONOME_ERROR, patternForBpm } from './useMetronome';
+import { METRONOME_ERROR } from './useMetronome';
 
 /**
  * Seção "Metrônomo" da aba Banda: cartão do pad sobre a música atual (o último BPM informado por
@@ -16,12 +16,7 @@ export function MetronomeSection() {
   const on = track !== null && status === 'playing';
   const percent = Math.round((metronome?.volume ?? 0.6) * 100);
 
-  const startTime = metronome?.startTime ?? null;
-  const bpm = track?.bpm ?? 0;
-  const anchor = useMemo(
-    () => (startTime === null || !track ? null : { start: startTime, pattern: patternForBpm(bpm) }),
-    [startTime, bpm, track],
-  );
+  const anchor = track ? (metronome?.anchor ?? null) : null;
   const reducedMotion = useReducedMotion();
 
   useBeatLight({
@@ -55,7 +50,7 @@ export function MetronomeSection() {
 
   const title =
     status === 'playing'
-      ? `${track.bpm} BPM`
+      ? `${metronome?.pattern.bpm ?? track.bpm} BPM`
       : status === 'loading'
         ? 'Carregando metrônomo…'
         : status === 'error'

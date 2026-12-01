@@ -6,6 +6,7 @@ import { SetlistsProvider } from '../setlists/SetlistsProvider';
 import { fakeCatalogApi, sampleSongs } from '../test/fakeCatalogApi';
 import { fakeSetlistApi, makeSetlist } from '../test/fakeSetlistApi';
 import { MetronomeContext, type MetronomeContextValue } from '../metronome/MetronomeContext';
+import { metronomeFake } from '../metronome/testing/metronomeFake';
 import { PadPage } from './PadPage';
 import { PadContext, type PadContextValue } from './usePad';
 
@@ -25,19 +26,8 @@ function fake(over: Partial<PadContextValue> = {}): PadContextValue {
   };
 }
 
-function metronomeFake(over: Partial<MetronomeContextValue> = {}): MetronomeContextValue {
-  return {
-    status: 'off',
-    track: { songId: 's1', title: 'Aurora', bpm: 120 },
-    startTime: null,
-    volume: 0.6,
-    now: () => 0,
-    toggle: vi.fn(),
-    setVolume: vi.fn(),
-    setTrack: vi.fn(),
-    openSong: vi.fn(),
-    ...over,
-  };
+function metronomeFakeWithTrack(over: Partial<MetronomeContextValue> = {}): MetronomeContextValue {
+  return metronomeFake({ track: { songId: 's1', title: 'Aurora', bpm: 120 }, ...over });
 }
 
 function renderPage(pad: PadContextValue | null, metronome: MetronomeContextValue | null = null) {
@@ -140,7 +130,7 @@ describe('PadPage', () => {
   });
 
   it('shows the metronome of the current track (off, with its song)', () => {
-    renderPage(fake(), metronomeFake());
+    renderPage(fake(), metronomeFakeWithTrack());
     expect(screen.getByText('Metrônomo desligado')).toBeInTheDocument();
     expect(screen.getByText('Aurora')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ligar metrônomo' })).toBeInTheDocument();

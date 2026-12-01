@@ -3,20 +3,20 @@ import { describe, expect, it, vi } from 'vitest';
 import { MetronomeContext, type MetronomeContextValue } from './MetronomeContext';
 import { MetronomeSection } from './MetronomeSection';
 import { METRONOME_ERROR } from './useMetronome';
+import { metronomeFake } from './testing/metronomeFake';
 
 function fake(over: Partial<MetronomeContextValue> = {}): MetronomeContextValue {
-  return {
-    status: 'off',
+  return metronomeFake({
     track: { songId: 's1', title: 'Aurora', bpm: 120 },
-    startTime: null,
-    volume: 0.6,
-    now: () => 0,
-    toggle: vi.fn(),
-    setVolume: vi.fn(),
-    setTrack: vi.fn(),
-    openSong: vi.fn(),
+    pattern: {
+      bpm: 120,
+      numerator: 4,
+      denominator: 4,
+      accents: [3, 1, 1, 1],
+      subdivision: 'quarter',
+    },
     ...over,
-  };
+  });
 }
 
 function renderSection(value: MetronomeContextValue | null) {
@@ -54,7 +54,21 @@ describe('MetronomeSection', () => {
   });
 
   it('playing shows the BPM and Parar on a playing card', () => {
-    const { container } = renderSection(fake({ status: 'playing', startTime: 0 }));
+    const { container } = renderSection(
+      fake({
+        status: 'playing',
+        anchor: {
+          start: 0,
+          pattern: {
+            bpm: 120,
+            numerator: 4,
+            denominator: 4,
+            accents: [3, 1, 1, 1],
+            subdivision: 'quarter',
+          },
+        },
+      }),
+    );
     expect(screen.getByText('120 BPM')).toBeInTheDocument();
     const stop = screen.getByRole('button', { name: 'Parar metrônomo' });
     expect(stop).toHaveAttribute('aria-pressed', 'true');

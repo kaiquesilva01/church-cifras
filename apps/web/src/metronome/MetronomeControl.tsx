@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { MetronomeIcon } from '../viewer/barIcons';
 import { useMetronomeContext } from './MetronomeContext';
 import { useBeatLight } from './useBeatLight';
 import { useReducedMotion } from './useReducedMotion';
-import { METRONOME_ERROR, patternForBpm, type MetronomeStatus } from './useMetronome';
+import { METRONOME_ERROR, type MetronomeStatus } from './useMetronome';
 
 export interface MetronomeControlProps {
   songId: string;
@@ -32,11 +32,7 @@ export function MetronomeControl({ songId, title, bpm }: MetronomeControlProps) 
   const status: MetronomeStatus = current && metronome ? metronome.status : 'off';
   const playing = status === 'playing';
 
-  const startTime = current ? (metronome?.startTime ?? null) : null;
-  const anchor = useMemo(
-    () => (startTime === null ? null : { start: startTime, pattern: patternForBpm(bpm) }),
-    [startTime, bpm],
-  );
+  const anchor = current ? (metronome?.anchor ?? null) : null;
   const reducedMotion = useReducedMotion();
 
   useBeatLight({
@@ -57,7 +53,7 @@ export function MetronomeControl({ songId, title, bpm }: MetronomeControlProps) 
         aria-label={playing ? 'Parar metrônomo' : 'Ligar metrônomo'}
         aria-pressed={playing}
         aria-busy={status === 'loading' || undefined}
-        onClick={metronome.toggle}
+        onClick={() => metronome.toggleFromSong({ songId, title, bpm })}
       >
         <MetronomeIcon />
       </button>
@@ -88,7 +84,11 @@ export function MetronomeControl({ songId, title, bpm }: MetronomeControlProps) 
           <p role="alert" className="muted">
             {METRONOME_ERROR}
           </p>
-          <button type="button" className="metronome-retry" onClick={metronome.toggle}>
+          <button
+            type="button"
+            className="metronome-retry"
+            onClick={() => metronome.toggleFromSong({ songId, title, bpm })}
+          >
             Tentar de novo
           </button>
         </>
