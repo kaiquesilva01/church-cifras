@@ -170,6 +170,15 @@ const PARAR_METRONOMO = { name: 'Parar metrônomo', exact: true };
 const abaPad = (page: Page) => page.getByRole('tab', { name: /^Pad/ });
 const abaMetronomo = (page: Page) => page.getByRole('tab', { name: /^Metrônomo/ });
 const painelBpm = (page: Page) => page.getByRole('slider', { name: 'Ajustar o BPM' });
+
+/** Espera até o relógio da página andar `ms` (condição, não pausa fixa). */
+async function esperarMs(page: Page, ms: number) {
+  const inicio = await page.evaluate(() => performance.now());
+  await page.waitForFunction(({ t0, espera }) => performance.now() - t0 >= espera, {
+    t0: inicio,
+    espera: ms,
+  });
+}
 const acentos = (page: Page) => page.getByRole('button', { name: /^Tempo \d+:/ });
 /** Abre a Banda pelo menu, como o membro faz (sem recarregar a página). */
 async function abrirBanda(page: Page): Promise<void> {
@@ -276,7 +285,7 @@ test('aba Metrônomo: Tap com dois ou mais toques muda o BPM', async ({ page }) 
 
   // Toques a cerca de 500 ms dão perto de 120 BPM; a medida exata varia com o navegador.
   for (let i = 0; i < 3; i += 1) {
-    await page.waitForTimeout(500);
+    await esperarMs(page, 500);
     await page.getByRole('button', { name: 'Tap tempo', exact: true }).click();
   }
   await expect

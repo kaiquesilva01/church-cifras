@@ -1,5 +1,5 @@
 import type { RefObject } from 'react';
-import type { Accent } from './pattern';
+import { type Accent, toAccent } from './pattern';
 
 interface AccentBlocksProps {
   accents: readonly Accent[];
@@ -26,7 +26,8 @@ export function AccentBlocks({ accents, onCycle, beatsRef, label }: AccentBlocks
       className="met-blocks"
     >
       {accents.map((accent, index) => {
-        const { css, name } = ACCENT_NAME[accent];
+        // Valor fora de 0 a 3 (dado externo) mostra como normal, sem quebrar o grupo.
+        const { css, name } = ACCENT_NAME[toAccent(accent)];
         return (
           <button
             key={index}

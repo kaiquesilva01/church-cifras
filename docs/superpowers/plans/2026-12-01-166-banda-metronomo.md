@@ -22,10 +22,10 @@
 - Texto de UI em pt-BR; identificadores em inglês.
 - Não tocar em: `apps/web/src/pad/PadProvider.tsx`, `pad/padEngine.ts`, `pad/usePad.ts`, `pad/PadControl.tsx`, `pad/PadMini.tsx`, `pad/useWakeLock.ts`, `audio/playbackSession.ts`, `viewer/BpmSheet.tsx`, `ui/BottomNav.tsx`, `ui/navTabs.ts`, `App.tsx`, `apps/functions`, `packages/*`, `firestore.rules`, `storage.rules`, `tests/rules`, `.claude/`, `.github/workflows/`, `firebase.json`, `cors.json`, `AGENTS.md`, `CLAUDE.md`.
 - Rótulos que **não mudam**: "Banda" (aba e cabeçalho), eyebrow "Fundo musical", "Pad", "Pad desligado", "Pad D tocando", "Tons · toque para trocar", o botão "Pad" da cifra, `aria-label` "Ligar metrônomo" / "Parar metrônomo" (com `aria-pressed`) e "Volume do metrônomo".
-- Não mudar a rota `/pad` nem o id `pad` (`NavTab`, `visibleNavTabs`, `activeNavTab`, `padRoute`). A bolinha verde da barra inferior continua só para o pad (`BottomNav` usa `padPlaying`).
+- Não mudar a rota `/pad` nem o id `pad` (`NavTab`, `visibleNavTabs`, `activeNavTab`, `padRoute`). A bolinha verde da barra inferior acende com o pad ou com o metrônomo tocando (`BottomNav` usa `bandPlaying`); desvio do plano original.
 - Metrônomo não liga sozinho: só `toggle` e `toggleFromSong` chamam `createContext`, e os dois só dentro do toque (iOS).
 - Chunk: `MetronomePanel` (com as folhas) entra por `React.lazy` em `PadPage`. A cifra não pode carregar as folhas (meta: abrir cifra em menos de 1 s).
-- Não há Paper nesta entrega (ver Riscos). Nenhuma tarefa de Paper.
+- Desvio: o Paper foi feito pelo designer (57, 57e, 58 a 58h, L17, L19, L19b), e o `BottomNav` mudou (a bolinha verde acende também com o metrônomo tocando). Esta entrega não tinha Paper previsto; ver Riscos.
 
 ## Review Focus
 
@@ -56,7 +56,7 @@
 | Presets só no aparelho (`cifras.metronome.presets.v1`); nome único sem diferença de maiúsculas, até 30 caracteres | Pedido; a comparação usa a mesma limpeza do salvamento |
 | Clique mecânico (catraca) só toca com o metrônomo ligado | Não criar contexto de áudio só para um tique. Desvio da referência (que toca sem ligar). Ver "Pontos para a pessoa confirmar" |
 | Sem auto-escolha de timbre por tempo; timbre, clique e piscar vivem em `cifras.metronome.prefs.v1` | Preferências do aparelho; o volume segue em `cifras.metronome.volume` |
-| Aba inicial: a que toca; se as duas tocam ou nenhuma, a última usada (`cifras.banda.aba.v1`); na primeira vez, Pad | Pedido. Lida uma vez, na montagem da Banda |
+| Aba inicial: a que toca (os dois tocando: Metrônomo); senão, a última usada (`cifras.banda.aba.v1`); na primeira vez, Pad | Pedido. Lida uma vez, na montagem da Banda |
 | Abas internas como `role="tablist"`/`role="tab"`, com `aria-selected` e painel `role="tabpanel"` | Acessível e testável por `getByRole('tab')` |
 | Folhas com "Cancelar" e "Confirmar" (ou "Concluir") de `.sheet-actions`, no lugar do X e do ✓ da referência | Padrão do design system §5 (folha e scrim) |
 | Excluir preset pede confirmação com `ConfirmDialog` de `viewer/` | Destrutivo: padrão de diálogo do design system §5 |
@@ -2354,7 +2354,7 @@ Mudanças obrigatórias:
   - §8: acrescentar a linha "Aba Banda (escuro): `58 · …`, `58b … 58h`; claro `L19`, `L19b`" com os nomes **exatos** dos artboards. Pendência: o orquestrador confirma os nomes no Paper antes desta tarefa (ver Riscos).
   - §2: nenhum token novo (conferir que a tabela segue igual).
 
-Não há Paper a mudar nesta entrega.
+Desvio: o Paper já foi atualizado pelo designer (57, 57e, 58 a 58h, L17, L19, L19b; ver Riscos). Esta tarefa não muda o Paper.
 
 ---
 

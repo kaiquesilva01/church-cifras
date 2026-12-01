@@ -1,9 +1,15 @@
 import {
   type Accent,
+  BPM_MAX,
+  BPM_MIN,
   type Denominator,
+  isAccent,
   isDenominator,
+  isIntegerIn,
+  isSubdivision,
+  NUMERATOR_MAX,
+  NUMERATOR_MIN,
   type Pattern,
-  SUBDIVISIONS,
   type Subdivision,
 } from './pattern';
 
@@ -68,29 +74,54 @@ export function isPresetNameTaken(name: string, presets: readonly Preset[]): boo
   return key !== '' && presets.some((preset) => fold(preset.name) === key);
 }
 
-function isPreset(value: unknown): value is Preset {
-  if (typeof value !== 'object' || value === null) return false;
+/**
+ * Preset válido ou `null`. Todos os campos são conferidos contra a mesma faixa do padrão: BPM
+ * inteiro de 40 a 240, compasso de 1 a 16 com um acento de 0 a 3 por tempo, denominador e
+ * subdivisão da lista. Nome: sem espaços sobrando e com até 30 caracteres; vazio não passa.
+ */
+function validPreset(value: unknown): Preset | null {
+  if (typeof value !== 'object' || value === null) return null;
   const p = value as Record<string, unknown>;
-  return (
-    typeof p.name === 'string' &&
-    typeof p.bpm === 'number' &&
-    typeof p.numerator === 'number' &&
-    typeof p.denominator === 'number' &&
-    isDenominator(p.denominator) &&
-    Array.isArray(p.accents) &&
-    typeof p.subdivision === 'string' &&
-    (SUBDIVISIONS as readonly string[]).includes(p.subdivision)
-  );
+  if (typeof p.name !== 'string') return null;
+  const name = cleanPresetName(p.name);
+  if (name === '') return null;
+  if (!isIntegerIn(p.bpm, BPM_MIN, BPM_MAX)) return null;
+  if (!isIntegerIn(p.numerator, NUMERATOR_MIN, NUMERATOR_MAX)) return null;
+  if (typeof p.denominator !== 'number' || !isDenominator(p.denominator)) return null;
+  if (!Array.isArray(p.accents) || p.accents.length !== p.numerator) return null;
+  if (!p.accents.every(isAccent)) return null;
+  if (!isSubdivision(p.subdivision)) return null;
+  return {
+    name,
+    bpm: p.bpm,
+    numerator: p.numerator,
+    denominator: p.denominator,
+    accents: [...p.accents],
+    subdivision: p.subdivision,
+  };
 }
 
+/**
+ * Presets da pessoa lidos do aparelho. O que não passa na validação sai; o nome repetido (de
+ * outro preset da pessoa ou de fábrica, sem diferença de caixa) fica só na primeira ocorrência.
+ */
 export function parsePersonalPresets(raw: string | null): Preset[] {
   if (raw === null) return [];
+  let parsed: unknown;
   try {
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter(isPreset) : [];
+    parsed = JSON.parse(raw);
   } catch {
     return [];
   }
+  if (!Array.isArray(parsed)) return [];
+  const kept: Preset[] = [];
+  for (const item of parsed) {
+    const preset = validPreset(item);
+    if (preset !== null && !isPresetNameTaken(preset.name, [...FACTORY_PRESETS, ...kept])) {
+      kept.push(preset);
+    }
+  }
+  return kept;
 }
 
 export function presetFromPattern(name: string, pattern: Pattern): Preset {

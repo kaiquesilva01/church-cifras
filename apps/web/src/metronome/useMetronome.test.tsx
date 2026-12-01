@@ -178,6 +178,29 @@ describe('useMetronome', () => {
     expect(fake.closed).toBe(true);
   });
 
+  it('a second stop cancels the pending release before scheduling another one', async () => {
+    const fake = new FakeAudioContext();
+    const engine = fakeEngine();
+    const { result } = renderHook(() =>
+      useMetronome({
+        timbre: 'wood',
+        createContext: () => fake.asContext(),
+        loadEngine: () => Promise.resolve({ createMetronomeEngine: () => engine }),
+      }),
+    );
+    act(() => result.current.toggle(P120));
+    await waitFor(() => expect(result.current.status).toBe('playing'));
+
+    const scheduled = vi.spyOn(globalThis, 'setTimeout');
+    act(() => result.current.stop());
+    const firstRelease = scheduled.mock.results.at(-1)?.value;
+    const cleared = vi.spyOn(globalThis, 'clearTimeout');
+    act(() => result.current.stop());
+    expect(cleared).toHaveBeenCalledWith(firstRelease);
+    scheduled.mockRestore();
+    cleared.mockRestore();
+  });
+
   it('toggle while playing stops the metronome', async () => {
     const fake = new FakeAudioContext();
     const engine = fakeEngine();

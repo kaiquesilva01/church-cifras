@@ -145,7 +145,7 @@ export function MetronomePanel() {
         <button
           type="button"
           aria-label="Tap tempo"
-          className={tapping ? 'met-tap tap-active' : 'met-tap'}
+          className={tapping && !reducedMotion ? 'met-tap tap-active' : 'met-tap'}
           onClick={tap}
         >
           Tap
@@ -203,7 +203,7 @@ export function MetronomePanel() {
       </div>
 
       {origin === 'manual' && track && (
-        <button type="button" className="met-use-song" onClick={metronome.useTrack}>
+        <button type="button" className="met-use-song" onClick={metronome.followTrack}>
           {`Usar da cifra · ${track.title} · ${track.bpm} BPM`}
         </button>
       )}

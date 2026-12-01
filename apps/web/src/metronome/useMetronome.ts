@@ -126,6 +126,8 @@ export function useMetronome({
       return;
     }
     engine.stop();
+    // Um stop repetido troca a liberação pendente: nunca deixa dois temporizadores para o mesmo motor.
+    if (releaseTimerRef.current !== null) clearTimeout(releaseTimerRef.current);
     releaseTimerRef.current = setTimeout(release, RELEASE_DELAY_MS);
   }, [release, setPhase]);
 

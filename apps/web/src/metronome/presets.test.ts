@@ -46,6 +46,36 @@ describe('presets', () => {
     expect(parsePersonalPresets(raw)).toEqual([valid]);
   });
 
+  it('drops garbage personal presets one by one, keeping the valid ones', () => {
+    const good = { ...FACTORY_PRESETS[2]!, name: 'Boa' };
+    const garbage = [
+      { ...good, name: 'Blocos fora da faixa', accents: [9, 1, 1] },
+      { ...good, name: 'Blocos a mais', accents: [3, 1, 1, 1] },
+      { ...good, name: '   ' },
+      { ...good, name: 'Andamento absurdo', bpm: 500 },
+      { ...good, name: 'Andamento quebrado', bpm: 100.5 },
+      { ...good, name: 'Compasso zero', numerator: 0, accents: [] },
+      { ...good, name: 'Divisão torta', denominator: 3 },
+      { ...good, name: 'Subdivisão nova', subdivision: 'quintuplet' },
+      { ...good, name: 'Texto no lugar', bpm: '120' },
+    ];
+    const raw = JSON.stringify([...garbage, good]);
+    expect(parsePersonalPresets(raw)).toEqual([good]);
+  });
+
+  it('keeps only the first of two presets with the same name, factory names included', () => {
+    const first = { ...FACTORY_PRESETS[2]!, name: 'Ensaio' };
+    const twin = { ...FACTORY_PRESETS[1]!, name: 'ensaio  ' };
+    const factoryTwin = { ...FACTORY_PRESETS[1]!, name: 'valsa 3/4' };
+    expect(parsePersonalPresets(JSON.stringify([first, twin, factoryTwin]))).toEqual([first]);
+  });
+
+  it('normalizes the name of a stored preset (spaces, 30 characters at most)', () => {
+    const long = { ...FACTORY_PRESETS[2]!, name: `  ${'x'.repeat(40)}  ` };
+    const [kept] = parsePersonalPresets(JSON.stringify([long]));
+    expect(kept?.name).toHaveLength(30);
+  });
+
   it('takes a pattern into a preset and suggests the next free name', () => {
     const pattern: Pattern = {
       bpm: 90,

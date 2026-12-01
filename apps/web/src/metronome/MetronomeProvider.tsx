@@ -8,6 +8,7 @@ import {
   type Pattern,
   resizeAccents,
   type Subdivision,
+  toAccent,
 } from './pattern';
 import { type MetronomePrefs, readPrefs, writePrefs } from './prefs';
 import type { Preset } from './presets';
@@ -134,7 +135,7 @@ export function MetronomeProvider({
     (songId: string, bpm: number | undefined) => {
       stopIfLeft(songId, bpm);
       const t = tempoRef.current;
-      // A música atual perdeu o BPM: deixa de ser a atual (a Banda pede "Abra uma cifra com BPM").
+      // A música atual perdeu o BPM: deixa de ser a atual, e a origem "Da cifra" volta a valer só com BPM.
       if (bpm === undefined && t.track?.songId === songId) {
         applyLive(withTrack(t, null), shapeRef.current);
       }
@@ -188,7 +189,7 @@ export function MetronomeProvider({
     [applyLive, syncStarted],
   );
 
-  const useTrack = useCallback(() => {
+  const followTrack = useCallback(() => {
     const t = withFollow(tempoRef.current);
     applyLive(t, shapeRef.current);
     syncStarted(t);
@@ -247,10 +248,11 @@ export function MetronomeProvider({
   const applyPreset = useCallback(
     (preset: Preset) => {
       const t = withManualBpm(tempoRef.current, preset.bpm);
+      // Os acentos passam pela mesma regra de tamanho e faixa do padrão: nunca um índice inválido.
       const s: Shape = {
         numerator: preset.numerator,
         denominator: preset.denominator,
-        accents: [...preset.accents],
+        accents: resizeAccents(preset.accents.map(toAccent), preset.numerator),
         subdivision: preset.subdivision,
       };
       applyLive(t, s);
@@ -301,7 +303,7 @@ export function MetronomeProvider({
       setTrack,
       openSong,
       setBpm,
-      useTrack,
+      followTrack,
       setNumerator,
       setDenominator,
       setMeter,
@@ -330,7 +332,7 @@ export function MetronomeProvider({
       setTrack,
       openSong,
       setBpm,
-      useTrack,
+      followTrack,
       setNumerator,
       setDenominator,
       setMeter,

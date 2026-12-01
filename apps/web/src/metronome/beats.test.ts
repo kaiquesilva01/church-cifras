@@ -4,9 +4,11 @@ import {
   createBeatScheduler,
   flashLevel,
   flashPlan,
+  LOOKAHEAD_SEC,
   MAX_FLASHES_PER_SEC,
   tempoAt,
   tempoIndexAt,
+  tempoNow,
   tempoPeriod,
   type Anchor,
 } from './beats';
@@ -124,5 +126,67 @@ describe('createBeatScheduler', () => {
     const anchor = scheduler.retime(P({ numerator: 3, accents: [3, 1, 1] }));
     expect(anchor.start).toBeCloseTo(nextInstant);
     expect(scheduler.takeUntil(nextInstant + 0.01)[0]?.index).toBe(0);
+  });
+});
+
+describe('live retime never flashes before its own grid starts', () => {
+  // 60 BPM, clique 0 em 0 s; o próximo (tempo 1) cai em 1.0 s. Subir para 120 BPM muda a grade a
+  // partir de 1.0 s: antes disso a luz segue a grade antiga, sem piscar em 0.55 s (grade nova).
+  function retimed(): Anchor {
+    const scheduler = createBeatScheduler(0, P({ bpm: 60 }));
+    scheduler.takeUntil(0.6);
+    return scheduler.retime(P({ bpm: 120 }));
+  }
+
+  it('does not light the new grid before the next click of the old one', () => {
+    const anchor = retimed();
+    expect(flashLevel(anchor, 0.55)).toBe(0);
+    expect(flashLevel(anchor, 0.6)).toBe(0);
+    expect(tempoIndexAt(anchor, 0.6)).toBe(0);
+  });
+
+  it('lights the next click of the new grid from the retime instant', () => {
+    const anchor = retimed();
+    // tempo 1 da grade nova cai em 1.0 s, acento normal (metade da força)
+    expect(flashLevel(anchor, 1.02)).toBeCloseTo(0.5 * (1 - 0.02 / 0.12));
+  });
+
+  it('tells the current tempo at each instant, from the grid that is valid then', () => {
+    const anchor = retimed();
+    expect(tempoNow(anchor, 0.6)?.time).toBe(0);
+    expect(tempoNow(anchor, 1.02)?.index).toBe(1);
+    expect(tempoNow(anchor, 1.02)?.beatInBar).toBe(1);
+  });
+
+  it('successive drags flash only on clicks that are really scheduled', () => {
+    const bpms = [60, 120, 90, 200, 50, 180, 75, 240, 40, 130, 100];
+    const step = 0.07; // menor que o lookahead: arrastes mais rápidos que o agendamento
+    const scheduler = createBeatScheduler(0, P({ bpm: 60 }));
+    const scheduled = new Set<string>();
+    const key = (time: number) => time.toFixed(6);
+    const segments: { anchor: Anchor; from: number; to: number }[] = [];
+
+    bpms.forEach((bpm, k) => {
+      const at = k * step;
+      for (const tempo of scheduler.takeUntil(at + LOOKAHEAD_SEC, at)) {
+        scheduled.add(key(tempo.time));
+      }
+      const pattern = k === 5 ? P({ bpm, numerator: 3, accents: [3, 1, 1] }) : P({ bpm });
+      segments.push({ anchor: scheduler.retime(pattern), from: at, to: at + step });
+    });
+    for (const tempo of scheduler.takeUntil(bpms.length * step + 1, 0)) {
+      scheduled.add(key(tempo.time));
+    }
+
+    let flashes = 0;
+    for (const { anchor, from, to } of segments) {
+      for (let t = from; t < to; t += 0.002) {
+        const tempo = tempoNow(anchor, t);
+        if (tempo === null || flashLevel(anchor, t) === 0) continue;
+        flashes += 1;
+        expect(scheduled.has(key(tempo.time))).toBe(true);
+      }
+    }
+    expect(flashes).toBeGreaterThan(0);
   });
 });

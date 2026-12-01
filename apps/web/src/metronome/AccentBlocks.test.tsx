@@ -56,4 +56,13 @@ describe('AccentBlocks', () => {
       render(<AccentBlocks accents={[1, 2] as Accent[]} onCycle={() => {}} />),
     ).not.toThrow();
   });
+
+  it('tolerates an accent outside 0 to 3 as a normal block, without breaking the others', () => {
+    render(<AccentBlocks accents={[9, 3] as Accent[]} onCycle={() => {}} />);
+    const buttons = screen.getAllByRole('button');
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0]).toHaveClass('is-normal');
+    expect(buttons[0]).toHaveAccessibleName('Tempo 1: normal. Toque para mudar');
+    expect(buttons[1]).toHaveClass('is-forte');
+  });
 });

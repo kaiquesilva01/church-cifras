@@ -42,16 +42,21 @@ describe('BpmWheel', () => {
     expect(onChange).toHaveBeenLastCalledWith(110);
   });
 
-  it('stops at 40 and 240', () => {
+  it('stops at 40 and 240 without reporting a change that did not happen', () => {
     const onChange = vi.fn();
-    const { unmount } = render(<BpmWheel bpm={240} onChange={onChange} />);
+    const onDetent = vi.fn();
+    const { unmount } = render(<BpmWheel bpm={240} onChange={onChange} onDetent={onDetent} />);
     fireEvent.keyDown(screen.getByRole('slider'), { key: 'ArrowUp', shiftKey: true });
-    expect(onChange).toHaveBeenLastCalledWith(240);
+    fireEvent.keyDown(screen.getByRole('slider'), { key: 'ArrowRight' });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onDetent).not.toHaveBeenCalled();
     unmount();
 
-    render(<BpmWheel bpm={40} onChange={onChange} />);
+    render(<BpmWheel bpm={40} onChange={onChange} onDetent={onDetent} />);
     fireEvent.keyDown(screen.getByRole('slider'), { key: 'ArrowDown', shiftKey: true });
-    expect(onChange).toHaveBeenLastCalledWith(40);
+    fireEvent.keyDown(screen.getByRole('slider'), { key: 'ArrowLeft' });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onDetent).not.toHaveBeenCalled();
   });
 
   it('ignores other keys', () => {

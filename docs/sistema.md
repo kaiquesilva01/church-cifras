@@ -197,13 +197,13 @@ Regra dos lembretes do ensaio:
 - Base sustentada no tom da cifra aberta (não é a música em si), que segue o tom salvo exibido, nunca a prévia do Mudar tom. Um só timbre; 12 loops (um por nota) de ~1 MB, em `pads/v1/`. Tom menor toca o relativo maior (Am toca C); bemóis mapeiam para sustenidos.
 - Liga/desliga pelo botão **Pad** da cifra, pela aba Banda ou pelo controle compacto do repertório. Volume de 0 a 100 % (padrão 60 %), lembrado no aparelho.
 - Sempre com fade: nunca estalo nem corte; começa pelo início do arquivo (crescimento de ~3,5 s). Troca de tom faz transição cruzada; mesmo tom não reinicia.
-- Continua ao navegar entre cifras e telas; para só ao tocar em Pad de novo (ou Parar), ao sair da conta ou fechar o app. Com o pad tocando, a aba Banda ganha uma bolinha verde na barra inferior. Mantém a tela acesa (Wake Lock); bloquear a tela à mão pode parar o pad (limite aceito).
+- Continua ao navegar entre cifras e telas; para só ao tocar em Pad de novo (ou Parar), ao sair da conta ou fechar o app. Com o pad ou o metrônomo tocando, a aba Banda ganha uma bolinha verde na barra inferior. Mantém a tela acesa (Wake Lock); bloquear a tela à mão pode parar o pad (limite aceito).
 - Carrega sob demanda (nada no login), com pré-carga em segundo plano (tom exibido e, em repertório, os tons dos itens) e cache do PWA (`CacheFirst`, `cifras-pads`). Falha de download mostra "Pad indisponível · tentar de novo" e a cifra segue. Os áudios nunca vão para o git nem para o Hosting.
 
 ### Aba Banda
 
 Duas abas em pílula: **Pad** (como antes; bolinha verde na barra inferior quando toca) e **Metrônomo** (origem "Da cifra · título" ou "Manual"; blocos de acento, roda com o BPM, Tap, andamento e compasso; rodapé com ligar, volume e "···" para as folhas de BPM, compasso, subdivisão, timbre e tátil, presets).
-Aba inicial: a que toca; se as duas tocam ou nenhuma, a última usada; na primeira vez, Pad. Continua entre telas; para ao tocar em Parar, ao sair da conta ou fechar o app. Erro: "Tentar de novo".
+Aba inicial: a que toca (os dois tocando: Metrônomo); senão, a última usada; na primeira vez, Pad. Continua entre telas; para ao tocar em Parar, ao sair da conta ou fechar o app. Erro: "Tentar de novo".
 
 ### PWA e desempenho
 
@@ -266,7 +266,7 @@ Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 - Ministérios: cifra subida por admin da app sem ministério fica sem `createdInMinistry`; PDF pode ficar órfão no Storage se o cliente falhar entre o upload e a gravação do tom (`discardUpload` cobre o caso comum). O filtro de destinatários do aviso de repertório novo tem só testes unitários, sem E2E. O aparelho só é apagado sem ministério nenhum (quem troca segue com os avisos do atual); a migração (#135) criou pedidos pendentes para os antigos visitantes.
 - A guarda de `ministryIdOf` ignora documentos da raiz `setlists` até o `cleanup:legacy` rodar em produção; depois é só defesa.
 - As Rules de `setlists` não iteram sobre `items`: não validam cada item nem a existência da música (risco aceito, só admin escreve). O padrão de `date` aceita datas impossíveis; o cliente valida.
-- Pad: bloquear a tela à mão pode parar o áudio, sobretudo no iOS. Wake Lock cobre o resto. Só 12 loops de um timbre. Metrônomo (#159, #166): iOS com a chave de silêncio ligada não toca; tela bloqueada pode parar o clique; Bluetooth atrasa 100 a 300 ms; clique sem arquivo, só verificável no aparelho.
+- Pad: bloquear a tela à mão pode parar o áudio, sobretudo no iOS. Wake Lock cobre o resto. Só 12 loops de um timbre. Metrônomo (#159, #166): iOS com a chave de silêncio ligada não toca; tela bloqueada pode parar o clique; Bluetooth atrasa 100 a 300 ms; clique sem arquivo, só verificável no aparelho. A 360x640 o painel rola cerca de 146 px (cabe sem rolar em 390x844); acento mudo ainda pisca a 0,5; sem teclado físico na folha de BPM (só o teclado em tela); preset não salvo se o localStorage falhar.
 - Estatísticas: se o agendador ficasse parado por mais de cerca de 28 dias, repertórios expirariam sem contagem. Repertório já contado e depois re-datado não é contado de novo.
 - O TTL do Firestore pode demorar um dia ou mais para apagar (o cliente já esconde os expirados); acervo acima de cerca de 2.000 músicas pede revisão da busca em memória.
 - `origin` é conferido só na forma, e `rehearsalAt` na forma e contra a janela do `date`: a Rules não confere se a origem é a do site que gravou (protege contra engano, não contra abuso). O token de aparelho fica no Firestore, fechado ao cliente.

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { FakeAudioContext } from '../pad/testing/fakeAudio';
 import { useMetronomeContext } from './MetronomeContext';
 import { MetronomeProvider } from './MetronomeProvider';
-import type { Pattern } from './pattern';
+import type { Accent, Pattern } from './pattern';
 import type { Preset } from './presets';
 import type { TrackInfo } from './tempoState';
 
@@ -100,13 +100,13 @@ describe('MetronomeProvider', () => {
     expect(ctx().manualBpm).toBe(120);
   });
 
-  it('useTrack ("Usar da cifra") brings the cifra BPM back and keeps playing', async () => {
+  it('followTrack ("Usar da cifra") brings the cifra BPM back and keeps playing', async () => {
     const { ctx, engine } = setup();
     act(() => ctx().toggleFromSong(AURORA));
     await waitFor(() => expect(ctx().status).toBe('playing'));
     act(() => ctx().setBpm(90));
     expect(ctx().origin).toBe('manual');
-    act(() => ctx().useTrack());
+    act(() => ctx().followTrack());
     expect(ctx().status).toBe('playing');
     expect(ctx().origin).toBe('cifra');
     expect(engine.update).toHaveBeenLastCalledWith(expect.objectContaining({ bpm: 120 }));
@@ -207,6 +207,15 @@ describe('MetronomeProvider', () => {
       subdivision: 'eighth',
     });
     expect(engine.update).toHaveBeenLastCalledWith(expect.objectContaining({ bpm: 72 }));
+  });
+
+  it('applyPreset never leaves an accent outside 0 to 3 or a wrong block count', () => {
+    const { ctx } = setup();
+    // Preset vindo de fora do validador (dado corrompido): não pode chegar ao painel.
+    const corrupt = { ...PRESET, numerator: 3, accents: [9, 2] as unknown as Accent[] };
+    act(() => ctx().applyPreset(corrupt));
+    expect(ctx().accents).toEqual([1, 2, 1]);
+    expect(ctx().pattern.accents).toEqual([1, 2, 1]);
   });
 
   it('cycleAccent and setNumerator keep the accents in step with the meter', () => {

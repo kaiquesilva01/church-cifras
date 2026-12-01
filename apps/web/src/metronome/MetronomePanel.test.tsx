@@ -70,13 +70,13 @@ describe('MetronomePanel', () => {
     expect(screen.queryByRole('button', { name: /Usar da cifra/ })).toBeNull();
   });
 
-  it('manual with a song: offers "Usar da cifra" and calls useTrack', () => {
+  it('manual with a song: offers "Usar da cifra" and calls followTrack', () => {
     const v = value({ origin: 'manual', track: TRACK });
     renderPanel(v);
 
     fireEvent.click(screen.getByRole('button', { name: 'Usar da cifra · Aurora · 120 BPM' }));
 
-    expect(v.useTrack).toHaveBeenCalledTimes(1);
+    expect(v.followTrack).toHaveBeenCalledTimes(1);
   });
 
   it('play button calls toggle and shows Parar while playing', () => {
@@ -263,5 +263,36 @@ describe('MetronomePanel', () => {
     expect(pencil).not.toBeNull();
     expect(pencil).toHaveAttribute('aria-hidden', 'true');
     expect(pencil?.previousElementSibling).toHaveTextContent('BPM');
+  });
+});
+
+describe('MetronomePanel tap feedback', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function stubReducedMotion(reduce: boolean) {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: reduce && query.includes('reduce'),
+      media: query,
+      onchange: null,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      dispatchEvent: () => false,
+    }));
+  }
+
+  it('lights the Tap button for a moment after a tap', () => {
+    stubReducedMotion(false);
+    renderPanel(value({ status: 'off', anchor: null }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tap tempo' }));
+    expect(screen.getByRole('button', { name: 'Tap tempo' })).toHaveClass('tap-active');
+  });
+
+  it('with reduced motion a tap does not change the colour of the Tap button', () => {
+    stubReducedMotion(true);
+    renderPanel(value({ status: 'off', anchor: null }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tap tempo' }));
+    expect(screen.getByRole('button', { name: 'Tap tempo' })).not.toHaveClass('tap-active');
   });
 });

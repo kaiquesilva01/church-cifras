@@ -32,7 +32,8 @@ export interface MetronomeContextValue {
   /** Cifra aberta com BPM (`undefined`: sem BPM). Para se o clique segue outra música. */
   openSong: (songId: string, bpm: number | undefined) => void;
   setBpm: (bpm: number) => void;
-  useTrack: () => void;
+  /** Volta ao BPM da cifra atual (modo "Da cifra") e segue a música. */
+  followTrack: () => void;
   setNumerator: (numerator: number) => void;
   setDenominator: (denominator: Denominator) => void;
   /** Compasso inteiro de uma vez (folha do compasso): numerador, denominador e blocos. */

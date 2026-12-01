@@ -1,5 +1,5 @@
 import { useEffect, type RefObject } from 'react';
-import { type Anchor, flashLevel, tempoIndexAt } from './beats';
+import { type Anchor, flashLevel, tempoNow } from './beats';
 
 export interface UseBeatLightOptions {
   anchor: Anchor | null;
@@ -37,9 +37,9 @@ export function useBeatLight({
     const paint = () => {
       const t = now();
       if (lightEl && enabled) lightEl.style.opacity = String(flashLevel(anchor, t));
-      const index = tempoIndexAt(anchor, t);
-      if (beatsEl && index >= 0) {
-        const beatInBar = index % anchor.pattern.numerator;
+      const tempo = tempoNow(anchor, t);
+      if (beatsEl && tempo !== null) {
+        const { beatInBar } = tempo;
         beatsEl.dataset.beat = String(beatInBar);
         if (markChildren) {
           Array.from(beatsEl.children).forEach((child, i) => {

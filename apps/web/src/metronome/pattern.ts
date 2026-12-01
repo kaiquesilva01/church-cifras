@@ -76,6 +76,24 @@ export function isDenominator(value: number): value is Denominator {
   return (DENOMINATORS as readonly number[]).includes(value);
 }
 
+export function isSubdivision(value: unknown): value is Subdivision {
+  return (SUBDIVISIONS as readonly unknown[]).includes(value);
+}
+
+export function isAccent(value: unknown): value is Accent {
+  return value === 0 || value === 1 || value === 2 || value === 3;
+}
+
+/** Acento de um valor vindo de fora (armazenamento, preset): o que não é 0 a 3 vira normal. */
+export function toAccent(value: unknown): Accent {
+  return isAccent(value) ? value : 1;
+}
+
+/** Inteiro entre `min` e `max` (inclusive). Valor que não é número ou é fracionado: não passa. */
+export function isIntegerIn(value: unknown, min: number, max: number): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
+}
+
 export function defaultAccents(numerator: number): Accent[] {
   return Array.from({ length: numerator }, (_, index): Accent => (index === 0 ? 3 : 1));
 }

@@ -53,7 +53,8 @@ export function PadPage() {
   const volume = pad?.volume ?? 0.6;
   const playing = pad?.status === 'playing' || pad?.status === 'loading';
   const metronome = useMetronomeContext();
-  const metronomePlaying = metronome?.status === 'playing';
+  // Carregando conta como tocando, como no pad (o ponto da aba acende já no toque).
+  const metronomePlaying = metronome?.status === 'playing' || metronome?.status === 'loading';
   const [storage] = useState(() => localStorageOrUndefined(window));
   // Lida uma vez na montagem: a aba que toca ao abrir, senão a última escolhida.
   const [tab, setTab] = useState<BandaTab>(() =>

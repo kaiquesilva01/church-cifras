@@ -112,8 +112,10 @@ export function BpmWheel({ bpm, onChange, onDetent }: BpmWheelProps) {
     else return;
     e.preventDefault();
     const next = clampBpm(bpm + delta);
+    // No limite a seta não muda nada: sem onChange (a origem não vira Manual) e sem clique.
+    if (next === bpm) return;
     onChange(next);
-    if (next !== bpm) onDetent?.();
+    onDetent?.();
   };
 
   const progress = wheelProgress(bpm);

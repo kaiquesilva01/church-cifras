@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Anchor } from './beats';
+import { type Anchor, createBeatScheduler, tempoNow } from './beats';
 import { useBeatLight } from './useBeatLight';
 
 const anchor: Anchor = {
@@ -42,6 +42,59 @@ describe('useBeatLight', () => {
     const light = { current: document.createElement('span') };
     renderHook(() => useBeatLight({ anchor, active: true, enabled: false, now: () => 0, light }));
     expect(light.current.style.opacity).toBe('');
+  });
+
+  it('after a live BPM increase the light stays on the old grid until its next click', () => {
+    const scheduler = createBeatScheduler(0, { ...anchor.pattern, bpm: 60 });
+    scheduler.takeUntil(0.6);
+    const before = scheduler.anchor();
+    const retimed = scheduler.retime({ ...anchor.pattern, bpm: 120 });
+    const light = { current: document.createElement('span') };
+    let t = 0.55;
+    const { rerender } = renderHook(
+      ({ a }: { a: Anchor }) =>
+        useBeatLight({ anchor: a, active: true, enabled: true, now: () => t, light }),
+      { initialProps: { a: before } },
+    );
+    rerender({ a: retimed });
+    frame?.();
+    expect(Number(light.current.style.opacity)).toBe(0);
+    t = 0.6;
+    frame?.();
+    expect(Number(light.current.style.opacity)).toBe(0);
+    t = 1.02;
+    frame?.();
+    expect(Number(light.current.style.opacity)).toBeCloseTo(0.5 * (1 - 0.02 / 0.12));
+  });
+
+  it('successive live drags keep the light on clicks the engine really schedules', () => {
+    const scheduler = createBeatScheduler(0, { ...anchor.pattern, bpm: 60 });
+    const light = { current: document.createElement('span') };
+    let t = 0;
+    const { rerender } = renderHook(
+      ({ a }: { a: Anchor }) =>
+        useBeatLight({ anchor: a, active: true, enabled: true, now: () => t, light }),
+      { initialProps: { a: scheduler.anchor() } },
+    );
+    // Arrastes a cada 40 ms (menos que o lookahead); a cada passo o motor agenda o que cai antes
+    // de `t + 0.12`, e a luz só pode piscar num tempo que já foi agendado.
+    const scheduled = new Set<number>();
+    let lit = 0;
+    for (const [step, bpm] of [60, 90, 150, 200, 240, 180, 60, 120].entries()) {
+      t = step * 0.04;
+      for (const tempo of scheduler.takeUntil(t + 0.12, t))
+        scheduled.add(Number(tempo.time.toFixed(6)));
+      const next = scheduler.retime({ ...anchor.pattern, bpm });
+      rerender({ a: next });
+      frame?.();
+      if (Number(light.current.style.opacity) > 0) {
+        lit += 1;
+        const tempo = tempoNow(next, t);
+        expect(tempo).not.toBeNull();
+        expect(scheduled.has(Number((tempo?.time ?? NaN).toFixed(6)))).toBe(true);
+      }
+    }
+    expect(lit).toBeGreaterThan(0);
   });
 
   it('marks the current block in the beats container (no flash, only a marker)', () => {

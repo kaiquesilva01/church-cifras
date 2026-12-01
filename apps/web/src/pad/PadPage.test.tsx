@@ -150,6 +150,11 @@ describe('PadPage', () => {
     expect(await screen.findByRole('button', { name: 'Parar metrônomo' })).toBeInTheDocument();
   });
 
+  it('the metronome loading counts as playing, like the pad loading does', () => {
+    renderPage(fake(), metronomeFakeWithTrack({ status: 'loading' }));
+    expect(screen.getByRole('tab', { name: 'Metrônomo, tocando' })).toBeInTheDocument();
+  });
+
   it('opens on Metrônomo when both play', () => {
     renderPage(
       fake({ status: 'playing', note: 'G', owner: { kind: 'free' } }),
