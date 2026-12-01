@@ -125,6 +125,13 @@ export function flashPlan(bpm: number, numerator: number, denominator: number): 
 /** Intervalo mínimo entre duas piscadas emitidas, inclusive na troca de grade. */
 const MIN_FLASH_GAP_SEC = 1 / MAX_FLASHES_PER_SEC;
 
+/**
+ * Tolerância do portão: no limite exato (180 BPM em 1/4, por exemplo) o tempo novo cai a
+ * 1/3 s do último piscar, e o arredondamento do ponto flutuante apagaria um tempo legítimo.
+ * 1 µs é bem menor que qualquer passo de amostragem, então não cria violação do limite.
+ */
+const FLASH_GATE_EPSILON_SEC = 1e-6;
+
 function gridPlan(grid: Anchor): FlashPlan {
   return flashPlan(grid.pattern.bpm, grid.pattern.numerator, grid.pattern.denominator);
 }
@@ -135,7 +142,9 @@ function tempoFlashes(plan: FlashPlan, tempo: Tempo): boolean {
 
 /** Primeiro instante em que a grade pode piscar: 1/MAX s depois do último piscar anterior. */
 function flashGate(grid: Anchor): number {
-  return grid.lastFlash === undefined ? -Infinity : grid.lastFlash + MIN_FLASH_GAP_SEC;
+  return grid.lastFlash === undefined
+    ? -Infinity
+    : grid.lastFlash + MIN_FLASH_GAP_SEC - FLASH_GATE_EPSILON_SEC;
 }
 
 /**

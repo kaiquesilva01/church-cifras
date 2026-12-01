@@ -222,6 +222,26 @@ describe('a grid change never puts 4 flashes in less than 1 s (WCAG 2.3.1)', () 
   });
 });
 
+describe('retime at the exact 3-flashes-per-second limit keeps every legitimate flash', () => {
+  // 180 BPM em 4/4: o tempo seguinte cai a 1/3 s do último piscar; o arredondamento em ponto
+  // flutuante não pode apagar a luz de um tempo legítimo.
+  it('editing the pattern without changing the BPM never darkens the next tempo', () => {
+    let dark = 0;
+    for (let i = 0; i < 400; i += 1) {
+      const start = i * 0.00137;
+      const scheduler = createBeatScheduler(start, P({ bpm: 180 }));
+      const now = start + 0.9 + i * 0.00091;
+      scheduler.takeUntil(now + LOOKAHEAD_SEC, now);
+      const anchor = scheduler.retime(P({ bpm: 180, accents: [3, 1, 1, 2] }));
+      const beats = scheduler.takeUntil(now + 1, now);
+      for (const beat of beats.slice(0, 3)) {
+        if (flashLevel(anchor, beat.time + 0.001) <= 0) dark += 1;
+      }
+    }
+    expect(dark).toBe(0);
+  });
+});
+
 describe('retime does not stack shadow links at the same instant', () => {
   it('60 Hz drags at 40 BPM keep the chain short', () => {
     const scheduler = createBeatScheduler(0, P({ bpm: 40 }));
