@@ -1108,6 +1108,9 @@ test('admin organiza: remove, desfaz, reordena pelo teclado e conclui; a ordem s
     .locator('xpath=ancestor::*[@role="status"][1]');
   await toast.getByRole('button', { name: 'Desfazer' }).click();
   await expect(rowTitles(page)).toHaveText([s0.title, s1.title, s2.title]);
+  // Depois do Desfazer o foco vai à alça do item que voltou (e o Desfazer já assentou).
+  await expect(page.getByRole('button', { name: `Mover ${s1.title}`, exact: true })).toBeFocused();
+  await expect(toast).toHaveCount(0);
 
   await moveItem(page, s2.title, 'up');
   await expect(rowTitles(page)).toHaveText([s0.title, s2.title, s1.title]);
