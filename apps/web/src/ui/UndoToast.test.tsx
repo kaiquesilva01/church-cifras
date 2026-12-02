@@ -14,6 +14,22 @@ describe('UndoToast', () => {
     expect(screen.getByRole('button', { name: 'Desfazer' })).toBeInTheDocument();
   });
 
+  it('envolve a mensagem em .undo-toast-message (o título pode vir em negrito)', () => {
+    render(
+      <UndoToast
+        {...base}
+        message={
+          <>
+            <b>Brisa</b> removida
+          </>
+        }
+        onExpire={vi.fn()}
+      />,
+    );
+    expect(document.querySelector('.undo-toast-message')).toHaveTextContent('Brisa removida');
+    expect(document.querySelector('.undo-toast-message b')).toHaveTextContent('Brisa');
+  });
+
   it('expires after 5 seconds, once', () => {
     const onExpire = vi.fn();
     render(<UndoToast {...base} message="m" onExpire={onExpire} />);

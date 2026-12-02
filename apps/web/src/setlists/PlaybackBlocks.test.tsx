@@ -70,7 +70,33 @@ describe('PlaybackBlocks', () => {
     render(ui(fakePad(), fakeMetronome()));
     expect(screen.getByRole('button', { name: 'Parar pad' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Pad G' })).toBeInTheDocument();
-    expect(document.querySelector('.playback-block')).toHaveClass('is-full');
+    expect(document.querySelectorAll('.playback-row .playback-block')).toHaveLength(1);
+  });
+
+  it('o rótulo fica acima do valor: "PAD" e a nota, em colunas separadas', () => {
+    render(ui(fakePad(), null));
+    const body = screen.getByRole('button', { name: 'Pad G' });
+    expect(body.querySelector('.playback-block-text > .playback-block-label')).toHaveTextContent(
+      'Pad',
+    );
+    expect(body.querySelector('.playback-block-text > .playback-block-value')).toHaveTextContent(
+      'G',
+    );
+  });
+
+  it('cada bloco tem o círculo do ícone (decorativo) e o ■ é um quadrado, sem caractere', () => {
+    render(ui(fakePad(), fakeMetronome({ status: 'playing' })));
+    expect(document.querySelectorAll('.playback-block .playback-block-icon svg')).toHaveLength(2);
+    const stop = screen.getByRole('button', { name: 'Parar pad' });
+    expect(stop.textContent).toBe('');
+    expect(stop.querySelector('svg rect')).not.toBeNull();
+  });
+
+  it('o bloco carregando tem a aparência de aberto (is-loading) e o valor "…"', () => {
+    render(ui(fakePad({ status: 'loading', note: null }), null));
+    const block = document.querySelector('.playback-block')!;
+    expect(block).toHaveClass('is-loading');
+    expect(screen.getByRole('button', { name: 'Pad …' })).toHaveTextContent('…');
   });
 
   it('shows both blocks side by side when both play', () => {
@@ -81,10 +107,11 @@ describe('PlaybackBlocks', () => {
     expect(screen.getByRole('button', { name: 'Parar metrônomo' })).toBeInTheDocument();
   });
 
-  it('metronome alone is full width and reads "Metrônomo · 4/4 · 72 BPM"', () => {
+  it('metronome alone: rótulo "Metrônomo · 4/4" acima do valor "72 BPM"', () => {
     render(ui(null, fakeMetronome({ status: 'playing' })));
-    expect(document.querySelector('.playback-block')).toHaveClass('is-full');
-    expect(screen.getByRole('button', { name: 'Metrônomo · 4/4 · 72 BPM' })).toBeInTheDocument();
+    const body = screen.getByRole('button', { name: 'Metrônomo · 4/4 72 BPM' });
+    expect(body.querySelector('.playback-block-label')).toHaveTextContent('Metrônomo · 4/4');
+    expect(body.querySelector('.playback-block-value')).toHaveTextContent('72 BPM');
   });
 
   it('"Parar pad" stops only the pad', () => {
@@ -112,12 +139,12 @@ describe('PlaybackBlocks', () => {
     expect(metBody).not.toHaveAttribute('aria-controls');
   });
 
-  it('the pad panel icon is equalizer bars, not a musical note', () => {
+  it('the volume panel icon is a speaker for both sounds (not bars, not a metronome)', () => {
     const { container } = render(ui(fakePad(), null));
     fireEvent.click(screen.getByRole('button', { name: 'Pad G' }));
     const icon = container.querySelector('.playback-volume svg')!;
-    expect(icon.querySelectorAll('rect')).toHaveLength(3);
-    expect(icon.querySelector('path')).toBeNull();
+    expect(icon.querySelectorAll('rect')).toHaveLength(0);
+    expect(icon.querySelectorAll('path')).toHaveLength(2);
   });
 
   it('tapping a loading block does nothing', () => {

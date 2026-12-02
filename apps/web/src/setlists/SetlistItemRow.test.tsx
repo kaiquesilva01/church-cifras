@@ -94,6 +94,14 @@ describe('SetlistItemRow', () => {
     expect(onRemove).toHaveBeenCalledOnce();
   });
 
+  it('a linha é um item sem cartão: sem list-card, e o número sem a classe muted', () => {
+    const { container } = renderRow();
+    const li = container.querySelector('li')!;
+    expect(li).toHaveClass('setlist-item');
+    expect(li).not.toHaveClass('list-card');
+    expect(li.querySelector('.setlist-item-number')).not.toHaveClass('muted');
+  });
+
   it('a removed song has no link and no stretched link', () => {
     const { container } = renderRow({ song: undefined });
     expect(screen.queryByRole('link')).toBeNull();

@@ -1,22 +1,16 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { PadVolume } from '../pad/PadVolume';
 import type { PadNote } from '../pad/padNotes';
 import { usePad } from '../pad/usePad';
 import { useMetronomeContext } from '../metronome/MetronomeContext';
-import { MetronomeIcon } from '../viewer/barIcons';
+import { MetronomeBlockIcon, PadBlockIcon, SpeakerIcon, StopIcon } from './icons';
 
 type Sound = 'pad' | 'metronome';
 const PANEL_ID = 'playback-volume';
 
-/** Barras de equalizador (pad), como no Paper. Cor herdada (currentColor). */
-function PadBarsIcon() {
-  return (
-    <svg aria-hidden="true" width={18} height={18} viewBox="0 0 24 24" fill="currentColor">
-      <rect x={3} y={10} width={3.5} height={10} rx={1} />
-      <rect x={10.25} y={4} width={3.5} height={16} rx={1} />
-      <rect x={17.5} y={7} width={3.5} height={13} rx={1} />
-    </svg>
-  );
+/** Posição do controle (0 a 100 %) para o trilho preenchido em `--color-accent` (ver CSS). */
+function trackStyle(volume: number): CSSProperties {
+  return { '--v': `${Math.round(volume * 100)}%` } as CSSProperties;
 }
 
 /**
@@ -87,8 +81,13 @@ export function PlaybackBlocks() {
           aria-label="Pad falhou. Tentar de novo"
           onClick={() => onBodyTap('pad')}
         >
-          <span className="playback-block-label">{label}</span>
-          <span className="playback-block-value">Falhou</span>
+          <span className="playback-block-icon" aria-hidden="true">
+            <PadBlockIcon />
+          </span>
+          <span className="playback-block-text">
+            <span className="playback-block-label">{label}</span>
+            <span className="playback-block-value">Falhou</span>
+          </span>
         </button>
       );
     }
@@ -99,12 +98,19 @@ export function PlaybackBlocks() {
         ref={padBody}
         type="button"
         className="playback-block-body"
+        // Nome completo: o rótulo e o valor são blocos separados, sem espaço entre eles na árvore.
+        aria-label={`${label} ${value}`}
         aria-expanded={expanded}
         aria-controls={expanded ? PANEL_ID : undefined}
         onClick={() => onBodyTap('pad')}
       >
-        <span className="playback-block-label">{label}</span>{' '}
-        <span className="playback-block-value">{value}</span>
+        <span className="playback-block-icon" aria-hidden="true">
+          <PadBlockIcon />
+        </span>
+        <span className="playback-block-text">
+          <span className="playback-block-label">{label}</span>
+          <span className="playback-block-value">{value}</span>
+        </span>
       </button>
     );
   };
@@ -112,7 +118,7 @@ export function PlaybackBlocks() {
   const renderMetBody = () => {
     if (!metronome || !metActive) return null;
     const { numerator, denominator, bpm } = metronome.pattern;
-    const name = single ? 'Metrônomo' : 'Tempo';
+    const name = single ? `Metrônomo · ${numerator}/${denominator}` : 'Tempo';
     if (metStatus === 'error') {
       return (
         <button
@@ -122,8 +128,13 @@ export function PlaybackBlocks() {
           aria-label="Metrônomo falhou. Tentar de novo"
           onClick={() => onBodyTap('metronome')}
         >
-          <span className="playback-block-label">{name}</span>
-          <span className="playback-block-value">Falhou</span>
+          <span className="playback-block-icon" aria-hidden="true">
+            <MetronomeBlockIcon />
+          </span>
+          <span className="playback-block-text">
+            <span className="playback-block-label">{name}</span>
+            <span className="playback-block-value">Falhou</span>
+          </span>
         </button>
       );
     }
@@ -133,26 +144,40 @@ export function PlaybackBlocks() {
           ref={metBody}
           type="button"
           className="playback-block-body"
+          aria-label={`${name} …`}
           onClick={() => onBodyTap('metronome')}
         >
-          <span className="playback-block-label">{name}</span>{' '}
-          <span className="playback-block-value">…</span>
+          <span className="playback-block-icon" aria-hidden="true">
+            <MetronomeBlockIcon />
+          </span>
+          <span className="playback-block-text">
+            <span className="playback-block-label">{name}</span>
+            <span className="playback-block-value">…</span>
+          </span>
         </button>
       );
     }
     const expanded = open === 'metronome';
-    const value = single ? `· ${numerator}/${denominator} · ${bpm} BPM` : `${bpm} BPM`;
     return (
       <button
         ref={metBody}
         type="button"
         className="playback-block-body"
+        aria-label={`${name} ${bpm} BPM`}
         aria-expanded={expanded}
         aria-controls={expanded ? PANEL_ID : undefined}
         onClick={() => onBodyTap('metronome')}
       >
-        <span className="playback-block-label">{name}</span>{' '}
-        <span className="playback-block-value">{value}</span>
+        <span className="playback-block-icon" aria-hidden="true">
+          <MetronomeBlockIcon />
+        </span>
+        <span className="playback-block-text">
+          <span className="playback-block-label">{name}</span>
+          <span className="playback-block-value">
+            {bpm}
+            <span className="playback-block-unit"> BPM</span>
+          </span>
+        </span>
       </button>
     );
   };
@@ -168,7 +193,7 @@ export function PlaybackBlocks() {
           aria-label="Parar pad"
           onClick={stopPad}
         >
-          ■
+          <StopIcon />
         </button>
       );
     }
@@ -179,16 +204,16 @@ export function PlaybackBlocks() {
         aria-label="Parar metrônomo"
         onClick={() => metronome?.toggle()}
       >
-        ■
+        <StopIcon />
       </button>
     );
   };
 
-  const blockClass = (sound: Sound, errored: boolean) =>
+  const blockClass = (sound: Sound, errored: boolean, loading: boolean) =>
     [
       'playback-block',
-      single ? 'is-full' : '',
       open === sound ? 'is-open' : '',
+      loading ? 'is-loading' : '',
       errored ? 'is-error' : '',
     ]
       .filter(Boolean)
@@ -199,8 +224,8 @@ export function PlaybackBlocks() {
 
   const panel =
     open === 'pad' && pad ? (
-      <div id={PANEL_ID} className="playback-volume">
-        <PadBarsIcon />
+      <div id={PANEL_ID} className="playback-volume" style={trackStyle(pad.volume)}>
+        <SpeakerIcon />
         <span className="playback-volume-name">Pad</span>
         <PadVolume label="Volume do pad" volume={pad.volume} onChange={pad.setVolume} />
         <span className="playback-volume-value" aria-hidden="true">
@@ -208,8 +233,8 @@ export function PlaybackBlocks() {
         </span>
       </div>
     ) : open === 'metronome' && metronome ? (
-      <div id={PANEL_ID} className="playback-volume">
-        <MetronomeIcon />
+      <div id={PANEL_ID} className="playback-volume" style={trackStyle(metronome.volume)}>
+        <SpeakerIcon />
         <span className="playback-volume-name">Metrônomo</span>
         <PadVolume
           label="Volume do metrônomo"
@@ -227,19 +252,21 @@ export function PlaybackBlocks() {
     ) : null;
 
   return (
-    <div className="playback-blocks" onKeyDown={closeWithEscape}>
-      {padActive && (
-        <div className={blockClass('pad', padErrored)}>
-          {renderPadBody()}
-          {renderStop('pad')}
-        </div>
-      )}
-      {metActive && (
-        <div className={blockClass('metronome', metErrored)}>
-          {renderMetBody()}
-          {renderStop('metronome')}
-        </div>
-      )}
+    <div className="playback" onKeyDown={closeWithEscape}>
+      <div className="playback-row">
+        {padActive && (
+          <div className={blockClass('pad', padErrored, padStatus === 'loading')}>
+            {renderPadBody()}
+            {renderStop('pad')}
+          </div>
+        )}
+        {metActive && (
+          <div className={blockClass('metronome', metErrored, metStatus === 'loading')}>
+            {renderMetBody()}
+            {renderStop('metronome')}
+          </div>
+        )}
+      </div>
       {panel}
       {pad?.notice && (
         <p role="status" className="playback-notice">

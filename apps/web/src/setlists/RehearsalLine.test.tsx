@@ -41,6 +41,11 @@ describe('RehearsalLine', () => {
     expect(count.closest('p')).toHaveTextContent(/às 18h30\s*·\s*3 louvores/);
   });
 
+  it('o separador tem dois espaços de cada lado (o CSS preserva os espaços)', () => {
+    const { container } = render(<RehearsalLine rehearsalAt={at} now={now} count="4 louvores" />);
+    expect(container.querySelector('.rehearsal-sep')?.textContent).toBe('  ·  ');
+  });
+
   it('fica muted quando pedido (cartão), mesmo antes da hora, e sem relógio por padrão', () => {
     const { container } = render(<RehearsalLine rehearsalAt={at} now={now} muted />);
     expect(container.querySelector('.rehearsal-line')).toHaveClass('is-muted');

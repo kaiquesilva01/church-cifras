@@ -11,7 +11,7 @@ import { ConfirmDialog } from '../viewer/ConfirmDialog';
 import { AddSongSheet } from './AddSongSheet';
 import { copyItems, defaultKeyFor, newItemId } from './items';
 import { KeyPicker } from './KeyPicker';
-import { BackChevronIcon, ReorderIcon } from './icons';
+import { BackChevronIcon, DotsIcon, PlusIcon, ReorderIcon } from './icons';
 import { buildShareMessage, resolveShareLines } from './shareMessage';
 import { shareText } from './shareText';
 import { RehearsalLine } from './RehearsalLine';
@@ -73,7 +73,8 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
     id: number;
     item: SetlistItem;
     afterItemId: string | null;
-    message: string;
+    /** Título da música removida (`null` se ela já não existe no catálogo). */
+    title: string | null;
     focus: boolean;
   } | null>(null);
   const undoSeq = useRef(0);
@@ -194,7 +195,7 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
         id: ++undoSeq.current,
         item,
         afterItemId,
-        message: song ? `${song.title} removida` : 'Louvor removido',
+        title: song ? song.title : null,
         // Em Organizar o botão de remover some: o foco vai para o Desfazer.
         focus: organizing,
       });
@@ -294,7 +295,7 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
   const pickingSong = pickingItem ? songsById.get(pickingItem.songId) : undefined;
 
   return (
-    <section ref={pageRef}>
+    <section ref={pageRef} className="setlist-page">
       <div className="setlist-header">
         {organizing ? (
           <h2 ref={titleRef} tabIndex={-1} className="setlist-organizing-title">
@@ -331,12 +332,12 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
                   <button
                     ref={menuTrigger}
                     type="button"
-                    className="btn btn-icon"
+                    className="btn btn-icon setlist-more"
                     aria-label="Menu do repertório"
                     aria-expanded={menuOpen}
                     onClick={() => setMenuOpen((open) => !open)}
                   >
-                    ⋯
+                    <DotsIcon />
                   </button>
                   {menuOpen && (
                     <div role="menu" className="setlist-menu-list">
@@ -368,11 +369,13 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
           )}
         </div>
       </div>
-      <p className="setlist-eyebrow">
-        {weekdayOf(shown.date)} · {shortDate(shown.date)}
-      </p>
-      <h1 className="page-title">{shown.label}</h1>
-      <RehearsalLine rehearsalAt={shown.rehearsalAt} now={now} clock count={songCount(shown)} />
+      <div className="setlist-head">
+        <p className="setlist-eyebrow">
+          {weekdayOf(shown.date)} · {shortDate(shown.date)}
+        </p>
+        <h1 className="page-title">{shown.label}</h1>
+        <RehearsalLine rehearsalAt={shown.rehearsalAt} now={now} clock count={songCount(shown)} />
+      </div>
       {!organizing && <PlaybackBlocks />}
       {active.removed && (
         <div role="status" className="notice">
@@ -381,12 +384,13 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
         </div>
       )}
       {!active.removed && active.hasChanges && <UpdateBanner onAccept={active.accept} />}
+      {/* Falha de remover/desfazer: aviso fixo no lugar do Desfazer (não a caixa de erro do topo). */}
       {removeFailure && (
-        <div role="alert" className="error-box">
+        <div role="alert" className="setlist-alert">
           <p>Não foi possível remover.</p>
           <button
             type="button"
-            className="btn"
+            className="setlist-alert-action"
             onClick={() => void removeItem(removeFailure.itemId, removeFailure.afterItemId)}
           >
             Tentar de novo
@@ -394,11 +398,11 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
         </div>
       )}
       {undoFailure && (
-        <div role="alert" className="error-box">
+        <div role="alert" className="setlist-alert">
           <p>Não foi possível desfazer.</p>
           <button
             type="button"
-            className="btn"
+            className="setlist-alert-action"
             onClick={() => void insertBack(undoFailure.item, undoFailure.afterItemId)}
           >
             Tentar de novo
@@ -411,16 +415,19 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
         </div>
       )}
       {items.length === 0 ? (
-        <div className="empty-card">
-          {canEdit ? (
-            <>
-              <p className="setlist-empty-title">Nenhum louvor ainda</p>
-              <p>Toque em Adicionar para montar o repertório</p>
-            </>
-          ) : (
-            <p className="setlist-empty-title">O repertório ainda não foi montado</p>
-          )}
-        </div>
+        // Organizando sem louvores: sem cartão; só o "Adicionar louvor" abaixo.
+        !organizing && (
+          <div className="empty-card setlist-empty">
+            {canEdit ? (
+              <>
+                <p className="empty-card-title">Nenhum louvor ainda</p>
+                <p className="empty-card-text">Toque em Adicionar para montar o repertório</p>
+              </>
+            ) : (
+              <p className="empty-card-title">O repertório ainda não foi montado</p>
+            )}
+          </div>
+        )
       ) : (
         <SortableItems
           items={items}
@@ -450,12 +457,14 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
       )}
       {organizing && (
         <button type="button" className="setlist-add-card" onClick={() => setDialog('add')}>
-          ＋ Adicionar louvor
+          <PlusIcon />
+          Adicionar louvor
         </button>
       )}
       {canEdit && !organizing && (
         <button type="button" className="fab setlist-fab" onClick={() => setDialog('add')}>
-          ＋ Adicionar
+          <PlusIcon />
+          Adicionar
         </button>
       )}
       {!organizing && !active.removed && (
@@ -482,7 +491,15 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
       {undo && canEdit && (
         <UndoToast
           key={undo.id}
-          message={undo.message}
+          message={
+            undo.title === null ? (
+              'Louvor removido'
+            ) : (
+              <>
+                <b>{undo.title}</b> removida
+              </>
+            )
+          }
           actionLabel="Desfazer"
           onAction={() => void undoRemove()}
           onExpire={() => setUndo(null)}

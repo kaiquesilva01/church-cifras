@@ -155,7 +155,7 @@ test('pad continues across the songs of a setlist and shows the blocks', async (
   await expect(page).toHaveURL(new RegExp(`/repertorios/${id}$`));
   await expect(page.locator('li.setlist-item')).toHaveCount(2);
   // The pad was started from a song of this setlist, so its block stays on the setlist page.
-  await expect(page.locator('.playback-blocks')).toHaveCount(1);
+  await expect(page.locator('.playback')).toHaveCount(1);
   await expect(page.getByRole('button', { name: /^Pad / })).toHaveCount(1);
   // ...and the cifra opened from the setlist still shows the pad on.
   await page.locator('li.setlist-item', { hasText: aurora.title }).getByRole('link').click();
@@ -178,7 +178,7 @@ test('pad tocando vira bloco no repertório; "Parar pad" encerra só o pad', asy
   await expect(page.getByRole('button', { name: 'Pad C', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Parar pad' }).click();
   await expect(page.getByRole('button', { name: 'Parar pad' })).toHaveCount(0);
-  await expect(page.locator('.playback-blocks')).toHaveCount(0);
+  await expect(page.locator('.playback')).toHaveCount(0);
 });
 
 const LIGAR_METRONOMO = { name: 'Ligar metrônomo', exact: true };

@@ -178,7 +178,9 @@ export function SortableItems({ items, editable, titles, onMove, renderRow }: So
   };
 
   if (!editable) {
-    return <ul className="list">{items.map((item, i) => renderRow(item, i, undefined))}</ul>;
+    return (
+      <ul className="setlist-items">{items.map((item, i) => renderRow(item, i, undefined))}</ul>
+    );
   }
   return (
     <DndContext
@@ -188,7 +190,7 @@ export function SortableItems({ items, editable, titles, onMove, renderRow }: So
       onDragEnd={(event) => handleDragEnd(items, event, onMove)}
     >
       <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
-        <ul className="list" ref={listRef}>
+        <ul className="setlist-items" ref={listRef}>
           {items.map((item, i) => (
             <SortableRow
               key={item.id}

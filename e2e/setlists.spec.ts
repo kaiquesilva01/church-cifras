@@ -253,7 +253,7 @@ test('admin builds a setlist: add, reorder, change key, order survives a reload'
   await expect(page.getByText('Nenhum louvor ainda')).toBeVisible();
   await expect(page.getByText('Toque em Adicionar para montar o repertório')).toBeVisible();
 
-  await page.getByRole('button', { name: '＋ Adicionar' }).click();
+  await page.getByRole('button', { name: 'Adicionar' }).click();
   const sheet = page.getByRole('dialog', { name: 'Adicionar música' });
   for (const [index, song] of [aurora!, brisa!, cais!].entries()) {
     await sheet.getByRole('searchbox').fill(song.title);
@@ -772,7 +772,7 @@ test('dia acompanha a data quando era o mesmo dia', async ({ page }) => {
   await expect(rehearsal(page)).toContainText(/Ensaio .* às 18h30/);
 });
 
-test('membro vê a hora em muted depois do horário, sem Organizar nem ＋ Adicionar', async ({
+test('membro vê a hora em muted depois do horário, sem Organizar nem Adicionar', async ({
   page,
   browser,
 }, testInfo) => {
@@ -785,7 +785,7 @@ test('membro vê a hora em muted depois do horário, sem Organizar nem ＋ Adici
   await expectRole(page, LABEL.member);
   await page.goto(`/repertorios/${id}`);
   await expect(page.getByRole('button', { name: 'Organizar' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: '＋ Adicionar' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Adicionar' })).toHaveCount(0);
   await expect(rehearsal(page)).toContainText(REHEARSAL_TEXT);
   await expect(rehearsal(page)).toContainText('0 louvores');
   await expect(rehearsal(page)).toHaveClass(/is-muted/);
@@ -878,7 +878,7 @@ test.describe('rehearsal time (360 px)', () => {
     await signInAs(page, 'admin');
 
     await page.goto(`/repertorios/${id}`);
-    await page.getByRole('button', { name: '＋ Adicionar' }).click();
+    await page.getByRole('button', { name: 'Adicionar' }).click();
     const sheet = page.getByRole('dialog', { name: 'Adicionar música' });
     await expect(sheet).toBeVisible();
     await expect(sheet.getByRole('searchbox')).toHaveValue('');
@@ -1073,7 +1073,7 @@ test.describe('cartão e linha clicáveis', () => {
   });
 });
 
-test('membro abre em leitura: sem Organizar nem ＋ Adicionar, com a contagem e o link', async ({
+test('membro abre em leitura: sem Organizar nem Adicionar, com a contagem e o link', async ({
   page,
   browser,
 }, testInfo) => {
@@ -1091,7 +1091,7 @@ test('membro abre em leitura: sem Organizar nem ＋ Adicionar, com a contagem e 
   await expect(rows(page)).toHaveCount(2);
   await expect(page.getByText('2 louvores')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Organizar' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: '＋ Adicionar' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Adicionar' })).toHaveCount(0);
   await expect(rowFor(page, songs[0]!.title).getByRole('link')).toBeVisible();
 });
 

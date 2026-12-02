@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import type { SongSummary } from '../catalog/types';
-import { MinusIcon, OpenChevronIcon } from './icons';
+import { MinusIcon, RowChevronIcon } from './icons';
 import { itemHref } from './navigation';
 import type { RowDrag } from './SortableItems';
 import type { SetlistItem } from './types';
@@ -36,8 +36,9 @@ export function SetlistItemRow({
   // O tom salvo deixou de existir entre os tons da música: aparece riscado.
   const keyGone = song !== undefined && !song.keys.includes(item.key);
   const keyLabel = keyGone ? <s>{item.key}</s> : item.key;
+  // Linha da lista única (sem cartão próprio): a classe de estado vai no li.
   const rowClass = [
-    'list-card setlist-item',
+    'setlist-item',
     song === undefined && 'setlist-item-missing',
     organizing ? 'is-organizing' : 'is-readonly',
   ]
@@ -72,7 +73,7 @@ export function SetlistItemRow({
           {keyGone && <span className="setlist-item-warn">Tom {item.key} removido</span>}
         </span>
         {song === undefined ? (
-          <span className="setlist-item-key muted" aria-hidden="true">
+          <span className="setlist-item-key" aria-hidden="true">
             ✕
           </span>
         ) : (
@@ -85,7 +86,7 @@ export function SetlistItemRow({
 
   return (
     <li className={rowClass} data-item-id={item.id} ref={drag?.setNodeRef} style={drag?.style}>
-      <span className="setlist-item-number muted">{position}</span>
+      <span className="setlist-item-number">{position}</span>
       <span className="setlist-item-main">
         {song ? (
           <Link
@@ -101,7 +102,7 @@ export function SetlistItemRow({
         {keyGone && <span className="setlist-item-warn">Tom {item.key} removido</span>}
       </span>
       {song === undefined ? (
-        <span className="setlist-item-key muted" aria-hidden="true">
+        <span className="setlist-item-key" aria-hidden="true">
           ✕
         </span>
       ) : editable ? (
@@ -114,7 +115,7 @@ export function SetlistItemRow({
       )}
       {song && (
         <span className="setlist-item-chevron" aria-hidden="true">
-          <OpenChevronIcon />
+          <RowChevronIcon />
         </span>
       )}
     </li>

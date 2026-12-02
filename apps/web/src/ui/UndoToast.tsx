@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type FocusEvent } from 'react';
+import { useEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react';
 
 export interface UndoToastProps {
-  message: string;
+  /** Texto curto; pode trazer marcação (ex.: o título em negrito). */
+  message: ReactNode;
   actionLabel: string;
   onAction(): void;
   onExpire(): void;
@@ -69,7 +70,7 @@ export function UndoToast({
       }}
       onBlur={onBlur}
     >
-      <span>{message}</span>
+      <span className="undo-toast-message">{message}</span>
       <button ref={actionRef} type="button" className="undo-toast-action" onClick={onAction}>
         {actionLabel}
       </button>

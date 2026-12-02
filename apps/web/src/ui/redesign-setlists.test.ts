@@ -47,7 +47,10 @@ describe('modos, blocos de reprodução e aviso (#171)', () => {
 
   it('os seletores novos só usam tokens definidos em styles.css', () => {
     const defined = new Set([...stylesCss.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));
-    for (const [, token] of css.matchAll(/var\((--[\w-]+)/g)) {
+    for (const match of css.matchAll(/var\((--[\w-]+)/g)) {
+      const token = match[1] ?? '';
+      // Variáveis de posição (ex.: `--v`, o percentual do trilho) são definidas pelo componente.
+      if (!/^--(color|shadow)-/.test(token)) continue;
       expect(defined.has(token), token).toBe(true);
     }
   });
@@ -57,21 +60,32 @@ describe('modos, blocos de reprodução e aviso (#171)', () => {
     expect(newRules).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
   });
 
-  it('alvos de 44 px no botão de ação do aviso e no ■ do bloco', () => {
-    expect(ruleFor('undo-toast-action')).toMatch(/min-height:\s*44px/);
+  it('alvos de 44 px por ::after no botão do aviso e no ■ do bloco (o visual fica menor)', () => {
+    expect(ruleFor('undo-toast-action')).toMatch(/height:\s*36px/);
+    expect(ruleFor('undo-toast-action::after')).toMatch(/inset:\s*-4px 0/);
     expect(ruleFor('playback-block-stop')).toMatch(/width:\s*44px/);
+    expect(ruleFor('playback-block-stop')).toMatch(/margin:\s*-4px/);
   });
 
-  it('o tom no modo Organizar tem alvo de 44 px de altura', () => {
-    expect(ruleFor('setlist-item-key\\.btn')).toMatch(/min-height:\s*44px/);
+  it('a pílula do tom tem 36 px de altura e alvo de 44 px pelo ::after (leitura e organizar)', () => {
+    expect(ruleFor('setlist-item-key\\.btn')).toMatch(/height:\s*36px/);
+    expect(ruleFor('setlist-item-key\\.btn')).toMatch(/min-height:\s*0/);
+    expect(ruleFor('setlist-item-key\\.btn::after')).toMatch(/inset:\s*-4px 0/);
+  });
+
+  it('o aviso de falha é fixo, com raio 18 (não pílula) e borda de erro', () => {
+    expect(ruleFor('setlist-alert')).toMatch(/position:\s*fixed/);
+    expect(ruleFor('setlist-alert')).toMatch(/border-radius:\s*18px/);
+    expect(ruleFor('setlist-alert')).toMatch(/border:\s*1px solid var\(--color-error\)/);
   });
 
   it('o aviso é fixo acima da área do botão flutuante', () => {
     expect(ruleFor('undo-toast')).toMatch(/position:\s*fixed/);
   });
 
-  it('a lista guarda o espaço do botão flutuante', () => {
-    expect(css).toMatch(/\.list:has\(>\s*\.setlist-item\)\s*{\s*padding-bottom:\s*80px/);
+  it('a tela guarda o espaço do botão flutuante no .setlist-page, sem o .list', () => {
+    expect(ruleFor('setlist-page')).toMatch(/padding-bottom:\s*calc\(96px/);
+    expect(css).not.toMatch(/\.list:has\(/);
   });
 
   it('o aviso não anima com movimento reduzido', () => {
@@ -88,9 +102,12 @@ describe('modos, blocos de reprodução e aviso (#171)', () => {
   it('o "−" de remover vence `.setlist-item .btn-icon`: fundo e ícone de erro', () => {
     // `.setlist-item .btn-icon` tem a mesma especificidade de dois seletores; o de remover precisa ser ≥ e vir depois.
     const rule = ruleFor('setlist-item \\.setlist-item-remove');
-    expect(rule).toMatch(/background:\s*var\(--color-error-soft\)/);
     expect(rule).toMatch(/color:\s*var\(--color-error\)/);
     expect(rule).toMatch(/border:\s*0/);
+    // O disco de 28 px é o ::before, por baixo do ícone.
+    expect(ruleFor('setlist-item \\.setlist-item-remove::before')).toMatch(
+      /background:\s*var\(--color-error-soft\)/,
+    );
     expect(css.indexOf('.setlist-item .setlist-item-remove')).toBeGreaterThan(
       css.indexOf('.setlist-item .btn-icon'),
     );

@@ -143,31 +143,6 @@
   font-weight: 700;
 }
 
-/* Editable list */
-.setlist-item {
-  border: 1px solid var(--color-border);
-  border-radius: 13px;
-}
-
-.setlist-item-key {
-  border: 1px solid var(--color-accent);
-  border-radius: 10px;
-  background: var(--color-accent-soft);
-  color: var(--color-accent-text);
-  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-}
-
-span.setlist-item-key {
-  border: 0;
-  background: none;
-}
-
-.setlist-item .btn-icon {
-  border-color: transparent;
-  background: none;
-  color: var(--color-muted);
-}
-
 .update-banner {
   padding: 8px 8px 8px 14px;
   border: 1px solid var(--color-accent);
@@ -211,101 +186,6 @@ span.setlist-item-key {
 
 .setlist-bar > span {
   color: var(--color-muted);
-}
-
-/* Repertório (editar), desenho Paper "12 · Repertório (editar)": cabeçalho com dia e data,
-   louvor com sublinhado + chevron âmbar (é um link), chip de tom e ícones de linha. */
-.setlist-eyebrow {
-  margin: 0;
-  padding: 0 4px;
-  color: var(--color-muted);
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  line-height: 14px;
-  text-transform: uppercase;
-}
-
-.setlist-header .btn-icon {
-  border-radius: 999px;
-}
-
-.setlist-item.list-card {
-  gap: 6px 8px;
-  padding: 10px 8px;
-  border-radius: 13px;
-}
-
-.setlist-item-main {
-  display: flex;
-  flex: 1 1 8rem;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.setlist-item-main a {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 32px;
-  width: fit-content;
-  max-width: 100%;
-}
-
-.setlist-item-name {
-  font-size: 0.875rem;
-  font-weight: 700;
-  line-height: 1.3;
-  text-decoration: underline;
-  text-decoration-color: var(--color-muted);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
-}
-
-.setlist-item-link svg {
-  flex: none;
-  color: var(--color-accent-text);
-}
-
-.setlist-item-artist {
-  color: var(--color-muted);
-  font-size: 0.75rem;
-  line-height: 1.2;
-}
-
-.setlist-item-warn {
-  color: var(--color-error);
-  font-size: 0.75rem;
-  line-height: 1.2;
-}
-
-/* Tom: chip compacto em mono; o tom removido aparece riscado em vermelho.
-   Em Organizar o chip é botão: alvo de 44 px de altura (toque). */
-.setlist-item-key.btn {
-  min-height: 44px;
-  min-width: 40px;
-  padding: 0 8px;
-  border-radius: 10px;
-  font-size: 0.8125rem;
-  font-weight: 700;
-}
-
-.setlist-item-key s {
-  color: var(--color-error);
-}
-
-/* Música removida: contorno tracejado e texto apagado; não é link nem clicável. */
-.setlist-item-missing.list-card {
-  border-style: dashed;
-  border-color: var(--color-border-strong);
-}
-
-.setlist-fab {
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--color-accent) 35%, transparent);
-}
-
-.setlist-fab:not(:disabled) {
-  font-weight: 700;
 }
 
 /* Compartilhar o repertório (WhatsApp), canto inferior esquerdo: o oposto do "Adicionar".
@@ -356,55 +236,778 @@ span.setlist-item-key {
   color: var(--color-error);
 }
 
-/* Repertório (leitura, visitante), desenho Paper "13": louvor em negrito sem sublinhado; tom em
-   pílula âmbar; chevron cinza à direita da linha. Modo edição não muda. */
-.setlist-item.is-readonly .setlist-item-name {
+/*
+ * Repertório da tela do louvor (issue 171, desenho Paper 12g a 12m e L20). Tudo escopado em
+ * `.setlist-page`: topo, lista única com divisórias, tom em pílula, blocos de reprodução e avisos.
+ */
+.setlist-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Topo de 54 px. O `margin-bottom` negativo põe o sobretítulo logo abaixo, como no Paper. */
+.setlist-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 54px;
+  margin-bottom: -16px;
+}
+
+.setlist-page .back {
+  gap: 6px;
   color: var(--color-text);
-  font-size: 0.9375rem;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.setlist-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Organizar: pílula de 36 px, alvo de 44 px pelo ::after (a área de toque cresce, o visual não). */
+.setlist-header .setlist-organize {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  min-height: 0;
+  padding: 0 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+/* ⋯ do menu: círculo de 36 px com o mesmo alvo de 44 px. */
+.setlist-header .setlist-more {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+/* Concluir (modo Organizar): pílula âmbar de 36 px. */
+.setlist-header .setlist-done {
+  position: relative;
+  height: 36px;
+  min-height: 0;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 18px;
+}
+
+.setlist-header .setlist-organize::after,
+.setlist-header .setlist-more::after,
+.setlist-header .setlist-done::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+
+/* Título do modo Organizar: 15/20 a 600 em muted (foco continua no h2). */
+.setlist-organizing-title {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.setlist-menu {
+  position: relative;
+}
+
+.setlist-menu-list {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 10;
+  display: grid;
+  gap: 0;
+  min-width: 200px;
+  margin-top: 4px;
+  padding: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 20%);
+  white-space: nowrap;
+}
+
+.setlist-menu-list .btn {
+  border-color: transparent;
+  background: none;
+  text-align: left;
+}
+
+.setlist-menu-list .btn:hover {
+  background: var(--color-bg);
+}
+
+/* Bloco do título: sobretítulo, título e linha do ensaio, sem espaço extra entre eles. */
+.setlist-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 4px;
+}
+
+.setlist-eyebrow {
+  margin: 0;
+  color: var(--color-faint);
+  font-size: 11px;
   font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 14px;
+  text-transform: uppercase;
+}
+
+.setlist-head .page-title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 30px;
+}
+
+/* Linha do ensaio: 13/16 a 500 (o relógio vem em âmbar de texto; depois da hora, tudo em muted). */
+.setlist-head .rehearsal-line {
+  margin: 0;
+  padding-top: 4px;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.setlist-head .rehearsal-sep,
+.setlist-head .rehearsal-count {
+  font-weight: 400;
+}
+
+/* Lista única com divisórias: uma borda e um raio para o conjunto, sem cartão por linha. */
+.setlist-items {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  background: var(--color-surface);
+  overflow: clip;
+}
+
+.setlist-item {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  min-height: 68px;
+  padding: 14px 12px 14px 14px;
+}
+
+.setlist-item + .setlist-item {
+  border-top: 1px solid var(--color-border);
+}
+
+/* Organizar: sem número, então a linha começa mais perto da borda. */
+.setlist-item.is-organizing {
+  padding: 14px 8px 14px 12px;
+}
+
+.setlist-item-number {
+  flex: none;
+  width: 20px;
+  color: var(--color-faint);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.setlist-item-main {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+/* O link ocupa a linha inteira (stretched link): sem altura mínima própria nem largura de texto. */
+.setlist-page .setlist-item-main a,
+.setlist-page .setlist-item-main > .song-title {
+  display: block;
+  min-height: 0;
+  width: auto;
+  max-width: 100%;
+  color: var(--color-text);
+  font-size: 16px;
+  line-height: 20px;
   text-decoration: none;
 }
 
-.setlist-item.is-readonly .setlist-item-key {
-  display: inline-flex;
+.setlist-item-name {
+  color: var(--color-text);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 20px;
+  text-decoration: none;
+}
+
+.setlist-item-artist {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 16px;
+}
+
+.setlist-item-warn {
+  color: var(--color-error);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* Música removida: título em itálico e cinza; o ✕ fica na caixa do tom. */
+.setlist-page .setlist-item-missing .song-title {
+  color: var(--color-muted);
+  font-style: italic;
+}
+
+/* Tom de quem edita: pílula de 44 × 36 px, alvo de 44 px pelo ::after (leitura e organizar). */
+.setlist-item-key.btn {
+  position: relative;
   flex: none;
-  align-items: center;
-  justify-content: center;
   box-sizing: border-box;
-  min-width: 40px;
-  min-height: 32px;
-  padding: 0 8px;
-  border: 1px solid var(--color-accent);
+  width: 44px;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--color-accent-border);
   border-radius: 10px;
   background: var(--color-accent-soft);
   color: var(--color-accent-text);
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  font-size: 0.8125rem;
+  font-size: 14px;
   font-weight: 700;
-}
-
-/* Pílula de tom como botão (modo leitura, toque abre o tom): 28 px é a única exceção ao alvo de 44 px. */
-.setlist-item.is-readonly button.setlist-item-key {
-  min-height: 28px;
+  line-height: 16px;
+  text-align: center;
   cursor: pointer;
 }
 
-.setlist-item.is-readonly .setlist-item-key s {
+.setlist-item-key.btn::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+
+.setlist-item-key s {
   color: var(--color-error);
+}
+
+/* Tom só leitura (membro) e ✕ de música removida: texto muted numa caixa de 36 px, à direita. */
+span.setlist-item-key {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  color: var(--color-muted);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 16px;
 }
 
 .setlist-item-chevron {
   display: inline-flex;
   flex: none;
+  color: var(--color-faint);
+}
+
+/* Botões de ícone dentro da linha: sem borda nem fundo; a cor de cada um vem da regra própria. */
+.setlist-item .btn-icon {
+  border-color: transparent;
+  background: none;
   color: var(--color-muted);
 }
 
-/* A lista guarda o espaço do botão flutuante (Adicionar), em leitura e em edição. */
-.list:has(> .setlist-item) {
-  padding-bottom: 80px;
+/* Alça de arrastar (Organizar): 36 × 44, sem borda. */
+.setlist-item .setlist-item-handle {
+  flex: none;
+  width: 36px;
+  height: 44px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-muted);
+  cursor: grab;
 }
 
-/* Linha do ensaio: relógio em âmbar de texto; depois da hora, linha e relógio em muted. */
+.setlist-item .setlist-item-handle:active {
+  cursor: grabbing;
+}
+
+/* "−" de remover (Organizar): alvo de 44 px com margem −8 (ocupa 28); o disco de 28 px fica por baixo. */
+.setlist-item .setlist-item-remove {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: -8px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--color-error);
+}
+
+.setlist-item .setlist-item-remove::before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border-radius: 999px;
+  background: var(--color-error-soft);
+}
+
+.setlist-item .setlist-item-remove svg {
+  position: relative;
+}
+
+.setlist-hint {
+  margin: 0;
+  padding: 0 4px;
+  color: var(--color-muted);
+  font-size: 13px;
+  line-height: 16px;
+  text-align: left;
+}
+
+/* Adicionar louvor (Organizar): tracejado âmbar de 56 px, com o mais em SVG. */
+.setlist-add-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 56px;
+  margin: 0;
+  border: 1px dashed var(--color-accent-border);
+  border-radius: 18px;
+  background: transparent;
+  color: var(--color-accent-text);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+/* Lista vazia: cartão de 18 px com título e texto (base `.empty-card` em redesign-ministries.css). */
+.setlist-page .setlist-empty {
+  gap: 4px;
+  padding: 20px 18px;
+  border-radius: 18px;
+}
+
+/* Adicionar (flutuante): pílula âmbar de 48 px, com o mais em SVG. */
+.setlist-page .setlist-fab {
+  right: calc(20px + env(safe-area-inset-right, 0px));
+  bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+  height: 48px;
+  min-height: 48px;
+  padding: 0 18px 0 14px;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 18px;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--color-accent) 35%, transparent);
+}
+
+/* Separador e contagem da linha do ensaio: texto de apoio. */
+.rehearsal-count,
+.rehearsal-sep {
+  color: var(--color-muted);
+}
+
+.rehearsal-sep {
+  white-space: pre;
+}
+
+/* Blocos de reprodução (Pad e Metrônomo), 12i, 12j, 12k e 12l: lado a lado, sem quebra de linha.
+   O toque no corpo abre a faixa de volume; o ■ para só aquele som. */
+.playback {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.playback-row {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+
+.playback-block {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 52px;
+  padding: 0 6px 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 13px;
+  background: var(--color-surface);
+}
+
+/* Aberto e carregando têm o mesmo visual (12l-D). */
+.playback-block.is-open,
+.playback-block.is-loading {
+  border-color: var(--color-accent-border);
+  background: var(--color-surface-active);
+}
+
+/* Erro: o bloco inteiro é o botão ("Tentar de novo"); sem ■. */
+.playback-block.is-error {
+  padding: 0;
+  border-color: var(--color-error);
+  background: var(--color-error-soft);
+}
+
+.playback-block-body {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
+}
+
+.playback-block.is-error .playback-block-body {
+  padding: 0 12px 0 8px;
+}
+
+/* Círculo do ícone: 34 px, em âmbar suave; no erro, sem fundo e com borda de erro. */
+.playback-block-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--color-accent-border);
+  border-radius: 999px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+.playback-block.is-error .playback-block-icon {
+  border-color: var(--color-error);
+  background: none;
+  color: var(--color-error);
+}
+
+/* Rótulo acima do valor, em coluna. */
+.playback-block-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.playback-block-label {
+  color: var(--color-faint);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.playback-block-value {
+  color: var(--color-text);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+/* "BPM" ao lado do número: fonte do corpo, menor e em muted. */
+.playback-block-unit {
+  color: var(--color-muted);
+  font-family: system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Carregando: o valor "…" fica em muted. */
+.playback-block.is-loading .playback-block-value {
+  color: var(--color-muted);
+}
+
+/* Erro: o valor "Falhou" usa a fonte do corpo, em vermelho; o rótulo continua faint. */
+.playback-block.is-error .playback-block-value {
+  color: var(--color-error);
+  font-family: system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+/* ■ de parar: alvo de 44 px com margem −4 (ocupa 36); o disco de 36 px fica por baixo do quadrado. */
+.playback-block-stop {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: -4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-error);
+}
+
+.playback-block-stop::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 999px;
+  background: var(--color-error-soft);
+}
+
+.playback-block-stop svg {
+  position: relative;
+}
+
+/* Faixa de volume abaixo dos blocos (0 a 100 %): alto-falante, nome, controle e percentual. */
+.playback-volume {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  height: 52px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid var(--color-accent-border);
+  border-radius: 13px;
+  background: var(--color-surface-active);
+  color: var(--color-text);
+}
+
+.playback-volume > svg {
+  flex: none;
+}
+
+.playback-volume-name {
+  flex: none;
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+/* Trilho de 6 px preenchido em âmbar até `--v` (definida no painel); bolinha de 22 px. */
+.playback-volume input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+}
+
+.playback-volume input[type='range']::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 99px;
+  background: linear-gradient(to right, var(--color-accent) var(--v), var(--color-track) var(--v));
+}
+
+.playback-volume input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -8px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-accent);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 40%);
+}
+
+.playback-volume input[type='range']::-moz-range-track {
+  height: 6px;
+  border-radius: 99px;
+  background: var(--color-track);
+}
+
+.playback-volume input[type='range']::-moz-range-progress {
+  height: 6px;
+  border-radius: 99px;
+  background: var(--color-accent);
+}
+
+.playback-volume input[type='range']::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-accent);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 40%);
+}
+
+.playback-volume-value {
+  flex: none;
+  width: 36px;
+  color: var(--color-text);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: right;
+}
+
+.playback-notice {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+/* Aviso com Desfazer (remoção de um louvor, 5 s): pílula fixa acima do rodapé, no lugar do
+   botão flutuante. */
+.undo-toast {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+  z-index: 20;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 48px;
+  padding: 0 6px 0 16px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--color-elevated);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+  color: var(--color-text);
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.undo-toast-message b {
+  font-weight: 700;
+}
+
+.undo-toast-action {
+  position: relative;
+  height: 36px;
+  min-height: 0;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent-text);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.undo-toast-action::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+
+/* Falha ao remover ou desfazer: aviso fixo no lugar do Desfazer, com raio 18 (não pílula). */
+.setlist-alert {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+  z-index: 20;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 4px 6px 4px 16px;
+  border: 1px solid var(--color-error);
+  border-radius: 18px;
+  background: var(--color-elevated);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+  color: var(--color-text);
+}
+
+.setlist-alert p {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.setlist-alert-action {
+  position: relative;
+  height: 36px;
+  min-height: 0;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent-text);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.setlist-alert-action::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+
+/* Linha do ensaio: relógio em âmbar de texto; depois da hora, linha e relógio em muted.
+   (Base da linha; a tela do repertório ajusta o tamanho em `.setlist-head`.) */
 .rehearsal-line {
   display: flex;
   align-items: center;
@@ -450,8 +1053,9 @@ span.setlist-item-key {
   border-radius: 24px;
 }
 
+/* A linha não tem raio: o ::after cobre a linha inteira dentro da lista com overflow clip. */
 .setlist-item .stretched-link::after {
-  border-radius: 13px;
+  border-radius: 0;
 }
 
 .next-culto .list-card .stretched-link::after {
@@ -468,9 +1072,10 @@ span.setlist-item-key {
   outline-offset: 2px;
 }
 
+/* Foco na linha: anel por dentro (offset −2 px) para não ser cortado pela lista. */
 .setlist-item:has(.setlist-item-link:focus-visible) {
   outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
 .next-culto .list-card:has(.setlist-row:focus-visible) {
@@ -496,213 +1101,6 @@ span.setlist-item-key {
 
 .setlist-item:has(.setlist-item-link:active) {
   background: var(--color-elevated);
-}
-
-/* Modos do repertório (issue 171): leitura é o padrão; "Organizando" é o modo de quem edita. */
-.setlist-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.setlist-organize {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 999px;
-  background: var(--color-elevated);
-  font-weight: 700;
-}
-
-.setlist-organizing-title {
-  margin: 0;
-  font-size: 1.125rem;
-  font-weight: 800;
-}
-
-.setlist-done {
-  min-height: 44px;
-  border-radius: 999px;
-}
-
-/* Composto: `.setlist-item .btn-icon` (acima) tem a mesma força e vence um seletor simples. */
-.setlist-item .setlist-item-remove {
-  width: 44px;
-  height: 44px;
-  flex: none;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: var(--color-error-soft);
-  color: var(--color-error);
-}
-
-.setlist-hint {
-  margin: 12px 0 0;
-  color: var(--color-muted);
-  font-size: 0.8125rem;
-  text-align: center;
-}
-
-.setlist-add-card {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  min-height: 44px;
-  margin-top: 12px;
-  border: 1px dashed var(--color-accent-border);
-  border-radius: 18px;
-  background: transparent;
-  color: var(--color-accent-text);
-  font-weight: 700;
-}
-
-.setlist-empty-title {
-  margin: 0 0 4px;
-  font-weight: 700;
-}
-
-.rehearsal-count,
-.rehearsal-sep {
-  color: var(--color-muted);
-}
-
-/* Blocos de reprodução (Pad e Tempo), desenho Paper 12i/12j: um som ocupa a largura toda;
-   dois lado a lado. O toque no corpo abre a faixa de volume; o ■ para só aquele som. */
-.playback-blocks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.playback-block {
-  display: flex;
-  flex: 1 1 calc(50% - 4px);
-  align-items: center;
-  min-width: 0;
-  border: 1px solid var(--color-border);
-  border-radius: 18px;
-  background: var(--color-surface);
-}
-
-.playback-block.is-full {
-  flex-basis: 100%;
-}
-
-.playback-block.is-open {
-  border-color: var(--color-accent);
-}
-
-.playback-block.is-error {
-  border-color: var(--color-error);
-  background: var(--color-error-soft);
-}
-
-.playback-block-body {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 6px 10px 6px 14px;
-  border: 0;
-  background: transparent;
-  color: var(--color-text);
-  text-align: left;
-}
-
-.playback-block-label {
-  font-size: 0.6875rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--color-muted);
-}
-
-.playback-block-value {
-  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  font-weight: 700;
-}
-
-.playback-block-stop {
-  width: 44px;
-  height: 44px;
-  margin-right: 6px;
-  flex: none;
-  border: 0;
-  border-radius: 999px;
-  background: var(--color-error-soft);
-  color: var(--color-error);
-}
-
-/* Faixa de volume abaixo dos blocos (0 a 100 %). */
-.playback-volume {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 12px;
-  padding: 8px 14px;
-  border: 1px solid var(--color-accent-border);
-  border-radius: 18px;
-  background: var(--color-surface);
-}
-
-.playback-volume input[type='range'] {
-  flex: 1;
-  min-width: 120px;
-  min-height: 44px;
-  accent-color: var(--color-accent);
-}
-
-.playback-volume-name {
-  font-weight: 700;
-}
-
-.playback-volume-value {
-  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  font-weight: 700;
-  color: var(--color-muted);
-}
-
-.playback-notice {
-  margin: 0 0 12px;
-  color: var(--color-muted);
-  font-size: 0.8125rem;
-}
-
-/* Aviso com Desfazer (remoção de um louvor, 5 s): fixo acima do botão flutuante. */
-.undo-toast {
-  position: fixed;
-  left: 12px;
-  right: 12px;
-  bottom: 88px;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 4px 6px 4px 18px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 999px;
-  background: var(--color-surface);
-  box-shadow: var(--shadow-pop);
-  font-size: 0.9375rem;
-}
-
-.undo-toast-action {
-  min-height: 44px;
-  padding: 0 14px;
-  border: 0;
-  background: transparent;
-  color: var(--color-accent-text);
-  font-weight: 800;
 }
 
 @media (prefers-reduced-motion: reduce) {

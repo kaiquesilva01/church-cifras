@@ -25,7 +25,7 @@ export function RehearsalLine({
       {rehearsalAt && <span>{text}</span>}
       {rehearsalAt && count && (
         <span className="rehearsal-sep" aria-hidden="true">
-          {' · '}
+          {'  ·  '}
         </span>
       )}
       {count && <span className="rehearsal-count">{count}</span>}

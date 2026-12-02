@@ -78,6 +78,9 @@ const withItems = (items: SetlistItem[], extra: Partial<Setlist> = {}) =>
 const order = () => screen.getAllByRole('listitem').map((li) => li.textContent);
 /** Entra no modo Organizar (só quem edita tem o botão). */
 const organize = () => fireEvent.click(screen.getByRole('button', { name: 'Organizar' }));
+/** Texto do aviso Desfazer ("<título> removida"): o título vai em negrito, então o texto fica dividido. */
+const toastMessage = (text: string) => (_: string, el: Element | null) =>
+  el?.classList.contains('undo-toast-message') === true && el.textContent === text;
 
 describe('SetlistPage read', () => {
   it('shows items in order with number, linked title and key', () => {
@@ -268,7 +271,7 @@ describe('SetlistPage editing', () => {
   it('adds from the sheet and keeps it open', async () => {
     const api = withItems([]);
     mount(api);
-    fireEvent.click(screen.getByRole('button', { name: '＋ Adicionar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }));
     fireEvent.click(screen.getByRole('button', { name: /Sonda-me/ }));
     expect(api.applyOp).toHaveBeenCalledWith('r1', {
       type: 'add',
@@ -283,7 +286,7 @@ describe('SetlistPage editing', () => {
     mount(withItems([]), {
       songs: [makeSong({ id: 'n', title: 'Sem PDF', titleNormalized: 'sem pdf' })],
     });
-    fireEvent.click(screen.getByRole('button', { name: '＋ Adicionar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }));
     expect(screen.getByRole('button', { name: /Sem PDF/ })).toBeDisabled();
   });
 });
@@ -763,7 +766,7 @@ describe('SetlistPage modos leitura e organizar (#171)', () => {
   it('membro abre em leitura: sem Organizar, sem FAB, com link', () => {
     mount(withItems([a]), { ministryRole: 'member' });
     expect(screen.queryByRole('button', { name: 'Organizar' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '＋ Adicionar' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Adicionar' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Sonda-me' })).toBeInTheDocument();
   });
 
@@ -771,7 +774,48 @@ describe('SetlistPage modos leitura e organizar (#171)', () => {
     mount(withItems([a]));
     expect(screen.getByRole('button', { name: 'Organizar' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Remover Sonda-me' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '＋ Adicionar' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Adicionar' })).toBeInTheDocument();
+  });
+
+  it('a página é a seção .setlist-page, com a lista em .setlist-items e sem cartões de lista', () => {
+    const { container } = mount(withItems([a, b]));
+    expect(container.querySelector('section.setlist-page')).not.toBeNull();
+    expect(container.querySelector('ul.setlist-items')).not.toBeNull();
+    expect(container.querySelector('.list-card')).toBeNull();
+    expect(container.querySelector('.list')).toBeNull();
+  });
+
+  it('vazio para quem edita: cartão com título e texto, sem o "Nenhum louvor" em parágrafo solto', () => {
+    const { container } = mount(withItems([]));
+    expect(container.querySelector('.empty-card .empty-card-title')).toHaveTextContent(
+      'Nenhum louvor ainda',
+    );
+    expect(container.querySelector('.empty-card .empty-card-text')).toHaveTextContent(
+      'Toque em Adicionar para montar o repertório',
+    );
+  });
+
+  it('vazio organizando: sem cartão, sem dica e sem lista; só o Adicionar louvor', () => {
+    const { container } = mount(withItems([]));
+    organize();
+    expect(container.querySelector('.empty-card')).toBeNull();
+    expect(container.querySelector('.setlist-hint')).toBeNull();
+    expect(container.querySelector('ul')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Adicionar louvor' })).toBeInTheDocument();
+  });
+
+  it('o ⋯ é um ícone de três pontos, sem caractere, com o nome "Menu do repertório"', () => {
+    mount(withItems([a]));
+    const more = screen.getByRole('button', { name: 'Menu do repertório' });
+    expect(more.textContent).toBe('');
+    expect(more.querySelectorAll('svg circle')).toHaveLength(3);
+  });
+
+  it('o Adicionar flutuante leva um ícone de mais (svg) antes do texto', () => {
+    mount(withItems([a]));
+    const fab = screen.getByRole('button', { name: 'Adicionar' });
+    expect(fab.firstElementChild?.tagName.toLowerCase()).toBe('svg');
+    expect(fab.textContent).toBe('Adicionar');
   });
 
   it('o Organizar traz o ícone de setas (↑↓) antes do texto, escondido de leitores de tela', () => {
@@ -794,7 +838,7 @@ describe('SetlistPage modos leitura e organizar (#171)', () => {
     mount(api);
     organize();
     fireEvent.click(screen.getByRole('button', { name: 'Remover Sonda-me' }));
-    const toast = (await screen.findByText('Sonda-me removida')).closest(
+    const toast = (await screen.findByText(toastMessage('Sonda-me removida'))).closest(
       '[role="status"]',
     ) as HTMLElement;
     expect(within(toast).getByRole('button', { name: 'Desfazer' })).toBeInTheDocument();
@@ -846,6 +890,9 @@ describe('SetlistPage modos leitura e organizar (#171)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remover Sonda-me' }));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Não foi possível remover.');
+    // Aviso no lugar do Desfazer (fixo, raio 18), não a caixa de erro do topo.
+    expect(alert).toHaveClass('setlist-alert');
+    expect(alert.parentElement?.classList.contains('error-box')).toBe(false);
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
     fireEvent.click(within(alert).getByRole('button', { name: 'Tentar de novo' }));
     await waitFor(() => expect(api.applyOp).toHaveBeenCalledTimes(2));
@@ -910,9 +957,9 @@ describe('SetlistPage modos leitura e organizar (#171)', () => {
     mount(withItems([a, b]));
     organize();
     fireEvent.click(screen.getByRole('button', { name: 'Remover Sonda-me' }));
-    await screen.findByText('Sonda-me removida');
+    await screen.findByText(toastMessage('Sonda-me removida'));
     fireEvent.click(screen.getByRole('button', { name: 'Concluir' }));
-    expect(screen.getByText('Sonda-me removida')).toBeInTheDocument();
+    expect(screen.getByText(toastMessage('Sonda-me removida'))).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Desfazer' })).toBeInTheDocument();
   });
 
@@ -920,10 +967,10 @@ describe('SetlistPage modos leitura e organizar (#171)', () => {
     mount(withItems([a, b]));
     organize();
     fireEvent.click(screen.getByRole('button', { name: 'Remover Sonda-me' }));
-    await screen.findByText('Sonda-me removida');
+    await screen.findByText(toastMessage('Sonda-me removida'));
     fireEvent.click(screen.getByRole('button', { name: 'Remover Ressuscita-me' }));
-    await screen.findByText('Ressuscita-me removida');
-    expect(screen.queryByText('Sonda-me removida')).toBeNull();
+    await screen.findByText(toastMessage('Ressuscita-me removida'));
+    expect(screen.queryByText(toastMessage('Sonda-me removida'))).toBeNull();
     expect(screen.getAllByRole('button', { name: 'Desfazer' })).toHaveLength(1);
   });
 
