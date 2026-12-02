@@ -20,11 +20,7 @@ const drag: RowDrag = {
   setNodeRef: () => undefined,
   style: {},
   handle: (title) => (
-    <button
-      type="button"
-      className="btn btn-icon setlist-item-handle"
-      aria-label={`Arrastar ${title}`}
-    >
+    <button type="button" className="btn btn-icon setlist-item-handle" aria-label={`Mover ${title}`}>
       ≡
     </button>
   ),
@@ -49,28 +45,45 @@ const renderRow = (props: Partial<SetlistItemRowProps> = {}) =>
   );
 
 describe('SetlistItemRow', () => {
-  it('the read-only row has one stretched link to the cifra', () => {
-    renderRow();
+  it('read mode: one stretched link to the cifra, read-only class, no remove button, no handle', () => {
+    const { container } = renderRow({ editable: true, drag });
     const link = screen.getByRole('link', { name: 'Sonda-me' });
     expect(link).toHaveClass('stretched-link');
     expect(link).toHaveAttribute('href', '/musicas/s1?tom=G&repertorio=r1&item=a');
     expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(container.querySelector('li')).toHaveClass('is-readonly');
+    expect(screen.queryByRole('button', { name: 'Remover Sonda-me' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Mover Sonda-me' })).toBeNull();
   });
 
-  it('the editing row keeps the handle, the key and the remove button out of the link', () => {
+  it('read mode for a visitor: the key is text, not a button', () => {
+    renderRow();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByText('G')).toBeInTheDocument();
+  });
+
+  it('read mode for an editor: the key is a button; still no remove and no handle', () => {
     renderRow({ editable: true, drag });
-    const link = screen.getByRole('link', { name: 'Sonda-me' });
-    expect(link).toHaveClass('stretched-link');
-    expect(link.querySelector('button')).toBeNull();
-    for (const name of ['Arrastar Sonda-me', 'Tom G, alterar', 'Remover Sonda-me']) {
-      expect(link.contains(screen.getByRole('button', { name }))).toBe(false);
-    }
+    expect(screen.getByRole('button', { name: 'Tom G, alterar' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remover Sonda-me' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Mover Sonda-me' })).toBeNull();
   });
 
-  it('a tap on the key calls onPickKey and a tap on ✕ calls onRemove', () => {
+  it('organizing: no link; remove on the left; key and handle', () => {
+    const { container } = renderRow({ editable: true, organizing: true, drag });
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(container.querySelector('li')).not.toHaveClass('is-readonly');
+    expect(screen.getByRole('button', { name: 'Remover Sonda-me' })).toHaveClass(
+      'setlist-item-remove',
+    );
+    expect(screen.getByRole('button', { name: 'Tom G, alterar' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mover Sonda-me' })).toBeInTheDocument();
+  });
+
+  it('a tap on the key calls onPickKey and a tap on − calls onRemove (organizing)', () => {
     const onPickKey = vi.fn();
     const onRemove = vi.fn();
-    renderRow({ editable: true, drag, onPickKey, onRemove });
+    renderRow({ editable: true, organizing: true, drag, onPickKey, onRemove });
     fireEvent.click(screen.getByRole('button', { name: 'Tom G, alterar' }));
     fireEvent.click(screen.getByRole('button', { name: 'Remover Sonda-me' }));
     expect(onPickKey).toHaveBeenCalledOnce();

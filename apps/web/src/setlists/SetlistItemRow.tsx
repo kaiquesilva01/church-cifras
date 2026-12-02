@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import type { SongSummary } from '../catalog/types';
-import { CloseIcon, OpenChevronIcon } from './icons';
+import { MinusIcon, OpenChevronIcon } from './icons';
 import { itemHref } from './navigation';
 import type { RowDrag } from './SortableItems';
 import type { SetlistItem } from './types';
@@ -11,10 +11,13 @@ export interface SetlistItemRowProps {
   /** `undefined` quando a música não existe mais no catálogo. */
   song: SongSummary | undefined;
   position: number;
+  /** Pode editar: o tom é botão. */
   editable: boolean;
+  /** Modo Organizar. Quem chama garante `organizing` só com `editable`. */
+  organizing?: boolean;
   onRemove: () => void;
   onPickKey: () => void;
-  /** Presente só para quem edita: ref/estilo do `li` e a alça `≡`. */
+  /** Presente só para quem edita: ref/estilo do `li` e a alça. */
   drag?: RowDrag;
 }
 
@@ -24,6 +27,7 @@ export function SetlistItemRow({
   song,
   position,
   editable,
+  organizing = false,
   onRemove,
   onPickKey,
   drag,
@@ -35,14 +39,52 @@ export function SetlistItemRow({
   const rowClass = [
     'list-card setlist-item',
     song === undefined && 'setlist-item-missing',
-    !editable && 'is-readonly',
+    organizing ? 'is-organizing' : 'is-readonly',
   ]
     .filter(Boolean)
     .join(' ');
 
+  const keyButton = (
+    <button
+      type="button"
+      className="btn setlist-item-key"
+      aria-label={`Tom ${item.key}${keyGone ? ' (indisponível)' : ''}, alterar`}
+      onClick={onPickKey}
+    >
+      {keyLabel}
+    </button>
+  );
+
+  if (organizing) {
+    return (
+      <li className={rowClass} ref={drag?.setNodeRef} style={drag?.style}>
+        <button
+          type="button"
+          className="btn btn-icon setlist-item-remove"
+          aria-label={`Remover ${title}`}
+          onClick={onRemove}
+        >
+          <MinusIcon />
+        </button>
+        <span className="setlist-item-main">
+          <span className="song-title">{title}</span>
+          {song && <span className="setlist-item-artist">{song.artistName}</span>}
+          {keyGone && <span className="setlist-item-warn">Tom {item.key} removido</span>}
+        </span>
+        {song === undefined ? (
+          <span className="setlist-item-key muted" aria-hidden="true">
+            ✕
+          </span>
+        ) : (
+          keyButton
+        )}
+        {drag?.handle(title)}
+      </li>
+    );
+  }
+
   return (
     <li className={rowClass} ref={drag?.setNodeRef} style={drag?.style}>
-      {drag?.handle(title)}
       <span className="setlist-item-number muted">{position}</span>
       <span className="setlist-item-main">
         {song ? (
@@ -51,8 +93,6 @@ export function SetlistItemRow({
             className="song-title setlist-item-link stretched-link"
           >
             <span className="setlist-item-name">{song.title}</span>
-            {/* Quem edita vê o chevron ao lado do nome; quem só lê, à direita da linha. */}
-            {editable && <OpenChevronIcon />}
           </Link>
         ) : (
           <span className="song-title">{title}</span>
@@ -65,35 +105,16 @@ export function SetlistItemRow({
           ✕
         </span>
       ) : editable ? (
-        <button
-          type="button"
-          className="btn setlist-item-key"
-          aria-label={`Tom ${item.key}${keyGone ? ' (indisponível)' : ''}, alterar`}
-          onClick={onPickKey}
-        >
-          {keyLabel}
-        </button>
+        keyButton
       ) : (
         <span className="setlist-item-key">
           {keyLabel}
           {keyGone && <span className="sr-only"> (tom indisponível)</span>}
         </span>
       )}
-      {!editable && song && (
+      {song && (
         <span className="setlist-item-chevron" aria-hidden="true">
           <OpenChevronIcon />
-        </span>
-      )}
-      {editable && (
-        <span className="setlist-item-actions">
-          <button
-            type="button"
-            className="btn btn-icon"
-            aria-label={`Remover ${title}`}
-            onClick={onRemove}
-          >
-            <CloseIcon />
-          </button>
         </span>
       )}
     </li>

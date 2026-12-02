@@ -20,6 +20,15 @@ export function CloseIcon() {
   );
 }
 
+/** Traço de remover (modo Organizar): o "−" da linha. */
+export function MinusIcon() {
+  return (
+    <svg {...SVG_PROPS}>
+      <path d="M7 12h10" />
+    </svg>
+  );
+}
+
 /** Chevron pequeno ao lado do nome: sinaliza que o louvor abre a cifra. */
 export function OpenChevronIcon() {
   return (

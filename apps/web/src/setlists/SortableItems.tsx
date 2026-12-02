@@ -14,8 +14,8 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { useMemo, type CSSProperties, type ReactNode } from 'react';
-import { afterIdForDrop } from './dnd';
+import { useMemo, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { afterIdForDrop, afterIdForStep } from './dnd';
 import type { SetlistItem } from './types';
 
 /** O que o item precisa para ser arrastável: ref/estilo do `li` e a alça. */
@@ -82,24 +82,43 @@ export function ptBrAccessibility(items: SetlistItem[], titles: ReadonlyMap<stri
 function SortableRow({
   item,
   index,
+  items,
+  onMove,
   renderRow,
 }: {
   item: SetlistItem;
   index: number;
+  items: SetlistItem[];
+  onMove: SortableItemsProps['onMove'];
   renderRow: SortableItemsProps['renderRow'];
 }) {
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition } =
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id: item.id });
   const style: CSSProperties = { transform: CSS.Transform.toString(transform), transition };
+  // listeners é Record<string, Function>: tipar a chamada explicitamente para o lint.
+  const dndKeyDown = listeners?.onKeyDown as
+    | ((event: KeyboardEvent<HTMLButtonElement>) => void)
+    | undefined;
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    dndKeyDown?.(event);
+    // Arraste por teclado do dnd-kit em curso: as setas são dele, não movem de novo.
+    if (event.defaultPrevented || isDragging) return;
+    const delta = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : null;
+    if (delta === null) return;
+    event.preventDefault();
+    const after = afterIdForStep(items, item.id, delta);
+    if (after !== undefined) onMove(item.id, after);
+  };
   const handle = (title: string): ReactNode => (
     <button
       type="button"
       ref={setActivatorNodeRef}
       className="btn btn-icon setlist-item-handle"
-      aria-label={`Arrastar ${title}`}
+      aria-label={`Mover ${title}`}
       style={{ touchAction: 'none' }}
       {...attributes}
       {...listeners}
+      onKeyDown={onKeyDown}
       aria-roledescription={ROLE_DESCRIPTION}
     >
       ≡
@@ -132,7 +151,14 @@ export function SortableItems({ items, editable, titles, onMove, renderRow }: So
       <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
         <ul className="list">
           {items.map((item, i) => (
-            <SortableRow key={item.id} item={item} index={i} renderRow={renderRow} />
+            <SortableRow
+              key={item.id}
+              item={item}
+              index={i}
+              items={items}
+              onMove={onMove}
+              renderRow={renderRow}
+            />
           ))}
         </ul>
       </SortableContext>
