@@ -20,7 +20,11 @@ const drag: RowDrag = {
   setNodeRef: () => undefined,
   style: {},
   handle: (title) => (
-    <button type="button" className="btn btn-icon setlist-item-handle" aria-label={`Mover ${title}`}>
+    <button
+      type="button"
+      className="btn btn-icon setlist-item-handle"
+      aria-label={`Mover ${title}`}
+    >
       ≡
     </button>
   ),

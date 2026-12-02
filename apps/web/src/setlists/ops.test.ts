@@ -90,10 +90,12 @@ describe('applySetlistOp insert', () => {
   });
 
   it('null or a missing neighbour goes to the start', () => {
-    expect(ids(applySetlistOp(list('a', 'b'), { type: 'insert', item: z, afterItemId: null }).items))
-      .toEqual(['z', 'a', 'b']);
-    expect(ids(applySetlistOp(list('a', 'b'), { type: 'insert', item: z, afterItemId: 'zz' }).items))
-      .toEqual(['z', 'a', 'b']);
+    expect(
+      ids(applySetlistOp(list('a', 'b'), { type: 'insert', item: z, afterItemId: null }).items),
+    ).toEqual(['z', 'a', 'b']);
+    expect(
+      ids(applySetlistOp(list('a', 'b'), { type: 'insert', item: z, afterItemId: 'zz' }).items),
+    ).toEqual(['z', 'a', 'b']);
   });
 
   it('an id already in the list is a no-op', () => {

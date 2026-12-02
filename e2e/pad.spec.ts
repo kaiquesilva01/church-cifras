@@ -106,9 +106,7 @@ test('pad button toggles, follows the key chip and keeps playing on another visi
   await expect(padButton(page)).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('pad continues across the songs of a setlist and shows the blocks', async ({
-  page,
-}) => {
+test('pad continues across the songs of a setlist and shows the blocks', async ({ page }) => {
   const tag = lettersTag();
   const aurora = await seedSong(`Aurora ${tag}`, `Cantor Teste ${tag}`, [{ key: 'C' }]);
   const brisa = await seedSong(`Brisa ${tag}`, `Cantor Teste ${tag}`, [{ key: 'D' }]);

@@ -8,7 +8,9 @@ const items: SetlistItem[] = ['a', 'b', 'c', 'd'].map((id) => ({ id, songId: id,
 const abc: SetlistItem[] = ['a', 'b', 'c'].map((id) => ({ id, songId: `s-${id}`, key: 'C' }));
 const movedIds = (id: string, delta: -1 | 1) => {
   const after = afterIdForStep(abc, id, delta);
-  return applySetlistOp(abc, { type: 'move', itemId: id, afterItemId: after! }).items.map((i) => i.id);
+  return applySetlistOp(abc, { type: 'move', itemId: id, afterItemId: after! }).items.map(
+    (i) => i.id,
+  );
 };
 
 it.each([
