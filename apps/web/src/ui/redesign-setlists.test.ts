@@ -41,3 +41,41 @@ describe('tela 49 · corpo sem cartão (cascata)', () => {
     expect(screen49).not.toMatch(/empty-card/);
   });
 });
+
+describe('modos, blocos de reprodução e aviso (#171)', () => {
+  const stylesCss = readFileSync(resolve(uiDir, 'styles.css'), 'utf8');
+
+  it('os seletores novos só usam tokens definidos em styles.css', () => {
+    const defined = new Set([...stylesCss.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));
+    for (const [, token] of css.matchAll(/var\((--[\w-]+)/g)) {
+      expect(defined.has(token), token).toBe(true);
+    }
+  });
+
+  it('o CSS novo não tem cor fixa', () => {
+    const newRules = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(newRules).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+  });
+
+  it('alvos de 44 px no botão de ação do aviso e no ■ do bloco', () => {
+    expect(ruleFor('undo-toast-action')).toMatch(/min-height:\s*44px/);
+    expect(ruleFor('playback-block-stop')).toMatch(/width:\s*44px/);
+  });
+
+  it('o aviso é fixo acima da área do botão flutuante', () => {
+    expect(ruleFor('undo-toast')).toMatch(/position:\s*fixed/);
+  });
+
+  it('a lista guarda o espaço do botão flutuante', () => {
+    expect(css).toMatch(/\.list:has\(>\s*\.setlist-item\)\s*{\s*padding-bottom:\s*80px/);
+  });
+
+  it('o aviso não anima com movimento reduzido', () => {
+    expect(css).toMatch(/prefers-reduced-motion:\s*reduce\)\s*{\s*\.undo-toast\s*{\s*transition:\s*none/);
+  });
+
+  it('o bloco do pad (.pad-mini) sai do CSS, nos dois arquivos', () => {
+    expect(css).not.toMatch(/\.pad-mini/);
+    expect(stylesCss).not.toMatch(/\.pad-mini/);
+  });
+});

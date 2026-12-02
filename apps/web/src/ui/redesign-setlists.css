@@ -183,27 +183,6 @@ span.setlist-item-key {
   font-weight: 800;
 }
 
-.pad-mini {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 10px;
-  padding: 6px 10px 6px 14px;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  background: var(--color-surface);
-}
-
-.pad-mini-stop {
-  margin-left: auto;
-  border-color: var(--color-error);
-  border-radius: 999px;
-  background: var(--color-error-soft);
-  color: var(--color-error);
-  font-weight: 700;
-}
-
 .setlist-menu-list {
   border-color: var(--color-border-strong);
   border-radius: 16px;
@@ -376,14 +355,8 @@ span.setlist-item-key {
   color: var(--color-error);
 }
 
-/* Repertório (leitura, visitante), desenho Paper "13": contagem sob o título; louvor em negrito
-   sem sublinhado; tom em pílula âmbar; chevron cinza à direita da linha. Modo edição não muda. */
-.setlist-count {
-  margin: 0 0 12px;
-  color: var(--color-muted);
-  font-size: 0.8125rem;
-}
-
+/* Repertório (leitura, visitante), desenho Paper "13": louvor em negrito sem sublinhado; tom em
+   pílula âmbar; chevron cinza à direita da linha. Modo edição não muda. */
 .setlist-item.is-readonly .setlist-item-name {
   color: var(--color-text);
   font-size: 0.9375rem;
@@ -391,7 +364,7 @@ span.setlist-item-key {
   text-decoration: none;
 }
 
-.setlist-item.is-readonly span.setlist-item-key {
+.setlist-item.is-readonly .setlist-item-key {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -409,7 +382,14 @@ span.setlist-item-key {
   font-weight: 700;
 }
 
-.setlist-item.is-readonly span.setlist-item-key s {
+/* Pílula de tom como botão (modo leitura, toque abre o tom): 28 px é a única exceção ao alvo de 44 px. */
+.setlist-item.is-readonly button.setlist-item-key {
+  min-height: 28px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.setlist-item.is-readonly .setlist-item-key s {
   color: var(--color-error);
 }
 
@@ -419,17 +399,9 @@ span.setlist-item-key {
   color: var(--color-muted);
 }
 
-/* Leitura: o respiro para o botão flutuante vem depois da nota, que fica colada à lista (Paper 13). */
-.list:has(> .setlist-item.is-readonly) {
-  padding-bottom: 0;
-}
-
-.setlist-readonly-note {
-  margin: 16px 0 0;
+/* A lista guarda o espaço do botão flutuante (Adicionar), em leitura e em edição. */
+.list:has(> .setlist-item) {
   padding-bottom: 80px;
-  color: var(--color-muted);
-  font-size: 0.8125rem;
-  text-align: center;
 }
 
 /* Linha do ensaio: relógio em âmbar de texto; depois da hora, linha e relógio em muted. */
@@ -524,4 +496,211 @@ span.setlist-item-key {
 
 .setlist-item:has(.setlist-item-link:active) {
   background: var(--color-elevated);
+}
+
+/* Modos do repertório (#171): leitura é o padrão; "Organizando" é o modo de quem edita. */
+.setlist-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.setlist-organize {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--color-elevated);
+  font-weight: 700;
+}
+
+.setlist-organizing-title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 800;
+}
+
+.setlist-done {
+  min-height: 44px;
+  border-radius: 999px;
+}
+
+.setlist-item-remove {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-error-soft);
+  color: var(--color-error);
+}
+
+.setlist-hint {
+  margin: 12px 0 0;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.setlist-add-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 12px;
+  border: 1px dashed var(--color-accent-border);
+  border-radius: 18px;
+  background: transparent;
+  color: var(--color-accent-text);
+  font-weight: 700;
+}
+
+.setlist-empty-title {
+  margin: 0 0 4px;
+  font-weight: 700;
+}
+
+.rehearsal-count,
+.rehearsal-sep {
+  color: var(--color-muted);
+}
+
+/* Blocos de reprodução (Pad e Tempo), desenho Paper 12i/12j: um som ocupa a largura toda;
+   dois lado a lado. O toque no corpo abre a faixa de volume; o ■ para só aquele som. */
+.playback-blocks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.playback-block {
+  display: flex;
+  flex: 1 1 calc(50% - 4px);
+  align-items: center;
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  background: var(--color-surface);
+}
+
+.playback-block.is-full {
+  flex-basis: 100%;
+}
+
+.playback-block.is-open {
+  border-color: var(--color-accent);
+}
+
+.playback-block.is-error {
+  border-color: var(--color-error);
+  background: var(--color-error-soft);
+}
+
+.playback-block-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 10px 6px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
+}
+
+.playback-block-label {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-muted);
+}
+
+.playback-block-value {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-weight: 700;
+}
+
+.playback-block-stop {
+  width: 44px;
+  height: 44px;
+  margin-right: 6px;
+  flex: none;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-error-soft);
+  color: var(--color-error);
+}
+
+/* Faixa de volume abaixo dos blocos (0 a 100 %). */
+.playback-volume {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-accent-border);
+  border-radius: 18px;
+  background: var(--color-surface);
+}
+
+.playback-volume input[type='range'] {
+  flex: 1;
+  min-width: 120px;
+}
+
+.playback-volume-name {
+  font-weight: 700;
+}
+
+.playback-volume-value {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-weight: 700;
+  color: var(--color-muted);
+}
+
+.playback-notice {
+  margin: 0 0 12px;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
+/* Aviso com Desfazer (remoção de um louvor, 5 s): fixo acima do botão flutuante. */
+.undo-toast {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: 88px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 6px 4px 18px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-pop);
+  font-size: 0.9375rem;
+}
+
+.undo-toast-action {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent-text);
+  font-weight: 800;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .undo-toast {
+    transition: none;
+  }
 }
