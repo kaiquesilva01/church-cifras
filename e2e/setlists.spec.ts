@@ -71,7 +71,7 @@ const organize = (page: Page) => page.getByRole('button', { name: 'Organizar' })
  * one place per press. Quem chama precisa estar em Organizar.
  */
 async function moveItem(page: Page, title: string, direction: 'up' | 'down', steps = 1) {
-  const handle = rowFor(page, title).getByRole('button', { name: `Mover ${title}` });
+  const handle = rowFor(page, title).getByRole('button', { name: `Mover ${title}`, exact: true });
   await handle.focus();
   for (let i = 0; i < steps; i++) {
     await handle.press(direction === 'up' ? 'ArrowUp' : 'ArrowDown');
@@ -360,6 +360,7 @@ test('live update: a second session sees the banner, the list stays until Atuali
     await signInAs(page, 'admin');
     await page.goto(`/repertorios/${id}`);
     await expect(rowTitles(page)).toHaveText([aurora!.title, brisa!.title, cais!.title]);
+    await organize(page);
     await moveItem(page, cais!.title, 'up');
     await expect(rowTitles(page)).toHaveText([aurora!.title, cais!.title, brisa!.title]);
     // The editor does not get a banner for its own change.
@@ -403,6 +404,7 @@ test('live update inside a cifra: banner without swapping the PDF, then the new 
     const before = await settledSignature(other);
 
     // A moves Brisa to the top.
+    await organize(page);
     await moveItem(page, brisa!.title, 'up');
     await expect(rowTitles(page)).toHaveText([brisa!.title, aurora!.title, cais!.title]);
 
@@ -707,11 +709,13 @@ test('editar: limpar com ✕ e salvar apaga a hora, mesmo depois de recarregar',
   await expect(rehearsalField(page)).toHaveValue('');
   await expect(hourField(page)).toHaveValue('');
   await saveButton(page).click();
-  await expect(rehearsal(page)).toHaveCount(0);
+  // The line stays for the song count ("0 louvores"); only the rehearsal is gone.
+  await expect(rehearsal(page)).not.toContainText('Ensaio');
 
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Culto');
-  await expect(rehearsal(page)).toHaveCount(0);
+  await expect(rehearsal(page)).toContainText('0 louvores');
+  await expect(rehearsal(page)).not.toContainText('Ensaio');
   await shot(page, testInfo, 'rehearsal-3-cleared');
 });
 
@@ -1046,7 +1050,7 @@ test.describe('cartão e linha clicáveis', () => {
     await organize(page);
     const url = page.url();
     const from = (await rowFor(page, songs[1]!.title)
-      .getByRole('button', { name: `Mover ${songs[1]!.title}` })
+      .getByRole('button', { name: `Mover ${songs[1]!.title}`, exact: true })
       .boundingBox())!;
     const to = (await rowFor(page, songs[0]!.title).boundingBox())!;
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
