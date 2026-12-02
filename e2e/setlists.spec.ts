@@ -893,3 +893,188 @@ test('repertório do ministério aparece; o de outro ministério não', async ({
   await expect(page.locator('a.setlist-row', { hasText: `Culto Outro ${tag}` })).toHaveCount(0);
   await shot(page, testInfo, 'setlists-isolation-haja-luz');
 });
+
+test.describe('cartão e linha clicáveis', () => {
+  async function openRepertorioTab(page: Page) {
+    await page.goto('/');
+    await page
+      .getByRole('navigation', { name: 'Principal' })
+      .getByRole('link', { name: 'Repertório' })
+      .click();
+  }
+
+  test('repertório: pílula, prévia, "+ N" e área vazia abrem o repertório', async ({ page }) => {
+    const tag = lettersTag();
+    const songs = await seedThree(tag);
+    // Cinco louvores (um repete): a prévia mostra quatro e o cartão mostra "+ 1".
+    const id = await seedSetlist(
+      addDays(todayInSaoPaulo(), 1),
+      `Culto ${tag}`,
+      [0, 1, 2, 0, 1].map((n) => ({ songId: songs[n]!.id, key: 'C' })),
+    );
+    await signInAs(page, 'admin');
+    await openRepertorioTab(page);
+    const card = page.locator('li.setlist-card', { hasText: `Culto ${tag}` });
+    await expect(card.getByRole('link')).toHaveCount(1);
+    const spots = [
+      card.locator('.status-pill'),
+      card.locator('.setlist-tracks'),
+      card.locator('.setlist-tracks > li.muted'),
+      card.locator('.setlist-row .song-title'),
+    ];
+    for (const spot of spots) {
+      await openRepertorioTab(page);
+      await spot.click({ position: { x: 2, y: 2 }, force: true });
+      await expect(page).toHaveURL(new RegExp(`/repertorios/${id}$`));
+    }
+    // Área vazia: a faixa de respiro no topo do cartão.
+    await openRepertorioTab(page);
+    await expect(card).toBeVisible();
+    const box = (await card.boundingBox())!;
+    await card.click({ position: { x: Math.round(box.width / 2), y: 6 } });
+    await expect(page).toHaveURL(new RegExp(`/repertorios/${id}$`));
+  });
+
+  test('Próximo culto: título e área vazia abrem o repertório, com um só link', async ({
+    page,
+  }) => {
+    const tag = lettersTag();
+    const songs = await seedThree(tag);
+    const id = await seedSetlist(addDays(todayInSaoPaulo(), 1), `Culto ${tag}`, [
+      { songId: songs[0]!.id, key: 'C' },
+    ]);
+    await signInAs(page, 'admin');
+    const card = page.locator('.next-culto li.list-card');
+    await expect(card.getByRole('link')).toHaveCount(1);
+    await card.locator('.song-title').click({ position: { x: 2, y: 2 }, force: true });
+    await expect(page).toHaveURL(new RegExp(`/repertorios/${id}$`));
+    await page.goto('/');
+    await expect(card).toBeVisible();
+    const box = (await card.boundingBox())!;
+    await card.click({ position: { x: Math.round(box.width / 2), y: 6 } });
+    await expect(page).toHaveURL(new RegExp(`/repertorios/${id}$`));
+  });
+
+  test('quem só lê: número, nome, cantor, aviso de tom, área vazia e chevron abrem a cifra', async ({
+    page,
+    browser,
+  }, testInfo) => {
+    const tag = lettersTag();
+    const song = await seedSong(`Aurora ${tag}`, `Cantor Teste ${tag}`, [{ key: 'C' }]);
+    // Tom D não existe na música: a linha mostra o aviso "Tom D removido".
+    const id = await seedSetlist(todayInSaoPaulo(), `Culto ${tag}`, [
+      { songId: song.id, key: 'D' },
+    ]);
+    const member = await registerVisitor(`membro-linha-${tag}`);
+    await promoteToMember(browser, testInfo, member);
+    await signInWithPopup(page, member);
+    await expectRole(page, LABEL.member);
+    await page.goto(`/repertorios/${id}`);
+    const row = rowFor(page, `Aurora ${tag}`);
+    await expect(row).toBeVisible();
+    const box = (await row.boundingBox())!;
+    const spots = [
+      row.locator('.setlist-item-number'),
+      row.locator('.setlist-item-artist'),
+      row.locator('.setlist-item-warn'),
+      row.locator('.setlist-item-chevron'),
+    ];
+    for (const spot of spots) {
+      await page.goto(`/repertorios/${id}`);
+      await spot.click({ position: { x: 2, y: 2 }, force: true });
+      await expect(page).toHaveURL(/\/musicas\//);
+    }
+    // Área vazia: a faixa de respiro no topo da linha.
+    await page.goto(`/repertorios/${id}`);
+    await row.click({ position: { x: Math.round(box.width / 2), y: 4 } });
+    await expect(page).toHaveURL(/\/musicas\//);
+  });
+
+  test('quem edita: tom e ✕ fazem a função e não navegam', async ({ page }) => {
+    const tag = lettersTag();
+    const songs = await seedThree(tag);
+    const id = await seedSetlist(todayInSaoPaulo(), `Culto ${tag}`, [
+      { songId: songs[0]!.id, key: 'C' },
+      { songId: songs[1]!.id, key: 'C' },
+    ]);
+    await signInAs(page, 'admin');
+    await page.goto(`/repertorios/${id}`);
+    const url = page.url();
+    await rowFor(page, songs[0]!.title).getByRole('button', { name: 'Tom C, alterar' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    expect(page.url()).toBe(url);
+    await page.keyboard.press('Escape');
+    await rowFor(page, songs[1]!.title)
+      .getByRole('button', { name: `Remover ${songs[1]!.title}` })
+      .click();
+    await expect(rows(page)).toHaveCount(1);
+    expect(page.url()).toBe(url);
+  });
+
+  test('reordenar pelo teclado na alça não navega e muda a ordem', async ({ page }) => {
+    const tag = lettersTag();
+    const songs = await seedThree(tag);
+    const id = await seedSetlist(todayInSaoPaulo(), `Culto ${tag}`, [
+      { songId: songs[0]!.id, key: 'C' },
+      { songId: songs[1]!.id, key: 'C' },
+    ]);
+    await signInAs(page, 'admin');
+    await page.goto(`/repertorios/${id}`);
+    const url = page.url();
+    await moveItem(page, songs[1]!.title, 'up');
+    await expect(rowTitles(page)).toHaveText([songs[1]!.title, songs[0]!.title]);
+    expect(page.url()).toBe(url);
+  });
+
+  test('reordenar com o mouse na alça não navega ao soltar', async ({ page }) => {
+    const tag = lettersTag();
+    const songs = await seedThree(tag);
+    const id = await seedSetlist(todayInSaoPaulo(), `Culto ${tag}`, [
+      { songId: songs[0]!.id, key: 'C' },
+      { songId: songs[1]!.id, key: 'C' },
+    ]);
+    await signInAs(page, 'admin');
+    await page.goto(`/repertorios/${id}`);
+    await expect(rows(page)).toHaveCount(2);
+    const url = page.url();
+    const from = (await rowFor(page, songs[1]!.title)
+      .getByRole('button', { name: `Arrastar ${songs[1]!.title}` })
+      .boundingBox())!;
+    const to = (await rowFor(page, songs[0]!.title).boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + from.width / 2, to.y + 4, { steps: 12 });
+    await page.mouse.up();
+    await expect(rowTitles(page)).toHaveText([songs[1]!.title, songs[0]!.title]);
+    expect(page.url()).toBe(url);
+  });
+});
+
+test.describe('cartão e linha clicáveis (360 px)', () => {
+  test.use({ viewport: { width: 360, height: 800 } });
+
+  test('360 px: rótulo longo, pílula e número da linha abrem o destino, sem rolagem horizontal', async ({
+    page,
+  }) => {
+    const tag = lettersTag();
+    const songs = await seedThree(tag);
+    const label = `Culto ${tag} ${'é'.repeat(40)}`.slice(0, 60);
+    const id = await seedSetlist(todayInSaoPaulo(), label, [{ songId: songs[0]!.id, key: 'C' }]);
+    await signInAs(page, 'admin');
+    await page.goto('/');
+    await page
+      .getByRole('navigation', { name: 'Principal' })
+      .getByRole('link', { name: 'Repertório' })
+      .click();
+    const card = page.locator('li.setlist-card', { hasText: `Culto ${tag}` });
+    expect(await fitsWidth(page)).toBe(true);
+    await card.locator('.status-pill').click({ position: { x: 2, y: 2 }, force: true });
+    await expect(page).toHaveURL(new RegExp(`/repertorios/${id}$`));
+    await page.goto(`/repertorios/${id}`);
+    expect(await fitsWidth(page)).toBe(true);
+    await rowFor(page, songs[0]!.title)
+      .locator('.setlist-item-number')
+      .click({ position: { x: 2, y: 2 }, force: true });
+    await expect(page).toHaveURL(/\/musicas\//);
+  });
+});

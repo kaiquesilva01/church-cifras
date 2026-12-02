@@ -37,7 +37,7 @@ function Section({
               <span className={label === 'Próximo' ? 'status-pill is-next' : 'status-pill'}>
                 {label}
               </span>
-              <Link to={`/repertorios/${s.id}`} className="list-main setlist-row">
+              <Link to={`/repertorios/${s.id}`} className="list-main setlist-row stretched-link">
                 <span className="song-title">
                   {s.label} · {shortDate(s.date)}
                 </span>
