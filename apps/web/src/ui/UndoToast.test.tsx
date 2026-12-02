@@ -66,4 +66,14 @@ describe('UndoToast', () => {
     act(() => vi.advanceTimersByTime(4000));
     expect(onExpire).not.toHaveBeenCalled();
   });
+
+  it('autoFocus puts the focus on the action button', () => {
+    render(<UndoToast {...base} message="m" onExpire={vi.fn()} autoFocus />);
+    expect(screen.getByRole('button', { name: 'Desfazer' })).toHaveFocus();
+  });
+
+  it('without autoFocus the focus stays where it was', () => {
+    render(<UndoToast {...base} message="m" onExpire={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Desfazer' })).not.toHaveFocus();
+  });
 });

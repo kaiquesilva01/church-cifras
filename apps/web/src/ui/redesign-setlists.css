@@ -279,9 +279,10 @@ span.setlist-item-key {
   line-height: 1.2;
 }
 
-/* Tom: chip compacto em mono; o tom removido aparece riscado em vermelho. */
+/* Tom: chip compacto em mono; o tom removido aparece riscado em vermelho.
+   Em Organizar o chip é botão: alvo de 44 px de altura (toque). */
 .setlist-item-key.btn {
-  min-height: 32px;
+  min-height: 44px;
   min-width: 40px;
   padding: 0 8px;
   border-radius: 10px;

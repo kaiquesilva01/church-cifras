@@ -1,5 +1,6 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { PadVolume } from '../pad/PadVolume';
+import type { PadNote } from '../pad/padNotes';
 import { usePad } from '../pad/usePad';
 import { useMetronomeContext } from '../metronome/MetronomeContext';
 import { MetronomeIcon } from '../viewer/barIcons';
@@ -28,6 +29,11 @@ export function PlaybackBlocks() {
   const [open, setOpen] = useState<Sound | null>(null);
   const padBody = useRef<HTMLButtonElement>(null);
   const metBody = useRef<HTMLButtonElement>(null);
+  // O provider zera `note` ao falhar; guardamos a última nota vista para tentar de novo na mesma tecla.
+  const lastPadNote = useRef<PadNote | null>(null);
+  useEffect(() => {
+    if (pad?.note) lastPadNote.current = pad.note;
+  }, [pad?.note]);
   const padStatus = pad?.status ?? 'off';
   const metStatus = metronome?.status ?? 'off';
 
@@ -47,7 +53,7 @@ export function PlaybackBlocks() {
   const single = !(padActive && metActive);
 
   const padOwnerForStop = pad?.owner ?? { kind: 'free' as const };
-  const stopPad = () => pad?.toggle(pad.note ?? 'C', padOwnerForStop);
+  const stopPad = () => pad?.toggle(pad.note ?? lastPadNote.current ?? 'C', padOwnerForStop);
 
   const onBodyTap = (sound: Sound) => {
     if (sound === 'pad') {

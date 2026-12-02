@@ -176,4 +176,32 @@ describe('PlaybackBlocks', () => {
     render(ui(fakePad({ notice: 'Sem conexão' }), fakeMetronome()));
     expect(screen.getByRole('status')).toHaveTextContent('Sem conexão');
   });
+
+  it('retry after a pad error uses the last note seen (G), not C', () => {
+    const toggle = vi.fn();
+    const { rerender } = render(
+      ui(fakePad({ status: 'playing', note: 'G', toggle }), fakeMetronome()),
+    );
+    // O provider zera `note` ao falhar: a nota pedida precisa vir da última vista.
+    rerender(ui(fakePad({ status: 'error', note: null, toggle }), fakeMetronome()));
+    fireEvent.click(screen.getByRole('button', { name: 'Pad falhou. Tentar de novo' }));
+    expect(toggle).toHaveBeenCalledWith('G', expect.anything());
+  });
+
+  it('the volume panel closes when its sound goes from playing to off', () => {
+    const { rerender } = render(ui(fakePad(), fakeMetronome({ status: 'playing' })));
+    fireEvent.click(screen.getByRole('button', { name: 'Pad G' }));
+    expect(screen.getByRole('slider', { name: 'Volume do pad' })).toBeInTheDocument();
+    rerender(ui(fakePad({ status: 'off', note: null }), fakeMetronome({ status: 'playing' })));
+    expect(screen.queryByRole('slider', { name: 'Volume do pad' })).toBeNull();
+  });
+
+  it('"Parar metrônomo" calls only the metronome toggle', () => {
+    const toggle = vi.fn();
+    const metToggle = vi.fn();
+    render(ui(fakePad({ toggle }), fakeMetronome({ status: 'playing', toggle: metToggle })));
+    fireEvent.click(screen.getByRole('button', { name: 'Parar metrônomo' }));
+    expect(metToggle).toHaveBeenCalledTimes(1);
+    expect(toggle).not.toHaveBeenCalled();
+  });
 });

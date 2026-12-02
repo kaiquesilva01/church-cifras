@@ -6,6 +6,8 @@ export interface UndoToastProps {
   onAction(): void;
   onExpire(): void;
   durationMs?: number;
+  /** Leva o foco ao botão de ação ao aparecer (ex.: depois de remover em Organizar). */
+  autoFocus?: boolean;
 }
 
 /**
@@ -19,9 +21,14 @@ export function UndoToast({
   onAction,
   onExpire,
   durationMs = 5000,
+  autoFocus = false,
 }: UndoToastProps) {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
+  const actionRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (autoFocus) actionRef.current?.focus();
+  }, [autoFocus]);
   const paused = hovered || focused;
   const remaining = useRef(durationMs);
   const expired = useRef(false);
@@ -56,7 +63,7 @@ export function UndoToast({
       onBlur={onBlur}
     >
       <span>{message}</span>
-      <button type="button" className="undo-toast-action" onClick={onAction}>
+      <button ref={actionRef} type="button" className="undo-toast-action" onClick={onAction}>
         {actionLabel}
       </button>
     </div>

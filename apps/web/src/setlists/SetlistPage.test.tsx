@@ -802,7 +802,11 @@ describe('SetlistPage modos leitura e organizar (#171)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
     // "Sonda-me" era o primeiro: sem vizinho anterior, o Desfazer volta ao início.
     await waitFor(() =>
-      expect(api.applyOp).toHaveBeenLastCalledWith('r1', { type: 'insert', item: a, afterItemId: null }),
+      expect(api.applyOp).toHaveBeenLastCalledWith('r1', {
+        type: 'insert',
+        item: a,
+        afterItemId: null,
+      }),
     );
   });
 
@@ -813,7 +817,11 @@ describe('SetlistPage modos leitura e organizar (#171)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remover Ressuscita-me' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
     await waitFor(() =>
-      expect(api.applyOp).toHaveBeenLastCalledWith('r1', { type: 'insert', item: b, afterItemId: 'a' }),
+      expect(api.applyOp).toHaveBeenLastCalledWith('r1', {
+        type: 'insert',
+        item: b,
+        afterItemId: 'a',
+      }),
     );
   });
 
@@ -834,6 +842,63 @@ describe('SetlistPage modos leitura e organizar (#171)', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
     fireEvent.click(within(alert).getByRole('button', { name: 'Tentar de novo' }));
     await waitFor(() => expect(api.applyOp).toHaveBeenCalledTimes(2));
+  });
+
+  it('Remover em Organizar leva o foco ao "Desfazer" do aviso', async () => {
+    mount(withItems([a, b]));
+    organize();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Sonda-me' }));
+    const undo = await screen.findByRole('button', { name: 'Desfazer' });
+    await waitFor(() => expect(undo).toHaveFocus());
+  });
+
+  it('falha ao desfazer: "Não foi possível desfazer." com "Tentar de novo" reexecuta o insert', async () => {
+    const api = fakeSetlistApi([makeSetlist({ id: 'r1', items: [a, b] })], {
+      applyOp: vi
+        .fn()
+        .mockResolvedValueOnce({ setlist: makeSetlist({ id: 'r1', items: [b] }), changed: true })
+        .mockRejectedValueOnce(new Error('rede'))
+        .mockResolvedValue({
+          setlist: makeSetlist({ id: 'r1', items: [a, b] }),
+          changed: true,
+        }) as never,
+    });
+    mount(api);
+    organize();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Sonda-me' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Não foi possível desfazer.');
+    expect(screen.queryByText('Não foi possível salvar a alteração.')).toBeNull();
+    fireEvent.click(within(alert).getByRole('button', { name: 'Tentar de novo' }));
+    await waitFor(() => expect(api.applyOp).toHaveBeenCalledTimes(3));
+    expect(api.applyOp).toHaveBeenLastCalledWith('r1', {
+      type: 'insert',
+      item: a,
+      afterItemId: null,
+    });
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+
+  it('o aviso de remoção continua depois de "Concluir"', async () => {
+    mount(withItems([a, b]));
+    organize();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Sonda-me' }));
+    await screen.findByText('Sonda-me removida');
+    fireEvent.click(screen.getByRole('button', { name: 'Concluir' }));
+    expect(screen.getByText('Sonda-me removida')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Desfazer' })).toBeInTheDocument();
+  });
+
+  it('uma nova remoção substitui o aviso anterior: só um, com o novo título', async () => {
+    mount(withItems([a, b]));
+    organize();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Sonda-me' }));
+    await screen.findByText('Sonda-me removida');
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Ressuscita-me' }));
+    await screen.findByText('Ressuscita-me removida');
+    expect(screen.queryByText('Sonda-me removida')).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Desfazer' })).toHaveLength(1);
   });
 
   it('Mover com ↓ anuncia a nova posição', async () => {

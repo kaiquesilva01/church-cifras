@@ -92,13 +92,19 @@ function SortableRow({
   onMove: SortableItemsProps['onMove'];
   renderRow: SortableItemsProps['renderRow'];
 }) {
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
-    useSortable({ id: item.id });
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: item.id });
   const style: CSSProperties = { transform: CSS.Transform.toString(transform), transition };
   // listeners é Record<string, Function>: tipar a chamada explicitamente para o lint.
   const dndKeyDown = listeners?.onKeyDown as
-    | ((event: KeyboardEvent<HTMLButtonElement>) => void)
-    | undefined;
+    ((event: KeyboardEvent<HTMLButtonElement>) => void) | undefined;
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     dndKeyDown?.(event);
     // Arraste por teclado do dnd-kit em curso: as setas são dele, não movem de novo.
@@ -127,6 +133,9 @@ function SortableRow({
   return <>{renderRow(item, index, { setNodeRef, style, handle })}</>;
 }
 
+/** Fallback estável: um `new Map()` por render desfaria a memoização do `accessibility`. */
+const NO_TITLES: ReadonlyMap<string, string> = new Map();
+
 export function SortableItems({ items, editable, titles, onMove, renderRow }: SortableItemsProps) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -134,7 +143,7 @@ export function SortableItems({ items, editable, titles, onMove, renderRow }: So
   );
 
   const accessibility = useMemo(
-    () => ptBrAccessibility(items, titles ?? new Map()),
+    () => ptBrAccessibility(items, titles ?? NO_TITLES),
     [items, titles],
   );
 

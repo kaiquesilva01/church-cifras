@@ -74,10 +74,15 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
     item: SetlistItem;
     afterItemId: string | null;
     message: string;
+    focus: boolean;
   } | null>(null);
   const undoSeq = useRef(0);
   const [removeFailure, setRemoveFailure] = useState<{
     itemId: string;
+    afterItemId: string | null;
+  } | null>(null);
+  const [undoFailure, setUndoFailure] = useState<{
+    item: SetlistItem;
     afterItemId: string | null;
   } | null>(null);
   const [announce, setAnnounce] = useState('');
@@ -104,6 +109,15 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
   }, [shareNote]);
 
   const songsById = useMemo(() => new Map(songs.map((s) => [s.id, s])), [songs]);
+  // Antes dos returns (hook): títulos para os anúncios de arrastar; estável enquanto os itens não mudam.
+  const shownItems = active?.shown?.items;
+  const titles = useMemo(
+    () =>
+      new Map(
+        (shownItems ?? []).map((i) => [i.id, songsById.get(i.songId)?.title ?? 'Música removida']),
+      ),
+    [shownItems, songsById],
+  );
 
   if (!active || active.status === 'not-found') return <SetlistNotFound />;
   if (active.status === 'error') {
@@ -157,6 +171,7 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
     const item = items.find((i) => i.id === itemId);
     if (!item) return;
     setRemoveFailure(null);
+    setUndoFailure(null);
     const result = await run({ type: 'remove', itemId }, false);
     if (result === 'ok') {
       const song = songsById.get(item.songId);
@@ -165,6 +180,8 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
         item,
         afterItemId,
         message: song ? `${song.title} removida` : 'Louvor removido',
+        // Em Organizar o botão de remover some: o foco vai para o Desfazer.
+        focus: organizing,
       });
     } else if (result === 'error') {
       setRemoveFailure({ itemId, afterItemId });
@@ -173,10 +190,17 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
     }
   };
 
+  const insertBack = async (item: SetlistItem, afterItemId: string | null): Promise<void> => {
+    setUndoFailure(null);
+    const result = await run({ type: 'insert', item, afterItemId }, false);
+    if (result === 'error') setUndoFailure({ item, afterItemId });
+    else if (result !== 'ok') setMessage(RESULT_MESSAGES[result]);
+  };
+
   const undoRemove = async (): Promise<void> => {
     if (!undo) return;
     setUndo(null);
-    await run({ type: 'insert', item: undo.item, afterItemId: undo.afterItemId });
+    await insertBack(undo.item, undo.afterItemId);
   };
 
   const moveItem = async (itemId: string, afterItemId: string | null): Promise<void> => {
@@ -330,12 +354,7 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
         {weekdayOf(shown.date)} · {shortDate(shown.date)}
       </p>
       <h1 className="page-title">{shown.label}</h1>
-      <RehearsalLine
-        rehearsalAt={shown.rehearsalAt}
-        now={now}
-        clock
-        count={songCount(shown)}
-      />
+      <RehearsalLine rehearsalAt={shown.rehearsalAt} now={now} clock count={songCount(shown)} />
       {!organizing && <PlaybackBlocks />}
       {active.removed && (
         <div role="status" className="notice">
@@ -351,6 +370,18 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
             type="button"
             className="btn"
             onClick={() => void removeItem(removeFailure.itemId, removeFailure.afterItemId)}
+          >
+            Tentar de novo
+          </button>
+        </div>
+      )}
+      {undoFailure && (
+        <div role="alert" className="error-box">
+          <p>Não foi possível desfazer.</p>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => void insertBack(undoFailure.item, undoFailure.afterItemId)}
           >
             Tentar de novo
           </button>
@@ -376,9 +407,7 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
         <SortableItems
           items={items}
           editable={organizing}
-          titles={
-            new Map(items.map((i) => [i.id, songsById.get(i.songId)?.title ?? 'Música removida']))
-          }
+          titles={titles}
           onMove={(itemId, afterItemId) => void moveItem(itemId, afterItemId)}
           renderRow={(item, index, drag) => (
             <SetlistItemRow
@@ -402,11 +431,7 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
         </p>
       )}
       {organizing && (
-        <button
-          type="button"
-          className="setlist-add-card"
-          onClick={() => setDialog('add')}
-        >
+        <button type="button" className="setlist-add-card" onClick={() => setDialog('add')}>
           ＋ Adicionar louvor
         </button>
       )}
@@ -443,6 +468,7 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
           actionLabel="Desfazer"
           onAction={() => void undoRemove()}
           onExpire={() => setUndo(null)}
+          autoFocus={undo.focus}
         />
       )}
       {dialog === 'add' && (

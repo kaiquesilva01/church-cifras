@@ -62,6 +62,10 @@ describe('modos, blocos de reprodução e aviso (#171)', () => {
     expect(ruleFor('playback-block-stop')).toMatch(/width:\s*44px/);
   });
 
+  it('o tom no modo Organizar tem alvo de 44 px de altura', () => {
+    expect(ruleFor('setlist-item-key\\.btn')).toMatch(/min-height:\s*44px/);
+  });
+
   it('o aviso é fixo acima da área do botão flutuante', () => {
     expect(ruleFor('undo-toast')).toMatch(/position:\s*fixed/);
   });
@@ -71,7 +75,9 @@ describe('modos, blocos de reprodução e aviso (#171)', () => {
   });
 
   it('o aviso não anima com movimento reduzido', () => {
-    expect(css).toMatch(/prefers-reduced-motion:\s*reduce\)\s*{\s*\.undo-toast\s*{\s*transition:\s*none/);
+    expect(css).toMatch(
+      /prefers-reduced-motion:\s*reduce\)\s*{\s*\.undo-toast\s*{\s*transition:\s*none/,
+    );
   });
 
   it('o bloco do pad (.pad-mini) sai do CSS, nos dois arquivos', () => {
