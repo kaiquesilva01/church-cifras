@@ -1,0 +1,59 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { UndoToast } from './UndoToast';
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+const base = { actionLabel: 'Desfazer', onAction: vi.fn() } as const;
+
+describe('UndoToast', () => {
+  it('is a status region with the message and the action', () => {
+    render(<UndoToast {...base} message="Brisa removida" onExpire={vi.fn()} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Brisa removida');
+    expect(screen.getByRole('button', { name: 'Desfazer' })).toBeInTheDocument();
+  });
+
+  it('expires after 5 seconds, once', () => {
+    const onExpire = vi.fn();
+    render(<UndoToast {...base} message="m" onExpire={onExpire} />);
+    act(() => vi.advanceTimersByTime(4999));
+    expect(onExpire).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1));
+    expect(onExpire).toHaveBeenCalledTimes(1);
+  });
+
+  it('pauses on hover and resumes with the time left', () => {
+    const onExpire = vi.fn();
+    render(<UndoToast {...base} message="m" onExpire={onExpire} />);
+    act(() => vi.advanceTimersByTime(3000));
+    fireEvent.mouseEnter(screen.getByRole('status'));
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(onExpire).not.toHaveBeenCalled();
+    fireEvent.mouseLeave(screen.getByRole('status'));
+    act(() => vi.advanceTimersByTime(1999));
+    expect(onExpire).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1));
+    expect(onExpire).toHaveBeenCalledTimes(1);
+  });
+
+  it('pauses while focus is inside', () => {
+    const onExpire = vi.fn();
+    render(<UndoToast {...base} message="m" onExpire={onExpire} />);
+    fireEvent.focus(screen.getByRole('button', { name: 'Desfazer' }));
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(onExpire).not.toHaveBeenCalled();
+  });
+
+  it('a new key restarts the timer', () => {
+    const onExpire = vi.fn();
+    const view = (id: number) => (
+      <UndoToast key={id} {...base} message={`m${id}`} onExpire={onExpire} />
+    );
+    const { rerender } = render(view(1));
+    act(() => vi.advanceTimersByTime(4000));
+    rerender(view(2));
+    act(() => vi.advanceTimersByTime(4000));
+    expect(onExpire).not.toHaveBeenCalled();
+  });
+});

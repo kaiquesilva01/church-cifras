@@ -1,0 +1,60 @@
+import { useEffect, useRef, useState, type FocusEvent } from 'react';
+
+export interface UndoToastProps {
+  message: string;
+  actionLabel: string;
+  onAction(): void;
+  onExpire(): void;
+  durationMs?: number;
+}
+
+/**
+ * Aviso curto com uma ação (ex.: "Desfazer"). O tempo para enquanto o ponteiro
+ * está em cima ou o foco está dentro, e continua de onde parou. O pai troca o
+ * aviso dando um `key` novo.
+ */
+export function UndoToast({
+  message,
+  actionLabel,
+  onAction,
+  onExpire,
+  durationMs = 5000,
+}: UndoToastProps) {
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const paused = hovered || focused;
+  const remaining = useRef(durationMs);
+  const onExpireRef = useRef(onExpire);
+  useEffect(() => {
+    onExpireRef.current = onExpire;
+  });
+  useEffect(() => {
+    if (paused) return;
+    const startedAt = Date.now();
+    const timer = window.setTimeout(() => onExpireRef.current(), remaining.current);
+    return () => {
+      window.clearTimeout(timer);
+      remaining.current -= Date.now() - startedAt;
+    };
+  }, [paused]);
+
+  const onBlur = (event: FocusEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
+  };
+
+  return (
+    <div
+      role="status"
+      className="undo-toast"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={onBlur}
+    >
+      <span>{message}</span>
+      <button type="button" className="undo-toast-action" onClick={onAction}>
+        {actionLabel}
+      </button>
+    </div>
+  );
+}
