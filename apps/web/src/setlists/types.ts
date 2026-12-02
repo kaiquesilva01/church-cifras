@@ -27,7 +27,8 @@ export type SetlistOp =
   | { type: 'add'; item: SetlistItem }
   | { type: 'remove'; itemId: string }
   | { type: 'move'; itemId: string; afterItemId: string | null }
-  | { type: 'setKey'; itemId: string; key: KeyName };
+  | { type: 'setKey'; itemId: string; key: KeyName }
+  | { type: 'insert'; item: SetlistItem; afterItemId: string | null };
 
 export const MAX_ITEMS = 40;
 export const LABEL_MAX = 60;

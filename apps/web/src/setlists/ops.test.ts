@@ -76,3 +76,36 @@ describe('applySetlistOp', () => {
     expect(ids(r.items)).toEqual(['a', 'b']);
   });
 });
+
+describe('applySetlistOp insert', () => {
+  const z: SetlistItem = { id: 'z', songId: 's-z', key: 'D' };
+
+  it('inserts right after the neighbour, with the same id and key', () => {
+    const input = list('a', 'b', 'c');
+    const r = applySetlistOp(input, { type: 'insert', item: z, afterItemId: 'a' });
+    expect(r.changed).toBe(true);
+    expect(ids(r.items)).toEqual(['a', 'z', 'b', 'c']);
+    expect(r.items[1]).toEqual(z);
+    expect(ids(input)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('null or a missing neighbour goes to the start', () => {
+    expect(ids(applySetlistOp(list('a', 'b'), { type: 'insert', item: z, afterItemId: null }).items))
+      .toEqual(['z', 'a', 'b']);
+    expect(ids(applySetlistOp(list('a', 'b'), { type: 'insert', item: z, afterItemId: 'zz' }).items))
+      .toEqual(['z', 'a', 'b']);
+  });
+
+  it('an id already in the list is a no-op', () => {
+    const r = applySetlistOp(list('a', 'z'), { type: 'insert', item: z, afterItemId: null });
+    expect(r.changed).toBe(false);
+    expect(ids(r.items)).toEqual(['a', 'z']);
+  });
+
+  it('with 40 items throws SetlistFullError', () => {
+    const full = Array.from({ length: 40 }, (_, i) => mk(`i${i}`));
+    expect(() => applySetlistOp(full, { type: 'insert', item: z, afterItemId: null })).toThrow(
+      SetlistFullError,
+    );
+  });
+});
