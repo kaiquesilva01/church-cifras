@@ -72,6 +72,25 @@ describe('UndoToast', () => {
     expect(screen.getByRole('button', { name: 'Desfazer' })).toHaveFocus();
   });
 
+  it('autoFocus does not pause the timer: it expires in 5 seconds', () => {
+    const onExpire = vi.fn();
+    render(<UndoToast {...base} message="m" onExpire={onExpire} autoFocus />);
+    expect(screen.getByRole('button', { name: 'Desfazer' })).toHaveFocus();
+    act(() => vi.advanceTimersByTime(4999));
+    expect(onExpire).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1));
+    expect(onExpire).toHaveBeenCalledTimes(1);
+  });
+
+  it('a focus that comes after the toast opened still pauses it', () => {
+    const onExpire = vi.fn();
+    render(<UndoToast {...base} message="m" onExpire={onExpire} autoFocus />);
+    fireEvent.blur(screen.getByRole('button', { name: 'Desfazer' }));
+    fireEvent.focus(screen.getByRole('button', { name: 'Desfazer' }));
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(onExpire).not.toHaveBeenCalled();
+  });
+
   it('without autoFocus the focus stays where it was', () => {
     render(<UndoToast {...base} message="m" onExpire={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'Desfazer' })).not.toHaveFocus();

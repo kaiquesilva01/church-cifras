@@ -214,7 +214,11 @@ export function PlaybackBlocks() {
         <PadVolume
           label="Volume do metrônomo"
           volume={metronome.volume}
-          onChange={metronome.setVolume}
+          onChange={(volume) => {
+            // Como no MetronomePanel: mexer no volume com o mudo ligado também tira o mudo.
+            if (metronome.muted) metronome.setMuted(false);
+            metronome.setVolume(volume);
+          }}
         />
         <span className="playback-volume-value" aria-hidden="true">
           {Math.round(metronome.volume * 100)}%

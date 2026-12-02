@@ -57,7 +57,7 @@ export function SetlistItemRow({
 
   if (organizing) {
     return (
-      <li className={rowClass} ref={drag?.setNodeRef} style={drag?.style}>
+      <li className={rowClass} data-item-id={item.id} ref={drag?.setNodeRef} style={drag?.style}>
         <button
           type="button"
           className="btn btn-icon setlist-item-remove"
@@ -84,7 +84,7 @@ export function SetlistItemRow({
   }
 
   return (
-    <li className={rowClass} ref={drag?.setNodeRef} style={drag?.style}>
+    <li className={rowClass} data-item-id={item.id} ref={drag?.setNodeRef} style={drag?.style}>
       <span className="setlist-item-number muted">{position}</span>
       <span className="setlist-item-main">
         {song ? (

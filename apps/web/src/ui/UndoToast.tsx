@@ -26,8 +26,13 @@ export function UndoToast({
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const actionRef = useRef<HTMLButtonElement>(null);
+  // O foco que o próprio autoFocus põe (síncrono) não pausa o tempo: senão o aviso nunca some.
+  const autoFocusing = useRef(false);
   useEffect(() => {
-    if (autoFocus) actionRef.current?.focus();
+    if (!autoFocus) return;
+    autoFocusing.current = true;
+    actionRef.current?.focus();
+    autoFocusing.current = false;
   }, [autoFocus]);
   const paused = hovered || focused;
   const remaining = useRef(durationMs);
@@ -59,7 +64,9 @@ export function UndoToast({
       className="undo-toast"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      onFocus={() => setFocused(true)}
+      onFocus={() => {
+        if (!autoFocusing.current) setFocused(true);
+      }}
       onBlur={onBlur}
     >
       <span>{message}</span>

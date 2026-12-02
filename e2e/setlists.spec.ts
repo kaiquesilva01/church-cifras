@@ -995,7 +995,7 @@ test.describe('cartão e linha clicáveis', () => {
     await expect(page).toHaveURL(/\/musicas\//);
   });
 
-  test('quem edita: tom e ✕ fazem a função e não navegam', async ({ page }) => {
+  test('quem edita: tom e remover fazem a função e não navegam', async ({ page }) => {
     const tag = lettersTag();
     const songs = await seedThree(tag);
     const id = await seedSetlist(todayInSaoPaulo(), `Culto ${tag}`, [

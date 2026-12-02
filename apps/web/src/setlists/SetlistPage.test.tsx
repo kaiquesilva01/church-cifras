@@ -202,7 +202,7 @@ describe('SetlistPage member', () => {
     expect(screen.getAllByRole('button')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Compartilhar repertório' })).toBeInTheDocument();
     expect(screen.queryByText(/Adicionar/)).not.toBeInTheDocument();
-    expect(screen.queryByText('≡')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Mover / })).not.toBeInTheDocument();
     expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('G');
   });
 });
@@ -212,7 +212,7 @@ describe('SetlistPage editing', () => {
     mount(withItems([a, b]));
     organize();
     const handle = await screen.findByRole('button', { name: 'Mover Sonda-me' });
-    expect(handle).toHaveTextContent('≡');
+    expect(handle.querySelectorAll('svg circle')).toHaveLength(6);
     expect(screen.getAllByRole('button', { name: /^Mover / })).toHaveLength(2);
   });
 
@@ -774,6 +774,13 @@ describe('SetlistPage modos leitura e organizar (#171)', () => {
     expect(screen.getByRole('button', { name: '＋ Adicionar' })).toBeInTheDocument();
   });
 
+  it('o Organizar traz o ícone de setas (↑↓) antes do texto, escondido de leitores de tela', () => {
+    mount(withItems([a]));
+    const button = screen.getByRole('button', { name: 'Organizar' });
+    expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(button.firstElementChild?.tagName.toLowerCase()).toBe('svg');
+  });
+
   it('Organizar põe o foco no título; Concluir devolve o foco a "Organizar"', () => {
     mount(withItems([a]));
     organize();
@@ -850,6 +857,25 @@ describe('SetlistPage modos leitura e organizar (#171)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remover Sonda-me' }));
     const undo = await screen.findByRole('button', { name: 'Desfazer' });
     await waitFor(() => expect(undo).toHaveFocus());
+  });
+
+  it('Desfazer em Organizar leva o foco à alça "Mover" do item que voltou', async () => {
+    mount(withItems([a, b]));
+    organize();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Sonda-me' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Mover Sonda-me' })).toHaveFocus(),
+    );
+  });
+
+  it('Desfazer depois de "Concluir" leva o foco ao link do item que voltou', async () => {
+    mount(withItems([a, b]));
+    organize();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Sonda-me' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Concluir' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Sonda-me' })).toHaveFocus());
   });
 
   it('falha ao desfazer: "Não foi possível desfazer." com "Tentar de novo" reexecuta o insert', async () => {

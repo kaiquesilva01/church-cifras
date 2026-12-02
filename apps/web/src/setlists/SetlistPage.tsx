@@ -11,7 +11,7 @@ import { ConfirmDialog } from '../viewer/ConfirmDialog';
 import { AddSongSheet } from './AddSongSheet';
 import { copyItems, defaultKeyFor, newItemId } from './items';
 import { KeyPicker } from './KeyPicker';
-import { BackChevronIcon } from './icons';
+import { BackChevronIcon, ReorderIcon } from './icons';
 import { buildShareMessage, resolveShareLines } from './shareMessage';
 import { shareText } from './shareText';
 import { RehearsalLine } from './RehearsalLine';
@@ -101,6 +101,21 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
     if (mode === 'organize') titleRef.current?.focus();
     else organizeRef.current?.focus();
   }, [mode]);
+
+  // Depois de "Desfazer" o item volta com o novo estado: o foco vai à alça (Organizar) ou ao link.
+  // Roda a cada render até a linha aparecer (o update é otimista; em falha, zera em `insertBack`).
+  const pageRef = useRef<HTMLElement>(null);
+  const restoreFocus = useRef<string | null>(null);
+  useEffect(() => {
+    const id = restoreFocus.current;
+    if (id === null) return;
+    const row = Array.from(
+      pageRef.current?.querySelectorAll<HTMLElement>('[data-item-id]') ?? [],
+    ).find((el) => el.dataset.itemId === id);
+    if (!row) return;
+    restoreFocus.current = null;
+    row.querySelector<HTMLElement>('.setlist-item-handle, .setlist-item-link')?.focus();
+  });
 
   useEffect(() => {
     if (shareNote !== 'copied') return;
@@ -193,6 +208,7 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
   const insertBack = async (item: SetlistItem, afterItemId: string | null): Promise<void> => {
     setUndoFailure(null);
     const result = await run({ type: 'insert', item, afterItemId }, false);
+    if (result !== 'ok') restoreFocus.current = null;
     if (result === 'error') setUndoFailure({ item, afterItemId });
     else if (result !== 'ok') setMessage(RESULT_MESSAGES[result]);
   };
@@ -200,6 +216,7 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
   const undoRemove = async (): Promise<void> => {
     if (!undo) return;
     setUndo(null);
+    restoreFocus.current = undo.item.id;
     await insertBack(undo.item, undo.afterItemId);
   };
 
@@ -277,7 +294,7 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
   const pickingSong = pickingItem ? songsById.get(pickingItem.songId) : undefined;
 
   return (
-    <section>
+    <section ref={pageRef}>
       <div className="setlist-header">
         {organizing ? (
           <h2 ref={titleRef} tabIndex={-1} className="setlist-organizing-title">
@@ -307,6 +324,7 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
                   className="btn setlist-organize"
                   onClick={() => setMode('organize')}
                 >
+                  <ReorderIcon />
                   Organizar
                 </button>
                 <div className="setlist-menu" ref={menuRoot} onBlur={onMenuBlur}>

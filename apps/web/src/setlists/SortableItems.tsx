@@ -14,7 +14,15 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { useMemo, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
+import { DragDotsIcon } from './icons';
 import { afterIdForDrop, afterIdForStep } from './dnd';
 import type { SetlistItem } from './types';
 
@@ -85,12 +93,15 @@ function SortableRow({
   items,
   onMove,
   renderRow,
+  requestFocus,
 }: {
   item: SetlistItem;
   index: number;
   items: SetlistItem[];
   onMove: SortableItemsProps['onMove'];
   renderRow: SortableItemsProps['renderRow'];
+  /** Pede o foco na alça deste item depois do próximo reordenamento. */
+  requestFocus: (itemId: string) => void;
 }) {
   const {
     attributes,
@@ -113,12 +124,15 @@ function SortableRow({
     if (delta === null) return;
     event.preventDefault();
     const after = afterIdForStep(items, item.id, delta);
-    if (after !== undefined) onMove(item.id, after);
+    if (after === undefined) return;
+    requestFocus(item.id);
+    onMove(item.id, after);
   };
   const handle = (title: string): ReactNode => (
     <button
       type="button"
       ref={setActivatorNodeRef}
+      data-handle-id={item.id}
       className="btn btn-icon setlist-item-handle"
       aria-label={`Mover ${title}`}
       style={{ touchAction: 'none' }}
@@ -127,7 +141,7 @@ function SortableRow({
       onKeyDown={onKeyDown}
       aria-roledescription={ROLE_DESCRIPTION}
     >
-      ≡
+      <DragDotsIcon />
     </button>
   );
   return <>{renderRow(item, index, { setNodeRef, style, handle })}</>;
@@ -146,6 +160,22 @@ export function SortableItems({ items, editable, titles, onMove, renderRow }: So
     () => ptBrAccessibility(items, titles ?? NO_TITLES),
     [items, titles],
   );
+  // Depois do ↑/↓ o navegador tira o foco da alça ao reordenar o DOM: devolvemos ao mesmo item,
+  // já na nova posição (o efeito roda depois do commit de cada render).
+  const pendingFocus = useRef<string | null>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const id = pendingFocus.current;
+    if (id === null) return;
+    pendingFocus.current = null;
+    const handles = Array.from(
+      listRef.current?.querySelectorAll<HTMLElement>('[data-handle-id]') ?? [],
+    );
+    handles.find((el) => el.dataset.handleId === id)?.focus();
+  });
+  const requestFocus = (itemId: string) => {
+    pendingFocus.current = itemId;
+  };
 
   if (!editable) {
     return <ul className="list">{items.map((item, i) => renderRow(item, i, undefined))}</ul>;
@@ -158,7 +188,7 @@ export function SortableItems({ items, editable, titles, onMove, renderRow }: So
       onDragEnd={(event) => handleDragEnd(items, event, onMove)}
     >
       <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
-        <ul className="list">
+        <ul className="list" ref={listRef}>
           {items.map((item, i) => (
             <SortableRow
               key={item.id}
@@ -167,6 +197,7 @@ export function SortableItems({ items, editable, titles, onMove, renderRow }: So
               items={items}
               onMove={onMove}
               renderRow={renderRow}
+              requestFocus={requestFocus}
             />
           ))}
         </ul>

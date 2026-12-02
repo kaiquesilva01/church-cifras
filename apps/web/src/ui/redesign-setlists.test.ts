@@ -84,4 +84,21 @@ describe('modos, blocos de reprodução e aviso (#171)', () => {
     expect(css).not.toMatch(/\.pad-mini/);
     expect(stylesCss).not.toMatch(/\.pad-mini/);
   });
+
+  it('o "−" de remover vence `.setlist-item .btn-icon`: fundo e ícone de erro', () => {
+    // `.setlist-item .btn-icon` tem a mesma especificidade de dois seletores; o de remover precisa ser ≥ e vir depois.
+    const rule = ruleFor('setlist-item \\.setlist-item-remove');
+    expect(rule).toMatch(/background:\s*var\(--color-error-soft\)/);
+    expect(rule).toMatch(/color:\s*var\(--color-error\)/);
+    expect(rule).toMatch(/border:\s*0/);
+    expect(css.indexOf('.setlist-item .setlist-item-remove')).toBeGreaterThan(
+      css.indexOf('.setlist-item .btn-icon'),
+    );
+  });
+
+  it('o botão Organizar alinha o ícone de setas e o texto na mesma linha', () => {
+    const rule = ruleFor('setlist-organize');
+    expect(rule).toMatch(/display:\s*inline-flex/);
+    expect(rule).toMatch(/align-items:\s*center/);
+  });
 });

@@ -1,8 +1,9 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { handleDragEnd, ptBrAccessibility, SortableItems, type RowDrag } from './SortableItems';
+import { applySetlistOp } from './ops';
 import type { SetlistItem } from './types';
 
 const sortable = vi.hoisted(() => ({ dragging: false }));
@@ -45,7 +46,9 @@ describe('SortableItems', () => {
   it('renders a labelled handle button for editors, with touch-action only on the handle', () => {
     mount(true);
     const handle = screen.getByRole('button', { name: 'Mover Música 0' });
-    expect(handle).toHaveTextContent('≡');
+    // Seis pontos (2 x 3) em SVG decorativo, como no Paper: sem texto.
+    expect(handle).not.toHaveTextContent(/\S/);
+    expect(handle.querySelectorAll('svg circle')).toHaveLength(6);
     expect(handle.style.touchAction).toBe('none');
     expect(handle).toHaveAttribute('aria-roledescription', 'item reordenável');
     expect(screen.getAllByRole('button')).toHaveLength(3);
@@ -153,5 +156,66 @@ describe('arrow keys on the handle', () => {
     fireEvent.keyDown(screen.getByRole('button', { name: 'Mover Brisa' }), { key: 'ArrowUp' });
     expect(onMove).not.toHaveBeenCalled();
     sortable.dragging = false;
+  });
+});
+
+describe('foco depois de mover pela alça', () => {
+  const titles = new Map([
+    ['a', 'Aurora'],
+    ['b', 'Brisa'],
+    ['c', 'Cais'],
+  ]);
+  const start: SetlistItem[] = ['a', 'b', 'c'].map((id) => ({
+    id,
+    songId: `s-${id}`,
+    key: 'C',
+  }));
+
+  // Lista controlada: o move reordena de verdade e o re-render traz a nova ordem.
+  function Harness() {
+    const [list, setList] = useState(start);
+    return (
+      <MemoryRouter>
+        <SortableItems
+          items={list}
+          editable
+          titles={titles}
+          onMove={(itemId, afterItemId) => {
+            // O navegador tira o foco do nó ao reordenar o DOM; o jsdom não faz isso sozinho.
+            (document.activeElement as HTMLElement | null)?.blur();
+            setList(applySetlistOp(list, { type: 'move', itemId, afterItemId }).items);
+          }}
+          renderRow={(item, _index, drag) => (
+            <li key={item.id}>
+              {item.id}
+              {drag?.handle(titles.get(item.id)!)}
+            </li>
+          )}
+        />
+      </MemoryRouter>
+    );
+  }
+
+  it('after ↓ the focus is on the handle of the same item, in its new place', () => {
+    sortable.dragging = false;
+    render(<Harness />);
+    const handle = screen.getByRole('button', { name: 'Mover Aurora' });
+    handle.focus();
+    fireEvent.keyDown(handle, { key: 'ArrowDown' });
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent?.charAt(0))).toEqual([
+      'b',
+      'a',
+      'c',
+    ]);
+    expect(screen.getByRole('button', { name: 'Mover Aurora' })).toHaveFocus();
+  });
+
+  it('a key that does not move the item leaves the focus where it is', () => {
+    sortable.dragging = false;
+    render(<Harness />);
+    const handle = screen.getByRole('button', { name: 'Mover Aurora' });
+    handle.focus();
+    fireEvent.keyDown(handle, { key: 'ArrowUp' });
+    expect(handle).toHaveFocus();
   });
 });

@@ -29,6 +29,37 @@ export function MinusIcon() {
   );
 }
 
+/** Alça de arrastar (modo Organizar): seis pontos em 2 x 3, como no Paper. Cor herdada. */
+export function DragDotsIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={18}
+      height={18}
+      fill="currentColor"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {[6, 12, 18].map((cy) => (
+        <g key={cy}>
+          <circle cx={9} cy={cy} r={1.6} />
+          <circle cx={15} cy={cy} r={1.6} />
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+/** Setas ↑↓ do botão Organizar (12g do Paper), à esquerda do texto. */
+export function ReorderIcon() {
+  return (
+    <svg {...SVG_PROPS} width={16} height={16} strokeWidth={2.2}>
+      <path d="M8 19V5M4.5 8.5L8 5l3.5 3.5" />
+      <path d="M16 5v14M12.5 15.5L16 19l3.5-3.5" />
+    </svg>
+  );
+}
+
 /** Chevron pequeno ao lado do nome: sinaliza que o louvor abre a cifra. */
 export function OpenChevronIcon() {
   return (

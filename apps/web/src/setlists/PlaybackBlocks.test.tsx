@@ -138,6 +138,20 @@ describe('PlaybackBlocks', () => {
     expect(metSet).not.toHaveBeenCalled();
   });
 
+  it('moving the metronome slider while muted also unmutes it (as in MetronomePanel)', () => {
+    const metSet = vi.fn();
+    const setMuted = vi.fn();
+    render(
+      ui(fakePad(), fakeMetronome({ status: 'playing', muted: true, setVolume: metSet, setMuted })),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Tempo/ }));
+    fireEvent.change(screen.getByRole('slider', { name: 'Volume do metrônomo' }), {
+      target: { value: '30' },
+    });
+    expect(setMuted).toHaveBeenCalledWith(false);
+    expect(metSet).toHaveBeenCalledWith(0.3);
+  });
+
   it('the volume panel closes when its sound starts loading', () => {
     const { rerender } = render(ui(fakePad(), fakeMetronome({ status: 'playing' })));
     fireEvent.click(screen.getByRole('button', { name: 'Pad G' }));
