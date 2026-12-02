@@ -525,7 +525,3 @@ span.setlist-item-key {
 .setlist-item:has(.setlist-item-link:active) {
   background: var(--color-elevated);
 }
-
-.next-culto .list-card:has(.setlist-row:active) {
-  background: var(--color-elevated);
-}

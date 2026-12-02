@@ -55,7 +55,9 @@ describe('cartão clicável (stretched link)', () => {
       block('.setlist-card:has(.setlist-row:focus-visible) .setlist-row:focus-visible {'),
     ).toMatch(/outline:\s*none/);
     expect(
-      block('.setlist-item:has(.setlist-item-link:focus-visible) .setlist-item-link:focus-visible {'),
+      block(
+        '.setlist-item:has(.setlist-item-link:focus-visible) .setlist-item-link:focus-visible {',
+      ),
     ).toMatch(/outline:\s*none/);
     expect(
       block('.next-culto .list-card:has(.setlist-row:focus-visible) .setlist-row:focus-visible {'),
@@ -69,8 +71,9 @@ describe('cartão clicável (stretched link)', () => {
     expect(block('.setlist-item:has(.setlist-item-link:active) {')).toMatch(
       /background:\s*var\(--color-elevated\)/,
     );
-    expect(block('.next-culto .list-card:has(.setlist-row:active) {')).toMatch(
-      /background:\s*var\(--color-elevated\)/,
-    );
+  });
+
+  it('o Próximo culto não tem fundo ao toque: mantém o âmbar do cartão', () => {
+    expect(css).not.toContain('.next-culto .list-card:has(.setlist-row:active)');
   });
 });

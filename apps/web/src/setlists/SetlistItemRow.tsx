@@ -46,7 +46,10 @@ export function SetlistItemRow({
       <span className="setlist-item-number muted">{position}</span>
       <span className="setlist-item-main">
         {song ? (
-          <Link to={itemHref(setlistId, item)} className="song-title setlist-item-link stretched-link">
+          <Link
+            to={itemHref(setlistId, item)}
+            className="song-title setlist-item-link stretched-link"
+          >
             <span className="setlist-item-name">{song.title}</span>
             {/* Quem edita vê o chevron ao lado do nome; quem só lê, à direita da linha. */}
             {editable && <OpenChevronIcon />}

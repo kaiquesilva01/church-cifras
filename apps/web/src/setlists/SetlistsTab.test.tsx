@@ -197,7 +197,7 @@ describe('SetlistsTab', () => {
     expect(link).not.toContainElement(card.querySelector('.status-pill') as HTMLElement);
   });
 
-  it('keeps the card link while the catalog is loading and for an empty setlist', () => {
+  it('keeps the card link for an empty setlist, without catalog', () => {
     renderTab([makeSetlist({ id: 'up', date: '2026-11-22', label: 'Vazio' })]);
     const link = screen.getByRole('link', { name: /Vazio/ });
     expect(link).toHaveClass('stretched-link');
