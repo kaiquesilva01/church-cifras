@@ -112,6 +112,14 @@ describe('PlaybackBlocks', () => {
     expect(metBody).not.toHaveAttribute('aria-controls');
   });
 
+  it('the pad panel icon is equalizer bars, not a musical note', () => {
+    const { container } = render(ui(fakePad(), null));
+    fireEvent.click(screen.getByRole('button', { name: 'Pad G' }));
+    const icon = container.querySelector('.playback-volume svg')!;
+    expect(icon.querySelectorAll('rect')).toHaveLength(3);
+    expect(icon.querySelector('path')).toBeNull();
+  });
+
   it('tapping a loading block does nothing', () => {
     render(ui(fakePad({ status: 'loading', note: null }), fakeMetronome()));
     fireEvent.click(screen.getByRole('button', { name: 'Pad …' }));
