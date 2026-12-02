@@ -321,11 +321,16 @@
 }
 
 .setlist-header .setlist-organize::after,
-.setlist-header .setlist-more::after,
 .setlist-header .setlist-done::after {
   content: '';
   position: absolute;
   inset: -4px 0;
+}
+
+.setlist-header .setlist-more::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
 }
 
 /* Título do modo Organizar: 15/20 a 600 em muted (foco continua no h2). */
@@ -335,37 +340,6 @@
   font-size: 15px;
   font-weight: 600;
   line-height: 20px;
-}
-
-.setlist-menu {
-  position: relative;
-}
-
-.setlist-menu-list {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  z-index: 10;
-  display: grid;
-  gap: 0;
-  min-width: 200px;
-  margin-top: 4px;
-  padding: 4px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-surface);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 20%);
-  white-space: nowrap;
-}
-
-.setlist-menu-list .btn {
-  border-color: transparent;
-  background: none;
-  text-align: left;
-}
-
-.setlist-menu-list .btn:hover {
-  background: var(--color-bg);
 }
 
 /* Bloco do título: sobretítulo, título e linha do ensaio, sem espaço extra entre eles. */
@@ -565,6 +539,7 @@ span.setlist-item-key {
 
 /* Alça de arrastar (Organizar): 36 × 44, sem borda. */
 .setlist-item .setlist-item-handle {
+  position: relative;
   flex: none;
   width: 36px;
   height: 44px;
@@ -574,6 +549,13 @@ span.setlist-item-key {
   background: none;
   color: var(--color-muted);
   cursor: grab;
+}
+
+/* Alvo de 44 × 44 sem mudar o desenho de 36 px. */
+.setlist-item .setlist-item-handle::after {
+  content: '';
+  position: absolute;
+  inset: 0 -4px;
 }
 
 .setlist-item .setlist-item-handle:active {

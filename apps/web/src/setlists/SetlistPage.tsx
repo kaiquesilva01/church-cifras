@@ -312,7 +312,12 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
             <button
               type="button"
               className="btn btn-primary setlist-done"
-              onClick={() => setMode('read')}
+              onClick={() => {
+                // O aviso de falha é do Organizar: não fica cobrindo a leitura.
+                setRemoveFailure(null);
+                setUndoFailure(null);
+                setMode('read');
+              }}
             >
               Concluir
             </button>

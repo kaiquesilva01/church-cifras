@@ -49,8 +49,8 @@ describe('modos, blocos de reprodução e aviso (#171)', () => {
     const defined = new Set([...stylesCss.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));
     for (const match of css.matchAll(/var\((--[\w-]+)/g)) {
       const token = match[1] ?? '';
-      // Variáveis de posição (ex.: `--v`, o percentual do trilho) são definidas pelo componente.
-      if (!/^--(color|shadow)-/.test(token)) continue;
+      // `--v` (percentual do trilho do volume) é definida pelo componente, não em styles.css.
+      if (token === '--v') continue;
       expect(defined.has(token), token).toBe(true);
     }
   });

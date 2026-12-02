@@ -898,6 +898,18 @@ describe('SetlistPage modos leitura e organizar (#171)', () => {
     await waitFor(() => expect(api.applyOp).toHaveBeenCalledTimes(2));
   });
 
+  it('o aviso de falha some ao "Concluir" (não cobre a leitura)', async () => {
+    const api = fakeSetlistApi([makeSetlist({ id: 'r1', items: [a, b] })], {
+      applyOp: vi.fn().mockRejectedValue(new Error('rede')) as never,
+    });
+    mount(api);
+    organize();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Sonda-me' }));
+    await screen.findByRole('alert');
+    fireEvent.click(screen.getByRole('button', { name: 'Concluir' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('Remover em Organizar leva o foco ao "Desfazer" do aviso', async () => {
     mount(withItems([a, b]));
     organize();
