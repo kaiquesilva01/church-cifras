@@ -63,21 +63,19 @@ test.afterAll(async () => {
 const rows = (page: Page) => page.locator('li.setlist-item');
 const rowTitles = (page: Page) => rows(page).locator('.song-title');
 const rowFor = (page: Page, title: string) => rows(page).filter({ hasText: title });
+/** Entra no modo Organizar (só quem edita vê o botão). */
+const organize = (page: Page) => page.getByRole('button', { name: 'Organizar' }).click();
+
 /**
- * Reorder with the keyboard on the drag handle (Space picks up, arrows move, Space drops):
- * the same dnd-kit path a drag takes, without depending on pointer coordinates.
+ * Reorder with the keyboard on the row's move handle ("Mover <título>"): the arrows move the row
+ * one place per press. Quem chama precisa estar em Organizar.
  */
 async function moveItem(page: Page, title: string, direction: 'up' | 'down', steps = 1) {
-  const handle = rowFor(page, title).getByRole('button', { name: `Arrastar ${title}` });
+  const handle = rowFor(page, title).getByRole('button', { name: `Mover ${title}` });
   await handle.focus();
-  await page.keyboard.press('Space');
-  // dnd-kit attaches its keyboard listeners on the next tick after the pick-up.
-  await page.waitForTimeout(100);
   for (let i = 0; i < steps; i++) {
-    await page.keyboard.press(direction === 'up' ? 'ArrowUp' : 'ArrowDown');
-    await page.waitForTimeout(100);
+    await handle.press(direction === 'up' ? 'ArrowUp' : 'ArrowDown');
   }
-  await page.keyboard.press('Space');
 }
 const bar = (page: Page) => page.getByRole('navigation', { name: 'Repertório' });
 const next = (page: Page) => bar(page).getByRole('button', { name: /Próxima/ });
@@ -88,7 +86,8 @@ const rehearsalField = (page: Page) => page.getByLabel('Dia', { exact: true });
 const hourField = (page: Page) => page.getByLabel('Hora', { exact: true });
 const saveButton = (page: Page) => page.getByRole('button', { name: 'Salvar' });
 const WINDOW_MSG = 'O ensaio precisa ser entre 7 dias antes do culto e o próprio dia do culto.';
-const REHEARSAL_TEXT = /^Ensaio (dom|seg|ter|qua|qui|sex|sáb) · \d{2}\/\d{2} às \d{2}h\d{2}$/;
+// A linha do ensaio termina com a contagem ("· 2 louvores"): a regex não ancora o fim.
+const REHEARSAL_TEXT = /^Ensaio (dom|seg|ter|qua|qui|sex|sáb) · \d{2}\/\d{2} às \d{2}h\d{2}/;
 
 /** Horário de Brasília (UTC-3, sem horário de verão) para um dia (YYYY-MM-DD) e hora (HH:MM). */
 const brasilia = (day: string, hour: string) => new Date(`${day}T${hour}:00-03:00`);
@@ -240,7 +239,8 @@ test('admin builds a setlist: add, reorder, change key, order survives a reload'
   await page.getByLabel('Rótulo').fill('Domingo');
   await page.getByRole('button', { name: 'Salvar' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Domingo');
-  await expect(page.getByText('Nenhum louvor neste repertório ainda.')).toBeVisible();
+  await expect(page.getByText('Nenhum louvor ainda')).toBeVisible();
+  await expect(page.getByText('Toque em Adicionar para montar o repertório')).toBeVisible();
 
   await page.getByRole('button', { name: '＋ Adicionar' }).click();
   const sheet = page.getByRole('dialog', { name: 'Adicionar música' });
@@ -265,14 +265,17 @@ test('admin builds a setlist: add, reorder, change key, order survives a reload'
   await expect(sheet).toHaveCount(0);
   await expect(rowTitles(page)).toHaveText([aurora!.title, brisa!.title, cais!.title]);
 
-  // Reorder with the drag handle: Cais goes to the top, then back one place.
+  // Reorder with the move handle in Organizar: Cais goes to the top, then back one place.
+  await organize(page);
   await moveItem(page, cais!.title, 'up', 2);
   await expect(rowTitles(page)).toHaveText([cais!.title, aurora!.title, brisa!.title]);
   await moveItem(page, cais!.title, 'down');
   await expect(rowTitles(page)).toHaveText([aurora!.title, cais!.title, brisa!.title]);
+  await page.getByRole('button', { name: 'Concluir' }).click();
 
-  // Key of Brisa: C -> D through the picker. The row shows D before the write lands, so wait for
-  // the commit that stores it (the chain runs the reorders first) before reloading.
+  // Key of Brisa: C -> D through the picker (read mode: o tom funciona para quem edita). The row
+  // shows D before the write lands, so wait for the commit that stores it (the chain runs the
+  // reorders first) before reloading.
   const keySaved = page.waitForResponse(commitSetsKey(brisa!.id, 'D'));
   await rowFor(page, brisa!.title).getByRole('button', { name: 'Tom C, alterar' }).click();
   await page
@@ -675,7 +678,7 @@ test.describe('rehearsal time (390 px)', () => {
     await saveButton(page).click();
 
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Domingo');
-    await expect(rehearsal(page)).toHaveText(REHEARSAL_TEXT);
+    await expect(rehearsal(page)).toContainText(REHEARSAL_TEXT);
     await expect(rehearsal(page)).toContainText('às 18h30');
     await expect(rehearsal(page).locator('svg[aria-hidden="true"]')).toHaveCount(1);
     await expect(rehearsal(page).locator('svg')).toHaveCount(1);
@@ -684,7 +687,7 @@ test.describe('rehearsal time (390 px)', () => {
     await page.goto('/');
     const card = page.getByRole('region', { name: 'Próximo culto' });
     await expect(card).toContainText('Domingo');
-    await expect(card.locator('.rehearsal-line')).toHaveText(REHEARSAL_TEXT);
+    await expect(card.locator('.rehearsal-line')).toContainText(REHEARSAL_TEXT);
     await shot(page, testInfo, 'rehearsal-2-card-390');
   });
 });
@@ -719,7 +722,7 @@ test('data do culto muda e o ensaio cai fora da nova janela', async ({ page }, t
   });
   await signInAs(page, 'admin');
   await page.goto(`/repertorios/${id}`);
-  await expect(rehearsal(page)).toHaveText(REHEARSAL_TEXT);
+  await expect(rehearsal(page)).toContainText(REHEARSAL_TEXT);
 
   await openEditDialog(page);
   // The Dia was not the old culto date, so it stays on today: outside [culto+3, culto+10].
@@ -732,7 +735,7 @@ test('data do culto muda e o ensaio cai fora da nova janela', async ({ page }, t
   await expect(page.getByText(WINDOW_MSG)).toHaveCount(0);
   await expect(saveButton(page)).toBeEnabled();
   await saveButton(page).click();
-  await expect(rehearsal(page)).toHaveText(/^Ensaio .* às 18h30$/);
+  await expect(rehearsal(page)).toContainText(/Ensaio .* às 18h30/);
 });
 
 test('dia acompanha a data quando era o mesmo dia', async ({ page }) => {
@@ -749,12 +752,12 @@ test('dia acompanha a data quando era o mesmo dia', async ({ page }) => {
   await expect(page.getByText(WINDOW_MSG)).toHaveCount(0);
   await expect(saveButton(page)).toBeEnabled();
   await saveButton(page).click();
-  await expect(rehearsal(page)).toHaveText(/^Ensaio .* às 18h30$/);
+  await expect(rehearsal(page)).toContainText(/Ensaio .* às 18h30/);
   await page.reload();
-  await expect(rehearsal(page)).toHaveText(/^Ensaio .* às 18h30$/);
+  await expect(rehearsal(page)).toContainText(/Ensaio .* às 18h30/);
 });
 
-test('membro vê a hora em muted depois do horário, com "Somente leitura" (só admin edita)', async ({
+test('membro vê a hora em muted depois do horário, sem Organizar nem ＋ Adicionar', async ({
   page,
   browser,
 }, testInfo) => {
@@ -766,8 +769,10 @@ test('membro vê a hora em muted depois do horário, com "Somente leitura" (só 
   await signInWithPopup(page, member);
   await expectRole(page, LABEL.member);
   await page.goto(`/repertorios/${id}`);
-  await expect(page.getByText(/Somente leitura/)).toBeVisible();
-  await expect(rehearsal(page)).toHaveText(REHEARSAL_TEXT);
+  await expect(page.getByRole('button', { name: 'Organizar' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '＋ Adicionar' })).toHaveCount(0);
+  await expect(rehearsal(page)).toContainText(REHEARSAL_TEXT);
+  await expect(rehearsal(page)).toContainText('0 louvores');
   await expect(rehearsal(page)).toHaveClass(/is-muted/);
   await shot(page, testInfo, 'rehearsal-5-member-muted');
 });
@@ -780,25 +785,25 @@ test('banner: só a hora mudou por outra pessoa', async ({ page, browser }, test
   try {
     await signInAs(page, 'admin');
     await page.goto(`/repertorios/${id}`);
-    await expect(rehearsal(page)).toHaveText(/às 18h30$/);
+    await expect(rehearsal(page)).toContainText(/às 18h30/);
 
     await signInAs(other, 'admin');
     await other.goto(`/repertorios/${id}`);
-    await expect(rehearsal(other)).toHaveText(/às 18h30$/);
+    await expect(rehearsal(other)).toContainText(/às 18h30/);
     // The other session changes only the hour, through its dialog.
     await openEditDialog(other);
     await hourField(other).fill('19:00');
     await saveButton(other).click();
     await expect(other.getByRole('dialog', { name: 'Editar repertório' })).toHaveCount(0);
-    await expect(rehearsal(other)).toHaveText(/às 19h00$/);
+    await expect(rehearsal(other)).toContainText(/às 19h00/);
     await expect(banner(other)).toHaveCount(0);
 
     await expect(banner(page)).toContainText('O repertório foi alterado.');
     // The screen only changes when the person accepts the update.
-    await expect(rehearsal(page)).toHaveText(/às 18h30$/);
+    await expect(rehearsal(page)).toContainText(/às 18h30/);
     await shot(page, testInfo, 'rehearsal-6-banner');
     await page.getByRole('button', { name: 'Atualizar' }).click();
-    await expect(rehearsal(page)).toHaveText(/às 19h00$/);
+    await expect(rehearsal(page)).toContainText(/às 19h00/);
     await expect(banner(page)).toHaveCount(0);
   } finally {
     await context.close();
@@ -816,7 +821,7 @@ test.describe('rehearsal time (360 px)', () => {
     await signInAs(page, 'admin');
 
     await page.goto(`/repertorios/${id}`);
-    await expect(rehearsal(page)).toHaveText(REHEARSAL_TEXT);
+    await expect(rehearsal(page)).toContainText(REHEARSAL_TEXT);
     await expect(rehearsal(page)).toBeVisible();
     expect(await fitsWidth(page)).toBe(true);
     await shot(page, testInfo, 'rehearsal-7-setlist-360');
@@ -1004,6 +1009,7 @@ test.describe('cartão e linha clicáveis', () => {
     await expect(page.getByRole('dialog')).toBeVisible();
     expect(page.url()).toBe(url);
     await page.keyboard.press('Escape');
+    await organize(page);
     await rowFor(page, songs[1]!.title)
       .getByRole('button', { name: `Remover ${songs[1]!.title}` })
       .click();
@@ -1021,6 +1027,7 @@ test.describe('cartão e linha clicáveis', () => {
     await signInAs(page, 'admin');
     await page.goto(`/repertorios/${id}`);
     const url = page.url();
+    await organize(page);
     await moveItem(page, songs[1]!.title, 'up');
     await expect(rowTitles(page)).toHaveText([songs[1]!.title, songs[0]!.title]);
     expect(page.url()).toBe(url);
@@ -1036,9 +1043,10 @@ test.describe('cartão e linha clicáveis', () => {
     await signInAs(page, 'admin');
     await page.goto(`/repertorios/${id}`);
     await expect(rows(page)).toHaveCount(2);
+    await organize(page);
     const url = page.url();
     const from = (await rowFor(page, songs[1]!.title)
-      .getByRole('button', { name: `Arrastar ${songs[1]!.title}` })
+      .getByRole('button', { name: `Mover ${songs[1]!.title}` })
       .boundingBox())!;
     const to = (await rowFor(page, songs[0]!.title).boundingBox())!;
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
@@ -1048,6 +1056,64 @@ test.describe('cartão e linha clicáveis', () => {
     await expect(rowTitles(page)).toHaveText([songs[1]!.title, songs[0]!.title]);
     expect(page.url()).toBe(url);
   });
+});
+
+test('membro abre em leitura: sem Organizar nem ＋ Adicionar, com a contagem e o link', async ({
+  page,
+  browser,
+}, testInfo) => {
+  const tag = lettersTag();
+  const songs = await seedThree(tag);
+  const id = await seedSetlist(todayInSaoPaulo(), `Culto ${tag}`, [
+    { songId: songs[0]!.id, key: 'C' },
+    { songId: songs[1]!.id, key: 'C' },
+  ]);
+  const member = await registerVisitor(`membro-modos-${tag}`);
+  await promoteToMember(browser, testInfo, member);
+  await signInWithPopup(page, member);
+  await expectRole(page, LABEL.member);
+  await page.goto(`/repertorios/${id}`);
+  await expect(rows(page)).toHaveCount(2);
+  await expect(page.getByText('2 louvores')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Organizar' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '＋ Adicionar' })).toHaveCount(0);
+  await expect(rowFor(page, songs[0]!.title).getByRole('link')).toBeVisible();
+});
+
+test('admin organiza: remove, desfaz, reordena pelo teclado e conclui; a ordem sobrevive a recarregar', async ({
+  page,
+}) => {
+  const tag = lettersTag();
+  const songs = await seedThree(tag);
+  const [s0, s1, s2] = songs as [SeededSong, SeededSong, SeededSong];
+  const id = await seedSetlist(
+    todayInSaoPaulo(),
+    `Culto ${tag}`,
+    songs.map((s) => ({ songId: s.id, key: 'C' as const })),
+  );
+  await signInAs(page, 'admin');
+  await page.goto(`/repertorios/${id}`);
+  await expect(rows(page)).toHaveCount(3);
+
+  await organize(page);
+  await expect(page.getByRole('heading', { name: 'Organizando' })).toBeFocused();
+  await page.getByRole('button', { name: `Remover ${s1.title}` }).click();
+  await expect(rowTitles(page)).toHaveText([s0.title, s2.title]);
+  const toast = page
+    .getByText(`${s1.title} removida`)
+    .locator('xpath=ancestor::*[@role="status"][1]');
+  await toast.getByRole('button', { name: 'Desfazer' }).click();
+  await expect(rowTitles(page)).toHaveText([s0.title, s1.title, s2.title]);
+
+  await moveItem(page, s2.title, 'up');
+  await expect(rowTitles(page)).toHaveText([s0.title, s2.title, s1.title]);
+
+  await page.getByRole('button', { name: 'Concluir' }).click();
+  await expect(page.getByRole('button', { name: 'Organizar' })).toBeFocused();
+  await expect(page.getByRole('button', { name: /^Remover / })).toHaveCount(0);
+
+  await page.reload();
+  await expect(rowTitles(page)).toHaveText([s0.title, s2.title, s1.title]);
 });
 
 test.describe('cartão e linha clicáveis (360 px)', () => {
