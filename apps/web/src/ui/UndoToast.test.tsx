@@ -23,6 +23,16 @@ describe('UndoToast', () => {
     expect(onExpire).toHaveBeenCalledTimes(1);
   });
 
+  it('does not expire again when hovered after expiring', () => {
+    const onExpire = vi.fn();
+    render(<UndoToast {...base} message="m" onExpire={onExpire} />);
+    act(() => vi.advanceTimersByTime(5000));
+    fireEvent.mouseEnter(screen.getByRole('status'));
+    fireEvent.mouseLeave(screen.getByRole('status'));
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(onExpire).toHaveBeenCalledTimes(1);
+  });
+
   it('pauses on hover and resumes with the time left', () => {
     const onExpire = vi.fn();
     render(<UndoToast {...base} message="m" onExpire={onExpire} />);

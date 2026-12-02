@@ -385,7 +385,6 @@ span.setlist-item-key {
 /* Pílula de tom como botão (modo leitura, toque abre o tom): 28 px é a única exceção ao alvo de 44 px. */
 .setlist-item.is-readonly button.setlist-item-key {
   min-height: 28px;
-  font: inherit;
   cursor: pointer;
 }
 
@@ -498,7 +497,7 @@ span.setlist-item-key {
   background: var(--color-elevated);
 }
 
-/* Modos do repertório (#171): leitura é o padrão; "Organizando" é o modo de quem edita. */
+/* Modos do repertório (issue 171): leitura é o padrão; "Organizando" é o modo de quem edita. */
 .setlist-header-actions {
   display: flex;
   align-items: center;
@@ -653,6 +652,8 @@ span.setlist-item-key {
 .playback-volume input[type='range'] {
   flex: 1;
   min-width: 120px;
+  min-height: 44px;
+  accent-color: var(--color-accent);
 }
 
 .playback-volume-name {

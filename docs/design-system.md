@@ -179,7 +179,7 @@ Cifra com BPM e metrônomo (só escuro; a cifra não é tela raiz, então sem `L
 Aba Banda (escuro, atual): `57 · Banda · aba Pad`, `57e · Banda · aba Pad (pad tocando)`, `58 · Metrônomo, tocando`, `58b · desligado`, `58c · Folha de BPM`, `58d · Folha de compasso`, `58e · Folha de subdivisão`, `58f · Folha de timbre e tátil`, `58g · Folha de presets`, `58h · Estados`. `04`, `04b`, `04c` e `L5` são o layout anterior ao cartão do metrônomo; `54`, `55`, `57b` a `57h` (exceto `57e`) e `L16` foram substituídas (ver as telas acima).
 Numeração nova continua a sequência; telas claras seguem `L<n>`.
 
-Repertório, modos leitura e organizar (#171): telas `12g` a `12k` (escuro); `12l`, `12m` e `L20` pendentes no Paper.
+Repertório, modos leitura e organizar (#171): telas `12g` a `12m` (escuro, com estados em `12l` e membro em `12m`) e `L20` (claro).
 
 ## 9. Fluxo: Paper sempre em dia
 

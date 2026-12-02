@@ -24,14 +24,18 @@ export function UndoToast({
   const [focused, setFocused] = useState(false);
   const paused = hovered || focused;
   const remaining = useRef(durationMs);
+  const expired = useRef(false);
   const onExpireRef = useRef(onExpire);
   useEffect(() => {
     onExpireRef.current = onExpire;
   });
   useEffect(() => {
-    if (paused) return;
+    if (paused || expired.current) return;
     const startedAt = Date.now();
-    const timer = window.setTimeout(() => onExpireRef.current(), remaining.current);
+    const timer = window.setTimeout(() => {
+      expired.current = true;
+      onExpireRef.current();
+    }, remaining.current);
     return () => {
       window.clearTimeout(timer);
       remaining.current -= Date.now() - startedAt;
