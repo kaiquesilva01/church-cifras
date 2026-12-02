@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes, useParams, useSearchParams } from 'react-r
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthContext, type AuthState } from '../auth/useAuth';
 import { MetronomeContext, type MetronomeContextValue } from '../metronome/MetronomeContext';
+import { metronomeFake } from '../metronome/testing/metronomeFake';
 import { SongsProvider } from '../catalog/SongsProvider';
 import { fakeCatalogApi, makeSong } from '../test/fakeCatalogApi';
 import { authStateFor } from '../test/authState';
@@ -109,17 +110,7 @@ const openMenu = async () => {
 
 describe('ViewerPage BPM', () => {
   it('opens the song in the metronome provider, with or without BPM', async () => {
-    const metronome = {
-      status: 'off',
-      track: null,
-      startTime: null,
-      volume: 0.6,
-      now: () => 0,
-      toggle: vi.fn(),
-      setVolume: vi.fn(),
-      setTrack: vi.fn(),
-      openSong: vi.fn(),
-    } satisfies MetronomeContextValue;
+    const metronome = metronomeFake();
     setup(makeSong(baseSong), authStateFor('member'), {}, metronome);
 
     await screen.findByTestId('pdf-pages');
@@ -127,17 +118,7 @@ describe('ViewerPage BPM', () => {
   });
 
   it('tells the metronome the BPM, and tells it again without one when the BPM is removed', async () => {
-    const metronome = {
-      status: 'off',
-      track: null,
-      startTime: null,
-      volume: 0.6,
-      now: () => 0,
-      toggle: vi.fn(),
-      setVolume: vi.fn(),
-      setTrack: vi.fn(),
-      openSong: vi.fn(),
-    } satisfies MetronomeContextValue;
+    const metronome = metronomeFake();
     const api = setup(makeSong({ ...baseSong, bpm: 120 }), authStateFor('member'), {}, metronome);
 
     await screen.findByText('120 BPM');

@@ -1,27 +1,31 @@
 import { GainSchedule } from '../pad/padGainModel';
-import { createBeatScheduler, LOOKAHEAD_SEC, type Beat, type BeatScheduler } from './beats';
+import { type ClickSpec, clickSpec, DETENT, type Timbre } from './clickSpec';
+import {
+  type Anchor,
+  createBeatScheduler,
+  LOOKAHEAD_SEC,
+  type TempoScheduler,
+  type Tempo,
+  tempoPeriod,
+} from './beats';
+import { type Pattern, subdivisionSteps } from './pattern';
 
 /**
  * Motor do clique. Carregado por import dinâmico (chunk próprio), recebe um AudioContext
  * criado dentro do toque. Os tempos vêm do relógio do contexto, não do timer.
  */
 
-export const CLICK = {
-  attackSec: 0.002,
-  decaySec: 0.03,
-  accentHz: 1500,
-  beatHz: 1000,
-  accentPeak: 0.9,
-  beatPeak: 0.6,
-};
-
 export const FADE = { inSec: 0.05, outSec: 0.08, volumeSec: 0.03 };
 export const TICK_MS = 25;
 export const GIVE_UP_MS = 3000;
 
 export interface MetronomeEngine {
-  start(bpm: number, startTime: number): void;
+  start(pattern: Pattern, startTime: number): Anchor;
+  /** Muda o padrão ao vivo. Devolve a âncora nova; `null` se não está tocando. */
+  update(pattern: Pattern): Anchor | null;
   setVolume(volume: number): void;
+  setTimbre(timbre: Timbre): void;
+  playDetent(): void;
   stop(): void;
   dispose(): void;
 }
@@ -63,32 +67,45 @@ export function createMetronomeEngine({ ctx, onGiveUp }: MetronomeEngineDeps): M
   const masterAuto = trackGain(master.gain, 1);
 
   let volumeSquared = 1;
+  let timbre: Timbre = 'wood';
   let running = false;
   let disposed = false;
-  let scheduler: BeatScheduler | null = null;
+  let scheduler: TempoScheduler | null = null;
   let tickTimer: ReturnType<typeof setTimeout> | null = null;
   let giveUpTimer: ReturnType<typeof setTimeout> | null = null;
 
-  function scheduleClick(beat: Beat): void {
-    const peak = beat.accent ? CLICK.accentPeak : CLICK.beatPeak;
+  /** Um clique: onda do timbre, ataque de 2 ms e queda até `decay`, com a frequência descendo. */
+  function click(time: number, spec: ClickSpec): void {
     const osc = ctx.createOscillator();
-    osc.type = 'sine';
-    osc.frequency.value = beat.accent ? CLICK.accentHz : CLICK.beatHz;
-    const env = ctx.createGain();
-    env.gain.setValueAtTime(0, beat.time);
-    env.gain.linearRampToValueAtTime(peak, beat.time + CLICK.attackSec);
-    env.gain.linearRampToValueAtTime(0, beat.time + CLICK.attackSec + CLICK.decaySec);
-    osc.connect(env);
-    env.connect(master);
-    osc.start(beat.time);
-    osc.stop(beat.time + CLICK.attackSec + CLICK.decaySec + 0.01);
+    const gain = ctx.createGain();
+    osc.type = spec.wave;
+    osc.frequency.setValueAtTime(spec.freq, time);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(55, spec.freq * 0.42), time + spec.decay);
+    gain.gain.setValueAtTime(0.0001, time);
+    gain.gain.linearRampToValueAtTime(spec.peak, time + 0.002);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + spec.decay);
+    osc.connect(gain);
+    gain.connect(master);
+    osc.start(time);
+    osc.stop(time + spec.decay + 0.006);
+  }
+
+  function scheduleTempo(tempo: Tempo, pattern: Pattern): void {
+    const period = tempoPeriod(pattern.bpm, pattern.denominator);
+    for (const step of subdivisionSteps(pattern.subdivision)) {
+      const time = tempo.time + step.offset * period;
+      if (!step.main) click(time, clickSpec(timbre, tempo.accent, true));
+      else if (tempo.accent !== 0) click(time, clickSpec(timbre, tempo.accent, false));
+    }
   }
 
   function tick(): void {
     tickTimer = null;
     if (!running || !scheduler) return;
     const now = ctx.currentTime;
-    for (const beat of scheduler.takeUntil(now + LOOKAHEAD_SEC, now)) scheduleClick(beat);
+    const pattern = scheduler.anchor().pattern;
+    for (const tempo of scheduler.takeUntil(now + LOOKAHEAD_SEC, now))
+      scheduleTempo(tempo, pattern);
     tickTimer = setTimeout(tick, TICK_MS);
   }
 
@@ -136,17 +153,40 @@ export function createMetronomeEngine({ ctx, onGiveUp }: MetronomeEngineDeps): M
     document.addEventListener('visibilitychange', onVisibilityChange);
 
   return {
-    start(bpm, startTime) {
-      if (disposed) return;
+    start(pattern, startTime) {
+      if (disposed) return { start: startTime, pattern };
       clearTimers();
       const now = ctx.currentTime;
       masterAuto.pin(now);
       masterAuto.setValueAtTime(0, now);
       masterAuto.linearRampToValueAtTime(volumeSquared, now + FADE.inSec);
-      scheduler = createBeatScheduler(startTime, bpm);
+      scheduler = createBeatScheduler(startTime, pattern);
       running = true;
       ensureRunning(); // contexto que nasce suspended: resume, e desiste após GIVE_UP_MS
       tick();
+      return scheduler.anchor();
+    },
+    update(pattern) {
+      if (!scheduler || !running || disposed) return null;
+      return scheduler.retime(pattern);
+    },
+    setTimbre(next) {
+      timbre = next;
+    },
+    playDetent() {
+      if (!running || disposed) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = DETENT.wave;
+      osc.frequency.setValueAtTime(DETENT.fromHz, now);
+      osc.frequency.exponentialRampToValueAtTime(DETENT.toHz, now + DETENT.decaySec);
+      gain.gain.setValueAtTime(DETENT.peak, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + DETENT.decaySec);
+      osc.connect(gain);
+      gain.connect(master);
+      osc.start(now);
+      osc.stop(now + DETENT.decaySec + 0.001);
     },
     setVolume(volume) {
       volumeSquared = clamp01(volume) ** 2;

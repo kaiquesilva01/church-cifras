@@ -16,7 +16,7 @@ Rotas em `apps/web/src/App.tsx`. Tudo fora de `/login` exige login e liberação
 | --- | --- | --- | --- |
 | `/login` | Login | qualquer um | Entrar com Google. Abrir um link sem estar logado leva ao login e, depois, volta ao destino |
 | `/` | Início | membro e admin do ministério | Cartão "Próximo culto"; abas Músicas, Harpa, Cantores e Repertórios; busca; "＋ Nova cifra" só admin (do ministério ou da app); "＋ Novo repertório" só admin do ministério; convites da aba Músicas (ver PWA) |
-| `/busca`, `/pad` | Busca; Banda | membro e admin | Busca com filtros Tudo, Músicas, Cantores, Harpa e seção "Na letra"; Banda com Pad (status, grade de 12 tons, volume e parar) e Metrônomo (ligar e parar o clique da música atual, volume) |
+| `/busca`, `/pad` | Busca; Banda | membro e admin | Busca com filtros Tudo, Músicas, Cantores, Harpa e seção "Na letra"; Banda com as abas Pad (grade de 12 tons, volume e parar) e Metrônomo (BPM manual 40 a 240, roda, Tap, compasso, acentos, subdivisões, timbres, presets só no aparelho e volume com mudo) |
 | `/mais` | Mais | conforme o papel | Perfil e papel no ministério; Pessoas do ministério e Estatísticas do ministério (admin do ministério); Importar (admin do ministério; admin da app que não é admin do ministério, no card Aplicativo); Avisos (membro e admin); Gestão (admin da app); Sair |
 | `/cantores/:artistId` | Cantor | membro e admin | Músicas do cantor, com filtro próprio |
 | `/musicas/:songId` | Visualizador | membro e admin | Cifra em PDF, atalhos dos tons salvos, barra de ações, Mudar tom |
@@ -42,7 +42,7 @@ Barra inferior (Músicas, Repertório, Busca, Banda, Mais) só nas 5 telas raiz;
 
 - Cabeçalho com música, cantor, tom e, se a música tem BPM, a pílula **N BPM**; PDF em papel branco (também no tema escuro), com botão de tela cheia.
 - Atalhos dos tons salvos (o padrão em âmbar).
-- Barra de ações: WhatsApp (abre a folha de compartilhar do aparelho com o PDF do tom exibido; some se o navegador não compartilha arquivo), **Metrônomo** (só com BPM; liga/desliga o clique no tempo, com luz no tempo; continua ao sair da cifra (também na aba Banda); para ao abrir outra cifra, mesmo sem BPM, ao mudar o BPM, ao tocar em Parar, ao sair da conta ou fechar o app; não liga sozinho), **Pad** (liga/desliga o pad do tom exibido), **Mudar tom** (todo membro).
+- Barra de ações: WhatsApp (abre a folha de compartilhar do aparelho com o PDF do tom exibido; some se o navegador não compartilha arquivo), **Metrônomo** (só com BPM; liga o clique com o BPM da cifra, origem "Da cifra"; luz no tempo, no máximo 3 piscadas por segundo; "Da cifra" para ao abrir outra cifra, ao mudar o BPM dela ou ao perder o BPM; "Manual" continua), **Pad** (liga/desliga o pad do tom exibido), **Mudar tom** (todo membro).
 - Mudar tom: painel inferior com 12 tons (salvos em verde, escolhido em âmbar), ± ½ tom, Cancelar/Confirmar. A prévia é instantânea (só redesenha uma camada sobre o PDF). Se o tom já existe, Confirmar apenas abre; senão gera o PDF no navegador, envia e abre o novo tom.
 - Transposição parte sempre de um PDF feito à mão, nunca de um gerado. Só os acordes e o tom no título (`(X)` ou `Tom: X`) mudam; layout e letra não. Acorde novo que encosta no seguinte empurra o seguinte para a direita, deixando dois espaços (em cadeia, nunca para a esquerda). Vermelho só para o que não coube (vizinho que não é acorde ou margem); não há aviso de "acorde encosta".
 - Aberta pelo repertório (`?repertorio=&item=`): abre no tom do item e mostra "‹ Anterior · N de M · Próxima ›" (navega por `replace`). Trocar o tom na cifra não altera o repertório e mostra "Tom do repertório: X · Voltar ao X".
@@ -197,12 +197,13 @@ Regra dos lembretes do ensaio:
 - Base sustentada no tom da cifra aberta (não é a música em si), que segue o tom salvo exibido, nunca a prévia do Mudar tom. Um só timbre; 12 loops (um por nota) de ~1 MB, em `pads/v1/`. Tom menor toca o relativo maior (Am toca C); bemóis mapeiam para sustenidos.
 - Liga/desliga pelo botão **Pad** da cifra, pela aba Banda ou pelo controle compacto do repertório. Volume de 0 a 100 % (padrão 60 %), lembrado no aparelho.
 - Sempre com fade: nunca estalo nem corte; começa pelo início do arquivo (crescimento de ~3,5 s). Troca de tom faz transição cruzada; mesmo tom não reinicia.
-- Continua ao navegar entre cifras e telas; para só ao tocar em Pad de novo (ou Parar), ao sair da conta ou fechar o app. Com o pad tocando, a aba Banda ganha uma bolinha verde na barra inferior. Mantém a tela acesa (Wake Lock); bloquear a tela à mão pode parar o pad (limite aceito).
+- Continua ao navegar entre cifras e telas; para só ao tocar em Pad de novo (ou Parar), ao sair da conta ou fechar o app. Com o pad ou o metrônomo tocando, a aba Banda ganha uma bolinha verde na barra inferior. Mantém a tela acesa (Wake Lock); bloquear a tela à mão pode parar o pad (limite aceito).
 - Carrega sob demanda (nada no login), com pré-carga em segundo plano (tom exibido e, em repertório, os tons dos itens) e cache do PWA (`CacheFirst`, `cifras-pads`). Falha de download mostra "Pad indisponível · tentar de novo" e a cifra segue. Os áudios nunca vão para o git nem para o Hosting.
 
 ### Aba Banda
 
-Duas seções: **Pad** e **Metrônomo** (clique da música atual, a última cifra aberta com BPM), com luz de 12 px e volume próprio; o cartão do metrônomo cresce com o conteúdo. Sem BPM manual. Continua entre telas, como o pad; para ao abrir outra cifra (mesmo sem BPM), ao mudar o BPM, ao tocar em Parar, ao sair da conta ou fechar o app. Sem música com BPM, mostra "Abra uma cifra com BPM"; no erro, "Tentar de novo".
+Duas abas em pílula: **Pad** (como antes; bolinha verde na barra inferior quando toca) e **Metrônomo** (origem "Da cifra · título" ou "Manual"; blocos de acento, roda com o BPM, Tap, andamento e compasso; rodapé com ligar, volume e "···" para as folhas de BPM, compasso, subdivisão, timbre e tátil, presets).
+Aba inicial: a que toca (os dois tocando: Metrônomo); senão, a última usada; na primeira vez, Pad. Continua entre telas; para ao tocar em Parar, ao sair da conta ou fechar o app. Erro: "Tentar de novo".
 
 ### PWA e desempenho
 
@@ -238,7 +239,7 @@ Cada item aponta para o spec e a seção de origem. Para reabrir um deles, o don
 | Estatísticas por tom, por pessoa ou por abertura da cifra; gráficos, exportação, filtro de período; histórico anterior ao deploy | [estatísticas](superpowers/specs/2026-11-19-estatisticas-admin-design.md) "Não-objetivos" |
 | Mudança de regra de negócio no redesign (só visual) | [redesign mobile](superpowers/specs/2026-11-18-redesign-mobile-design.md) §1 |
 
-Notificação push estava nesta lista como "Notificação push, escala de músicos/líder, comentários" ([repertórios](superpowers/specs/2026-11-16-repertorios-design.md) §3). Foi reaberta pela [#85](https://github.com/kaiquesilva01/church-cifras/issues/85), em 21/11/2026: a base dos avisos está nas Functions (`registerDevice`, `unregisterDevice`, `sendTestPush`); a tela está na #99. Escala de músicos/líder e comentários continuam fora. Metrônomo e andamento também saíram da lista: reabertos pela [#84](https://github.com/kaiquesilva01/church-cifras/issues/84) em 30/11/2026 (BPM e clique na cifra, #159).
+Notificação push estava nesta lista como "Notificação push, escala de músicos/líder, comentários" ([repertórios](superpowers/specs/2026-11-16-repertorios-design.md) §3). Foi reaberta pela [#85](https://github.com/kaiquesilva01/church-cifras/issues/85), em 21/11/2026: a base dos avisos está nas Functions (`registerDevice`, `unregisterDevice`, `sendTestPush`); a tela está na #99. Escala de músicos/líder e comentários continuam fora. Metrônomo e andamento também saíram da lista: reabertos pela [#84](https://github.com/kaiquesilva01/church-cifras/issues/84) em 30/11/2026 (BPM e clique na cifra, #159; a aba Metrônomo completa, #166).
 
 Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 
@@ -265,10 +266,9 @@ Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 - Ministérios: cifra subida por admin da app sem ministério fica sem `createdInMinistry`; PDF pode ficar órfão no Storage se o cliente falhar entre o upload e a gravação do tom (`discardUpload` cobre o caso comum). O filtro de destinatários do aviso de repertório novo tem só testes unitários, sem E2E. O aparelho só é apagado sem ministério nenhum (quem troca segue com os avisos do atual); a migração (#135) criou pedidos pendentes para os antigos visitantes.
 - A guarda de `ministryIdOf` ignora documentos da raiz `setlists` até o `cleanup:legacy` rodar em produção; depois é só defesa.
 - As Rules de `setlists` não iteram sobre `items`: não validam cada item nem a existência da música (risco aceito, só admin escreve). O padrão de `date` aceita datas impossíveis; o cliente valida.
-- Pad: bloquear a tela à mão pode parar o áudio, sobretudo no iOS. Wake Lock cobre o resto. Só 12 loops de um timbre. Metrônomo (#159): iOS com a chave de silêncio ligada não toca; tela bloqueada pode parar o clique; Bluetooth atrasa 100 a 300 ms; compasso 4/4 fixo; só verificável no aparelho.
+- Pad: bloquear a tela à mão pode parar o áudio, sobretudo no iOS. Wake Lock cobre o resto. Só 12 loops de um timbre. Metrônomo (issue 159, issue 166): iOS com a chave de silêncio ligada não toca; tela bloqueada pode parar o clique; Bluetooth atrasa 100 a 300 ms; clique sem arquivo, só verificável no aparelho. Em 390x844 o painel cabe sem rolar (566 px, 350 px úteis; a 360x640 rola, medida a refazer); acento mudo ainda pisca a 0,5; sem teclado físico na folha de BPM (só o teclado em tela); preset não salvo se o localStorage falhar.
 - Estatísticas: se o agendador ficasse parado por mais de cerca de 28 dias, repertórios expirariam sem contagem. Repertório já contado e depois re-datado não é contado de novo.
-- O TTL do Firestore pode demorar um dia ou mais para apagar; o cliente já esconde os expirados.
-- Acervo acima de cerca de 2.000 músicas pede revisão da busca em memória.
+- O TTL do Firestore pode demorar um dia ou mais para apagar (o cliente já esconde os expirados); acervo acima de cerca de 2.000 músicas pede revisão da busca em memória.
 - `origin` é conferido só na forma, e `rehearsalAt` na forma e contra a janela do `date`: a Rules não confere se a origem é a do site que gravou (protege contra engano, não contra abuso). O token de aparelho fica no Firestore, fechado ao cliente.
 - Quem perde o acesso (ou nunca foi liberado) mantém no aparelho o que já estava em cache (PDFs, pads e a lista de cifras); as Rules barram só as leituras novas.
 - Verificação em aparelho real (Android e iPhone) é manual: o áudio do pad, o compartilhamento de arquivo e a tela bloqueada não são verificáveis em CI.
@@ -287,7 +287,7 @@ Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 - Limpeza de dados (`cleanup:legacy`, `deploy.md` §20) pendente até o "sim" da pessoa: some a raiz `setlists` e o campo `role` de `users`. Depois dela, voltar ao código anterior ao #136 não funciona.
 - O Paper não mostra o chip Harpa nas telas 03b e 03c da busca por letra (spec da busca por letra).
 - Avisos (push, #85): a tela fica na aba Mais (#99) e só aparece com `VITE_FIREBASE_MESSAGING_SENDER_ID` e `VITE_FIREBASE_VAPID_KEY` no build (`apps/web/src/lib/env.ts`).
-- Roteiro de teste no celular do metrônomo (#159) e da aba Banda (#160) pendentes.
+- Roteiro de teste no celular do metrônomo (#159), da aba Banda (#160) e da aba Metrônomo (#166) pendentes.
 - Passos manuais únicos de `deploy.md`: TTL e índice de `setlists` (§10), job do Cloud Scheduler e `setlistUsage` sem TTL (§11), autorizar o domínio e o CORS do site de teste (§13), job do Cloud Scheduler dos lembretes e teste no aparelho do ensaio (§16), índices de grupo e conferência do pacote de ministérios (§19).
 
 ### Divergências entre spec e código (o código vale)

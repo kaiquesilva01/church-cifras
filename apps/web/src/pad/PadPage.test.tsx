@@ -1,13 +1,16 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SongsProvider } from '../catalog/SongsProvider';
 import { SetlistsProvider } from '../setlists/SetlistsProvider';
 import { fakeCatalogApi, sampleSongs } from '../test/fakeCatalogApi';
 import { fakeSetlistApi, makeSetlist } from '../test/fakeSetlistApi';
 import { MetronomeContext, type MetronomeContextValue } from '../metronome/MetronomeContext';
+import { metronomeFake } from '../metronome/testing/metronomeFake';
 import { PadPage } from './PadPage';
 import { PadContext, type PadContextValue } from './usePad';
+
+beforeEach(() => localStorage.clear());
 
 function fake(over: Partial<PadContextValue> = {}): PadContextValue {
   return {
@@ -25,19 +28,8 @@ function fake(over: Partial<PadContextValue> = {}): PadContextValue {
   };
 }
 
-function metronomeFake(over: Partial<MetronomeContextValue> = {}): MetronomeContextValue {
-  return {
-    status: 'off',
-    track: { songId: 's1', title: 'Aurora', bpm: 120 },
-    startTime: null,
-    volume: 0.6,
-    now: () => 0,
-    toggle: vi.fn(),
-    setVolume: vi.fn(),
-    setTrack: vi.fn(),
-    openSong: vi.fn(),
-    ...over,
-  };
+function metronomeFakeWithTrack(over: Partial<MetronomeContextValue> = {}): MetronomeContextValue {
+  return metronomeFake({ track: { songId: 's1', title: 'Aurora', bpm: 120 }, ...over });
 }
 
 function renderPage(pad: PadContextValue | null, metronome: MetronomeContextValue | null = null) {
@@ -129,27 +121,105 @@ describe('PadPage', () => {
     expect(screen.getByText('Pad desligado')).toBeInTheDocument();
   });
 
-  it('has the Pad label and the Metrônomo section after the pad content', () => {
+  it('keeps the pad content in the Pad tab, with no Metrônomo inside it', () => {
     renderPage(fake());
-    expect(screen.getByRole('heading', { level: 2, name: 'Pad' })).toBeInTheDocument();
-    const metronome = screen.getByRole('heading', { level: 2, name: 'Metrônomo' });
-    const tones = screen.getByText('Tons · toque para trocar');
+    expect(screen.getByRole('tab', { name: 'Pad' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'banda-panel');
+    expect(screen.getByText('Tons · toque para trocar')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ligar metrônomo' })).not.toBeInTheDocument();
+  });
+
+  it('opens on Pad the first time, with the Metrônomo tab next to it', () => {
+    renderPage(fake(), metronomeFakeWithTrack());
+    expect(screen.getByRole('tab', { name: 'Metrônomo' })).toHaveAttribute(
+      'aria-selected',
+      'false',
+    );
+    expect(screen.getByRole('tab', { name: 'Pad' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('opens on Metrônomo when only the metronome plays', async () => {
+    renderPage(
+      fake(),
+      metronomeFakeWithTrack({ status: 'playing', playingSongId: 's1', origin: 'cifra' }),
+    );
+    expect(screen.getByRole('tab', { name: 'Metrônomo, tocando' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(await screen.findByRole('button', { name: 'Parar metrônomo' })).toBeInTheDocument();
+  });
+
+  it('the metronome loading counts as playing, like the pad loading does', () => {
+    renderPage(fake(), metronomeFakeWithTrack({ status: 'loading' }));
+    expect(screen.getByRole('tab', { name: 'Metrônomo, tocando' })).toBeInTheDocument();
+  });
+
+  it('opens on Metrônomo when both play', () => {
+    renderPage(
+      fake({ status: 'playing', note: 'G', owner: { kind: 'free' } }),
+      metronomeFakeWithTrack({ status: 'playing' }),
+    );
+    expect(screen.getByRole('tab', { name: 'Metrônomo, tocando' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.getByRole('tab', { name: 'Pad, tocando' })).toHaveAttribute(
+      'aria-selected',
+      'false',
+    );
+  });
+
+  it('opens on the Pad tab when it plays and the metronome does not', () => {
+    renderPage(
+      fake({ status: 'playing', note: 'G', owner: { kind: 'free' } }),
+      metronomeFakeWithTrack(),
+    );
+    expect(screen.getByRole('tab', { name: 'Pad, tocando' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+
+  it('remembers the tab the person chose and opens it next time', async () => {
+    localStorage.setItem('cifras.banda.aba.v1', 'metronomo');
+    renderPage(fake(), metronomeFakeWithTrack());
+    expect(screen.getByRole('tab', { name: 'Metrônomo' })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByRole('button', { name: 'Ligar metrônomo' })).toBeInTheDocument();
+  });
+
+  it('saves the tab chosen by the person', async () => {
+    renderPage(fake(), metronomeFakeWithTrack());
+    fireEvent.click(screen.getByRole('tab', { name: 'Metrônomo' }));
+    expect(localStorage.getItem('cifras.banda.aba.v1')).toBe('metronomo');
+    await screen.findByRole('button', { name: 'Ligar metrônomo' });
+  });
+
+  it('moves between the tabs with the arrow keys', async () => {
+    renderPage(fake(), metronomeFakeWithTrack());
+    const pad = screen.getByRole('tab', { name: 'Pad' });
+    pad.focus();
+    fireEvent.keyDown(pad, { key: 'ArrowRight' });
+    expect(screen.getByRole('tab', { name: 'Metrônomo' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Metrônomo' })).toHaveFocus();
+    expect(await screen.findByRole('button', { name: 'Ligar metrônomo' })).toBeInTheDocument();
+  });
+
+  it('shows the metronome panel of the current track (manual, with the song to use)', async () => {
+    renderPage(fake(), metronomeFakeWithTrack());
+    fireEvent.click(screen.getByRole('tab', { name: 'Metrônomo' }));
+    expect(await screen.findByRole('button', { name: 'Ligar metrônomo' })).toBeInTheDocument();
+    expect(screen.getByText('Manual')).toBeInTheDocument();
     expect(
-      tones.compareDocumentPosition(metronome) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+      screen.getByRole('button', { name: 'Usar da cifra · Aurora · 120 BPM' }),
+    ).toBeInTheDocument();
   });
 
-  it('shows the metronome of the current track (off, with its song)', () => {
-    renderPage(fake(), metronomeFake());
-    expect(screen.getByText('Metrônomo desligado')).toBeInTheDocument();
-    expect(screen.getByText('Aurora')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Ligar metrônomo' })).toBeInTheDocument();
-    expect(screen.getAllByText('60%')).toHaveLength(2);
-  });
-
-  it('shows the hint for the metronome without a track', () => {
-    renderPage(fake());
-    expect(screen.getByText('Abra uma cifra com BPM')).toBeInTheDocument();
+  it('shows the metronome panel without a track (manual, 100 BPM)', async () => {
+    renderPage(fake(), metronomeFakeWithTrack({ track: null }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Metrônomo' }));
+    expect(await screen.findByRole('button', { name: 'Digitar o BPM' })).toHaveTextContent('100');
+    expect(screen.getByText('Manual')).toBeInTheDocument();
   });
 });
 

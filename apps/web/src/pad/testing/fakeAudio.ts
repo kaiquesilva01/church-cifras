@@ -49,6 +49,11 @@ export class FakeAudioParam {
     return this.add({ type: 'linear', time, value });
   }
 
+  /** Modelada como rampa linear: basta para os testes de valor em instantes. */
+  exponentialRampToValueAtTime(value: number, time: number): this {
+    return this.add({ type: 'linear', time, value });
+  }
+
   setValueCurveAtTime(values: Float32Array, time: number, duration: number): this {
     for (const e of this.events) {
       const end = e.type === 'curve' ? e.time + e.duration : e.time;
@@ -158,9 +163,27 @@ export class FakeBufferSource {
   }
 }
 
+/** Frequência do oscilador: o último valor fixado; as rampas de tom não alteram o valor lido. */
+export class FakeFrequencyParam {
+  value: number;
+  constructor(initial: number) {
+    this.value = initial;
+  }
+  // Os tempos são ignorados de propósito: o teste só lê o valor fixado.
+  /* eslint-disable @typescript-eslint/no-unused-vars */
+  setValueAtTime(value: number, time: number): this {
+    this.value = value;
+    return this;
+  }
+  exponentialRampToValueAtTime(value: number, time: number): this {
+    return this;
+  }
+  /* eslint-enable @typescript-eslint/no-unused-vars */
+}
+
 export class FakeOscillator {
   type = 'sine';
-  frequency = { value: 440 };
+  frequency = new FakeFrequencyParam(440);
   startedAt: number | null = null;
   stopAt: number | null = null;
   disconnected = false;
