@@ -179,4 +179,28 @@ describe('SetlistsTab', () => {
     expect(screen.queryByRole('list', { name: 'Louvores de Futuro' })).not.toBeInTheDocument();
     expect(screen.queryByText('Música removida')).not.toBeInTheDocument();
   });
+
+  it('gives each card one link, stretched over the card, with nothing interactive inside it', () => {
+    renderTab([
+      makeSetlist({
+        id: 'up',
+        date: '2026-11-22',
+        label: 'Futuro',
+        items: [{ id: 'i1', songId: 's1', key: 'G' }],
+      }),
+    ]);
+    const link = screen.getByRole('link', { name: /Futuro/ });
+    const card = link.closest('li')!;
+    expect(link).toHaveClass('stretched-link');
+    expect(within(card).getAllByRole('link')).toHaveLength(1);
+    expect(link.querySelector('a, button, input')).toBeNull();
+    expect(link).not.toContainElement(card.querySelector('.status-pill') as HTMLElement);
+  });
+
+  it('keeps the card link while the catalog is loading and for an empty setlist', () => {
+    renderTab([makeSetlist({ id: 'up', date: '2026-11-22', label: 'Vazio' })]);
+    const link = screen.getByRole('link', { name: /Vazio/ });
+    expect(link).toHaveClass('stretched-link');
+    expect(within(link.closest('li')!).getAllByRole('link')).toHaveLength(1);
+  });
 });

@@ -454,3 +454,78 @@ span.setlist-item-key {
   margin: 4px 0 0;
   font-weight: 400;
 }
+
+/* Cartão clicável: o link ocupa o cartão ou a linha inteira (stretched link). Só o ::after recebe
+   o toque; os controles de quem edita ficam por cima. Nenhum ancestral entre o li e o a é posicionado. */
+.stretched-link {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.stretched-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.setlist-card,
+.setlist-item,
+.next-culto .list-card {
+  position: relative;
+}
+
+/* O pseudo-elemento herda do a (raio 0), não do li: o raio do cartão é repetido aqui. */
+.setlist-card .stretched-link::after {
+  border-radius: 24px;
+}
+
+.setlist-item .stretched-link::after {
+  border-radius: 13px;
+}
+
+.next-culto .list-card .stretched-link::after {
+  border-radius: var(--radius);
+}
+
+.setlist-item .btn {
+  position: relative;
+  z-index: 1;
+}
+
+.setlist-card:has(.setlist-row:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.setlist-item:has(.setlist-item-link:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.next-culto .list-card:has(.setlist-row:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.setlist-card:has(.setlist-row:focus-visible) .setlist-row:focus-visible {
+  outline: none;
+}
+
+.setlist-item:has(.setlist-item-link:focus-visible) .setlist-item-link:focus-visible {
+  outline: none;
+}
+
+.next-culto .list-card:has(.setlist-row:focus-visible) .setlist-row:focus-visible {
+  outline: none;
+}
+
+.setlist-card:has(.setlist-row:active) {
+  background: var(--color-elevated);
+}
+
+.setlist-item:has(.setlist-item-link:active) {
+  background: var(--color-elevated);
+}
+
+.next-culto .list-card:has(.setlist-row:active) {
+  background: var(--color-elevated);
+}
