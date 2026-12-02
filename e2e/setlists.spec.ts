@@ -208,6 +208,17 @@ type CommitBody = {
 };
 
 /** Confirma no servidor (`commit` REST) que `songId` foi salvo com `key` na lista do repertório. */
+/** A Firestore commit that stores the items in exactly this song order. */
+function commitSetsOrder(songIds: string[]): (res: Response) => boolean {
+  return (res) => {
+    if (!res.url().includes(':commit') || !res.ok()) return false;
+    const body = JSON.parse(res.request().postData() ?? '{}') as CommitBody;
+    const values = body.writes?.[0]?.update?.fields?.items?.arrayValue?.values ?? [];
+    const order = values.map(({ mapValue }) => mapValue.fields['songId']?.stringValue);
+    return order.length === songIds.length && order.every((id, i) => id === songIds[i]);
+  };
+}
+
 function commitSetsKey(songId: string, key: string): (res: Response) => boolean {
   return (res) => {
     if (!res.url().includes(':commit') || !res.ok()) return false;
@@ -1112,8 +1123,11 @@ test('admin organiza: remove, desfaz, reordena pelo teclado e conclui; a ordem s
   await expect(page.getByRole('button', { name: `Mover ${s1.title}`, exact: true })).toBeFocused();
   await expect(toast).toHaveCount(0);
 
+  // The list moves at once; wait for the commit that stores the new order before reloading.
+  const orderSaved = page.waitForResponse(commitSetsOrder([s0.id, s2.id, s1.id]));
   await moveItem(page, s2.title, 'up');
   await expect(rowTitles(page)).toHaveText([s0.title, s2.title, s1.title]);
+  await orderSaved;
 
   await page.getByRole('button', { name: 'Concluir' }).click();
   await expect(page.getByRole('button', { name: 'Organizar' })).toBeFocused();
