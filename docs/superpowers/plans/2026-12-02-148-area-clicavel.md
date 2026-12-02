@@ -204,7 +204,7 @@ describe('SetlistItemRow', () => {
 - [ ] **Step 4: Rodar os testes e ver falhar**
 
 Run: `npm test -w apps/web -- SetlistsTab NextCultoCard SetlistItemRow`
-Expected: FAIL nos casos com `toHaveClass('stretched-link')` ("expected element to have class stretched-link"). Os casos de "removida", "botões" e "chamadas" já passam; o de links únicos também.
+Expected: FAIL nos casos com `toHaveClass('stretched-link')` ("expected element to have class stretched-link"). Os casos de "removida" e "chamadas" já passam; o de "botões" falha já no `toHaveClass`.
 
 - [ ] **Step 5: Adicionar a classe nos três `a`**
 
@@ -468,7 +468,7 @@ test.describe('cartão e linha clicáveis', () => {
     ];
     for (const spot of spots) {
       await openRepertorioTab(page);
-      await spot.click({ position: { x: 2, y: 2 } });
+      await spot.click({ position: { x: 2, y: 2 }, force: true });
       await expect(page).toHaveURL(new RegExp(`/repertorios/${id}$`));
     }
     // Área vazia: a faixa de respiro no topo do cartão.
@@ -479,7 +479,7 @@ test.describe('cartão e linha clicáveis', () => {
     await expect(page).toHaveURL(new RegExp(`/repertorios/${id}$`));
   });
 
-  test('Próximo culto: pílula e área vazia abrem o repertório, com um só link', async ({ page }) => {
+  test('Próximo culto: título e área vazia abrem o repertório, com um só link', async ({ page }) => {
     const tag = lettersTag();
     const songs = await seedThree(tag);
     const id = await seedSetlist(addDays(todayInSaoPaulo(), 1), `Culto ${tag}`, [
@@ -488,7 +488,7 @@ test.describe('cartão e linha clicáveis', () => {
     await signInAs(page, 'admin');
     const card = page.locator('.next-culto li.list-card');
     await expect(card.getByRole('link')).toHaveCount(1);
-    await card.locator('.status-pill, .song-title').first().click({ position: { x: 2, y: 2 } });
+    await card.locator('.song-title').click({ position: { x: 2, y: 2 }, force: true });
     await expect(page).toHaveURL(new RegExp(`/repertorios/${id}$`));
     await page.goto('/');
     await expect(card).toBeVisible();
@@ -521,7 +521,7 @@ test.describe('cartão e linha clicáveis', () => {
     ];
     for (const spot of spots) {
       await page.goto(`/repertorios/${id}`);
-      await spot.click({ position: { x: 2, y: 2 } });
+      await spot.click({ position: { x: 2, y: 2 }, force: true });
       await expect(page).toHaveURL(/\/musicas\//);
     }
     // Área vazia: a faixa de respiro no topo da linha.
@@ -605,11 +605,11 @@ test.describe('cartão e linha clicáveis (360 px)', () => {
     await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Repertório' }).click();
     const card = page.locator('li.setlist-card', { hasText: `Culto ${tag}` });
     expect(await fitsWidth(page)).toBe(true);
-    await card.locator('.status-pill').click({ position: { x: 2, y: 2 } });
+    await card.locator('.status-pill').click({ position: { x: 2, y: 2 }, force: true });
     await expect(page).toHaveURL(new RegExp(`/repertorios/${id}$`));
     await page.goto(`/repertorios/${id}`);
     expect(await fitsWidth(page)).toBe(true);
-    await rowFor(page, songs[0]!.title).locator('.setlist-item-number').click({ position: { x: 2, y: 2 } });
+    await rowFor(page, songs[0]!.title).locator('.setlist-item-number').click({ position: { x: 2, y: 2 }, force: true });
     await expect(page).toHaveURL(/\/musicas\//);
   });
 });
@@ -620,7 +620,7 @@ Notas para quem implementa: `seedThree` devolve títulos `Aurora <tag>`, `Brisa 
 - [ ] **Step 2: Rodar o E2E e ver os cliques falharem (antes das Tarefas 1 e 2)**
 
 Run: `npm run build -w @cifras/functions && npx firebase emulators:exec --only auth,firestore,storage,functions --project demo-church-cifras "npm run e2e -w @cifras/e2e -- setlists.spec.ts"`
-Expected: FAIL nos casos de pílula, prévia, "+ N", número, cantor, aviso e área vazia (a URL não muda). Os casos de tom, ✕ e reordenar já passam.
+Expected: FAIL nos casos de pílula, prévia, "+ N", número, cantor, aviso e área vazia (a URL não muda); no Próximo culto, só a área vazia falha (o título já é link). Os casos de tom, ✕ e reordenar já passam.
 
 - [ ] **Step 3: Com as Tarefas 1 e 2 prontas, rodar o E2E e ver passar**
 
@@ -633,3 +633,9 @@ Run, em ordem: `npm test -w apps/web`, `npm run lint`, `npm run typecheck`, `npm
 Expected: todos verdes. O `test:harness` não muda, porque nenhum token foi criado.
 
 Depois, o orquestrador abre o PR (`Resolve #148`) com o roteiro de teste no celular das "Decisões do pré-voo" no corpo, e pede o `teste-celular-ok` à pessoa.
+
+## Ajustes do pré-voo (02/12)
+
+- Cliques em elementos dentro do `li` (pílula, prévia, número, cantor, aviso, chevron) usam `force: true`: com o `::after` do link por cima, o check de hit target do Playwright acusaria "<a> intercepts pointer events". O clique real nas coordenadas cai no link. Cliques no próprio `li` e nos botões não precisam.
+- O Próximo culto não tem `.status-pill`: o teste usa o título e a área vazia.
+- O limite do `docs/sistema.md` no harness é 350 linhas.
