@@ -959,9 +959,11 @@ section:last-child > .section-title + .list {
   color: var(--color-error);
 }
 
+/* Acima das folhas (.sheet-scrim 40, .sheet 50): uma confirmação aberta de dentro de uma folha
+   (ex.: "Apagar preset?") fica por cima dela. */
 .dialog-backdrop {
   position: fixed;
-  z-index: 30;
+  z-index: 60;
   inset: 0;
   display: flex;
   align-items: center;

@@ -2,25 +2,26 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MetronomeContext, type MetronomeContextValue } from './MetronomeContext';
 import { MetronomeControl } from './MetronomeControl';
+import type { Anchor } from './beats';
 import { METRONOME_ERROR, type MetronomeStatus } from './useMetronome';
+import { metronomeFake } from './testing/metronomeFake';
 
 const SONG = { songId: 's1', title: 'Aurora', bpm: 120 };
+const ANCHOR: Anchor = {
+  start: 0,
+  pattern: {
+    bpm: 120,
+    numerator: 4,
+    denominator: 4,
+    accents: [3, 1, 1, 1],
+    subdivision: 'quarter',
+  },
+};
 
 function value(
   overrides: Partial<MetronomeContextValue> & { status?: MetronomeStatus } = {},
 ): MetronomeContextValue {
-  return {
-    status: 'off',
-    track: null,
-    startTime: null,
-    volume: 0.6,
-    now: () => 0,
-    toggle: vi.fn(),
-    setVolume: vi.fn(),
-    setTrack: vi.fn(),
-    openSong: vi.fn(),
-    ...overrides,
-  };
+  return metronomeFake(overrides);
 }
 
 function renderControl(v: MetronomeContextValue | null) {
@@ -66,35 +67,59 @@ describe('MetronomeControl', () => {
     expect(screen.queryByRole('slider', { name: 'Volume do metrônomo' })).toBeNull();
   });
 
-  it('click calls toggle once', () => {
+  it('click while off starts following this song', () => {
     const v = value();
     renderControl(v);
 
     fireEvent.click(screen.getByRole('button', { name: 'Ligar metrônomo' }));
 
-    expect(v.toggle).toHaveBeenCalledTimes(1);
+    expect(v.toggleFromSong).toHaveBeenCalledWith(SONG);
+    expect(v.toggle).not.toHaveBeenCalled();
   });
 
-  it('playing for this song: Parar, pressed, light and beats 1234', () => {
-    renderControl(
-      value({
-        status: 'playing',
-        startTime: 0,
-        track: { songId: 's1', title: 'Aurora', bpm: 120 },
-      }),
-    );
+  it('lit by this song: Parar, pressed, light and beats 1234; click calls toggle', () => {
+    const v = value({
+      status: 'playing',
+      anchor: ANCHOR,
+      playingSongId: 's1',
+      track: { songId: 's1', title: 'Aurora', bpm: 120 },
+    });
+    renderControl(v);
 
     const button = screen.getByRole('button', { name: 'Parar metrônomo' });
     expect(button).toHaveAttribute('aria-pressed', 'true');
     expect(document.querySelector('.metronome-light')).not.toBeNull();
     expect(document.querySelector('.metronome-beats')).toHaveTextContent('1234');
     expect(screen.getByRole('slider', { name: 'Volume do metrônomo' })).toHaveValue('60');
+
+    fireEvent.click(button);
+    expect(v.toggle).toHaveBeenCalledTimes(1);
+    expect(v.toggleFromSong).not.toHaveBeenCalled();
+  });
+
+  it('the beats follow the numerator: 5 beats for 5/4', () => {
+    renderControl(
+      value({
+        status: 'playing',
+        anchor: {
+          ...ANCHOR,
+          pattern: { ...ANCHOR.pattern, numerator: 5, accents: [3, 1, 1, 1, 1] },
+        },
+        pattern: { ...ANCHOR.pattern, numerator: 5, accents: [3, 1, 1, 1, 1] },
+        playingSongId: 's1',
+        track: { songId: 's1', title: 'Aurora', bpm: 120 },
+      }),
+    );
+
+    expect(document.querySelector('.metronome-beats')).toHaveTextContent('12345');
+    expect(document.querySelectorAll('.metronome-beats > span')).toHaveLength(5);
   });
 
   it('volume slider calls setVolume', () => {
     const v = value({
       status: 'playing',
-      startTime: 0,
+      anchor: ANCHOR,
+      playingSongId: 's1',
       track: { songId: 's1', title: 'Aurora', bpm: 120 },
     });
     renderControl(v);
@@ -106,11 +131,29 @@ describe('MetronomeControl', () => {
     expect(v.setVolume).toHaveBeenCalledWith(0.3);
   });
 
+  it('playing from the Banda (not by this song): shows Ligar, no light', () => {
+    renderControl(
+      value({
+        status: 'playing',
+        anchor: ANCHOR,
+        playingSongId: null,
+        track: { songId: 's1', title: 'Aurora', bpm: 120 },
+      }),
+    );
+
+    expect(screen.getByRole('button', { name: 'Ligar metrônomo' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    expect(document.querySelector('.metronome-light')).toBeNull();
+  });
+
   it('playing for another song: shows Ligar, no panel', () => {
     renderControl(
       value({
         status: 'playing',
-        startTime: 0,
+        anchor: ANCHOR,
+        playingSongId: 'outra',
         track: { songId: 'outra', title: 'Outra', bpm: 90 },
       }),
     );
@@ -126,7 +169,8 @@ describe('MetronomeControl', () => {
     renderControl(
       value({
         status: 'playing',
-        startTime: 0,
+        anchor: ANCHOR,
+        playingSongId: 's1',
         track: { songId: 's1', title: 'Aurora', bpm: 96 },
       }),
     );
@@ -149,12 +193,12 @@ describe('MetronomeControl', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(METRONOME_ERROR);
   });
 
-  it('error for this song offers a visible retry that calls toggle', () => {
-    const toggle = vi.fn();
+  it('error for this song offers a visible retry that calls toggleFromSong', () => {
+    const toggleFromSong = vi.fn();
     renderControl(
       value({
         status: 'error',
-        toggle,
+        toggleFromSong,
         track: { songId: 's1', title: 'Aurora', bpm: 120 },
       }),
     );
@@ -163,7 +207,7 @@ describe('MetronomeControl', () => {
     expect(retry).toHaveTextContent('Tentar de novo');
     expect(retry).not.toHaveAttribute('aria-pressed');
     fireEvent.click(retry);
-    expect(toggle).toHaveBeenCalledTimes(1);
+    expect(toggleFromSong).toHaveBeenCalledTimes(1);
   });
 
   it('error for another song shows no retry', () => {
