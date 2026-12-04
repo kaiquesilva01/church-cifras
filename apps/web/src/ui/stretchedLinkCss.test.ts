@@ -20,7 +20,8 @@ describe('cartão clicável (stretched link)', () => {
   it('o ::after cobre o li inteiro e recebe o raio do cartão, não o do a', () => {
     expect(block('.stretched-link::after {')).toMatch(/position:\s*absolute;\s*inset:\s*0/);
     expect(block('.setlist-card .stretched-link::after {')).toMatch(/border-radius:\s*24px/);
-    expect(block('.setlist-item .stretched-link::after {')).toMatch(/border-radius:\s*13px/);
+    // A linha não tem raio: o ::after cobre a linha inteira dentro da lista com overflow clip.
+    expect(block('.setlist-item .stretched-link::after {')).toMatch(/border-radius:\s*0/);
     expect(block('.next-culto .list-card .stretched-link::after {')).toMatch(
       /border-radius:\s*var\(--radius\)/,
     );
@@ -46,7 +47,7 @@ describe('cartão clicável (stretched link)', () => {
       /outline:\s*2px solid var\(--color-accent\);\s*outline-offset:\s*2px/,
     );
     expect(block('.setlist-item:has(.setlist-item-link:focus-visible) {')).toMatch(
-      /outline:\s*2px solid var\(--color-accent\)/,
+      /outline:\s*2px solid var\(--color-accent\);\s*outline-offset:\s*-2px/,
     );
     expect(block('.next-culto .list-card:has(.setlist-row:focus-visible) {')).toMatch(
       /outline:\s*2px solid var\(--color-accent\)/,

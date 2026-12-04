@@ -106,9 +106,7 @@ test('pad button toggles, follows the key chip and keeps playing on another visi
   await expect(padButton(page)).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('pad continues across the songs of a setlist and shows the compact control', async ({
-  page,
-}) => {
+test('pad continues across the songs of a setlist and shows the blocks', async ({ page }) => {
   const tag = lettersTag();
   const aurora = await seedSong(`Aurora ${tag}`, `Cantor Teste ${tag}`, [{ key: 'C' }]);
   const brisa = await seedSong(`Brisa ${tag}`, `Cantor Teste ${tag}`, [{ key: 'D' }]);
@@ -136,12 +134,12 @@ test('pad continues across the songs of a setlist and shows the compact control'
   await expect(padButton(page)).toHaveText('Pad D');
   await expect(padButton(page)).toHaveAttribute('aria-pressed', 'true');
 
-  // Back on the setlist page the compact control takes over, and "Parar" turns the pad off.
+  // Back on the setlist page the playback block takes over, and "Parar pad" turns the pad off.
   await page.getByRole('link', { name: 'Voltar' }).click();
   await expect(page).toHaveURL(new RegExp(`/repertorios/${id}$`));
-  await expect(page.getByText('Pad D tocando')).toBeVisible();
-  await page.getByRole('button', { name: 'Parar', exact: true }).click();
-  await expect(page.getByText('Pad D tocando')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Pad D', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Parar pad' }).click();
+  await expect(page.getByRole('button', { name: 'Pad D', exact: true })).toHaveCount(0);
 
   // Leaving for the home page with the pad on does not stop it: it keeps playing.
   await page.locator('li.setlist-item', { hasText: brisa.title }).getByRole('link').click();
@@ -156,14 +154,33 @@ test('pad continues across the songs of a setlist and shows the compact control'
     .click();
   await expect(page).toHaveURL(new RegExp(`/repertorios/${id}$`));
   await expect(page.locator('li.setlist-item')).toHaveCount(2);
-  // The pad was started from a song of this setlist, so the compact control stays on it.
-  await expect(page.locator('.pad-mini')).toHaveCount(1);
-  await expect(page.getByText(/Pad .* tocando/)).toHaveCount(1);
+  // The pad was started from a song of this setlist, so its block stays on the setlist page.
+  await expect(page.locator('.playback')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: /^Pad / })).toHaveCount(1);
   // ...and the cifra opened from the setlist still shows the pad on.
   await page.locator('li.setlist-item', { hasText: aurora.title }).getByRole('link').click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(aurora.title);
   await expect(padButton(page)).toHaveAttribute('aria-pressed', 'true');
 });
+test('pad tocando vira bloco no repertório; "Parar pad" encerra só o pad', async ({ page }) => {
+  const tag = lettersTag();
+  const aurora = await seedSong(`Aurora ${tag}`, `Cantor Teste ${tag}`, [{ key: 'C' }]);
+  const id = await seedSetlist(todayInSaoPaulo(), 'Culto', [{ songId: aurora.id, key: 'C' }]);
+  await signInAs(page, 'admin');
+  await page.goto(`/repertorios/${id}`);
+  await page.locator('li.setlist-item', { hasText: aurora.title }).getByRole('link').click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(aurora.title);
+  await expectPdfRendered(page);
+  await padButton(page).click();
+  await expect(padButton(page)).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('link', { name: 'Voltar' }).click();
+  await expect(page).toHaveURL(new RegExp(`/repertorios/${id}$`));
+  await expect(page.getByRole('button', { name: 'Pad C', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Parar pad' }).click();
+  await expect(page.getByRole('button', { name: 'Parar pad' })).toHaveCount(0);
+  await expect(page.locator('.playback')).toHaveCount(0);
+});
+
 const LIGAR_METRONOMO = { name: 'Ligar metrônomo', exact: true };
 const PARAR_METRONOMO = { name: 'Parar metrônomo', exact: true };
 // Nomes das abas mudam com "tocando" (ex.: "Pad, tocando"): o prefixo cobre os dois casos.

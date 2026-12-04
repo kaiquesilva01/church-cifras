@@ -30,17 +30,24 @@ function Probe() {
   return <p data-testid="path">{useLocation().pathname}</p>;
 }
 
-function mount(
+interface MountOptions {
+  ministryRole?: MinistryRole | null;
+  path?: string;
+  songs?: unknown;
+  catalog?: unknown;
+}
+
+function tree(
   api: ReturnType<typeof fakeSetlistApi>,
   {
     ministryRole = 'admin',
     path = '/repertorios/r1',
     songs = sampleSongs,
     catalog,
-  }: { ministryRole?: MinistryRole | null; path?: string; songs?: unknown; catalog?: unknown } = {},
+  }: MountOptions = {},
 ) {
   const auth = authStateFor(ministryRole);
-  return render(
+  return (
     <AuthContext.Provider value={auth}>
       <MemoryRouter initialEntries={[path as string]}>
         <SongsProvider
@@ -58,13 +65,22 @@ function mount(
           </ActiveSetlistProvider>
         </SongsProvider>
       </MemoryRouter>
-    </AuthContext.Provider>,
+    </AuthContext.Provider>
   );
+}
+
+function mount(api: ReturnType<typeof fakeSetlistApi>, options: MountOptions = {}) {
+  return render(tree(api, options));
 }
 
 const withItems = (items: SetlistItem[], extra: Partial<Setlist> = {}) =>
   fakeSetlistApi([makeSetlist({ id: 'r1', label: 'Culto de domingo', items, ...extra })]);
 const order = () => screen.getAllByRole('listitem').map((li) => li.textContent);
+/** Entra no modo Organizar (só quem edita tem o botão). */
+const organize = () => fireEvent.click(screen.getByRole('button', { name: 'Organizar' }));
+/** Texto do aviso Desfazer ("<título> removida"): o título vai em negrito, então o texto fica dividido. */
+const toastMessage = (text: string) => (_: string, el: Element | null) =>
+  el?.classList.contains('undo-toast-message') === true && el.textContent === text;
 
 describe('SetlistPage read', () => {
   it('shows items in order with number, linked title and key', () => {
@@ -189,28 +205,31 @@ describe('SetlistPage member', () => {
     expect(screen.getAllByRole('button')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Compartilhar repertório' })).toBeInTheDocument();
     expect(screen.queryByText(/Adicionar/)).not.toBeInTheDocument();
-    expect(screen.queryByText('≡')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Mover / })).not.toBeInTheDocument();
     expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('G');
   });
 });
 
 describe('SetlistPage editing', () => {
-  it('shows a drag handle per item for editors', async () => {
+  it('shows a move handle per item in Organizar', async () => {
     mount(withItems([a, b]));
-    const handle = await screen.findByRole('button', { name: 'Arrastar Sonda-me' });
-    expect(handle).toHaveTextContent('≡');
-    expect(screen.getAllByRole('button', { name: /^Arrastar / })).toHaveLength(2);
+    organize();
+    const handle = await screen.findByRole('button', { name: 'Mover Sonda-me' });
+    expect(handle.querySelectorAll('svg circle')).toHaveLength(6);
+    expect(screen.getAllByRole('button', { name: /^Mover / })).toHaveLength(2);
   });
 
-  it('has no up/down buttons: reordering is only by the drag handle', () => {
+  it('has no up/down buttons: reordering is by the handle or the arrow keys', () => {
     mount(withItems([a, b, c]));
-    expect(screen.queryByRole('button', { name: /^Mover / })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /^Arrastar / })).toHaveLength(3);
+    organize();
+    expect(screen.queryByRole('button', { name: /^(Subir|Descer)/ })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Mover / })).toHaveLength(3);
   });
 
   it('removes an item', async () => {
     const api = withItems([a, b]);
     mount(api);
+    organize();
     fireEvent.click(screen.getByRole('button', { name: 'Remover Sonda-me' }));
     expect(api.applyOp).toHaveBeenCalledWith('r1', { type: 'remove', itemId: 'a' });
     await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(1));
@@ -244,6 +263,7 @@ describe('SetlistPage editing', () => {
       applyOp: vi.fn(applyOp as never),
     });
     mount(failing);
+    organize();
     fireEvent.click(screen.getByRole('button', { name: 'Remover Sonda-me' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(text);
   });
@@ -251,7 +271,7 @@ describe('SetlistPage editing', () => {
   it('adds from the sheet and keeps it open', async () => {
     const api = withItems([]);
     mount(api);
-    fireEvent.click(screen.getByRole('button', { name: '＋ Adicionar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }));
     fireEvent.click(screen.getByRole('button', { name: /Sonda-me/ }));
     expect(api.applyOp).toHaveBeenCalledWith('r1', {
       type: 'add',
@@ -266,7 +286,7 @@ describe('SetlistPage editing', () => {
     mount(withItems([]), {
       songs: [makeSong({ id: 'n', title: 'Sem PDF', titleNormalized: 'sem pdf' })],
     });
-    fireEvent.click(screen.getByRole('button', { name: '＋ Adicionar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }));
     expect(screen.getByRole('button', { name: /Sem PDF/ })).toBeDisabled();
   });
 });
@@ -325,6 +345,7 @@ describe('SetlistPage menu', () => {
       applyOp: vi.fn(() => new Promise<never>(() => {})),
     });
     mount(api);
+    organize();
     fireEvent.click(screen.getByRole('button', { name: 'Remover Sonda-me' }));
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
     expect(screen.queryByText('O repertório foi alterado.')).not.toBeInTheDocument();
@@ -425,9 +446,11 @@ describe('SetlistPage ensaio', () => {
     expect(again.container.querySelector('.rehearsal-line')).toHaveClass('is-muted');
   });
 
-  it('shows no rehearsal line without a time', () => {
+  it('shows only the count in the rehearsal line without a time', () => {
     const { container } = mount(withItems([a]));
-    expect(container.querySelector('.rehearsal-line')).toBeNull();
+    const line = container.querySelector('.rehearsal-line');
+    expect(line).toHaveTextContent(/^1 louvor$/);
+    expect(line!.querySelector('svg')).toBeNull();
   });
 
   it('shows the rehearsal line to visitors too', () => {
@@ -720,22 +743,277 @@ describe('SetlistPage read-only view (Paper 13)', () => {
     expect(row.querySelector('.setlist-item-chevron')).toBeNull();
   });
 
-  it('ends the list with the read-only note for visitors', () => {
+  it('has no read-only note for visitors', () => {
     mount(withItems([a]), { ministryRole: 'member' });
-    expect(screen.getByText(NOTE)).toBeInTheDocument();
+    expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
   });
 
   it('keeps members read-only too: only admins edit', () => {
     mount(withItems([a]), { ministryRole: 'member' });
-    expect(screen.getByText(NOTE)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Adicionar/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Menu do repertório' })).not.toBeInTheDocument();
   });
 
-  it('keeps the edit screen as it is: no count line and no read-only note for editors', () => {
+  it('shows the count for editors too, and no read-only note', () => {
     mount(withItems([a, b]), { ministryRole: 'admin' });
-    expect(screen.queryByText('2 louvores')).not.toBeInTheDocument();
+    expect(screen.getByText('2 louvores')).toBeInTheDocument();
+    expect(screen.queryByText(/Somente leitura/)).toBeNull();
     expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Sonda-me' }).querySelector('svg')).not.toBeNull();
+  });
+});
+
+describe('SetlistPage modos leitura e organizar (#171)', () => {
+  it('membro abre em leitura: sem Organizar, sem FAB, com link', () => {
+    mount(withItems([a]), { ministryRole: 'member' });
+    expect(screen.queryByRole('button', { name: 'Organizar' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Adicionar' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sonda-me' })).toBeInTheDocument();
+  });
+
+  it('admin abre em leitura: Organizar visível, sem Remover', () => {
+    mount(withItems([a]));
+    expect(screen.getByRole('button', { name: 'Organizar' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remover Sonda-me' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Adicionar' })).toBeInTheDocument();
+  });
+
+  it('a página é a seção .setlist-page, com a lista em .setlist-items e sem cartões de lista', () => {
+    const { container } = mount(withItems([a, b]));
+    expect(container.querySelector('section.setlist-page')).not.toBeNull();
+    expect(container.querySelector('ul.setlist-items')).not.toBeNull();
+    expect(container.querySelector('.list-card')).toBeNull();
+    expect(container.querySelector('.list')).toBeNull();
+  });
+
+  it('vazio para quem edita: cartão com título e texto, sem o "Nenhum louvor" em parágrafo solto', () => {
+    const { container } = mount(withItems([]));
+    expect(container.querySelector('.empty-card .empty-card-title')).toHaveTextContent(
+      'Nenhum louvor ainda',
+    );
+    expect(container.querySelector('.empty-card .empty-card-text')).toHaveTextContent(
+      'Toque em Adicionar para montar o repertório',
+    );
+  });
+
+  it('vazio organizando: sem cartão, sem dica e sem lista; só o Adicionar louvor', () => {
+    const { container } = mount(withItems([]));
+    organize();
+    expect(container.querySelector('.empty-card')).toBeNull();
+    expect(container.querySelector('.setlist-hint')).toBeNull();
+    expect(container.querySelector('ul')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Adicionar louvor' })).toBeInTheDocument();
+  });
+
+  it('o ⋯ é um ícone de três pontos, sem caractere, com o nome "Menu do repertório"', () => {
+    mount(withItems([a]));
+    const more = screen.getByRole('button', { name: 'Menu do repertório' });
+    expect(more.textContent).toBe('');
+    expect(more.querySelectorAll('svg circle')).toHaveLength(3);
+  });
+
+  it('o Adicionar flutuante leva um ícone de mais (svg) antes do texto', () => {
+    mount(withItems([a]));
+    const fab = screen.getByRole('button', { name: 'Adicionar' });
+    expect(fab.firstElementChild?.tagName.toLowerCase()).toBe('svg');
+    expect(fab.textContent).toBe('Adicionar');
+  });
+
+  it('o Organizar traz o ícone de setas (↑↓) antes do texto, escondido de leitores de tela', () => {
+    mount(withItems([a]));
+    const button = screen.getByRole('button', { name: 'Organizar' });
+    expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(button.firstElementChild?.tagName.toLowerCase()).toBe('svg');
+  });
+
+  it('Organizar põe o foco no título; Concluir devolve o foco a "Organizar"', () => {
+    mount(withItems([a]));
+    organize();
+    expect(screen.getByRole('heading', { name: 'Organizando' })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Concluir' }));
+    expect(screen.getByRole('button', { name: 'Organizar' })).toHaveFocus();
+  });
+
+  it('Remover grava na hora e mostra "<título> removida" com Desfazer', async () => {
+    const api = withItems([a, b]);
+    mount(api);
+    organize();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Sonda-me' }));
+    const toast = (await screen.findByText(toastMessage('Sonda-me removida'))).closest(
+      '[role="status"]',
+    ) as HTMLElement;
+    expect(within(toast).getByRole('button', { name: 'Desfazer' })).toBeInTheDocument();
+    expect(api.applyOp).toHaveBeenCalledWith('r1', { type: 'remove', itemId: 'a' });
+  });
+
+  it('Desfazer chama insert com o mesmo item e o vizinho anterior', async () => {
+    const api = withItems([a, b]);
+    mount(api);
+    organize();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Sonda-me' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
+    // "Sonda-me" era o primeiro: sem vizinho anterior, o Desfazer volta ao início.
+    await waitFor(() =>
+      expect(api.applyOp).toHaveBeenLastCalledWith('r1', {
+        type: 'insert',
+        item: a,
+        afterItemId: null,
+      }),
+    );
+  });
+
+  it('Desfazer depois de remover o segundo item volta logo após o primeiro', async () => {
+    const api = withItems([a, b]);
+    mount(api);
+    organize();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Ressuscita-me' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
+    await waitFor(() =>
+      expect(api.applyOp).toHaveBeenLastCalledWith('r1', {
+        type: 'insert',
+        item: b,
+        afterItemId: 'a',
+      }),
+    );
+  });
+
+  it('falha ao remover: "Não foi possível remover." com "Tentar de novo" reexecuta a remoção', async () => {
+    const api = fakeSetlistApi([makeSetlist({ id: 'r1', items: [a, b] })], {
+      applyOp: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('rede'))
+        .mockImplementation(() =>
+          Promise.resolve({ setlist: makeSetlist({ id: 'r1', items: [b] }), changed: true }),
+        ) as never,
+    });
+    mount(api);
+    organize();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Sonda-me' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Não foi possível remover.');
+    // Aviso no lugar do Desfazer (fixo, raio 18), não a caixa de erro do topo.
+    expect(alert).toHaveClass('setlist-alert');
+    expect(alert.parentElement?.classList.contains('error-box')).toBe(false);
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    fireEvent.click(within(alert).getByRole('button', { name: 'Tentar de novo' }));
+    await waitFor(() => expect(api.applyOp).toHaveBeenCalledTimes(2));
+  });
+
+  it('o aviso de falha some ao "Concluir" (não cobre a leitura)', async () => {
+    const api = fakeSetlistApi([makeSetlist({ id: 'r1', items: [a, b] })], {
+      applyOp: vi.fn().mockRejectedValue(new Error('rede')) as never,
+    });
+    mount(api);
+    organize();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Sonda-me' }));
+    await screen.findByRole('alert');
+    fireEvent.click(screen.getByRole('button', { name: 'Concluir' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('Remover em Organizar leva o foco ao "Desfazer" do aviso', async () => {
+    mount(withItems([a, b]));
+    organize();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Sonda-me' }));
+    const undo = await screen.findByRole('button', { name: 'Desfazer' });
+    await waitFor(() => expect(undo).toHaveFocus());
+  });
+
+  it('Desfazer em Organizar leva o foco à alça "Mover" do item que voltou', async () => {
+    mount(withItems([a, b]));
+    organize();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Sonda-me' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Mover Sonda-me' })).toHaveFocus(),
+    );
+  });
+
+  it('Desfazer depois de "Concluir" leva o foco ao link do item que voltou', async () => {
+    mount(withItems([a, b]));
+    organize();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Sonda-me' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Concluir' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Sonda-me' })).toHaveFocus());
+  });
+
+  it('falha ao desfazer: "Não foi possível desfazer." com "Tentar de novo" reexecuta o insert', async () => {
+    const api = fakeSetlistApi([makeSetlist({ id: 'r1', items: [a, b] })], {
+      applyOp: vi
+        .fn()
+        .mockResolvedValueOnce({ setlist: makeSetlist({ id: 'r1', items: [b] }), changed: true })
+        .mockRejectedValueOnce(new Error('rede'))
+        .mockResolvedValue({
+          setlist: makeSetlist({ id: 'r1', items: [a, b] }),
+          changed: true,
+        }) as never,
+    });
+    mount(api);
+    organize();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Sonda-me' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Não foi possível desfazer.');
+    expect(screen.queryByText('Não foi possível salvar a alteração.')).toBeNull();
+    fireEvent.click(within(alert).getByRole('button', { name: 'Tentar de novo' }));
+    await waitFor(() => expect(api.applyOp).toHaveBeenCalledTimes(3));
+    expect(api.applyOp).toHaveBeenLastCalledWith('r1', {
+      type: 'insert',
+      item: a,
+      afterItemId: null,
+    });
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+
+  it('o aviso de remoção continua depois de "Concluir"', async () => {
+    mount(withItems([a, b]));
+    organize();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Sonda-me' }));
+    await screen.findByText(toastMessage('Sonda-me removida'));
+    fireEvent.click(screen.getByRole('button', { name: 'Concluir' }));
+    expect(screen.getByText(toastMessage('Sonda-me removida'))).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Desfazer' })).toBeInTheDocument();
+  });
+
+  it('uma nova remoção substitui o aviso anterior: só um, com o novo título', async () => {
+    mount(withItems([a, b]));
+    organize();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Sonda-me' }));
+    await screen.findByText(toastMessage('Sonda-me removida'));
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Ressuscita-me' }));
+    await screen.findByText(toastMessage('Ressuscita-me removida'));
+    expect(screen.queryByText(toastMessage('Sonda-me removida'))).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Desfazer' })).toHaveLength(1);
+  });
+
+  it('Mover com ↓ anuncia a nova posição', async () => {
+    mount(withItems([a, b, c]));
+    organize();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Mover Sonda-me' }), { key: 'ArrowDown' });
+    expect(await screen.findByText('Posição 2 de 3')).toBeInTheDocument();
+  });
+
+  it('quem perde a permissão sai do modo organizar', () => {
+    const api = withItems([a, b]);
+    const view = mount(api);
+    organize();
+    expect(screen.getByRole('button', { name: 'Concluir' })).toBeInTheDocument();
+    view.rerender(tree(api, { ministryRole: 'member' }));
+    expect(screen.queryByRole('button', { name: 'Concluir' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sonda-me' })).toBeInTheDocument();
+  });
+
+  it('vazio: editor vê "Nenhum louvor ainda"; membro vê "O repertório ainda não foi montado"', () => {
+    const { unmount } = mount(withItems([]));
+    expect(screen.getByText('Nenhum louvor ainda')).toBeInTheDocument();
+    unmount();
+    mount(withItems([]), { ministryRole: 'member' });
+    expect(screen.getByText('O repertório ainda não foi montado')).toBeInTheDocument();
+  });
+
+  it('contador "2 louvores" aparece para todos, sem nota "Somente leitura"', () => {
+    mount(withItems([a, b]), { ministryRole: 'member' });
+    expect(screen.getByText('2 louvores')).toBeInTheDocument();
+    expect(screen.queryByText(/Somente leitura/)).toBeNull();
   });
 });
