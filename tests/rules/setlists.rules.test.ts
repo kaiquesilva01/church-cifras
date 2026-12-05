@@ -32,7 +32,7 @@ beforeAll(async () => {
 });
 
 const seed = {
-  date: '2026-11-22',
+  date: '2099-12-31',
   label: 'Domingo',
   items: [],
   expiresAt: Timestamp.fromDate(new Date('2026-12-23T03:00:00Z')),
@@ -117,8 +117,15 @@ describe('setlists rules', () => {
     it('allows admin writing as the creator', async () => {
       await assertSucceeds(setDoc(doc(editorDb(), SL('n1')), setlistData()));
     });
-    it('denies member', async () => {
-      await assertFails(setDoc(doc(memberDb(), SL('n1')), setlistData()));
+    it('allows member creating as himself', async () => {
+      await assertSucceeds(
+        setDoc(doc(memberDb(), SL('n1')), setlistData({ createdBy: 'm2', updatedBy: 'm2' })),
+      );
+    });
+    it('denies member creating as another uid', async () => {
+      await assertFails(
+        setDoc(doc(memberDb(), SL('n1')), setlistData({ createdBy: 'm1', updatedBy: 'm2' })),
+      );
     });
     it('allows admin', async () => {
       await assertSucceeds(
@@ -183,14 +190,30 @@ describe('setlists rules', () => {
     it('denies 101-char id', async () => {
       await assertFails(setDoc(doc(editorDb(), SL('x'.repeat(101))), setlistData()));
     });
+    it.each([
+      ['mês 13', '2026-13-01'],
+      ['mês 00', '2026-00-10'],
+      ['dia 00', '2026-11-00'],
+      ['dia 32', '2026-11-32'],
+    ])('denies %s', async (_name, date) => {
+      await assertFails(setDoc(doc(editorDb(), SL('n1')), setlistData({ date })));
+    });
+    it('allows 2026-02-31 (limite conhecido: a regra confere só faixas, não o calendário)', async () => {
+      await assertSucceeds(setDoc(doc(editorDb(), SL('n1')), setlistData({ date: '2026-02-31' })));
+    });
   });
 
   describe('update', () => {
     it('allows admin changing items, label, date and expiresAt', async () => {
       await assertSucceeds(updateDoc(existing(editorDb()), updateData()));
     });
-    it('denies member', async () => {
-      await assertFails(updateDoc(existing(memberDb()), updateData()));
+    it('allows member changing agendado (label and date)', async () => {
+      await assertSucceeds(updateDoc(existing(memberDb()), updateData({ updatedBy: 'm2' })));
+    });
+    it('denies member changing createdBy', async () => {
+      await assertFails(
+        updateDoc(existing(memberDb()), updateData({ updatedBy: 'm2', createdBy: 'other' })),
+      );
     });
     it('denies viewer', async () => {
       await assertFails(updateDoc(existing(viewerDb()), updateData({ updatedBy: 'v1' })));
@@ -217,8 +240,8 @@ describe('setlists rules', () => {
   });
 
   describe('delete', () => {
-    it('denies member', async () => {
-      await assertFails(deleteDoc(existing(memberDb())));
+    it('allows member deleting agendado (seed 2099)', async () => {
+      await assertSucceeds(deleteDoc(existing(memberDb())));
     });
     it('allows admin', async () => {
       await assertSucceeds(deleteDoc(existing(adminDb())));
@@ -226,6 +249,60 @@ describe('setlists rules', () => {
     it('denies viewer', async () => {
       await assertFails(deleteDoc(existing(viewerDb())));
     });
+  });
+});
+
+describe('setlists rules: repertório realizado', () => {
+  const PASSADO = SL('passado'); // date 2000-01-01: sempre realizado
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), PASSADO), { ...seed, date: '2000-01-01' });
+      await setDoc(doc(ctx.firestore(), 'ministries/outro/members/o1'), {
+        uid: 'o1',
+        role: 'member',
+      });
+    });
+  });
+  it('denies member deleting realizado', async () => {
+    await assertFails(deleteDoc(doc(memberDb(), PASSADO)));
+  });
+  it('allows admin deleting realizado', async () => {
+    await assertSucceeds(deleteDoc(doc(editorDb(), PASSADO)));
+  });
+  it('denies member changing the date of realizado', async () => {
+    await assertFails(
+      updateDoc(doc(memberDb(), PASSADO), updateData({ updatedBy: 'm2', date: '2026-11-29' })),
+    );
+  });
+  it('allows member changing only the label of realizado (date unchanged)', async () => {
+    await assertSucceeds(
+      updateDoc(
+        doc(memberDb(), PASSADO),
+        updateData({ updatedBy: 'm2', date: '2000-01-01', label: 'Noite' }),
+      ),
+    );
+  });
+  it('allows admin changing the date of realizado', async () => {
+    await assertSucceeds(updateDoc(doc(editorDb(), PASSADO), updateData({ date: '2026-11-29' })));
+  });
+  it('denies member of another ministry: create, update and delete in hajaluz', async () => {
+    const o1 = env.authenticatedContext('o1', {}).firestore();
+    await assertFails(setDoc(doc(o1, SL('n1')), setlistData({ createdBy: 'o1', updatedBy: 'o1' })));
+    await assertFails(updateDoc(doc(o1, PASSADO), updateData({ updatedBy: 'o1' })));
+    await assertFails(deleteDoc(doc(o1, PASSADO)));
+  });
+  it('falha fechada: membro não muda a data nem apaga repertório gravado com 31/02', async () => {
+    // 31/02 passa o formato, mas timestamp.date(2026, 2, 31) não é data válida: a avaliação falha ou normaliza, e nos dois casos a regra nega.
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), SL('dataInvalida')), { ...seed, date: '2026-02-31' });
+    });
+    await assertFails(
+      updateDoc(
+        doc(memberDb(), SL('dataInvalida')),
+        updateData({ updatedBy: 'm2', date: '2099-12-31' }),
+      ),
+    );
+    await assertFails(deleteDoc(doc(memberDb(), SL('dataInvalida'))));
   });
 });
 
