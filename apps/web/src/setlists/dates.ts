@@ -56,6 +56,11 @@ export function isTooOld(date: string, today: string): boolean {
   return date < toIso(dayMs(today) - (TTL_DAYS - 1) * DAY_MS);
 }
 
+/** Repertório realizado: a data já passou em Brasília (`date` anterior a `today`, ambos YYYY-MM-DD). */
+export function isSetlistRealizado(date: string, today: string): boolean {
+  return date < today;
+}
+
 export function isExpired(setlist: Setlist, now: Date): boolean {
   return setlist.expiresAt.getTime() <= now.getTime();
 }

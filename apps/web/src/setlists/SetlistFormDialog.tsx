@@ -21,6 +21,8 @@ export interface SetlistFormDialogProps {
   initial?: { date: string; label: string; rehearsalAt?: Date };
   busy: boolean;
   error: string | null;
+  /** Membro em repertório realizado: a data aparece, mas não muda (só o admin muda). */
+  dateLocked?: boolean;
   onSave: (value: SetlistFormValue) => void;
   onCancel: () => void;
 }
@@ -47,6 +49,7 @@ export function SetlistFormDialog({
   initial,
   busy,
   error,
+  dateLocked = false,
   onSave,
   onCancel,
 }: SetlistFormDialogProps) {
@@ -69,7 +72,9 @@ export function SetlistFormDialog({
   const dayInputRef = useRef<HTMLInputElement>(null);
 
   const dateValid = isValidDate(date);
-  const tooOld = dateValid && isTooOld(date, today);
+  // Data já salva que não mudou não é barrada pela regra dos 29 dias (ex.: repertório realizado).
+  const dateUnchanged = mode === 'edit' && initial?.date === date;
+  const tooOld = dateValid && !dateUnchanged && isTooOld(date, today);
   const trimmed = label.trim();
   const labelValid = trimmed.length > 0 && trimmed.length <= LABEL_MAX;
   const hasDay = rehearsalDay !== '';
@@ -149,11 +154,20 @@ export function SetlistFormDialog({
             type="date"
             className="input"
             value={date}
-            disabled={busy}
+            disabled={busy || dateLocked}
             aria-invalid={tooOld ? true : undefined}
-            aria-describedby={tooOld ? 'setlist-date-err' : undefined}
+            aria-describedby={
+              [dateLocked && 'setlist-date-help', tooOld && 'setlist-date-err']
+                .filter(Boolean)
+                .join(' ') || undefined
+            }
             onChange={(e) => changeDate(e.target.value)}
           />
+          {dateLocked && (
+            <p id="setlist-date-help" className="field-help">
+              Repertório realizado: só o admin muda a data
+            </p>
+          )}
           {tooOld && (
             <p id="setlist-date-err" role="alert" className="field-error">
               Essa data é antiga demais: o repertório já expiraria.

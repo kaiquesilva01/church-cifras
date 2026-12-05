@@ -302,4 +302,47 @@ describe('SetlistFormDialog', () => {
       expect(hourInput()).toHaveAttribute('type', 'time');
     });
   });
+
+  describe('data travada (membro em repertório realizado)', () => {
+    it('com dateLocked, o campo Data fica desabilitado com o apoio da regra', () => {
+      setup({ mode: 'edit', initial: { date: '2000-01-01', label: 'Domingo' }, dateLocked: true });
+      expect(dateInput()).toBeDisabled();
+      expect(screen.getByText('Repertório realizado: só o admin muda a data')).toBeInTheDocument();
+      expect(dateInput()).toHaveAttribute('aria-describedby', 'setlist-date-help');
+    });
+
+    it('sem dateLocked, o campo Data é editável e não há apoio', () => {
+      setup({ mode: 'edit', initial: { date: '2099-12-31', label: 'Domingo' } });
+      expect(dateInput()).toBeEnabled();
+      expect(
+        screen.queryByText('Repertório realizado: só o admin muda a data'),
+      ).not.toBeInTheDocument();
+    });
+
+    it('edição sem mudar a data: Salvar não trava pela regra dos 29 dias', () => {
+      const { onSave } = setup({
+        mode: 'edit',
+        initial: { date: '2000-01-01', label: 'Domingo' },
+        dateLocked: true,
+      });
+      fireEvent.change(labelInput(), { target: { value: 'Noite' } });
+      fireEvent.click(save());
+      expect(onSave).toHaveBeenCalledWith(
+        expect.objectContaining({ date: '2000-01-01', label: 'Noite' }),
+      );
+    });
+
+    it('edição que muda a data para uma antiga continua barrada', () => {
+      setup({ mode: 'edit', initial: { date: '2099-12-31', label: 'Domingo' } });
+      fireEvent.change(dateInput(), { target: { value: '2000-01-01' } });
+      expect(screen.getByText(/já expiraria/)).toBeInTheDocument();
+      expect(save()).toBeDisabled();
+    });
+
+    it('edição não muda o rótulo quando a data muda (rótulo é do usuário)', () => {
+      setup({ mode: 'edit', initial: { date: '2099-12-31', label: 'Culto da noite' } });
+      fireEvent.change(dateInput(), { target: { value: '2099-12-30' } });
+      expect(labelInput()).toHaveValue('Culto da noite');
+    });
+  });
 });
