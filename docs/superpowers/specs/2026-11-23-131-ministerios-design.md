@@ -49,7 +49,7 @@ Três papéis: **membro do ministério**, **admin do ministério** e **admin da 
 | Gerar e salvar tom (Mudar tom) | ✓ | ✓ | ✓ |
 | Subir cifra (feita à mão), substituir tom gerado, importar em lote | – | ✓ | ✓ |
 | Ver os repertórios do ministério | ✓ | ✓ | só dos ministérios de que é membro |
-| Criar, editar, duplicar e apagar repertórios | – | ✓ | só nos ministérios de que é admin |
+| Criar, editar, duplicar e apagar repertórios | ✓ (apagar só se não realizado) | ✓ | só nos ministérios de que é admin |
 | Receber avisos do ministério | ✓ | ✓ | só dos ministérios de que é membro |
 | Ver e decidir pedidos; tornar admin; remover membro | – | só do dele | de todos |
 | Apagar tom ou música, corrigir nome e cantor | – | – | ✓ |

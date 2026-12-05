@@ -201,7 +201,7 @@ describe('SetlistPage member', () => {
     expect(screen.queryByRole('menuitem', { name: 'Apagar' })).not.toBeInTheDocument();
   });
 
-  it('membro em realizado: Data desabilitada com o apoio; Salvar muda só o rótulo', async () => {
+  it('membro em realizado: Data só leitura com o apoio; Salvar muda só o rótulo', async () => {
     const api = withItems([a], { date: '2000-01-01' });
     mount(api, { ministryRole: 'member' });
     fireEvent.click(screen.getByRole('button', { name: 'Menu do repertório' }));
@@ -314,6 +314,22 @@ describe('SetlistPage menu', () => {
 
   beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-16T15:00:00Z') }));
   afterEach(() => vi.useRealTimers());
+
+  it('Duplicar sugere a data a partir de hoje, mesmo com a página aberta há dias', () => {
+    mount(withItems([a]), { ministryRole: 'admin' });
+    vi.setSystemTime(new Date('2026-12-01T15:00:00Z'));
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicar' }));
+    expect(screen.getByLabelText('Data')).toHaveValue('2026-12-03');
+  });
+
+  it('membro que abre Editar depois que a data passou vê Data só leitura', () => {
+    mount(withItems([a], { date: '2026-12-02' }), { ministryRole: 'member' });
+    vi.setSystemTime(new Date('2026-12-05T15:00:00Z'));
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Editar data, rótulo e ensaio' }));
+    expect(screen.getByLabelText('Data')).toHaveAttribute('readonly');
+  });
 
   it('edits date and label', async () => {
     const api = withItems([a]);

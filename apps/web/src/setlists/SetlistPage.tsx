@@ -176,7 +176,9 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
   // Edição parte do estado mais novo: um ensaio gravado em outro aparelho (ainda não aceito
   // no banner) não pode ser apagado ao salvar só o rótulo.
   const newest = active.latest ?? shown;
-  const today = todayLocal(now);
+  // Recalculado a cada render (não fixado ao montar): o PWA pode ficar aberto por dias, e o
+  // diálogo recebe este `today` ao abrir (Duplicar, Editar e os limites de data).
+  const today = todayLocal(new Date());
   const canDelete = canDeleteSetlist(auth, newest.date, today);
   const dateLocked = !canEditSetlistDate(auth, newest.date, today);
 

@@ -53,7 +53,7 @@ Segue o design principal (§2); nada de papel novo.
 - Escala de músicos/líder e comentários [decisão nossa].
 - Histórico de versões ou "desfazer" de edições [decisão nossa].
 - Gestos de deslizar para trocar de cifra; a navegação é por botões [proposta].
-- Permissões por repertório (todo admin edita todo repertório) [proposta].
+- Permissões por repertório (todo membro edita todo repertório do ministério) [proposta].
 
 > **Ressalva (#171):** "desfazer" vale só para a remoção de um louvor, por 5 s, na tela do repertório (op `insert`, §6.4). O resto das edições continua sem histórico.
 

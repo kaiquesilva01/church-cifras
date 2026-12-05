@@ -85,8 +85,8 @@ Três papéis. O do ministério fica em `ministries/{mid}/members/{uid}.role` (`
 | Papel | Pode |
 | --- | --- |
 | Sem ministério (e não admin da app) | Só a entrada: escolher ministério e pedir entrada |
-| Membro do ministério | Ver repertórios do ministério, cifras, busca, pad e compartilhar; Mudar tom; receber avisos do ministério |
-| Admin do ministério | + criar, editar, duplicar e apagar repertórios do ministério; subir cifra (feita à mão), importar em lote, substituir tom gerado; Pessoas do ministério (pedidos, admins, remoção); ranking do ministério |
+| Membro do ministério | Ver repertórios do ministério, cifras, busca, pad e compartilhar; criar, editar e duplicar repertórios do ministério; apagar e mudar a data só dos que não estão realizados; Mudar tom; receber avisos do ministério |
+| Admin do ministério | + apagar e mudar a data de repertório realizado; subir cifra (feita à mão), importar em lote, substituir tom gerado; Pessoas do ministério (pedidos, admins, remoção); ranking do ministério |
 | Admin da app | + apagar tom ou música, corrigir título e cantor; criar e editar ministérios; promover admin da app; Gestão e estatísticas gerais. Vê o catálogo mesmo sem ministério; repertórios só dos ministérios de que é membro, e edita onde é membro ou admin |
 
 - Primeiro admin da app: e-mails em `ADMIN_EMAILS`, só no primeiro login e com e-mail verificado. Depois, admins da app são promovidos e rebaixados em Gestão (`setAppAdmin`); papéis de ministério mudam em Pessoas do ministério. Mudança de papel só vale para escritas depois do refresh do token (o cliente força `refreshToken()` quando o claim diverge, com esperas de 1 a 16 s).
