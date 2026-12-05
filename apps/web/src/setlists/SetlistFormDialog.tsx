@@ -21,6 +21,10 @@ export interface SetlistFormDialogProps {
   initial?: { date: string; label: string; rehearsalAt?: Date };
   busy: boolean;
   error: string | null;
+  /** Membro em repertório realizado: a data aparece, mas não muda (só o admin muda). */
+  dateLocked?: boolean;
+  /** Dia de hoje em Brasília (YYYY-MM-DD), o mesmo da página. Sem ele, usa o relógio ao montar. */
+  today?: string;
   onSave: (value: SetlistFormValue) => void;
   onCancel: () => void;
 }
@@ -47,10 +51,13 @@ export function SetlistFormDialog({
   initial,
   busy,
   error,
+  dateLocked = false,
+  today: todayFromPage,
   onSave,
   onCancel,
 }: SetlistFormDialogProps) {
-  const [today] = useState(() => todayLocal(new Date()));
+  const [mountedToday] = useState(() => todayLocal(new Date()));
+  const today = todayFromPage ?? mountedToday;
   const [date, setDate] = useState(() => initial?.date ?? defaultCultoDate(today));
   const [label, setLabel] = useState(() => initial?.label ?? defaultLabel(date));
   // With initial values the label is already the user's; otherwise it tracks the date.
@@ -69,7 +76,9 @@ export function SetlistFormDialog({
   const dayInputRef = useRef<HTMLInputElement>(null);
 
   const dateValid = isValidDate(date);
-  const tooOld = dateValid && isTooOld(date, today);
+  // Data já salva que não mudou não é barrada pela regra dos 29 dias (ex.: repertório realizado).
+  const dateUnchanged = mode === 'edit' && initial?.date === date;
+  const tooOld = dateValid && !dateUnchanged && isTooOld(date, today);
   const trimmed = label.trim();
   const labelValid = trimmed.length > 0 && trimmed.length <= LABEL_MAX;
   const hasDay = rehearsalDay !== '';
@@ -90,6 +99,8 @@ export function SetlistFormDialog({
     (!hasHour || isValidHour(rehearsalHour));
 
   const changeDate = (value: string): void => {
+    // Campo travado (readOnly) não muda por evento algum; o React volta ao valor salvo.
+    if (dateLocked) return;
     // Data vazia (digitação) não move o Dia: ele só se move para datas válidas.
     if (dayFollows && isValidDate(value)) setRehearsalDay(value);
     setDate(value);
@@ -149,11 +160,23 @@ export function SetlistFormDialog({
             type="date"
             className="input"
             value={date}
+            // readOnly, e não disabled: o campo segue focável, então o apoio (aria-describedby)
+            // é lido ao chegar nele. Um campo desabilitado sai da ordem de Tab e some do leitor.
+            readOnly={dateLocked}
             disabled={busy}
             aria-invalid={tooOld ? true : undefined}
-            aria-describedby={tooOld ? 'setlist-date-err' : undefined}
+            aria-describedby={
+              [dateLocked && 'setlist-date-help', tooOld && 'setlist-date-err']
+                .filter(Boolean)
+                .join(' ') || undefined
+            }
             onChange={(e) => changeDate(e.target.value)}
           />
+          {dateLocked && (
+            <p id="setlist-date-help" className="field-help">
+              Repertório realizado: só o admin muda a data
+            </p>
+          )}
           {tooOld && (
             <p id="setlist-date-err" role="alert" className="field-error">
               Essa data é antiga demais: o repertório já expiraria.

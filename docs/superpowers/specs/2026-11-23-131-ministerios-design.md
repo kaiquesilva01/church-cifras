@@ -49,7 +49,7 @@ Três papéis: **membro do ministério**, **admin do ministério** e **admin da 
 | Gerar e salvar tom (Mudar tom) | ✓ | ✓ | ✓ |
 | Subir cifra (feita à mão), substituir tom gerado, importar em lote | – | ✓ | ✓ |
 | Ver os repertórios do ministério | ✓ | ✓ | só dos ministérios de que é membro |
-| Criar, editar, duplicar e apagar repertórios | – | ✓ | só nos ministérios de que é admin |
+| Criar, editar, duplicar e apagar repertórios | ✓ (apagar e mudar a data só se não realizado) | ✓ | nos ministérios de que é membro (realizado: só onde é admin) |
 | Receber avisos do ministério | ✓ | ✓ | só dos ministérios de que é membro |
 | Ver e decidir pedidos; tornar admin; remover membro | – | só do dele | de todos |
 | Apagar tom ou música, corrigir nome e cantor | – | – | ✓ |
@@ -58,7 +58,7 @@ Três papéis: **membro do ministério**, **admin do ministério** e **admin da 
 | Estatísticas | – | ranking do ministério | geral + ranking por ministério |
 
 - "Subir cifra" vale para o catálogo inteiro (decisão B da conversa): só admins sobem; o membro só gera tom.
-- Editar repertório só admin do ministério segue a regra da #127, agora por ministério.
+- Criar e editar repertório: membro e admin do ministério (#174). Apagar ou mudar a data de repertório realizado: só admin do ministério.
 - Apagar e corrigir cifra só o admin da app: a cifra é de todos.
 - Admin da app que não é admin de um ministério não edita os repertórios dele, nem os vê (decisão B da conversa). Para ajudar um ministério, ele se aprova como membro daquele ministério.
 - O admin da app continua vendo o catálogo e a Gestão mesmo sem ministério.

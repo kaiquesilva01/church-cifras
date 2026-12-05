@@ -72,7 +72,7 @@ beforeEach(async () => {
     await setDoc(doc(db, 'ministries/outro/members/o1'), { uid: 'o1', role: 'member' });
     await setDoc(doc(db, 'ministries/outro/members/o2'), { uid: 'o2', role: 'admin' });
     await setDoc(doc(db, 'ministries/hajaluz/requests/r1'), { uid: 'r1', status: 'pending' });
-    await setDoc(doc(db, 'ministries/hajaluz/setlists/s1'), setlistData());
+    await setDoc(doc(db, 'ministries/hajaluz/setlists/s1'), setlistData({ date: '2099-12-31' }));
   });
 });
 
@@ -159,12 +159,13 @@ describe('ministerios: repertórios fora do ministério', () => {
 
 describe('ministerios: escrita', () => {
   for (const nome of TODOS) {
-    it(`cria setlist do ministério (${nome}): ${nome === 'adminHaja' ? 'permite' : 'nega'}`, async () => {
+    const permite = nome === 'adminHaja' || nome === 'membroHaja';
+    it(`cria setlist do ministério (${nome}): ${permite ? 'permite' : 'nega'}`, async () => {
       const op = setDoc(
         doc(CTX[nome](), 'ministries/hajaluz/setlists/n1'),
         setlistData({ createdBy: UID[nome], updatedBy: UID[nome] }),
       );
-      if (nome === 'adminHaja') await assertSucceeds(op);
+      if (permite) await assertSucceeds(op);
       else await assertFails(op);
     });
 
@@ -213,42 +214,77 @@ describe('ministerios: listagem do ministério', () => {
 
 describe('ministerios: edição e exclusão do setlist', () => {
   const S1 = 'ministries/hajaluz/setlists/s1';
+  const S2 = 'ministries/hajaluz/setlists/s2';
   // withSecurityRulesDisabled não devolve o resultado do callback: guarda numa variável.
-  const s1Atual = async () => {
+  const atual = async (path = S1) => {
     let dados = undefined as { createdBy: string; createdAt: Timestamp } | undefined;
     await env.withSecurityRulesDisabled(async (ctx) => {
-      const snap = await getDoc(doc(ctx.firestore(), S1));
+      const snap = await getDoc(doc(ctx.firestore(), path));
       dados = snap.data() as { createdBy: string; createdAt: Timestamp };
     });
-    if (!dados) throw new Error('setlist s1 não semeado');
+    if (!dados) throw new Error(`${path} não semeado`);
     return dados;
   };
 
   it('edita setlist do ministério (adminHaja): permite, reenviando createdBy e createdAt', async () => {
-    const atual = await s1Atual();
+    const a = await atual();
     await assertSucceeds(
       setDoc(
         doc(CTX.adminHaja(), S1),
         setlistData({
           label: 'Noite',
-          createdBy: atual.createdBy,
-          createdAt: atual.createdAt,
+          createdBy: a.createdBy,
+          createdAt: a.createdAt,
           updatedBy: 'm1',
         }),
       ),
     );
   });
 
-  for (const nome of TODOS.filter((c) => c !== 'adminHaja')) {
+  it('membro edita setlist agendado do ministério (membroHaja): permite', async () => {
+    const a = await atual();
+    await assertSucceeds(
+      setDoc(
+        doc(CTX.membroHaja(), S1),
+        setlistData({
+          label: 'Noite',
+          date: '2099-12-31',
+          createdBy: a.createdBy,
+          createdAt: a.createdAt,
+          updatedBy: 'm2',
+        }),
+      ),
+    );
+  });
+
+  it('membro não muda a data de setlist realizado do ministério: negado', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), S2), setlistData({ date: '2000-01-01' }));
+    });
+    const a = await atual(S2);
+    await assertFails(
+      setDoc(
+        doc(CTX.membroHaja(), S2),
+        setlistData({
+          date: '2026-11-29',
+          createdBy: a.createdBy,
+          createdAt: a.createdAt,
+          updatedBy: 'm2',
+        }),
+      ),
+    );
+  });
+
+  for (const nome of TODOS.filter((c) => c !== 'adminHaja' && c !== 'membroHaja')) {
     it(`não edita setlist do ministério (${nome})`, async () => {
-      const atual = await s1Atual();
+      const a = await atual();
       await assertFails(
         setDoc(
           doc(CTX[nome](), S1),
           setlistData({
             label: 'Noite',
-            createdBy: atual.createdBy,
-            createdAt: atual.createdAt,
+            createdBy: a.createdBy,
+            createdAt: a.createdAt,
             updatedBy: UID[nome],
           }),
         ),
@@ -257,21 +293,21 @@ describe('ministerios: edição e exclusão do setlist', () => {
   }
 
   it('edição do adminHaja não troca createdBy: negado', async () => {
-    const atual = await s1Atual();
+    const a = await atual();
     await assertFails(
       setDoc(
         doc(CTX.adminHaja(), S1),
-        setlistData({ createdBy: 'outro', createdAt: atual.createdAt, updatedBy: 'm1' }),
+        setlistData({ createdBy: 'outro', createdAt: a.createdAt, updatedBy: 'm1' }),
       ),
     );
   });
 
   it('edição do adminHaja não troca createdAt: negado', async () => {
-    const atual = await s1Atual();
+    const a = await atual();
     await assertFails(
       setDoc(
         doc(CTX.adminHaja(), S1),
-        setlistData({ createdBy: atual.createdBy, createdAt: serverTimestamp(), updatedBy: 'm1' }),
+        setlistData({ createdBy: a.createdBy, createdAt: serverTimestamp(), updatedBy: 'm1' }),
       ),
     );
   });
@@ -280,7 +316,18 @@ describe('ministerios: edição e exclusão do setlist', () => {
     await assertSucceeds(deleteDoc(doc(CTX.adminHaja(), S1)));
   });
 
-  for (const nome of TODOS.filter((c) => c !== 'adminHaja')) {
+  it('membro exclui setlist agendado do ministério: permite', async () => {
+    await assertSucceeds(deleteDoc(doc(CTX.membroHaja(), S1)));
+  });
+
+  it('membro não exclui setlist realizado do ministério: negado', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), S2), setlistData({ date: '2000-01-01' }));
+    });
+    await assertFails(deleteDoc(doc(CTX.membroHaja(), S2)));
+  });
+
+  for (const nome of TODOS.filter((c) => c !== 'adminHaja' && c !== 'membroHaja')) {
     it(`não exclui setlist do ministério (${nome})`, async () => {
       await assertFails(deleteDoc(doc(CTX[nome](), S1)));
     });

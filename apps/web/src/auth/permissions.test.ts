@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { authStateFor } from '../test/authState';
-import { canShowRepertorios, isMinistryLoading, isRouteWaiting } from './permissions';
+import {
+  canDeleteSetlist,
+  canEditSetlist,
+  canEditSetlistDate,
+  canShowRepertorios,
+  isMinistryLoading,
+  isRouteWaiting,
+} from './permissions';
 
 /** Vínculo com o documento do ministério ainda carregando (estado da UI). */
 const loading = { ...authStateFor('member'), ministry: null, ministryLoading: true };
@@ -52,5 +59,37 @@ describe('canShowRepertorios', () => {
     expect(canShowRepertorios({ ...loading, access: 'blocked', ministryLoading: false })).toBe(
       false,
     );
+  });
+});
+
+describe('repertório: quem edita, apaga e muda a data', () => {
+  const HOJE = '2026-12-05';
+  const AGENDADO = '2099-12-31';
+  const REALIZADO = '2000-01-01';
+  const appAdminSemVinculo = { ...authStateFor(null), appAdmin: true };
+
+  it('membro e admin do ministério editam; admin da app sem vínculo não', () => {
+    expect(canEditSetlist(authStateFor('member'))).toBe(true);
+    expect(canEditSetlist(authStateFor('admin'))).toBe(true);
+    expect(canEditSetlist(appAdminSemVinculo)).toBe(false);
+    expect(canEditSetlist(authStateFor(null))).toBe(false);
+  });
+
+  it('membro apaga agendado, não apaga realizado; admin apaga os dois', () => {
+    expect(canDeleteSetlist(authStateFor('member'), AGENDADO, HOJE)).toBe(true);
+    expect(canDeleteSetlist(authStateFor('member'), REALIZADO, HOJE)).toBe(false);
+    expect(canDeleteSetlist(authStateFor('admin'), REALIZADO, HOJE)).toBe(true);
+    expect(canDeleteSetlist(appAdminSemVinculo, AGENDADO, HOJE)).toBe(false);
+  });
+
+  it('membro muda a data de agendado, não de realizado; admin muda as duas', () => {
+    expect(canEditSetlistDate(authStateFor('member'), AGENDADO, HOJE)).toBe(true);
+    expect(canEditSetlistDate(authStateFor('member'), REALIZADO, HOJE)).toBe(false);
+    expect(canEditSetlistDate(authStateFor('admin'), REALIZADO, HOJE)).toBe(true);
+  });
+
+  it('o próprio dia do culto ainda é agendado (realizado começa no dia seguinte)', () => {
+    expect(canDeleteSetlist(authStateFor('member'), HOJE, HOJE)).toBe(true);
+    expect(canDeleteSetlist(authStateFor('member'), '2026-12-04', HOJE)).toBe(false);
   });
 });

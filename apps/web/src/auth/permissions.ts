@@ -1,3 +1,4 @@
+import { isSetlistRealizado } from '../setlists/dates';
 import type { AuthState } from './useAuth';
 
 export const canListSetlists = (s: AuthState) => s.access === 'granted' && s.ministry !== null;
@@ -12,11 +13,20 @@ export const isMinistryLoading = (s: AuthState) => s.ministryLoading;
 export const canShowRepertorios = (s: AuthState) => canListSetlists(s) || isMinistryLoading(s);
 /** Mudar tom: todo membro. */
 export const canChangeKey = (s: AuthState) => s.access === 'granted';
-/** Repertório: admin do ministério. */
-export const canEditSetlist = (s: AuthState) => s.ministry?.role === 'admin';
+/** Repertório: membro ou admin do ministério (admin da app sem vínculo fica fora). */
+export const canEditSetlist = (s: AuthState) => canListSetlists(s);
 /** Apagar e corrigir cifra: admin da app. */
 export const canManageSongs = (s: AuthState) => s.appAdmin;
 /** Nova cifra, Importar: admin de ministério ou admin da app. */
 export const canUpload = (s: AuthState) => s.canUploadSong;
 export const isMinistryAdmin = (s: AuthState) => s.ministry?.role === 'admin';
 export const isAppAdmin = (s: AuthState) => s.appAdmin;
+/** Admin do ministério: sempre. Membro: só enquanto o repertório não está realizado. */
+const canChangeSetlistOf = (s: AuthState, date: string, today: string): boolean =>
+  isMinistryAdmin(s) || (canEditSetlist(s) && !isSetlistRealizado(date, today));
+/** Apagar repertório (membro não apaga realizado). */
+export const canDeleteSetlist = (s: AuthState, date: string, today: string): boolean =>
+  canChangeSetlistOf(s, date, today);
+/** Mudar a data (membro não muda a data de realizado, senão re-datava para apagar). */
+export const canEditSetlistDate = (s: AuthState, date: string, today: string): boolean =>
+  canChangeSetlistOf(s, date, today);
