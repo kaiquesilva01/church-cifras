@@ -227,13 +227,15 @@ service cloud.firestore {
       match /setlists/{setlistId} {
         allow read: if isMemberOf(mid);
         // Membro cria e edita; criar com data passada é permitido (decisão 05/12: sem !isRealizado no create).
-        // Apagar, ou mudar a data, de repertório realizado é só do admin.
+        // Apagar, ou mudar a data ou o expiresAt, de repertório realizado é só do admin.
         allow create: if isMemberOf(mid)
           && validSetlist(request.resource.data, setlistId)
           && request.resource.data.createdBy == request.auth.uid
           && request.resource.data.createdAt == request.time;
         allow update: if (isMinistryAdmin(mid)
-            || (isMemberOf(mid) && (!isRealizado(resource.data) || request.resource.data.date == resource.data.date)))
+            || (isMemberOf(mid) && (!isRealizado(resource.data)
+              || (request.resource.data.date == resource.data.date
+                  && request.resource.data.expiresAt == resource.data.expiresAt))))
           && validSetlist(request.resource.data, setlistId)
           && request.resource.data.createdBy == resource.data.createdBy
           && request.resource.data.createdAt == resource.data.createdAt;

@@ -278,7 +278,25 @@ describe('setlists rules: repertório realizado', () => {
     await assertSucceeds(
       updateDoc(
         doc(memberDb(), PASSADO),
-        updateData({ updatedBy: 'm2', date: '2000-01-01', label: 'Noite' }),
+        updateData({
+          updatedBy: 'm2',
+          date: '2000-01-01',
+          label: 'Noite',
+          expiresAt: seed.expiresAt,
+        }),
+      ),
+    );
+  });
+  it('denies member changing expiresAt of realizado (sumiria da consulta)', async () => {
+    await assertFails(
+      updateDoc(
+        doc(memberDb(), PASSADO),
+        updateData({
+          updatedBy: 'm2',
+          date: '2000-01-01',
+          label: 'Noite',
+          expiresAt: Timestamp.fromDate(new Date('2000-01-02T03:00:00Z')),
+        }),
       ),
     );
   });
