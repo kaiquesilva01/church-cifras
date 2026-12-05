@@ -40,6 +40,15 @@ describe('viewer layout css', () => {
     expect(rule('.pad-control')).toMatch(/min-width:\s*0/);
   });
 
+  it('spaces the bar buttons 12px apart without making the wrapped rows taller', () => {
+    const bar = cifraRule('.viewer-bar');
+    expect(bar).toMatch(/column-gap:\s*12px/);
+    expect(bar).toMatch(/row-gap:\s*6px/);
+    expect(bar).not.toMatch(/(^|\s)gap:/);
+    // Keeps "Pad C#" tocando on the same line as the other buttons at 360px.
+    expect(cifraRule(".viewer-bar .pad-control input[type='range']")).toMatch(/width:\s*96px/);
+  });
+
   it('gives the icon-only share button in the bar a 44px touch target', () => {
     expect(rule('.viewer-bar .btn-icon')).toMatch(/min-width:\s*44px/);
   });
