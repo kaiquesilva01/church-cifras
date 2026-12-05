@@ -189,7 +189,9 @@ describe('SetlistPage member', () => {
   it('membro vê o ⋯ com Editar data e Duplicar; Apagar aparece só em repertório agendado', () => {
     mount(withItems([a, b], { date: '2099-12-31' }), { ministryRole: 'member' });
     fireEvent.click(screen.getByRole('button', { name: 'Menu do repertório' }));
-    expect(screen.getByRole('menuitem', { name: 'Editar data, rótulo e ensaio' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('menuitem', { name: 'Editar data, rótulo e ensaio' }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Duplicar' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Apagar' })).toBeInTheDocument();
   });
@@ -224,7 +226,6 @@ describe('SetlistPage member', () => {
     expect(screen.getByRole('menuitem', { name: /Editar data/ })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Apagar' })).toBeInTheDocument();
   });
-
 });
 
 describe('SetlistPage editing', () => {
@@ -370,7 +371,9 @@ describe('SetlistPage menu', () => {
     ).toBeInTheDocument();
     cleanup();
     mount(withItems([{ id: 'a', songId: 's1', key: 'D' }]), { ministryRole: 'member' });
-    expect(screen.getByRole('button', { name: 'Tom D (indisponível), alterar' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Tom D (indisponível), alterar' }),
+    ).toBeInTheDocument();
   });
 
   it('does not show the update banner for the own edit still in flight', () => {
@@ -431,7 +434,9 @@ describe('SetlistPage menu', () => {
     openMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Apagar' }));
     fireEvent.click(screen.getByRole('button', { name: 'Apagar repertório' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível apagar o repertório.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível apagar o repertório.',
+    );
     expect(screen.getByTestId('path')).toHaveTextContent('/repertorios/r1');
   });
 
