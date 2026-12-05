@@ -14,6 +14,7 @@
 
 - **Realizado** (regra de negócio): repertório cuja data é anterior a hoje em America/Sao_Paulo. No cliente: `isSetlistRealizado(date, today) = date < today`. Na Rules: `request.time >= timestamp.date(Y, M, D) + duration.value(27, 'h')` (00:00 de Brasília do dia seguinte; 03:00 UTC = +27 h). As duas formas são equivalentes.
 - **Quem pode:** membro e admin do ministério criam e editam; admin da app sem vínculo não (`canListSetlists`: acesso liberado e ministério carregado).
+- **Criar com data passada (decisão do orquestrador, 05/12):** membro pode criar repertório já realizado. A Rules não confere realizado no `create`: o cliente já limita a 29 dias (`isTooOld`) e o admin apaga. Não acrescentar `!isRealizado` no `create`. Já coberto por `allows member creating as himself` (data 2026-11-22, passada).
 - **Membro em realizado:** não apaga e não muda a data. Admin do ministério faz tudo.
 - **Não muda:** `isTooOld` (29 dias, `TTL_DAYS - 1`), `validRehearsal`, `expiresAt`, índices, dados. Nenhum campo novo.
 - **UI:** só tokens de cor de `styles.css`, nunca `#hex`. Texto de UI em pt-BR, identificadores em inglês, Conventional Commits em inglês.
@@ -141,6 +142,16 @@ describe('setlists rules: repertório realizado', () => {
     await assertFails(updateDoc(doc(o1, PASSADO), updateData({ updatedBy: 'o1' })));
     await assertFails(deleteDoc(doc(o1, PASSADO)));
   });
+  it('falha fechada: membro não muda a data nem apaga repertório gravado com 31/02', async () => {
+    // 31/02 passa o formato, mas timestamp.date(2026, 2, 31) não é data válida: a avaliação falha ou normaliza, e nos dois casos a regra nega.
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), SL('dataInvalida')), { ...seed, date: '2026-02-31' });
+    });
+    await assertFails(
+      updateDoc(doc(memberDb(), SL('dataInvalida')), updateData({ updatedBy: 'm2', date: '2099-12-31' })),
+    );
+    await assertFails(deleteDoc(doc(memberDb(), SL('dataInvalida'))));
+  });
 });
 ```
 
@@ -149,7 +160,22 @@ Remover o `it('denies member', ...)` de `create`, `update` e `delete`, substitu�
 - [ ] **Step 2: Escrever os testes que mudam (`tests/rules/ministerios.rules.test.ts`)**
 
 - Seed de `ministries/hajaluz/setlists/s1` (linha ~75) passa a `setlistData({ date: '2099-12-31' })`.
-- Generalizar `s1Atual` para `atual(path = S1)`.
+- Helper `s1Atual` vira `atual(path = S1)`: definição em ~l.217 e as quatro chamadas (l.228, 244, 260, 270). A variável local não pode se chamar `atual` (senão `const atual = await atual()` dá erro de TDZ). Nos quatro sítios: `const atual = await s1Atual();` vira `const a = await atual();`, e `atual.createdBy` / `atual.createdAt` viram `a.createdBy` / `a.createdAt`. Bloco final, no `describe('ministerios: edição e exclusão do setlist')`:
+
+```ts
+  const S1 = 'ministries/hajaluz/setlists/s1';
+  const S2 = 'ministries/hajaluz/setlists/s2';
+  // withSecurityRulesDisabled não devolve o resultado do callback: guarda numa variável.
+  const atual = async (path = S1) => {
+    let dados = undefined as { createdBy: string; createdAt: Timestamp } | undefined;
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const snap = await getDoc(doc(ctx.firestore(), path));
+      dados = snap.data() as { createdBy: string; createdAt: Timestamp };
+    });
+    if (!dados) throw new Error(`${path} não semeado`);
+    return dados;
+  };
+```
 - Matriz `ministerios: escrita` (linha ~160): membro do ministério cria. Trocar para:
   `if (nome === 'adminHaja' || nome === 'membroHaja') await assertSucceeds(op); else await assertFails(op);`, com `nome === 'adminHaja' || nome === 'membroHaja' ? 'permite' : 'nega'` no título.
 - Matriz `não edita setlist do ministério` (linha ~242): o filtro passa a excluir `adminHaja` **e** `membroHaja`. Novos casos:
@@ -192,7 +218,7 @@ it('membro não exclui setlist realizado do ministério: negado', async () => {
 - [ ] **Step 3: Rodar e confirmar que falham**
 
 Run: `docker compose run --rm --no-deps emulators npm run test:rules`
-Expected: FAIL nos casos novos de membro (criação, edição, exclusão) e na validação de mês/dia; os casos de admin passam.
+Expected: FAIL (vermelho) só nos positivos de membro (criar, editar rótulo de agendado, apagar agendado; em `ministerios`, criar, editar e apagar agendado com `membroHaja`) e nos quatro casos de mês/dia (`denies mês 13`, `mês 00`, `dia 00`, `dia 32`). Hoje a regra confere só o formato, então o admin grava mês 13 e o `assertFails` falha. Já passam hoje e são guardas de regressão, não vermelho: `allows 2026-02-31`, `denies member deleting realizado`, `denies member changing the date of realizado`, `denies member creating as another uid`, `denies member changing createdBy`, `denies member of another ministry`, o caso de falha fechada de 31/02, e em `ministerios` os de realizado ('membro não muda a data…', 'membro não exclui realizado'). Os casos de admin passam.
 
 - [ ] **Step 4: Implementar em `firestore.rules`**
 
@@ -226,7 +252,8 @@ Substituir o bloco `match /setlists/{setlistId}` por:
 ```
       match /setlists/{setlistId} {
         allow read: if isMemberOf(mid);
-        // Membro cria e edita. Apagar, ou mudar a data, de repertório realizado é só do admin.
+        // Membro cria e edita; criar com data passada é permitido (decisão 05/12: sem !isRealizado no create).
+        // Apagar, ou mudar a data, de repertório realizado é só do admin.
         allow create: if isMemberOf(mid)
           && validSetlist(request.resource.data, setlistId)
           && request.resource.data.createdBy == request.auth.uid
@@ -490,7 +517,7 @@ Se o arquivo não tiver `render`, `screen`, `fireEvent`, `vi` ou `SetlistFormDia
 - [ ] **Step 2: Rodar e confirmar que falha**
 
 Run: `npm test -w apps/web -- src/setlists/SetlistFormDialog.test.tsx`
-Expected: FAIL nos casos de `dateLocked` e no de Salvar sem mudar a data (hoje bloqueado pela regra dos 29 dias).
+Expected: FAIL só em `com dateLocked` e em `edição sem mudar a data: Salvar não trava…` (hoje o Salvar fica travado por `tooOld`, a regra dos 29 dias). Os outros três são guardas que já passam: `sem dateLocked` (sem apoio nem trava), `edição que muda a data para uma antiga continua barrada` e `edição não muda o rótulo`, porque `labelEdited` já é `true` em edição.
 
 - [ ] **Step 3: Implementar em `SetlistFormDialog.tsx`**
 
@@ -547,7 +574,7 @@ Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>"
 
 - [ ] **Step 1: Escrever/ajustar os testes**
 
-Regra para os testes de membro: `makeSetlist` tem data padrão `'2026-11-20'` (já passada pelo relógio atual). Para qualquer teste de membro que depende de agendado ou realizado, passar a data explicitamente: `withItems([...], { date: '2099-12-31' })` para agendado, `{ date: '2000-01-01' }` para realizado. Nada de relógio fake para isso.
+Regra para os testes de membro: `makeSetlist` tem data padrão `'2026-11-20'`, e o efeito dela depende do relógio do bloco. No `describe('SetlistPage menu')` o relógio fake é `2026-11-16T15:00Z` (l.298, Brasília 16/11), então 20/11 ainda é agendado ali. Para qualquer teste de membro que depende de agendado ou realizado, passar a data explicitamente, independente do relógio: `withItems([...], { date: '2099-12-31' })` para agendado, `{ date: '2000-01-01' }` para realizado.
 
 Em `SetlistPage.test.tsx`, bloco `describe('SetlistPage member')` e vizinhos:
 
@@ -582,29 +609,69 @@ it('membro em realizado: Data desabilitada com o apoio; Salvar muda só o rótul
 });
 ```
 
-- Trocar `'member has no editing controls and the key is not a button'` por um teste de membro com tom editável (o botão "Tom … , alterar" existe para membro). Usar a mesma asserção que o teste de admin para o botão do tom.
-- Trocar `'is hidden for visitors'` (membro, `withItems([a])`) por `'membro vê o ⋯'`: o menu aparece e tem Duplicar.
-- Trocar `'keeps members read-only too: only admins edit'` e `NOTE` (`'Somente leitura · só admins editam o repertório'`): o teste novo é `'membro edita como o admin: Organizar e ⋯ visíveis'`, que vê `Organizar` e `Menu do repertório`. Remover `NOTE` se ficar sem uso.
+- Remover `'member has no editing controls and the key is not a button'` (l.202): afirmava um único botão e tom sem botão, e ambos ficam falsos para membro. A cobertura passa aos testes de `'membro edita como o admin'` (l.751) e `'membro vê o tom como botão'` (l.731), abaixo.
+- Trocar `'is hidden for visitors'` (l.387, dentro de `describe('SetlistPage menu')`, membro com `withItems([a])`) por `'membro vê o ⋯ com Duplicar'`:
+
+```ts
+it('membro vê o ⋯ com Duplicar', () => {
+  mount(withItems([a]), { ministryRole: 'member' });
+  openMenu();
+  expect(screen.getByRole('menuitem', { name: 'Duplicar' })).toBeInTheDocument();
+});
+```
+
+- Trocar `'shows the key as a read-only pill, not a button'` (l.731, membro) por `'membro vê o tom como botão'`. A asserção do botão segue a do admin (`SetlistItemRow.tsx:52`, `aria-label` = `Tom G, alterar`):
+
+```ts
+it('membro vê o tom como botão', () => {
+  mount(withItems([a]), { ministryRole: 'member' });
+  const row = screen.getByRole('listitem');
+  expect(within(row).getByRole('button', { name: 'Tom G, alterar' })).toBeInTheDocument();
+  expect(row.querySelector('.setlist-item-key')).toHaveTextContent('G');
+});
+```
+
+- Trocar `'announces an unavailable key to screen readers'` (l.332-341): a parte de membro (l.339-340), que procurava o texto `(tom indisponível)`, vira o botão com o nome completo. Com `editable`, a linha de membro renderiza o mesmo botão do admin:
+
+```ts
+    mount(withItems([{ id: 'a', songId: 's1', key: 'D' }]), { ministryRole: 'member' });
+    expect(screen.getByRole('button', { name: 'Tom D (indisponível), alterar' })).toBeInTheDocument();
+```
+
+- Quem perde a permissão (l.996-1004, `'quem perde a permissão sai do modo organizar'`): trocar `{ ministryRole: 'member' }` do `view.rerender(...)` por `{ ministryRole: null }`. Membro agora edita, então só sem vínculo ele perde a edição; com `member`, o modo Organizar continuaria aberto e o teste ficaria vermelho pelo motivo certo. `authStateFor(null)` tira o `ministry`, e `canEdit` vira `false`.
+- Trocar `'keeps members read-only too: only admins edit'` (l.751, `describe('SetlistPage read-only view (Paper 13)')`) por:
+
+```ts
+it('membro edita como o admin: Organizar, Adicionar e ⋯ visíveis', () => {
+  mount(withItems([a]), { ministryRole: 'member' });
+  expect(screen.getByRole('button', { name: 'Organizar' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Adicionar' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Menu do repertório' })).toBeInTheDocument();
+});
+```
+
+  `NOTE` continua em uso (l.748 e l.761, asserções de que não há a nota): não remover.
 - Trocar `'membro abre em leitura: sem Organizar, sem FAB, com link'` por `'membro abre em leitura, com Organizar e Adicionar, e o link'`: `Organizar` visível, `Adicionar` (FAB) visível, link presente.
 - Trocar `'vazio: editor vê "Nenhum louvor ainda"; membro vê "O repertório ainda não foi montado"'`: membro agora vê `'Nenhum louvor ainda'` (o copy depende de `canEdit`). Asserção: `getByText('Nenhum louvor ainda')` para membro e admin.
-- Novo teste de erro (Review Focus 1):
+- Novo teste de erro (Review Focus 1), dentro de `describe('SetlistPage menu')`, logo depois de `'deletes after confirming and goes home with a notice'` (usa `openMenu`, que só existe nesse describe). O erro entra por `overrides`, como em `'shows API errors inside the dialog'`, porque `FakeSetlistApi` tipa `deleteSetlist` como função e `mockRejectedValueOnce` não compila:
 
 ```ts
 it('falha ao apagar mostra o erro no diálogo e fica na página', async () => {
-  const api = withItems([a], { date: '2099-12-31' });
-  api.deleteSetlist.mockRejectedValueOnce(new Error('permission-denied')); // mesmo padrão dos outros erros do fakeSetlistApi
+  const api = fakeSetlistApi([makeSetlist({ id: 'r1', items: [a], date: '2099-12-31' })], {
+    deleteSetlist: vi.fn(() => Promise.reject(new Error('permission-denied'))),
+  });
   mount(api, { ministryRole: 'member' });
   openMenu();
   fireEvent.click(screen.getByRole('menuitem', { name: 'Apagar' }));
   fireEvent.click(screen.getByRole('button', { name: 'Apagar repertório' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent(/.+/);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível apagar o repertório.');
   expect(screen.getByTestId('path')).toHaveTextContent('/repertorios/r1');
 });
 ```
 
-Se `fakeSetlistApi` não expuser `deleteSetlist` como `vi.fn` com `mockRejectedValueOnce`, ver em `apps/web/src/test/fakeSetlistApi.ts` como os outros erros são simulados e usar o mesmo mecanismo.
+`deleteSetlist` é `vi.fn` em `apps/web/src/test/fakeSetlistApi.ts`; o texto do erro vem de `SetlistPage.tsx:274` e aparece no `ConfirmDialog` (`role="alert"`).
 
-Em `search/HomePage.test.tsx`, bloco "shows the right FAB per tab and role" (linhas ~440-444):
+Em `search/HomePage.test.tsx`, bloco "shows the right FAB per tab and role" (linhas 442-446; o caso `ministry: null`, em 447-449, fica como está):
 
 ```ts
 // Membro vê os repertórios e cria: canEditSetlist vale para membro e admin do ministério.
@@ -680,12 +747,12 @@ Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>"
 - Consumes: `shouldAnnounce`, `buildNewSetlistMessage` (existentes em `newSetlist.ts`).
 - Produces: nada.
 
-Confirmação (já feita por leitura; reconferir no passo 1): `newSetlist.ts` não olha papel. `sendToDevices` (`send.ts`) filtra por vínculo ao ministério (membership), não por `role`. O único `role` em `apps/functions/src/push` fora de testes está em `adminDeps.ts` e `fakeDeps.ts` (deps de vínculo, sem filtro por papel).
+Confirmação (conferida contra o código; reconferir no passo 1): `newSetlist.ts` não olha papel. `sendToDevices` (`send.ts`, linhas 67-75) filtra por vínculo via `getUserMinistries`, não por `role`. O único `role` em `apps/functions/src/push` fora de testes é `fakeDeps.ts:40` (`role: 'member'` fixo num dado fake de vínculo, não é filtro). `adminDeps.ts` não tem `role`.
 
 - [ ] **Step 1: Confirmar a leitura**
 
 Run: `git grep -n "role" -- apps/functions/src/push ':!*.test.ts'`
-Expected: nenhuma linha que filtre o aviso por papel. Se aparecer filtro, parar e avisar o orquestrador (muda o escopo).
+Expected: a única linha é `apps/functions/src/push/fakeDeps.ts:40`, sem filtro por papel. Se aparecer filtro, parar e avisar o orquestrador (muda o escopo).
 
 - [ ] **Step 2: Escrever os testes (acrescentar em `newSetlist.test.ts`)**
 
@@ -729,7 +796,7 @@ Usar os imports já existentes no arquivo; se `buildNewSetlistMessage` ou `shoul
 - [ ] **Step 3: Rodar**
 
 Run: `npm test -w apps/functions -- src/push/newSetlist.test.ts`
-Expected: PASS direto (o código já não filtra por papel). Isso é esperado: o teste pina o comportamento, não exige mudança.
+Expected: PASS direto. Os dois testes são de comportamento existente (pinam o que `newSetlist.ts` já faz): passam sem código novo e não há vermelho esperado. Se um falhar, não mexer em `newSetlist.ts` sem avisar o orquestrador (muda o escopo, ver Step 1).
 
 - [ ] **Step 4: Commit**
 
@@ -906,6 +973,6 @@ Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>"
 - [ ] `docker compose run --rm --no-deps emulators npm run test:rules`
 - [ ] `npm run build`
 - [ ] `npm run test:harness`
-- [ ] `git grep -n "denies member" -- tests/rules` vazio para os casos de create, update e delete de setlists (sobra só o que nega viewer, anônimo ou outro ministério).
+- [ ] `git grep -n "it('denies member'" -- tests/rules` vazio (o aspas final casa só o nome exato; os casos de membro que sobram têm outro nome, como `denies member deleting realizado` e `denies member of another ministry`).
 - [ ] Paper: "Paper pendente: <o que>" no PR se o MCP não responder (ver Global Constraints).
 - [ ] Corpo do PR: `Resolve #174`, "teste no celular" (`teste-celular-ok` pela pessoa), o que muda para membro, o que conferir em produção (membro cria; membro não apaga realizado), mudança em Rules (sim: `firestore.rules`, sem índice nem variável nova), limites da Review Focus 4 e 3.
