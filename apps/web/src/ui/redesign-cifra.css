@@ -86,7 +86,9 @@
   max-width: 560px;
   margin: 0 auto;
   padding: 8px;
-  gap: 6px;
+  /* 12px entre os botões; 6px entre as linhas para a barra não crescer quando quebra (issue 171). */
+  column-gap: 12px;
+  row-gap: 6px;
   border: 1px solid var(--color-border-strong);
   border-radius: 28px;
   background: color-mix(in srgb, var(--color-surface) 92%, transparent);
@@ -102,6 +104,11 @@
   background: var(--color-elevated);
   font-size: 0.8125rem;
   font-weight: 700;
+}
+
+/* Volume do pad estreito: "Pad C#" tocando cabe na linha dos botões a 360px. */
+.viewer-bar .pad-control input[type='range'] {
+  width: 96px;
 }
 
 .viewer-bar .btn-icon {
