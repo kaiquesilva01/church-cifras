@@ -206,7 +206,7 @@ describe('SetlistPage member', () => {
     mount(api, { ministryRole: 'member' });
     fireEvent.click(screen.getByRole('button', { name: 'Menu do repertório' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Editar data, rótulo e ensaio' }));
-    expect(screen.getByLabelText('Data')).toBeDisabled();
+    expect(screen.getByLabelText('Data')).toHaveAttribute('readonly');
     expect(screen.getByText('Repertório realizado: só o admin muda a data')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Rótulo'), { target: { value: 'Noite' } });
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));

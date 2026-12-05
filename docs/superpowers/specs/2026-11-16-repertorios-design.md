@@ -143,25 +143,30 @@ setlists/{setlistId}                 // id aleatório do Firestore
 
 ### 6.3 Security Rules
 
-Esboço; as condições exatas ficam para o plano.
+Reflete `firestore.rules` (dentro de `/ministries/{mid}`); o arquivo é a fonte da verdade. Os papéis são por
+ministério (`isMemberOf(mid)`, `isMinistryAdmin(mid)`), não mais o admin do app. Membro cria, edita e apaga
+repertório que não está realizado; mudar a data de um realizado e apagá-lo são só do admin do ministério.
 
 ```
 match /setlists/{setlistId} {
-  allow read:   if signedIn();
-  allow create: if isAdmin() && validSetlist(request.resource.data) && createdBy/updatedBy == auth.uid
-                   && createdAt/updatedAt == request.time;
-  allow update: if isAdmin() && validSetlist(request.resource.data)
-                   && createdBy e createdAt inalterados && updatedBy == auth.uid && updatedAt == request.time;
-  allow delete: if isAdmin();
+  allow read:   if isMemberOf(mid);
+  allow create: if isMemberOf(mid) && validSetlist(request.resource.data, setlistId)
+                   && createdBy == auth.uid && createdAt == request.time;
+  allow update: if (isMinistryAdmin(mid)
+                   || (isMemberOf(mid) && (!isRealizado(resource.data) || date inalterada)))
+                   && validSetlist(request.resource.data, setlistId)
+                   && createdBy e createdAt inalterados;
+  allow delete: if isMinistryAdmin(mid) || (isMemberOf(mid) && !isRealizado(resource.data));
 }
 ```
 
-- `validSetlist`: chaves exatas, `date` no padrão `YYYY-MM-DD`, `label` de 1–60 caracteres, `items` é lista de até 40,
+- `validSetlist`: chaves exatas, `date` no padrão `YYYY-MM-DD` com mês 1–12 e dia 1–31 (`validDate`), `label` de 1–60 caracteres, `items` é lista de até 40,
   `expiresAt` é timestamp.
 - **Limite conhecido:** as rules não iteram sobre `items`, então não validam o formato de cada item nem se `songId`
   existe. Como membro e admin escrevem, o risco é aceito [decidido, §5.4]. O cliente valida e tolera itens inválidos
   (renderiza "Música removida" e ignora tom inválido).
-- O padrão de `date` aceita datas impossíveis (`2026-13-45`); o cliente valida a data real.
+- O padrão de `date` confere formato, mês 1–12 e dia 1–31, mas não confere o dia do mês: `2026-02-31` passa. O
+  cliente valida a data real.
 - `expiresAt`: as rules **podem** conferir o cálculo a partir de `date` (UTC−3 fixo, sem horário de verão desde 2019),
   protegendo o anti-objetivo "sumir antes do fim do dia" contra erro do cliente. O plano decide; se não for adotado,
   fica como risco aceito (hoje as rules só exigem que seja um timestamp).

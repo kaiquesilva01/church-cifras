@@ -39,6 +39,19 @@ describe('SetlistFormDialog', () => {
     expect(labelInput()).toHaveValue('Quinta');
   });
 
+  it('usa o today recebido do pai (mesmo dia da página), não o do relógio ao montar', () => {
+    // Relógio em 16/11 daria 19/11; o pai diz 22/11 (domingo, culto do dia).
+    setup({ today: '2026-11-22' });
+    expect(dateInput()).toHaveValue('2026-11-22');
+  });
+
+  it('barra data antiga pelo today do pai', () => {
+    setup({ today: '2026-12-01' });
+    fireEvent.change(dateInput(), { target: { value: '2026-11-01' } });
+    expect(screen.getByText(/já expiraria/)).toBeInTheDocument();
+    expect(save()).toBeDisabled();
+  });
+
   it('label follows the date until edited', () => {
     setup();
     fireEvent.change(dateInput(), { target: { value: '2026-11-22' } });
@@ -304,11 +317,20 @@ describe('SetlistFormDialog', () => {
   });
 
   describe('data travada (membro em repertório realizado)', () => {
-    it('com dateLocked, o campo Data fica desabilitado com o apoio da regra', () => {
+    it('com dateLocked, o campo Data é só leitura: segue focável e com o apoio ligado', () => {
       setup({ mode: 'edit', initial: { date: '2000-01-01', label: 'Domingo' }, dateLocked: true });
-      expect(dateInput()).toBeDisabled();
+      expect(dateInput()).toHaveAttribute('readonly');
+      expect(dateInput()).toBeEnabled();
       expect(screen.getByText('Repertório realizado: só o admin muda a data')).toBeInTheDocument();
       expect(dateInput()).toHaveAttribute('aria-describedby', 'setlist-date-help');
+      dateInput().focus();
+      expect(dateInput()).toHaveFocus();
+    });
+
+    it('com dateLocked, mudar a data pelo evento não altera o valor', () => {
+      setup({ mode: 'edit', initial: { date: '2000-01-01', label: 'Domingo' }, dateLocked: true });
+      fireEvent.change(dateInput(), { target: { value: '2000-02-02' } });
+      expect(dateInput()).toHaveValue('2000-01-01');
     });
 
     it('sem dateLocked, o campo Data é editável e não há apoio', () => {

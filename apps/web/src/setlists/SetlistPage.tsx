@@ -532,6 +532,7 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
               : undefined
           }
           dateLocked={dialog === 'edit' && dateLocked}
+          today={today}
           busy={busy}
           error={dialogError}
           onSave={(value) => void saveMeta(value)}

@@ -92,6 +92,13 @@
   border-radius: 12px;
 }
 
+/* Campo travado (readOnly, ex.: data de repertório realizado para membro) ou desabilitado:
+   mesmo fundo, texto em --color-muted (7,7:1 no claro e 6,4:1 no escuro, AA). Continua focável. */
+.input:disabled,
+.input[readonly] {
+  color: var(--color-muted);
+}
+
 .field > label,
 .field-head {
   font-size: 0.8125rem;
