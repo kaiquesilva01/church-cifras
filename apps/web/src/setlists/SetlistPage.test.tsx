@@ -186,10 +186,36 @@ describe('SetlistPage catalog error', () => {
 });
 
 describe('SetlistPage member', () => {
-  it('editable only for the ministry admin: member sees no Editar nor Excluir', () => {
-    mount(withItems([a, b]), { ministryRole: 'member' });
-    expect(screen.queryByRole('button', { name: 'Menu do repertório' })).not.toBeInTheDocument();
-    expect(screen.queryByText('Editar data, rótulo e ensaio')).not.toBeInTheDocument();
+  it('membro vê o ⋯ com Editar data e Duplicar; Apagar aparece só em repertório agendado', () => {
+    mount(withItems([a, b], { date: '2099-12-31' }), { ministryRole: 'member' });
+    fireEvent.click(screen.getByRole('button', { name: 'Menu do repertório' }));
+    expect(screen.getByRole('menuitem', { name: 'Editar data, rótulo e ensaio' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Duplicar' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Apagar' })).toBeInTheDocument();
+  });
+
+  it('membro não vê Apagar em repertório realizado', () => {
+    mount(withItems([a, b], { date: '2000-01-01' }), { ministryRole: 'member' });
+    fireEvent.click(screen.getByRole('button', { name: 'Menu do repertório' }));
+    expect(screen.getByRole('menuitem', { name: 'Duplicar' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Apagar' })).not.toBeInTheDocument();
+  });
+
+  it('membro em realizado: Data desabilitada com o apoio; Salvar muda só o rótulo', async () => {
+    const api = withItems([a], { date: '2000-01-01' });
+    mount(api, { ministryRole: 'member' });
+    fireEvent.click(screen.getByRole('button', { name: 'Menu do repertório' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Editar data, rótulo e ensaio' }));
+    expect(screen.getByLabelText('Data')).toBeDisabled();
+    expect(screen.getByText('Repertório realizado: só o admin muda a data')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Rótulo'), { target: { value: 'Noite' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() =>
+      expect(api.updateSetlistMeta).toHaveBeenCalledWith(
+        'r1',
+        expect.objectContaining({ date: '2000-01-01', label: 'Noite' }),
+      ),
+    );
   });
 
   it('the ministry admin sees the menu with Editar and Apagar', () => {
@@ -199,15 +225,6 @@ describe('SetlistPage member', () => {
     expect(screen.getByRole('menuitem', { name: 'Apagar' })).toBeInTheDocument();
   });
 
-  it('member has no editing controls and the key is not a button', () => {
-    mount(withItems([a, b]), { ministryRole: 'member' });
-    // O único botão para visitante é o de compartilhar.
-    expect(screen.getAllByRole('button')).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Compartilhar repertório' })).toBeInTheDocument();
-    expect(screen.queryByText(/Adicionar/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Mover / })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('G');
-  });
 });
 
 describe('SetlistPage editing', () => {
@@ -337,7 +354,7 @@ describe('SetlistPage menu', () => {
     ).toBeInTheDocument();
     cleanup();
     mount(withItems([{ id: 'a', songId: 's1', key: 'D' }]), { ministryRole: 'member' });
-    expect(screen.getByText('(tom indisponível)')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tom D (indisponível), alterar' })).toBeInTheDocument();
   });
 
   it('does not show the update banner for the own edit still in flight', () => {
@@ -384,9 +401,22 @@ describe('SetlistPage menu', () => {
     );
   });
 
-  it('is hidden for visitors', () => {
+  it('membro vê o ⋯ com Duplicar', () => {
     mount(withItems([a]), { ministryRole: 'member' });
-    expect(screen.queryByRole('button', { name: 'Menu do repertório' })).not.toBeInTheDocument();
+    openMenu();
+    expect(screen.getByRole('menuitem', { name: 'Duplicar' })).toBeInTheDocument();
+  });
+
+  it('falha ao apagar mostra o erro no diálogo e fica na página', async () => {
+    const api = fakeSetlistApi([makeSetlist({ id: 'r1', items: [a], date: '2099-12-31' })], {
+      deleteSetlist: vi.fn(() => Promise.reject(new Error('permission-denied'))),
+    });
+    mount(api, { ministryRole: 'member' });
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Apagar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apagar repertório' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível apagar o repertório.');
+    expect(screen.getByTestId('path')).toHaveTextContent('/repertorios/r1');
   });
 
   it('closes with Escape and gives focus back to the ⋯ button', () => {
@@ -728,10 +758,10 @@ describe('SetlistPage read-only view (Paper 13)', () => {
     expect(row.querySelector('.setlist-item-chevron svg')).not.toBeNull();
   });
 
-  it('shows the key as a read-only pill, not a button', () => {
+  it('membro vê o tom como botão', () => {
     mount(withItems([a]), { ministryRole: 'member' });
     const row = screen.getByRole('listitem');
-    expect(within(row).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: 'Tom G, alterar' })).toBeInTheDocument();
     expect(row.querySelector('.setlist-item-key')).toHaveTextContent('G');
   });
 
@@ -748,10 +778,11 @@ describe('SetlistPage read-only view (Paper 13)', () => {
     expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
   });
 
-  it('keeps members read-only too: only admins edit', () => {
+  it('membro edita como o admin: Organizar, Adicionar e ⋯ visíveis', () => {
     mount(withItems([a]), { ministryRole: 'member' });
-    expect(screen.queryByRole('button', { name: /Adicionar/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Menu do repertório' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Organizar' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Adicionar' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Menu do repertório' })).toBeInTheDocument();
   });
 
   it('shows the count for editors too, and no read-only note', () => {
@@ -763,10 +794,10 @@ describe('SetlistPage read-only view (Paper 13)', () => {
 });
 
 describe('SetlistPage modos leitura e organizar (#171)', () => {
-  it('membro abre em leitura: sem Organizar, sem FAB, com link', () => {
+  it('membro abre em leitura, com Organizar e Adicionar, e o link', () => {
     mount(withItems([a]), { ministryRole: 'member' });
-    expect(screen.queryByRole('button', { name: 'Organizar' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Adicionar' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Organizar' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Adicionar' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Sonda-me' })).toBeInTheDocument();
   });
 
@@ -998,17 +1029,17 @@ describe('SetlistPage modos leitura e organizar (#171)', () => {
     const view = mount(api);
     organize();
     expect(screen.getByRole('button', { name: 'Concluir' })).toBeInTheDocument();
-    view.rerender(tree(api, { ministryRole: 'member' }));
+    view.rerender(tree(api, { ministryRole: null }));
     expect(screen.queryByRole('button', { name: 'Concluir' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Sonda-me' })).toBeInTheDocument();
   });
 
-  it('vazio: editor vê "Nenhum louvor ainda"; membro vê "O repertório ainda não foi montado"', () => {
+  it('vazio: editor e membro veem "Nenhum louvor ainda"', () => {
     const { unmount } = mount(withItems([]));
     expect(screen.getByText('Nenhum louvor ainda')).toBeInTheDocument();
     unmount();
     mount(withItems([]), { ministryRole: 'member' });
-    expect(screen.getByText('O repertório ainda não foi montado')).toBeInTheDocument();
+    expect(screen.getByText('Nenhum louvor ainda')).toBeInTheDocument();
   });
 
   it('contador "2 louvores" aparece para todos, sem nota "Somente leitura"', () => {

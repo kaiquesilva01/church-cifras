@@ -439,9 +439,9 @@ describe('HomePage', () => {
       expect(screen.getByRole('link', { name: '＋ Nova cifra' })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /Novo repertório/ })).not.toBeInTheDocument();
       second.unmount();
-      // Membro vê os repertórios, mas não cria: só admin do ministério.
+      // Membro vê os repertórios e cria: canEditSetlist vale para membro e admin do ministério.
       const third = renderHome({ ministry: 'member', path: '/?aba=repertorios' });
-      expect(screen.queryByRole('button', { name: /Novo repertório/ })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '＋ Novo repertório' })).toBeInTheDocument();
       expect(screen.queryByRole('link', { name: /Nova cifra/ })).not.toBeInTheDocument();
       third.unmount();
       renderHome({ ministry: null, path: '/?aba=repertorios' });
