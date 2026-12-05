@@ -23,7 +23,7 @@ export function NextCultoCard({
       <ul className="list">
         {next.map((s) => (
           <li key={s.id} className="list-card">
-            <Link to={`/repertorios/${s.id}`} className="list-main setlist-row">
+            <Link to={`/repertorios/${s.id}`} className="list-main setlist-row stretched-link">
               <span className="song-title">
                 {s.label} · {shortDate(s.date)}
               </span>

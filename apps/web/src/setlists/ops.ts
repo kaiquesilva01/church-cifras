@@ -25,6 +25,16 @@ export function applySetlistOp(items: SetlistItem[], op: SetlistOp): OpResult {
       if (!items.some((i) => i.id === op.itemId)) return unchanged;
       return { items: items.filter((i) => i.id !== op.itemId), changed: true };
     }
+    case 'insert': {
+      if (items.some((i) => i.id === op.item.id)) return unchanged;
+      if (items.length >= MAX_ITEMS) throw new SetlistFullError();
+      let at = 0;
+      if (op.afterItemId !== null) {
+        const idx = items.findIndex((i) => i.id === op.afterItemId);
+        at = idx === -1 ? 0 : idx + 1;
+      }
+      return { items: [...items.slice(0, at), op.item, ...items.slice(at)], changed: true };
+    }
     case 'setKey': {
       if (!items.some((i) => i.id === op.itemId)) return unchanged;
       return {

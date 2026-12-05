@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { makeSetlist } from '../test/fakeSetlistApi';
@@ -62,5 +62,12 @@ describe('NextCultoCard', () => {
   it('não mostra nada sem hora', () => {
     renderCard();
     expect(document.querySelector('.rehearsal-line')).toBeNull();
+  });
+
+  it('stretches the one link of the card over the whole card', () => {
+    renderCard();
+    const link = screen.getByRole('link', { name: /Domingo · 22\/11/ });
+    expect(link).toHaveClass('stretched-link');
+    expect(within(link.closest('li')!).getAllByRole('link')).toHaveLength(1);
   });
 });

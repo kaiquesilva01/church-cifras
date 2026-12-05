@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -48,18 +48,19 @@ function mount(padValue: PadContextValue | null) {
 }
 
 describe('SetlistPage pad control', () => {
-  it('shows the compact pad control right under the title while this setlist plays', () => {
+  it('shows the pad block right under the title and the rehearsal line', () => {
     mount(pad);
-    const title = screen.getByRole('heading', { level: 1 });
-    const mini = screen.getByText('Pad G tocando').closest('.pad-mini');
-    expect(mini).not.toBeNull();
-    expect(title.nextElementSibling).toBe(mini);
-    expect(screen.getByRole('button', { name: 'Parar' })).toBeInTheDocument();
+    const blocks = document.querySelector('.playback') as HTMLElement;
+    expect(blocks).not.toBeNull();
+    expect(blocks.previousElementSibling).toHaveClass('setlist-head');
+    expect(blocks.previousElementSibling?.querySelector('.rehearsal-line')).not.toBeNull();
+    expect(within(blocks).getByRole('button', { name: 'Pad G' })).toBeInTheDocument();
+    expect(within(blocks).getByRole('button', { name: 'Parar pad' })).toBeInTheDocument();
   });
 
   it('does not show it without a provider', () => {
     mount(null);
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Parar' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Parar pad' })).not.toBeInTheDocument();
   });
 });

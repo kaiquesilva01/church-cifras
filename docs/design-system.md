@@ -15,8 +15,8 @@ Fonte única do padrão visual do app. **Toda tela nova ou alterada segue este d
   componente funciona nos dois; nunca desenhe só um.
 - **Âmbar é a cor de ação e de tom**; o resto é neutro. Uma cor forte por tela.
 - Informação direto na superfície; cartões só para agrupar (lista, repertório, formulário).
-- Alvos de toque de pelo menos 44 px (exceção consciente: pílulas de tom nas listas, 28 px, porque a
-  linha inteira é o alvo principal).
+- Alvos de toque de pelo menos 44 px. A área de toque pode ser maior que o visual: `::after` com
+  `inset: -4px 0` (pílula de tom e botões do repertório, de 36 px visuais).
 - Texto em pt-BR; identificadores de código em inglês.
 
 ## 2. Tokens (cores)
@@ -30,10 +30,13 @@ sombras pretas neutras (`rgb(0 0 0 / x%)`).
 |---|---|---|---|
 | `--color-bg` | `#f4f5f7` | `#0a0b0d` | fundo da página (= `THEME_COLORS` em `lib/theme.ts`) |
 | `--color-surface` | `#ffffff` | `#15171b` | cartões, barras, diálogos |
+| `--color-surface-active` | `#ffffff` | `#1d2026` | bloco de reprodução aberto ou carregando e faixa de volume (no claro, branco; no escuro, o nível elevado) |
 | `--color-elevated` | `#e9ecef` | `#1d2026` | campos, pílulas neutras, botões secundários |
 | `--color-text` | `#111318` | `#f5f5f6` | texto principal |
 | `--color-muted` | `#52525b` | `#9a9aa2` | texto secundário |
+| `--color-faint` | `#71717a` | `#5c5c66` | texto de apoio do repertório: sobretítulo, número da linha, chevron e rótulo dos blocos (no escuro dá cerca de 2,9:1 sobre a superfície; fica por fidelidade ao Paper, e o nome acessível tem o texto completo) |
 | `--color-border`, `--color-border-strong` | preto 8% / 14% | branco 8% / 14% | bordas |
+| `--color-track` | `#d1d5db` | branco 14% | trilho apagado do controle de volume (o preenchido é `--color-accent`) |
 | `--color-accent` | `#d97706` | `#f5a623` | **preenchimento** âmbar: botão de ação, FAB, tom escolhido |
 | `--color-accent-text` | `#b45309` | `#f5a623` | âmbar como **texto/ícone pequeno** (contraste; ícone de acesso `.access-mark`) |
 | `--color-accent-soft` | âmbar 14% | âmbar 14% | fundo suave de destaque (tom padrão, banner, pad tocando) |
@@ -94,6 +97,7 @@ Prefixos das telas de ministério (`redesign-ministries.css`): `mn-*` (perfil, t
 | **Segmento** | Músicas / Harpa / Cantores em pílula | `HomePage` `.tabs` |
 | **Bloco fixo de busca** | no topo ao rolar a lista (`position: sticky`, `z-index` 10, abaixo da barra inferior): na **Busca** leva campo + filtros; na **Home** leva campo + segmento (o card do próximo culto vem logo abaixo); também na janela Adicionar música (cabeçalho `.dialog-head`, que é o próprio topo do `.dialog` rolável). Na tela, fundo `--color-bg` e 8 px de respiro embaixo para o primeiro cartão não ficar cortado colado no bloco. Na janela, o fundo é `--color-surface` (o da própria janela) e há uma borda inferior `--color-border` separando o cabeçalho da lista | `.search-sticky`, `HomePage`, `BuscaPage`, `.dialog-head` |
 | **Cartão de repertório** | selo (Próximo verde; Agendado âmbar cheio `--color-accent` com `--color-on-accent`; Realizado cinza, com título, tons e nomes em `--color-muted`), título, prévia de 4 louvores com tom, `+ N` | `SetlistsTab` |
+| **Cartão clicável** | o link de um cartão ou de uma linha ocupa o cartão inteiro (`a.stretched-link`, com `::after` cobrindo o `li`, que é `position: relative`). Foco: anel `--color-accent` de 2 px no cartão, sem anel no link (`:has(:focus-visible)`). Pressionado: fundo `--color-elevated` (`:has(:active)`); o Próximo culto não muda de fundo ao toque, para manter o âmbar. Controles dentro do cartão (alça, tom, ✕) têm `position: relative; z-index: 1` e nunca ficam dentro de um link. Vale para o cartão de repertório, o Próximo culto e a linha de música do repertório | `redesign-setlists.css` (bloco "Cartão clicável") |
 | **Barra da cifra** | pílula flutuante: WhatsApp (glifo verde; abre a folha de compartilhar do aparelho), **Metrônomo** (só com BPM; ícone de metrônomo, 44 px, `aria-pressed`, "Ligar/Parar metrônomo"), **Pad** (texto; "Pad G" em âmbar tocando), **Mudar tom** (âmbar). Sem download (⬇) e sem ícone de nota musical | `ViewerPage`, `viewer/barIcons.tsx` |
 | **Andamento (BPM)** | pílula `N BPM` (mono 700, 28 px, `--color-elevated`) no cabeçalho da cifra, só com BPM. Luz de 12 px em `--color-accent` cuja opacidade segue o relógio do áudio (queda de 120 ms; tempo 1 forte). Com reduzir movimento, "1 2 3 4" estático, com o tempo atual em `--color-accent-text`. Folha **Definir BPM** no padrão `.sheet`. A luz pisca no máximo 3 vezes por segundo (todo tempo enquanto a taxa cabe; senão só o tempo 1, a cada compasso ou a cada `k` compassos). | `ViewerPage`, `metronome/`, `redesign-cifra.css` |
 | **PDF em tela cheia** | quadradinho 36 px no canto superior direito da 1ª página (`aria-label="Tela cheia"`; claro: `--color-primary`, escuro: `--color-elevated` com borda); aberto, a folha cobre a tela toda (overlay CSS + Fullscreen API onde existir), rola sozinha e o mesmo botão vira "Sair da tela cheia" (44 px, fixo no canto); Esc também fecha | `PdfFrame`, `.pdf-frame` |
@@ -111,7 +115,10 @@ Prefixos das telas de ministério (`redesign-ministries.css`): `mn-*` (perfil, t
 | **Campo de busca** | pílula 46 px; × à direita (alvo 44 px, disco 22 px `--color-elevated`, ícone `--color-muted`) só enquanto há texto; limpa pelo mesmo `onChange` e devolve o foco ao campo; o × nativo do `type=search` é escondido | `SearchInput`, `.search-field` |
 | **Campos** | 46 px, raio 12, rótulo 13 px muted, selo "· lido do PDF" verde | `.input`, `.field` |
 | **Dia + Hora do ensaio** | `fieldset` com legenda "Hora do ensaio (opcional)" (13 px muted, sem borda); Dia (`type="date"`) e Hora (`type="time"`) lado a lado (proporção 3:2) em `.rehearsal-row`, cada um com rótulo 13 px muted. O × (`.search-clear` + `.rehearsal-clear`: alvo 44 px, disco 22 px `--color-elevated`, ícone `--color-muted`) só aparece enquanto há dia ou hora e limpa os dois. Ajuda embaixo em `.field-help` (13 px muted): "Quem ativou os avisos é lembrado na véspera, no dia e 1 hora antes."; erro de campo só texto | `SetlistFormDialog`, `redesign-forms.css` |
-| **Linha do ensaio** | Na tela do repertório: relógio 14 px em `--color-accent-text` (`aria-hidden`) + "Ensaio dom · 22/11 às 18h30" em `--color-text`, peso 600 (sempre dia da semana abreviado e data, nunca "hoje" nem "amanhã"; abreviações `dom seg ter qua qui sex sáb`); depois da hora passar, linha e relógio em `--color-muted`. No cartão "Próximo culto", a segunda linha é sempre `--color-muted`, peso 400, sem relógio. Sem hora, nada. A hora se edita no menu ⋯ da tela do repertório, em "Editar data, rótulo e ensaio". | `RehearsalLine`, `redesign-setlists.css` |
+| **Linha do ensaio** | Na tela do repertório: relógio 14 px em `--color-accent-text` (`aria-hidden`) + "Ensaio dom · 22/11 às 18h30" em `--color-text`, peso 500 na tela do repertório (o cartão do Próximo culto usa 400; sempre dia da semana abreviado e data, nunca "hoje" nem "amanhã"; abreviações `dom seg ter qua qui sex sáb`); depois da hora passar, linha e relógio em `--color-muted`. No cartão "Próximo culto", a segunda linha é sempre `--color-muted`, peso 400, sem relógio. Sem hora, nada. A hora se edita no menu ⋯ da tela do repertório, em "Editar data, rótulo e ensaio". | `RehearsalLine`, `redesign-setlists.css` |
+| **Blocos de reprodução (repertório)** | Coluna `.playback`: linha `.playback-row` com os sons lado a lado (um som ocupa a largura toda por `flex`), altura 52 px, raio 13. Cada bloco tem o círculo do ícone (34 px, `--color-accent-soft`; pad com três barras, metrônomo com o pêndulo), e o rótulo fica acima do valor (rótulo 11/700 caixa-alta em `--color-faint`; valor em mono 15/700). ■ de 44 px com margem −4 (`.playback-block-stop`, disco de 36 px em `--color-error-soft`, quadrado de 12 px). O toque no corpo abre a faixa de volume (`aria-expanded` e `aria-controls`): alto-falante, nome, controle de 44 px e percentual, em `--color-surface-active`. Carregando tem o visual de aberto; erro com borda `--color-error` e o valor "Falhou" | `PlaybackBlocks`, `redesign-setlists.css` (`.playback`) |
+| **Repertório (leitura e organizar)** | Lista única com divisórias (`.setlist-items`, sem cartão por linha): linha de 68 px, número em `--color-faint`, título 16/700, cantor 13 muted; tom em pílula de 44 × 36 px (`--color-accent-soft`, borda `--color-accent-border`, alvo de 44 px pelo `::after`); chevron de 18 px em `--color-faint`. Quem não edita vê o tom em texto muted numa caixa de 36 px. Organizar: − de 14 px sobre o disco de 28 px em `--color-error-soft`, alça de 36 × 44 e "Adicionar louvor" tracejado de 56 px. Topo de 54 px com "Voltar" em `--color-text`, Organizar e ⋯ (36 px, com alvo de 44). Adicionar flutuante de 48 px | `SetlistPage`, `SetlistItemRow`, `SortableItems`, `redesign-setlists.css` (`.setlist-page`) |
+| **Aviso com Desfazer** | pílula de 48 px fixa no rodapé (16 px das bordas, 28 px do fundo, `--color-elevated`), título em negrito, por 5 s, `role="status"`; pausa com foco e hover; a ação "Desfazer" tem 36 px e alvo de 44 px. Falha ao remover ou desfazer: mesmo lugar, raio 18 (não pílula), borda `--color-error`, `role="alert"` e "Tentar de novo"; sem transição com reduzir movimento | `UndoToast`, `.setlist-alert`, `redesign-setlists.css` |
 | **Alertas** | caixa suave vermelha (alerta de página); aviso de sucesso `.notice`; erro de campo só texto | `redesign-states.css` |
 | **Diálogos** | cartão 22 px com ações em pílula. **Destrutivo** = Cancelar neutro à esquerda + botão de confirmar vermelho sólido à direita (`--color-error`, texto `--color-on-primary`), ambos 46 px; foco inicial no Cancelar; Escape cancela; sem digitar nada para confirmar. Lista longa (Adicionar música): `.dialog-head` fixo no topo, com título, × `.dialog-close` (`aria-label` "Fechar", alvo 44 px, disco 22 px), busca e filtros; sem botão de rodapé; o `.dialog` é a única rolagem. Esc e × fecham. | `.dialog`, `ConfirmDialog`, `.confirm-actions`, `.dialog-head` |
 | **Aviso de atualização** | pílula no topo, centralizada, botão âmbar "Atualizar" | `UpdatePrompt` |
@@ -155,6 +162,7 @@ Estados obrigatórios por tela: **carregando, vazio, erro**. Ver a tela "Estados
 - Botão só com ícone leva `aria-label` (nome da ação). `aria-current="page"` só para a página atual
   (a pílula de tom padrão na lista usa classe `is-default`, não `aria-current`).
 - Foco visível (`:focus-visible` com `--color-accent`), alvos ≥ 44 px, sem informação só por cor. Um elemento com anel de posição (o metrônomo) tem o foco com offset de 2 px, o anel com offset 0: são distinguíveis.
+- Cartão clicável (§5): o foco e o pressionado valem para o cartão inteiro (o Próximo culto só tem foco), e o link mantém o nome de hoje. Nenhum botão fica dentro de um link.
 - O botão de tema diz para qual tema vai ("Mudar para o tema claro/escuro").
 
 ## 8. Paper: mapa das telas
@@ -174,6 +182,8 @@ Pacote dos ministérios (escuro): `34 Escolha seu ministério`, `35 Confirmar pe
 Cifra com BPM e metrônomo (só escuro; a cifra não é tela raiz, então sem `L14`/`L15`): `51 · Cifra com BPM`, `52 · Cifra · metrônomo ligado`, `52b · Cifra · metrônomo ligado (reduzir movimento)`, `53 · Definir BPM (folha: válido, com Remover)`, `53b · Definir BPM (folha: inválido)`.
 Aba Banda (escuro, atual): `57 · Banda · aba Pad`, `57e · Banda · aba Pad (pad tocando)`, `58 · Metrônomo, tocando`, `58b · desligado`, `58c · Folha de BPM`, `58d · Folha de compasso`, `58e · Folha de subdivisão`, `58f · Folha de timbre e tátil`, `58g · Folha de presets`, `58h · Estados`. `04`, `04b`, `04c` e `L5` são o layout anterior ao cartão do metrônomo; `54`, `55`, `57b` a `57h` (exceto `57e`) e `L16` foram substituídas (ver as telas acima).
 Numeração nova continua a sequência; telas claras seguem `L<n>`.
+
+Repertório, modos leitura e organizar (#171): telas `12g` a `12m` (escuro, com estados em `12l` e membro em `12m`) e `L20` (claro).
 
 ## 9. Fluxo: Paper sempre em dia
 

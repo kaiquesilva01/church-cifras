@@ -55,6 +55,8 @@ Segue o design principal (§2); nada de papel novo.
 - Gestos de deslizar para trocar de cifra; a navegação é por botões [proposta].
 - Permissões por repertório (todo admin edita todo repertório) [proposta].
 
+> **Ressalva (#171):** "desfazer" vale só para a remoção de um louvor, por 5 s, na tela do repertório (op `insert`, §6.4). O resto das edições continua sem histórico.
+
 **Reaberto em 21/11/2026 pela issue [#85](https://github.com/kaiquesilva01/church-cifras/issues/85):** notificação push para avisos de repertório novo e de ensaio. É opt-in por aparelho, só para membro e admin, e não há tela nem envio automático nesta fase (a base está na #98). Escala de músicos/líder e comentários seguem fora.
 
 **Anti-objetivos (falha mesmo que "funcione")**
