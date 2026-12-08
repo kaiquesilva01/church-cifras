@@ -72,7 +72,8 @@ Novo token: crie nos **dois** blocos, na mesma mudança, e na tabela acima e no 
 - Margens laterais da página 16–20 px; espaços entre itens 8, 10, 12, 16 px.
 - Barras flutuantes (dock e barra da cifra): 12–16 px das bordas, 16–20 px do fundo, `border-radius` pílula
   (28 px quando a barra quebra em duas linhas), borda `--color-border-strong`, fundo `surface` 92% com blur
-  (`-webkit-backdrop-filter` também).
+  (`-webkit-backdrop-filter` também). Na barra da cifra, 12 px entre os botões e 6 px entre as linhas quando ela
+  quebra (`column-gap`/`row-gap`, não um `gap` único); o volume do pad na barra tem 96 px de largura.
 
 ## 4a. Estrutura dos estilos
 
