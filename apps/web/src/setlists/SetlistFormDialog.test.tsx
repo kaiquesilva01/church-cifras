@@ -39,6 +39,19 @@ describe('SetlistFormDialog', () => {
     expect(labelInput()).toHaveValue('Quinta');
   });
 
+  it('usa o today recebido do pai (mesmo dia da página), não o do relógio ao montar', () => {
+    // Relógio em 16/11 daria 19/11; o pai diz 22/11 (domingo, culto do dia).
+    setup({ today: '2026-11-22' });
+    expect(dateInput()).toHaveValue('2026-11-22');
+  });
+
+  it('barra data antiga pelo today do pai', () => {
+    setup({ today: '2026-12-01' });
+    fireEvent.change(dateInput(), { target: { value: '2026-11-01' } });
+    expect(screen.getByText(/já expiraria/)).toBeInTheDocument();
+    expect(save()).toBeDisabled();
+  });
+
   it('label follows the date until edited', () => {
     setup();
     fireEvent.change(dateInput(), { target: { value: '2026-11-22' } });
@@ -300,6 +313,58 @@ describe('SetlistFormDialog', () => {
       expect(dayInput()).toHaveAttribute('min', '2026-11-12');
       expect(dayInput()).toHaveAttribute('max', '2026-11-19');
       expect(hourInput()).toHaveAttribute('type', 'time');
+    });
+  });
+
+  describe('data travada (membro em repertório realizado)', () => {
+    it('com dateLocked, o campo Data é só leitura: segue focável e com o apoio ligado', () => {
+      setup({ mode: 'edit', initial: { date: '2000-01-01', label: 'Domingo' }, dateLocked: true });
+      expect(dateInput()).toHaveAttribute('readonly');
+      expect(dateInput()).toBeEnabled();
+      expect(screen.getByText('Repertório realizado: só o admin muda a data')).toBeInTheDocument();
+      expect(dateInput()).toHaveAttribute('aria-describedby', 'setlist-date-help');
+      dateInput().focus();
+      expect(dateInput()).toHaveFocus();
+    });
+
+    it('com dateLocked, mudar a data pelo evento não altera o valor', () => {
+      setup({ mode: 'edit', initial: { date: '2000-01-01', label: 'Domingo' }, dateLocked: true });
+      fireEvent.change(dateInput(), { target: { value: '2000-02-02' } });
+      expect(dateInput()).toHaveValue('2000-01-01');
+    });
+
+    it('sem dateLocked, o campo Data é editável e não há apoio', () => {
+      setup({ mode: 'edit', initial: { date: '2099-12-31', label: 'Domingo' } });
+      expect(dateInput()).toBeEnabled();
+      expect(
+        screen.queryByText('Repertório realizado: só o admin muda a data'),
+      ).not.toBeInTheDocument();
+    });
+
+    it('edição sem mudar a data: Salvar não trava pela regra dos 29 dias', () => {
+      const { onSave } = setup({
+        mode: 'edit',
+        initial: { date: '2000-01-01', label: 'Domingo' },
+        dateLocked: true,
+      });
+      fireEvent.change(labelInput(), { target: { value: 'Noite' } });
+      fireEvent.click(save());
+      expect(onSave).toHaveBeenCalledWith(
+        expect.objectContaining({ date: '2000-01-01', label: 'Noite' }),
+      );
+    });
+
+    it('edição que muda a data para uma antiga continua barrada', () => {
+      setup({ mode: 'edit', initial: { date: '2099-12-31', label: 'Domingo' } });
+      fireEvent.change(dateInput(), { target: { value: '2000-01-01' } });
+      expect(screen.getByText(/já expiraria/)).toBeInTheDocument();
+      expect(save()).toBeDisabled();
+    });
+
+    it('edição não muda o rótulo quando a data muda (rótulo é do usuário)', () => {
+      setup({ mode: 'edit', initial: { date: '2099-12-31', label: 'Culto da noite' } });
+      fireEvent.change(dateInput(), { target: { value: '2099-12-30' } });
+      expect(labelInput()).toHaveValue('Culto da noite');
     });
   });
 });

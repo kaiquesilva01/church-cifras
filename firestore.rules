@@ -129,6 +129,20 @@ service cloud.firestore {
         && data.createdAt == request.time;
     }
 
+    // Data do culto (YYYY-MM-DD): formato, mês 1–12 e dia 1–31. Não confere se o dia existe no mês (31/02 passa).
+    function validDate(date) {
+      let parts = date.split('-');
+      return date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && int(parts[1]) >= 1 && int(parts[1]) <= 12
+        && int(parts[2]) >= 1 && int(parts[2]) <= 31;
+    }
+
+    // Repertório realizado: a data já passou em Brasília (00:00 do dia seguinte = 27 h em UTC após a data).
+    function isRealizado(data) {
+      let day = data.date.split('-');
+      return request.time >= timestamp.date(int(day[0]), int(day[1]), int(day[2])) + duration.value(27, 'h');
+    }
+
     function validSetlist(data, setlistId) {
       return validId(setlistId)
         && data.keys().hasOnly([
@@ -141,7 +155,7 @@ service cloud.firestore {
           'createdBy', 'createdAt', 'updatedBy', 'updatedAt'
         ])
         && data.date is string
-        && data.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && validDate(data.date)
         && data.label is string
         && data.label.size() >= 1 && data.label.size() <= 60
         && data.items is list
@@ -212,15 +226,20 @@ service cloud.firestore {
 
       match /setlists/{setlistId} {
         allow read: if isMemberOf(mid);
-        allow create: if isMinistryAdmin(mid)
+        // Membro cria e edita; criar com data passada é permitido (decisão 05/12: sem !isRealizado no create).
+        // Apagar, ou mudar a data ou o expiresAt, de repertório realizado é só do admin.
+        allow create: if isMemberOf(mid)
           && validSetlist(request.resource.data, setlistId)
           && request.resource.data.createdBy == request.auth.uid
           && request.resource.data.createdAt == request.time;
-        allow update: if isMinistryAdmin(mid)
+        allow update: if (isMinistryAdmin(mid)
+            || (isMemberOf(mid) && (!isRealizado(resource.data)
+              || (request.resource.data.date == resource.data.date
+                  && request.resource.data.expiresAt == resource.data.expiresAt))))
           && validSetlist(request.resource.data, setlistId)
           && request.resource.data.createdBy == resource.data.createdBy
           && request.resource.data.createdAt == resource.data.createdAt;
-        allow delete: if isMinistryAdmin(mid);
+        allow delete: if isMinistryAdmin(mid) || (isMemberOf(mid) && !isRealizado(resource.data));
       }
     }
 

@@ -76,6 +76,11 @@ describe('shouldAnnounce: a hora de avisar', () => {
   ])('%s', (_name, before, after, expected) => {
     expect(shouldAnnounce(before, after)).toBe(expected);
   });
+
+  it('repertório criado por membro com 4 louvores avisa: o papel do autor não entra na regra', () => {
+    const criadoPorMembro = snap(4, { createdBy: 'm2', updatedBy: 'm2' });
+    expect(shouldAnnounce(undefined, criadoPorMembro)).toBe(true);
+  });
 });
 
 describe('readSetlist', () => {
@@ -177,6 +182,16 @@ describe('buildNewSetlistMessage', () => {
     expect(
       buildNewSetlistMessage('r1', 'hajaluz', snap(4, { origin: 'teste' }), snap(3))?.origin,
     ).toBe('teste');
+  });
+
+  it('criação por membro: não manda o aviso ao próprio membro (excludeUid é o autor)', () => {
+    const msg = buildNewSetlistMessage(
+      'r1',
+      'hajaluz',
+      snap(4, { createdBy: 'm2', updatedBy: 'm2' }),
+      undefined,
+    );
+    expect(msg?.excludeUid).toBe('m2');
   });
 
   it('data inválida não monta mensagem', () => {

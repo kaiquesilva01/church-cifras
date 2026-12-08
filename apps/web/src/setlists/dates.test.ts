@@ -4,6 +4,7 @@ import {
   defaultLabel,
   expiresAtFor,
   isExpired,
+  isSetlistRealizado,
   isTooOld,
   shiftDate,
   todayLocal,
@@ -39,6 +40,17 @@ describe('dates', () => {
   it('isTooOld blocks dates before 29 days ago', () => {
     expect(isTooOld('2026-10-17', '2026-11-16')).toBe(true);
     expect(isTooOld('2026-10-18', '2026-11-16')).toBe(false);
+  });
+
+  it('isSetlistRealizado: ontem é realizado; hoje e amanhã não', () => {
+    expect(isSetlistRealizado('2026-12-04', '2026-12-05')).toBe(true);
+    expect(isSetlistRealizado('2026-12-05', '2026-12-05')).toBe(false);
+    expect(isSetlistRealizado('2026-12-06', '2026-12-05')).toBe(false);
+  });
+
+  it('isSetlistRealizado compara a data inteira, com virada de mês e de ano', () => {
+    expect(isSetlistRealizado('2026-12-31', '2027-01-01')).toBe(true);
+    expect(isSetlistRealizado('2027-01-01', '2026-12-31')).toBe(false);
   });
 
   it('shiftDate moves a calendar date by days, without time zone', () => {
