@@ -235,6 +235,7 @@ function commitSetsKey(songId: string, key: string): (res: Response) => boolean 
 test('admin builds a setlist: add, reorder, change key, order survives a reload', async ({
   page,
 }, testInfo) => {
+  test.slow(); // seedFiller: no projeto desktop o seed sozinho passa de 40 s no CI.
   const tag = lettersTag();
   const [aurora, brisa, cais] = await seedThree(tag);
   await seedFiller(tag);
@@ -921,6 +922,7 @@ test.describe('rehearsal time (360 px)', () => {
   test('360 px: a janela Adicionar música cabe na tela e fecha pelo × do cabeçalho', async ({
     page,
   }) => {
+    test.slow(); // mesmo motivo: o seed das músicas extras é lento no CI.
     const id = await seedSetlist(addDays(todayInSaoPaulo(), 1), 'Culto', []);
     await seedFiller(lettersTag());
     await signInAs(page, 'admin');
