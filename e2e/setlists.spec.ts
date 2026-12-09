@@ -235,6 +235,7 @@ function commitSetsKey(songId: string, key: string): (res: Response) => boolean 
 test('admin builds a setlist: add, reorder, change key, order survives a reload', async ({
   page,
 }, testInfo) => {
+  test.slow(); // seedFiller: no projeto desktop o seed sozinho passa de 40 s no CI.
   const tag = lettersTag();
   const [aurora, brisa, cais] = await seedThree(tag);
   await seedFiller(tag);
@@ -772,7 +773,7 @@ test('dia acompanha a data quando era o mesmo dia', async ({ page }) => {
   await expect(rehearsal(page)).toContainText(/Ensaio .* às 18h30/);
 });
 
-test('membro vê a hora em muted depois do horário, sem Organizar nem Adicionar', async ({
+test('membro vê a hora em muted depois do horário, com Organizar e Adicionar', async ({
   page,
   browser,
 }, testInfo) => {
@@ -784,8 +785,8 @@ test('membro vê a hora em muted depois do horário, sem Organizar nem Adicionar
   await signInWithPopup(page, member);
   await expectRole(page, LABEL.member);
   await page.goto(`/repertorios/${id}`);
-  await expect(page.getByRole('button', { name: 'Organizar' })).toHaveCount(0);
-  await expect(page.locator('.setlist-fab')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Organizar' })).toBeVisible();
+  await expect(page.locator('.setlist-fab')).toBeVisible();
   await expect(rehearsal(page)).toContainText(REHEARSAL_TEXT);
   await expect(rehearsal(page)).toContainText('0 louvores');
   await expect(rehearsal(page)).toHaveClass(/is-muted/);
@@ -823,6 +824,54 @@ test('banner: só a hora mudou por outra pessoa', async ({ page, browser }, test
   } finally {
     await context.close();
   }
+});
+
+test('membro cria repertório pela Início', async ({ page, browser }, testInfo) => {
+  const tag = lettersTag();
+  const member = await registerVisitor(`membro-cria-${tag}`);
+  await promoteToMember(browser, testInfo, member);
+  await signInWithPopup(page, member);
+  await expectRole(page, LABEL.member);
+  await page.goto('/?aba=repertorios');
+  await page.getByRole('button', { name: '＋ Novo repertório' }).click();
+  await page.getByLabel('Rótulo', { exact: true }).fill(`Membro ${tag}`);
+  await saveButton(page).click();
+  await expect(page).toHaveURL(/\/repertorios\/[^/?#]+$/);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(`Membro ${tag}`);
+});
+
+test('membro não vê Apagar em repertório realizado; vê em agendado; a data do realizado é só leitura', async ({
+  page,
+  browser,
+}, testInfo) => {
+  const tag = lettersTag();
+  const songs = await seedThree(tag);
+  const item = [{ songId: songs[0]!.id, key: 'C' }];
+  const passado = await seedSetlist(addDays(todayInSaoPaulo(), -3), `Passado ${tag}`, item);
+  const futuro = await seedSetlist(addDays(todayInSaoPaulo(), 3), `Futuro ${tag}`, item);
+  const member = await registerVisitor(`membro-apagar-${tag}`);
+  await promoteToMember(browser, testInfo, member);
+  await signInWithPopup(page, member);
+  await expectRole(page, LABEL.member);
+
+  await page.goto(`/repertorios/${passado}`);
+  await page.getByRole('button', { name: 'Menu do repertório' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Duplicar' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Apagar' })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'Editar data, rótulo e ensaio' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Editar repertório' });
+  await expect(dialog).toBeVisible();
+  // Somente leitura, não desabilitado: o campo segue focável e o apoio é lido ao chegar nele.
+  const data = page.getByLabel('Data', { exact: true });
+  await expect(data).toHaveJSProperty('readOnly', true);
+  await expect(data).toBeEnabled();
+  await expect(data).toBeEditable({ editable: false });
+  await expect(data).toHaveAccessibleDescription('Repertório realizado: só o admin muda a data');
+  await expect(dialog.getByText('Repertório realizado: só o admin muda a data')).toBeVisible();
+
+  await page.goto(`/repertorios/${futuro}`);
+  await page.getByRole('button', { name: 'Menu do repertório' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Apagar' })).toBeVisible();
 });
 
 test.describe('rehearsal time (360 px)', () => {
@@ -873,6 +922,7 @@ test.describe('rehearsal time (360 px)', () => {
   test('360 px: a janela Adicionar música cabe na tela e fecha pelo × do cabeçalho', async ({
     page,
   }) => {
+    test.slow(); // mesmo motivo: o seed das músicas extras é lento no CI.
     const id = await seedSetlist(addDays(todayInSaoPaulo(), 1), 'Culto', []);
     await seedFiller(lettersTag());
     await signInAs(page, 'admin');
@@ -975,7 +1025,7 @@ test.describe('cartão e linha clicáveis', () => {
     await expect(page).toHaveURL(new RegExp(`/repertorios/${id}$`));
   });
 
-  test('quem só lê: número, nome, cantor, aviso de tom, área vazia e chevron abrem a cifra', async ({
+  test('fora de Organizar: número, nome, cantor, aviso de tom, área vazia e chevron abrem a cifra', async ({
     page,
     browser,
   }, testInfo) => {
@@ -1073,7 +1123,7 @@ test.describe('cartão e linha clicáveis', () => {
   });
 });
 
-test('membro abre em leitura: sem Organizar nem Adicionar, com a contagem e o link', async ({
+test('membro abre em leitura, com Organizar e Adicionar, a contagem e o link', async ({
   page,
   browser,
 }, testInfo) => {
@@ -1090,8 +1140,8 @@ test('membro abre em leitura: sem Organizar nem Adicionar, com a contagem e o li
   await page.goto(`/repertorios/${id}`);
   await expect(rows(page)).toHaveCount(2);
   await expect(page.getByText('2 louvores')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Organizar' })).toHaveCount(0);
-  await expect(page.locator('.setlist-fab')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Organizar' })).toBeVisible();
+  await expect(page.locator('.setlist-fab')).toBeVisible();
   await expect(rowFor(page, songs[0]!.title).getByRole('link')).toBeVisible();
 });
 

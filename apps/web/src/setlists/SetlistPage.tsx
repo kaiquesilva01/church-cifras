@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { canEditSetlist } from '../auth/permissions';
+import { canDeleteSetlist, canEditSetlist, canEditSetlistDate } from '../auth/permissions';
 import { useAuth } from '../auth/useAuth';
 import type { SongSummary } from '../catalog/types';
 import { useSongsContext } from '../catalog/SongsProvider';
@@ -26,6 +26,7 @@ import { UpdateBanner } from './UpdateBanner';
 import { useActiveSetlist, type ActiveSetlist } from './useActiveSetlist';
 import { shortDate, songCount, weekdayOf } from './format';
 import { applySetlistOp } from './ops';
+import { todayLocal } from './dates';
 
 const BACK = '/?aba=repertorios';
 /** Tempo que a confirmação "Link copiado." fica na tela (computador, sem Web Share). */
@@ -175,6 +176,11 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
   // Edição parte do estado mais novo: um ensaio gravado em outro aparelho (ainda não aceito
   // no banner) não pode ser apagado ao salvar só o rótulo.
   const newest = active.latest ?? shown;
+  // Recalculado a cada render (não fixado ao montar): o PWA pode ficar aberto por dias, e o
+  // diálogo recebe este `today` ao abrir (Duplicar, Editar e os limites de data).
+  const today = todayLocal(new Date());
+  const canDelete = canDeleteSetlist(auth, newest.date, today);
+  const dateLocked = !canEditSetlistDate(auth, newest.date, today);
 
   const run = async (op: SetlistOp, report = true): Promise<EditResult> => {
     setMessage(null);
@@ -350,7 +356,7 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
                         [
                           ['edit', 'Editar data, rótulo e ensaio'],
                           ['duplicate', 'Duplicar'],
-                          ['delete', 'Apagar'],
+                          ...(canDelete ? [['delete', 'Apagar'] as const] : []),
                         ] as const
                       ).map(([target, label]) => (
                         <button
@@ -527,6 +533,8 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
               ? { date: newest.date, label: newest.label, rehearsalAt: newest.rehearsalAt }
               : undefined
           }
+          dateLocked={dialog === 'edit' && dateLocked}
+          today={today}
           busy={busy}
           error={dialogError}
           onSave={(value) => void saveMeta(value)}
