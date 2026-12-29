@@ -108,7 +108,11 @@ Leitura: membro do ministério (pelo documento do ministério) ou admin da app, 
 | `songLyrics/{songId}` | `text` (1–20.000 caracteres), `createdBy`, `createdAt` | só `create` por membro/admin, com a música existindo na mesma operação |
 | `setlists/{setlistId}` (raiz, legado; removida em #137 pelo `cleanup:legacy`) | campos antigos de repertório (`date`, `label`, `items[]`, `expiresAt`, `rehearsalAt`, `origin`) | nenhuma: as Rules negam tudo; os documentos somem com o script (até lá, ainda existem em produção) |
 | `ministries/{mid}` | `name`, `nameNormalized`, `city`, `createdBy/At` (`hajaluz` é a Haja Luz) | nenhuma; leitura para logado |
-| `ministries/{mid}/members/{uid}` | `uid`, `role` (`member`/`admin` do ministério), campos de exibição | nenhuma; lê o próprio uid, o admin do ministério e o admin da app. Consulta de grupo: a pessoa lista os próprios vínculos filtrando por `uid` |
+| `ministries/{mid}/members/{uid}` | `uid`, `role` (`member`/`admin` do ministério), `roles` (ids de função que a pessoa exerce), campos de exibição | só o campo `roles`, pelo admin do ministério (lista de até 30 ids de função); create e delete seguem fechados; lê o próprio uid, o admin do ministério e o admin da app. Consulta de grupo: a pessoa lista os próprios vínculos filtrando por `uid` |
+| `ministries/{mid}/roles/{roleId}` | `name` (1 a 40), `createdBy`, `createdAt`; `roleId` = nome normalizado (minúsculo, sem acento, `-` no lugar de espaço e pontuação) | create e delete só admin do ministério; sem update (renomear é apagar e criar); membro lê |
+| `ministries/{mid}/unavailability/{memberId}_{date}` | `memberId`, `date`, `reason` (opcional, até 120), `createdBy`, `createdAt` | create e delete só pela própria pessoa (`memberId` = uid); sem update; membro do ministério lê |
+| `ministries/{mid}/schedules/{sid}` | `title` (1 a 80), `date` (imutável), `time` (HH:mm), `createdBy`, `createdAt` | create, update (só título e horário) e delete só admin; membro lê |
+| `ministries/{mid}/schedules/{sid}/assignments/{memberId}_{roleId}` | `memberId`, `roleId`, `ministryId`, `scheduleId`, `date` (cópias da escala, para índice), `status` (`pending`/`confirmed`/`absent`), `statusAt`, `createdBy`, `createdAt` | admin cria (com `pending`) e apaga; `status`/`statusAt` só a própria pessoa, de `pending` para `confirmed` ou `absent`; membro lê a escala; consulta de grupo por `memberId` só devolve as próprias |
 | `ministries/{mid}/requests/{uid}` | `uid`, `status` (`pending`/`rejected`…), campos de exibição | nenhuma; lê como `members`, inclusive a consulta de grupo filtrada pelo próprio `uid` |
 | `ministries/{mid}/setlists/{id}` | repertórios do ministério (mesmas regras de `validSetlist`); é a fonte da interface | create por membro ou admin; update por admin, ou membro se o repertório não está realizado ou a data não muda; delete por admin, ou membro se não realizado; membro lê. |
 | `setlistUsage/{setlistId}` | `date`, `songIds`, `countedAt`, `ministryId` (gravado pela contagem nova; os antigos foram preenchidos pela migração #135) | nenhuma; só Admin SDK (negado por padrão) |
@@ -124,7 +128,7 @@ Leitura: membro do ministério (pelo documento do ministério) ou admin da app, 
 - `songs`, `arrangements` e `songLyrics` são imutáveis para o cliente; edição e exclusão passam por Functions.
 - `pushDevices`, `avisosEnviados` e `config/*` são fechados ao cliente (deny-all); só Functions leem e gravam.
 - TTL do Firestore em `setlists.expiresAt` (com índice ascendente; por grupo, cobre também `ministries/*/setlists`) e em `avisosEnviados.expiresAt` (sem índice de campo). `setlistUsage` não pode ter TTL.
-- Índices de grupo: `members.uid` (recálculo de claims), `requests.uid` e `requests.status` (pedidos), `setlists.date` (estatísticas) e `setlists.rehearsalAt` (lembretes de ensaio).
+- Índices de grupo: `members.uid` (recálculo de claims), `requests.uid` e `requests.status` (pedidos), `setlists.date` (estatísticas) e `setlists.rehearsalAt` (lembretes de ensaio). Índices compostos novos: `assignments` (`memberId`, `ministryId`, `date`; grupo) para Minha Escala e `unavailability` (`memberId`, `date`) para a lista da pessoa.
 - `expiresAt` (fim do dia da data + 30 dias, fuso `America/Sao_Paulo`) é calculado pelo cliente (`apps/web/src/setlists/dates.ts`); `firestore.rules` só confere que é um timestamp. Nada no servidor impede um valor errado.
 - Contrato de `rehearsalAt` (#100): limpar é `deleteField()` (ou omitir o campo num `setDoc`); `null` é negado. Trocar `date` exige um `rehearsalAt` novo ou `deleteField()` na mesma gravação, pois o antigo é revalidado contra a nova janela. O instante é montado no fuso America/Sao_Paulo, sem horário de verão, não no fuso do aparelho.
 
@@ -223,7 +227,7 @@ Cada item aponta para o spec e a seção de origem. Para reabrir um deles, o don
 | Modo offline completo (só cache do app e dos arquivos) | [design principal](superpowers/specs/2026-11-13-church-cifras-design.md) §3 e [pad](superpowers/specs/2026-11-17-pad-design.md) §3 |
 | OCR/PDF escaneado, PDF fora do padrão, upload de DOCX | [design principal](superpowers/specs/2026-11-13-church-cifras-design.md) §3 |
 | Comentários | [design principal](superpowers/specs/2026-11-13-church-cifras-design.md) §3 |
-| Escala de músicos/líder, comentários | [repertórios](superpowers/specs/2026-11-16-repertorios-design.md) §3 |
+| Comentários | [repertórios](superpowers/specs/2026-11-16-repertorios-design.md) §3 |
 | Anotações por louvor; link público, exportar o repertório em um PDF ou imprimir | [repertórios](superpowers/specs/2026-11-16-repertorios-design.md) §3 |
 | Histórico de versões ou "desfazer" no repertório; gesto de deslizar para trocar de cifra; permissões por repertório | [repertórios](superpowers/specs/2026-11-16-repertorios-design.md) §3 |
 | Tocar a música em si, mixer, equalizador, efeitos, escolha de timbre | [pad](superpowers/specs/2026-11-17-pad-design.md) §3 e §8 |
@@ -239,7 +243,7 @@ Cada item aponta para o spec e a seção de origem. Para reabrir um deles, o don
 | Estatísticas por tom, por pessoa ou por abertura da cifra; gráficos, exportação, filtro de período; histórico anterior ao deploy | [estatísticas](superpowers/specs/2026-11-19-estatisticas-admin-design.md) "Não-objetivos" |
 | Mudança de regra de negócio no redesign (só visual) | [redesign mobile](superpowers/specs/2026-11-18-redesign-mobile-design.md) §1 |
 
-Notificação push estava nesta lista como "Notificação push, escala de músicos/líder, comentários" ([repertórios](superpowers/specs/2026-11-16-repertorios-design.md) §3). Foi reaberta pela [#85](https://github.com/kaiquesilva01/church-cifras/issues/85), em 21/11/2026: a base dos avisos está nas Functions (`registerDevice`, `unregisterDevice`, `sendTestPush`); a tela está na #99. Escala de músicos/líder e comentários continuam fora. Metrônomo e andamento também saíram da lista: reabertos pela [#84](https://github.com/kaiquesilva01/church-cifras/issues/84) em 30/11/2026 (BPM e clique na cifra, #159; a aba Metrônomo completa, #166).
+Notificação push estava nesta lista como "Notificação push, escala de músicos/líder, comentários" ([repertórios](superpowers/specs/2026-11-16-repertorios-design.md) §3). Foi reaberta pela [#85](https://github.com/kaiquesilva01/church-cifras/issues/85), em 21/11/2026: a base dos avisos está nas Functions (`registerDevice`, `unregisterDevice`, `sendTestPush`); a tela está na #99. Escala de músicos/líder foi reaberta pela [#183](https://github.com/kaiquesilva01/church-cifras/issues/183), em 29/12/2026: módulo de Agenda e Escala (indisponibilidade, funções, vínculo com Repertório). Comentários continuam fora. Metrônomo e andamento também saíram da lista: reabertos pela [#84](https://github.com/kaiquesilva01/church-cifras/issues/84) em 30/11/2026 (BPM e clique na cifra, #159; a aba Metrônomo completa, #166).
 
 Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 
@@ -280,6 +284,9 @@ Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 - Repertório (#171): Desfazer volta o item logo depois do vizinho anterior; se outra pessoa já removeu esse vizinho, o item volta ao início do repertório.
 - Lembretes do ensaio: até 1 min de atraso (cron). Se a função ficar parada por mais de 10 min, o aviso da véspera ou do dia daquela janela se perde. Falha de envio depois da marca perde o aviso (sem reenvio); com `config/push.enabled === false`, nada sai. Sem horário de silêncio na v1 (decisão da #85). A → B → A não reenvia o horário já avisado, mas pode enviar um tipo ainda não enviado para A; o "mudou" chega no próximo aviso devido.
 - Ranking do ministério lê `setlistUsage`, preenchido pelo job das 04:00: pode ficar com até cerca de um dia de atraso.
+- Escala (#191): as Rules não conferem a normalização de acento do `roleId` nem cada item de `members.roles` (o Firestore não itera lista). O cliente grava só ids de função existentes; a lista tem no máximo 30 itens.
+- Excluir uma função não a tira de `members.roles` nem das atribuições que a usam: a decisão de bloquear ou limpar é da #192.
+- Apagar uma escala (schedule) não apaga suas atribuições (assignments) automaticamente: a exclusão em cascata é lógica do cliente, feita só nas entregas futuras #195/#198, não nesta.
 
 ### Pendências abertas
 
