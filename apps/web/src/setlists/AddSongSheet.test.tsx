@@ -59,6 +59,11 @@ describe('AddSongSheet', () => {
     expect(screen.getByRole('button', { name: 'Fechar' }).closest('.dialog-head')).not.toBeNull();
   });
 
+  it('anchors the window to the top, so a short result list stays above the keyboard (#182)', () => {
+    renderSheet();
+    expect(screen.getByRole('dialog').parentElement).toHaveClass('dialog-backdrop-top');
+  });
+
   it('closes with Escape', () => {
     const { onClose } = renderSheet();
     fireEvent.keyDown(document, { key: 'Escape' });

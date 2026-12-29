@@ -142,7 +142,7 @@ async function seedThree(tag: string, pages = 1): Promise<SeededSong[]> {
 
 /**
  * Músicas extras que fazem a lista do catálogo passar da altura da janela Adicionar música sem
- * busca (o .dialog tem max-height 90vh). Com elas, a rolagem é de verdade: o × sticky tem de
+ * busca (essa janela tem max-height 85dvh). Com elas, a rolagem é de verdade: o × sticky tem de
  * continuar no viewport depois de rolar até o fim.
  */
 const FILLER_SONGS = 16;
@@ -942,6 +942,37 @@ test.describe('rehearsal time (360 px)', () => {
     await expect(sheet.getByRole('button', { name: 'Fechar' })).toBeInViewport();
     await sheet.getByRole('button', { name: 'Fechar' }).click();
     await expect(sheet).toHaveCount(0);
+  });
+});
+
+test.describe('Adicionar música no celular', () => {
+  test('Adicionar música: com 1 resultado, ele fica na metade de cima da tela (#182)', async ({
+    page,
+  }) => {
+    const tag = lettersTag();
+    const [aurora] = await seedThree(tag);
+    const id = await seedSetlist(addDays(todayInSaoPaulo(), 1), 'Culto', []);
+    await signInAs(page, 'admin');
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    await page.goto(`/repertorios/${id}`);
+    await page.locator('.setlist-fab').click();
+    const sheet = page.getByRole('dialog', { name: 'Adicionar música' });
+    await sheet.getByRole('searchbox').fill(aurora!.title);
+    const results = sheet.locator('.add-song-option');
+    await expect(results).toHaveCount(1);
+    // O teclado do celular cobre a metade de baixo sem redimensionar a janela: o resultado
+    // inteiro precisa ficar acima dela.
+    const result = (await results.boundingBox())!;
+    expect(result.y + result.height).toBeLessThanOrEqual(844 / 2);
+    // O resultado não pode ficar atrás do cabeçalho fixo (busca e filtros): #182.
+    const head = (await sheet.locator('.dialog-head').boundingBox())!;
+    expect(result.y).toBeGreaterThanOrEqual(head.y + head.height);
+    // O topo da janela não muda com a quantidade de resultados.
+    const top = (await sheet.boundingBox())!.y;
+    await sheet.getByRole('searchbox').fill(`nada ${tag}`);
+    await expect(results).toHaveCount(0);
+    expect((await sheet.boundingBox())!.y).toBe(top);
   });
 });
 
