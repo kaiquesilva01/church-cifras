@@ -943,6 +943,32 @@ test.describe('rehearsal time (360 px)', () => {
     await sheet.getByRole('button', { name: 'Fechar' }).click();
     await expect(sheet).toHaveCount(0);
   });
+
+  test('Adicionar música: com 1 resultado, ele fica na metade de cima da tela (#182)', async ({
+    page,
+  }) => {
+    const tag = lettersTag();
+    const [aurora] = await seedThree(tag);
+    const id = await seedSetlist(addDays(todayInSaoPaulo(), 1), 'Culto', []);
+    await signInAs(page, 'admin');
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    await page.goto(`/repertorios/${id}`);
+    await page.locator('.setlist-fab').click();
+    const sheet = page.getByRole('dialog', { name: 'Adicionar música' });
+    await sheet.getByRole('searchbox').fill(aurora!.title);
+    const results = sheet.locator('.add-song-option');
+    await expect(results).toHaveCount(1);
+    // O teclado do celular cobre a metade de baixo sem redimensionar a janela: o resultado
+    // inteiro precisa ficar acima dela.
+    const result = (await results.boundingBox())!;
+    expect(result.y + result.height).toBeLessThanOrEqual(844 / 2);
+    // O topo da janela não muda com a quantidade de resultados.
+    const top = (await sheet.boundingBox())!.y;
+    await sheet.getByRole('searchbox').fill(`nada ${tag}`);
+    await expect(results).toHaveCount(0);
+    expect((await sheet.boundingBox())!.y).toBe(top);
+  });
 });
 
 test('repertório do ministério aparece; o de outro ministério não', async ({ page }, testInfo) => {

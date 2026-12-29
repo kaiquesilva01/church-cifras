@@ -992,6 +992,17 @@ section:last-child > .section-title + .list {
   outline: none;
 }
 
+/* Janela que muda de altura com a busca (Adicionar música): presa no topo. Centralizada, um único
+   resultado caía no meio da tela, atrás do teclado do celular (issue 182). */
+.dialog-backdrop-top {
+  align-items: flex-start;
+}
+
+.dialog-backdrop-top .dialog {
+  max-height: 85vh;
+  max-height: 85dvh;
+}
+
 .dialog-title {
   margin: 0 0 8px;
   font-size: 1.1rem;
