@@ -318,6 +318,10 @@ service cloud.firestore {
             && !request.resource.data.keys().hasAny(['statusAt'])
             && request.resource.data.createdBy == request.auth.uid
             && request.resource.data.createdAt == request.time;
+          // memberId/roleId são fixos pelo id do doc, ministryId/scheduleId pelo caminho e date
+          // pela escala (validAssignment), e createdBy/createdAt não mudam aqui: hoje esta regra
+          // só deixa passar uma reescrita idêntica. Fica pronta para um campo mutável futuro
+          // (ex.: trocar a função sem apagar e recriar) sem precisar reabrir a decisão.
           allow update: if isMinistryAdmin(mid)
             && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'statusAt'])
             && request.resource.data.createdBy == resource.data.createdBy
