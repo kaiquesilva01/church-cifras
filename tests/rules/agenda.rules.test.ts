@@ -7,13 +7,17 @@ import {
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
+  collectionGroup,
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
+  query,
   serverTimestamp,
   setDoc,
   Timestamp,
   updateDoc,
+  where,
 } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 
@@ -252,5 +256,159 @@ describe('unavailability', () => {
   });
   it('nega leitura de outro ministério', async () => {
     await assertFails(getDoc(doc(db(OUTSIDER), path(`${MEMBER}_2099-12-31`))));
+  });
+});
+
+describe('schedules', () => {
+  const sPath = (sid: string) => `${H}/schedules/${sid}`;
+  const sBody = (over: Record<string, unknown> = {}) => ({
+    title: 'Culto de domingo', date: '2099-12-31', time: '19:00',
+    createdBy: ADMIN, createdAt: serverTimestamp(), ...over,
+  });
+
+  it('membro lê escalas do ministério', async () => {
+    await assertSucceeds(getDoc(doc(db(MEMBER), sPath('s1'))));
+  });
+  it('nega leitura de escala de outro ministério', async () => {
+    await assertFails(getDoc(doc(db(OUTSIDER), sPath('s1'))));
+  });
+  it('admin cria escala', async () => {
+    await assertSucceeds(setDoc(doc(db(ADMIN), sPath('s2')), sBody()));
+  });
+  it('nega membro criando escala', async () => {
+    await assertFails(setDoc(doc(db(MEMBER), sPath('s2')), sBody({ createdBy: MEMBER })));
+  });
+  it.each([
+    ['título vazio', { title: '' }],
+    ['título acima de 80', { title: 'x'.repeat(81) }],
+    ['horário 25:00', { time: '25:00' }],
+    ['horário sem zero à esquerda', { time: '9:00' }],
+    ['data inválida', { date: '2099-13-01' }],
+    ['campo extra', { foo: 1 }],
+  ])('nega criar escala com %s', async (_n, over) => {
+    await assertFails(setDoc(doc(db(ADMIN), sPath('s2')), sBody(over)));
+  });
+  it('admin muda título e horário', async () => {
+    await assertSucceeds(updateDoc(doc(db(ADMIN), sPath('s1')), { title: 'Culto da noite', time: '20:00' }));
+  });
+  it('nega admin mudando a data (imutável: atribuições guardam a cópia)', async () => {
+    await assertFails(updateDoc(doc(db(ADMIN), sPath('s1')), { date: '2099-12-30' }));
+  });
+  it('nega membro editando escala', async () => {
+    await assertFails(updateDoc(doc(db(MEMBER), sPath('s1')), { title: 'x' }));
+  });
+  it('admin apaga escala; membro não', async () => {
+    await assertFails(deleteDoc(doc(db(MEMBER), sPath('s1'))));
+    await assertSucceeds(deleteDoc(doc(db(ADMIN), sPath('s1'))));
+  });
+});
+
+describe('assignments', () => {
+  const aPath = (memberId: string, roleId: string, sid = 's1') =>
+    `${H}/schedules/${sid}/assignments/${memberId}_${roleId}`;
+  const aBody = (over: Record<string, unknown> = {}) => ({
+    memberId: MEMBER, roleId: 'guitarra', ministryId: 'hajaluz', scheduleId: 's1',
+    date: '2099-12-31', status: 'pending', createdBy: ADMIN, createdAt: serverTimestamp(), ...over,
+  });
+
+  it('admin cria atribuição pending com id = memberId_roleId', async () => {
+    await assertSucceeds(setDoc(doc(db(ADMIN), aPath(MEMBER, 'guitarra')), aBody()));
+  });
+  it('admin cria atribuição de outro membro numa função nova (duas funções da mesma pessoa)', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), `${H}/roles/baixo`), { name: 'Baixo', createdBy: ADMIN, createdAt: Timestamp.now() });
+    });
+    await assertSucceeds(setDoc(doc(db(ADMIN), aPath(MEMBER, 'baixo')), aBody({ roleId: 'baixo' })));
+  });
+  it('nega id que não é memberId_roleId', async () => {
+    await assertFails(setDoc(doc(db(ADMIN), `${H}/schedules/s1/assignments/livre`), aBody()));
+  });
+  it('nega atribuição já nascendo confirmed', async () => {
+    await assertFails(setDoc(doc(db(ADMIN), aPath(MEMBER, 'guitarra')), aBody({ status: 'confirmed' })));
+  });
+  it('nega atribuição com date diferente da escala', async () => {
+    await assertFails(setDoc(doc(db(ADMIN), aPath(MEMBER, 'guitarra')), aBody({ date: '2099-12-30' })));
+  });
+  it('nega atribuição com ministryId de outro ministério', async () => {
+    await assertFails(setDoc(doc(db(ADMIN), aPath(MEMBER, 'guitarra')), aBody({ ministryId: 'outro' })));
+  });
+  it('nega atribuição com scheduleId diferente do caminho', async () => {
+    await assertFails(setDoc(doc(db(ADMIN), aPath(MEMBER, 'guitarra')), aBody({ scheduleId: 's9' })));
+  });
+  it('nega função inexistente em roles/', async () => {
+    await assertFails(setDoc(doc(db(ADMIN), aPath(MEMBER, 'violao')), aBody({ roleId: 'violao' })));
+  });
+  it('nega pessoa que não é membro do ministério', async () => {
+    await assertFails(setDoc(doc(db(ADMIN), aPath('fantasma', 'guitarra')), aBody({ memberId: 'fantasma' })));
+  });
+  it('nega membro criando atribuição', async () => {
+    await assertFails(setDoc(doc(db(MEMBER), aPath(MEMBER, 'guitarra')), aBody({ createdBy: MEMBER })));
+  });
+  it('nega admin recriando atribuição existente (createdAt novo na sobrescrita)', async () => {
+    await assertFails(setDoc(doc(db(ADMIN), aPath(MEMBER, 'guitarra')), aBody()));
+  });
+  it('nega admin mudando status de terceiro', async () => {
+    await assertFails(updateDoc(doc(db(ADMIN), aPath(MEMBER, 'guitarra')), { status: 'confirmed', statusAt: serverTimestamp() }));
+  });
+
+  it('membro responde a própria atribuição: pending → confirmed com statusAt = request.time', async () => {
+    await assertSucceeds(updateDoc(doc(db(MEMBER), aPath(MEMBER, 'guitarra')), { status: 'confirmed', statusAt: serverTimestamp() }));
+  });
+  it('membro responde pending → absent', async () => {
+    await assertSucceeds(updateDoc(doc(db(MEMBER), aPath(MEMBER, 'guitarra')), { status: 'absent', statusAt: serverTimestamp() }));
+  });
+  it('nega membro voltando para pending', async () => {
+    await assertFails(updateDoc(doc(db(MEMBER), aPath(MEMBER, 'guitarra')), { status: 'pending', statusAt: serverTimestamp() }));
+  });
+  it('nega membro trocando confirmed por absent (já respondeu)', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await updateDoc(doc(ctx.firestore(), aPath(MEMBER, 'guitarra')), { status: 'confirmed', statusAt: Timestamp.now() });
+    });
+    await assertFails(updateDoc(doc(db(MEMBER), aPath(MEMBER, 'guitarra')), { status: 'absent', statusAt: serverTimestamp() }));
+  });
+  it('nega membro alterando outro campo junto do RSVP (ex.: roleId)', async () => {
+    await assertFails(updateDoc(doc(db(MEMBER), aPath(MEMBER, 'guitarra')), { status: 'confirmed', statusAt: serverTimestamp(), roleId: 'baixo' }));
+  });
+  it('nega membro respondendo atribuição de outra pessoa', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), aPath(ADMIN, 'baixo')), { memberId: ADMIN, roleId: 'baixo', ministryId: 'hajaluz', scheduleId: 's1', date: '2099-12-31', status: 'pending', createdBy: ADMIN, createdAt: Timestamp.now() });
+    });
+    await assertFails(updateDoc(doc(db(MEMBER), aPath(ADMIN, 'baixo')), { status: 'confirmed', statusAt: serverTimestamp() }));
+  });
+  it('nega membro com statusAt que não é o tempo do servidor', async () => {
+    await assertFails(updateDoc(doc(db(MEMBER), aPath(MEMBER, 'guitarra')), { status: 'confirmed', statusAt: Timestamp.fromDate(new Date('2000-01-01')) }));
+  });
+  it('membro não apaga atribuição; admin apaga', async () => {
+    await assertFails(deleteDoc(doc(db(MEMBER), aPath(MEMBER, 'guitarra'))));
+    await assertSucceeds(deleteDoc(doc(db(ADMIN), aPath(MEMBER, 'guitarra'))));
+  });
+
+  it('membro lê as atribuições da escala (contadores da Agenda)', async () => {
+    await assertSucceeds(getDoc(doc(db(MEMBER), aPath(MEMBER, 'guitarra'))));
+  });
+  it('consulta de grupo "Minha Escala": membro lista só as próprias atribuições', async () => {
+    await assertSucceeds(
+      getDocs(query(collectionGroup(db(MEMBER), 'assignments'), where('memberId', '==', MEMBER), where('ministryId', '==', 'hajaluz'))),
+    );
+  });
+  it('nega consulta de grupo sem filtrar pelo próprio memberId', async () => {
+    await assertFails(getDocs(collectionGroup(db(MEMBER), 'assignments')));
+  });
+  it('nega consulta de grupo de membro removido do ministério (atribuição antiga ainda existe)', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await deleteDoc(doc(ctx.firestore(), `${H}/members/${MEMBER}`));
+    });
+    await assertFails(
+      getDocs(query(collectionGroup(db(MEMBER), 'assignments'), where('memberId', '==', MEMBER), where('ministryId', '==', 'hajaluz'))),
+    );
+  });
+  it('nega consulta de grupo quando a pessoa mudou de ministério (sem vínculo com o ministryId da atribuição)', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await deleteDoc(doc(ctx.firestore(), `${H}/members/${MEMBER}`));
+      await setDoc(doc(ctx.firestore(), `ministries/outro/members/${MEMBER}`), { uid: MEMBER, role: 'member', roles: [] });
+    });
+    await assertFails(
+      getDocs(query(collectionGroup(db(MEMBER), 'assignments'), where('memberId', '==', MEMBER), where('ministryId', '==', 'hajaluz'))),
+    );
   });
 });
