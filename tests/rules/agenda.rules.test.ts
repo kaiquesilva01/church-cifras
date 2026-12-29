@@ -177,3 +177,80 @@ describe('roles', () => {
     await assertFails(deleteDoc(doc(db(MEMBER), `${H}/roles/guitarra`)));
   });
 });
+
+describe('unavailability', () => {
+  const path = (id: string) => `${H}/unavailability/${id}`;
+  // createdBy é o uid de quem registrou; a regra exige que seja igual a memberId (= request.auth.uid).
+  const body = (over: Record<string, unknown> = {}) => ({
+    memberId: MEMBER, date: '2099-12-31', createdBy: MEMBER, createdAt: serverTimestamp(), ...over,
+  });
+
+  it('membro registra a própria indisponibilidade (id = memberId_date)', async () => {
+    await assertSucceeds(setDoc(doc(db(MEMBER), path(`${MEMBER}_2099-12-31`)), body()));
+  });
+  it('aceita motivo opcional de até 120 caracteres', async () => {
+    await assertSucceeds(
+      setDoc(doc(db(MEMBER), path(`${MEMBER}_2099-12-31`)), body({ reason: 'x'.repeat(120) })),
+    );
+  });
+  it('nega motivo com mais de 120 caracteres', async () => {
+    await assertFails(
+      setDoc(doc(db(MEMBER), path(`${MEMBER}_2099-12-31`)), body({ reason: 'x'.repeat(121) })),
+    );
+  });
+  it('nega registrar indisponibilidade em nome de outra pessoa', async () => {
+    await assertFails(
+      setDoc(doc(db(MEMBER), path(`${ADMIN}_2099-12-31`)), body({ memberId: ADMIN, createdBy: ADMIN })),
+    );
+  });
+  it('nega admin registrando indisponibilidade de terceiro', async () => {
+    await assertFails(setDoc(doc(db(ADMIN), path(`${MEMBER}_2099-12-31`)), body()));
+  });
+  it('nega id que não é memberId_date (ex.: id livre)', async () => {
+    await assertFails(setDoc(doc(db(MEMBER), path('livre')), body()));
+  });
+  it.each([['mês 13', '2099-13-01'], ['formato errado', '31/12/2099']])('nega data (%s)', async (_n, date) => {
+    await assertFails(setDoc(doc(db(MEMBER), path(`${MEMBER}_${date}`)), body({ date })));
+  });
+  it('nega membro de outro ministério', async () => {
+    await assertFails(setDoc(doc(db(OUTSIDER), path(`${OUTSIDER}_2099-12-31`)), body({ memberId: OUTSIDER, createdBy: OUTSIDER })));
+  });
+  it('nega createdBy diferente de memberId (mesmo sendo o próprio uid no auth)', async () => {
+    await assertFails(setDoc(doc(db(MEMBER), path(`${MEMBER}_2099-12-31`)), body({ createdBy: ADMIN })));
+  });
+  it('nega create sem createdBy', async () => {
+    const semAutor: Record<string, unknown> = body();
+    delete semAutor.createdBy;
+    await assertFails(setDoc(doc(db(MEMBER), path(`${MEMBER}_2099-12-31`)), semAutor));
+  });
+  it('nega campo extra fora do modelo', async () => {
+    await assertFails(setDoc(doc(db(MEMBER), path(`${MEMBER}_2099-12-31`)), body({ status: 'x' })));
+  });
+  it('nega duplicata do mesmo par (memberId, date): sem update', async () => {
+    await assertSucceeds(setDoc(doc(db(MEMBER), path(`${MEMBER}_2099-12-31`)), body()));
+    await assertFails(setDoc(doc(db(MEMBER), path(`${MEMBER}_2099-12-31`)), body({ reason: 'de novo' })));
+  });
+  it('nega update da própria indisponibilidade', async () => {
+    await assertSucceeds(setDoc(doc(db(MEMBER), path(`${MEMBER}_2099-12-31`)), body()));
+    await assertFails(updateDoc(doc(db(MEMBER), path(`${MEMBER}_2099-12-31`)), { reason: 'x' }));
+  });
+  it('membro remove a própria indisponibilidade', async () => {
+    await assertSucceeds(setDoc(doc(db(MEMBER), path(`${MEMBER}_2099-12-31`)), body()));
+    await assertSucceeds(deleteDoc(doc(db(MEMBER), path(`${MEMBER}_2099-12-31`))));
+  });
+  it('admin não remove indisponibilidade de terceiro', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), path(`${MEMBER}_2099-12-31`)), { memberId: MEMBER, date: '2099-12-31', createdBy: MEMBER, createdAt: Timestamp.now() });
+    });
+    await assertFails(deleteDoc(doc(db(ADMIN), path(`${MEMBER}_2099-12-31`))));
+  });
+  it('membro do ministério lê as indisponibilidades', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), path(`${ADMIN}_2099-12-30`)), { memberId: ADMIN, date: '2099-12-30', createdBy: ADMIN, createdAt: Timestamp.now() });
+    });
+    await assertSucceeds(getDoc(doc(db(MEMBER), path(`${ADMIN}_2099-12-30`))));
+  });
+  it('nega leitura de outro ministério', async () => {
+    await assertFails(getDoc(doc(db(OUTSIDER), path(`${MEMBER}_2099-12-31`))));
+  });
+});

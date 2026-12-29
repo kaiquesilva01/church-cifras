@@ -59,6 +59,19 @@ service cloud.firestore {
         && data.createdAt == request.time;
     }
 
+    // Indisponibilidade: a pessoa registra a própria (id = memberId_date). createdBy é o uid de quem criou e é igual a memberId.
+    function validUnavailability(data, unavailabilityId) {
+      return data.keys().hasOnly(['memberId', 'date', 'reason', 'createdBy', 'createdAt'])
+        && data.keys().hasAll(['memberId', 'date', 'createdBy', 'createdAt'])
+        && data.memberId is string
+        && data.date is string && validDate(data.date)
+        && unavailabilityId == data.memberId + '_' + data.date
+        && data.createdBy == data.memberId
+        && data.createdBy == request.auth.uid
+        && (!data.keys().hasAny(['reason']) || (data.reason is string && data.reason.size() <= 120))
+        && data.createdAt == request.time;
+    }
+
     // Mantenha igual a KEY_OPTIONS (packages/chords/src/keys.ts): maiores e depois menores.
     function keyNames() {
       return [
@@ -245,6 +258,16 @@ service cloud.firestore {
         allow create: if isMinistryAdmin(mid) && validRoleId(roleId) && validRole(request.resource.data);
         allow update: if false;
         allow delete: if isMinistryAdmin(mid);
+      }
+
+      match /unavailability/{unavailabilityId} {
+        allow read: if isMemberOf(mid);
+        // Só a própria pessoa registra e remove a própria indisponibilidade. Sem update.
+        allow create: if isMemberOf(mid)
+          && request.resource.data.memberId == request.auth.uid
+          && validUnavailability(request.resource.data, unavailabilityId);
+        allow update: if false;
+        allow delete: if isMemberOf(mid) && resource.data.memberId == request.auth.uid;
       }
 
       match /requests/{uid} {
