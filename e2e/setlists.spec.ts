@@ -142,7 +142,7 @@ async function seedThree(tag: string, pages = 1): Promise<SeededSong[]> {
 
 /**
  * Músicas extras que fazem a lista do catálogo passar da altura da janela Adicionar música sem
- * busca (o .dialog tem max-height 90vh). Com elas, a rolagem é de verdade: o × sticky tem de
+ * busca (essa janela tem max-height 85dvh). Com elas, a rolagem é de verdade: o × sticky tem de
  * continuar no viewport depois de rolar até o fim.
  */
 const FILLER_SONGS = 16;
@@ -943,7 +943,9 @@ test.describe('rehearsal time (360 px)', () => {
     await sheet.getByRole('button', { name: 'Fechar' }).click();
     await expect(sheet).toHaveCount(0);
   });
+});
 
+test.describe('Adicionar música no celular', () => {
   test('Adicionar música: com 1 resultado, ele fica na metade de cima da tela (#182)', async ({
     page,
   }) => {
