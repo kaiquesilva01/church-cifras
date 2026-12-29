@@ -527,7 +527,9 @@ describe('assignments', () => {
 
   it('nega membro de outro ministério lendo, criando, respondendo ou apagando atribuição', async () => {
     await assertFails(getDoc(doc(db(OUTSIDER), aPath(MEMBER, 'guitarra'))));
-    await assertFails(setDoc(doc(db(OUTSIDER), aPath(OUTSIDER, 'guitarra')), aBody()));
+    await assertFails(
+      setDoc(doc(db(OUTSIDER), aPath(OUTSIDER, 'guitarra')), aBody({ memberId: OUTSIDER })),
+    );
     await assertFails(
       updateDoc(doc(db(OUTSIDER), aPath(MEMBER, 'guitarra')), {
         status: 'confirmed',
