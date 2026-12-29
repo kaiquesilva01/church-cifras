@@ -368,7 +368,12 @@ describe('assignments', () => {
   });
 
   it('admin cria atribuição pending com id = memberId_roleId', async () => {
-    await assertSucceeds(setDoc(doc(db(ADMIN), aPath(MEMBER, 'guitarra')), aBody()));
+    // memberId é ADMIN aqui (não MEMBER) porque o beforeEach já seeda m2_guitarra
+    // para os testes de update/RSVP/delete; usar o mesmo par (MEMBER, 'guitarra')
+    // faria este create colidir com um doc existente e virar update.
+    await assertSucceeds(
+      setDoc(doc(db(ADMIN), aPath(ADMIN, 'guitarra')), aBody({ memberId: ADMIN })),
+    );
   });
   it('admin cria atribuição de outro membro numa função nova (duas funções da mesma pessoa)', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
