@@ -965,6 +965,9 @@ test.describe('Adicionar música no celular', () => {
     // inteiro precisa ficar acima dela.
     const result = (await results.boundingBox())!;
     expect(result.y + result.height).toBeLessThanOrEqual(844 / 2);
+    // O resultado não pode ficar atrás do cabeçalho fixo (busca e filtros): #182.
+    const head = (await sheet.locator('.dialog-head').boundingBox())!;
+    expect(result.y).toBeGreaterThanOrEqual(head.y + head.height);
     // O topo da janela não muda com a quantidade de resultados.
     const top = (await sheet.boundingBox())!.y;
     await sheet.getByRole('searchbox').fill(`nada ${tag}`);

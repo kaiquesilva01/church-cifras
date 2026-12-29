@@ -21,8 +21,13 @@ describe('add-song sheet css', () => {
     const head = rule(forms, '.dialog-head');
     expect(head).toMatch(/position:\s*sticky/);
     expect(head).toMatch(/top:\s*0/);
-    expect(head).toMatch(/margin:\s*-20px -20px 0/);
+    expect(head).toMatch(/margin:\s*0 -16px/);
     expect(head).toMatch(/background:\s*var\(--color-surface\)/);
+  });
+
+  it('cancels the dialog own top padding instead of a negative margin on the sticky header, which cut the first result (#182)', () => {
+    expect(rule(forms, '.dialog-head')).not.toMatch(/margin:\s*-\d+px -\d+px 0/);
+    expect(rule(forms, '.dialog:has(> .dialog-head)')).toMatch(/padding-top:\s*0/);
   });
 
   it('separates the sticky header from the list with a token border', () => {

@@ -142,16 +142,23 @@
   font-weight: 800;
 }
 
-/* Lista longa (Adicionar música): o cabeçalho fica no topo ao rolar. O .dialog é a única rolagem. */
+/* Lista longa (Adicionar música): o cabeçalho fica no topo ao rolar. O .dialog é a única rolagem.
+   Sem padding-top aqui (.dialog:has(> .dialog-head) abaixo): com `position: sticky` e padding-top
+   no .dialog, a margem negativa que cancelava esse padding reservava espaço de mais para o
+   cabeçalho, e cortava os primeiros ~20px do primeiro resultado (issue 182). */
 .dialog-head {
   position: sticky;
   top: 0;
   z-index: 1;
-  /* Desfaz o padding de 20px do .dialog: o cabeçalho vai até as bordas e não deixa o texto passar por cima. */
-  margin: -20px -20px 0;
+  /* Desfaz o padding horizontal de 16px do .dialog: o cabeçalho vai até as bordas. */
+  margin: 0 -16px;
   padding: 20px 20px 0;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface);
+}
+
+.dialog:has(> .dialog-head) {
+  padding-top: 0;
 }
 
 .dialog-head-row {
