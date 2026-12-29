@@ -30,6 +30,10 @@ describe('activeNavTab', () => {
     }
   });
 
+  it('a tela Funções fica sem barra inferior', () => {
+    expect(activeNavTab('/agenda/funcoes', '', true)).toBeNull();
+  });
+
   it('lists the tabs in the design order', () => {
     expect(NAV_TABS.map((t) => t.label)).toEqual([
       'Músicas',
