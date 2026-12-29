@@ -155,6 +155,11 @@ describe('roles', () => {
     await assertFails(setDoc(doc(db(MEMBER), `${H}/roles/saxofonista`), novo()));
   });
 
+  it('nega membro de outro ministério criando ou apagando função', async () => {
+    await assertFails(setDoc(doc(db(OUTSIDER), `${H}/roles/saxofonista`), novo()));
+    await assertFails(deleteDoc(doc(db(OUTSIDER), `${H}/roles/guitarra`)));
+  });
+
   it('nega nome vazio ou maior que 40 caracteres', async () => {
     await assertFails(setDoc(doc(db(ADMIN), `${H}/roles/a`), { ...novo(), name: '' }));
     await assertFails(setDoc(doc(db(ADMIN), `${H}/roles/b`), { ...novo(), name: 'x'.repeat(41) }));
@@ -324,6 +329,11 @@ describe('schedules', () => {
   });
   it('nega membro criando escala', async () => {
     await assertFails(setDoc(doc(db(MEMBER), sPath('s2')), sBody({ createdBy: MEMBER })));
+  });
+  it('nega membro de outro ministério criando, editando ou apagando escala', async () => {
+    await assertFails(setDoc(doc(db(OUTSIDER), sPath('s2')), sBody({ createdBy: OUTSIDER })));
+    await assertFails(updateDoc(doc(db(OUTSIDER), sPath('s1')), { title: 'x' }));
+    await assertFails(deleteDoc(doc(db(OUTSIDER), sPath('s1'))));
   });
   it.each([
     ['título vazio', { title: '' }],
@@ -515,6 +525,18 @@ describe('assignments', () => {
     await assertSucceeds(deleteDoc(doc(db(ADMIN), aPath(MEMBER, 'guitarra'))));
   });
 
+  it('nega membro de outro ministério lendo, criando, respondendo ou apagando atribuição', async () => {
+    await assertFails(getDoc(doc(db(OUTSIDER), aPath(MEMBER, 'guitarra'))));
+    await assertFails(setDoc(doc(db(OUTSIDER), aPath(OUTSIDER, 'guitarra')), aBody()));
+    await assertFails(
+      updateDoc(doc(db(OUTSIDER), aPath(MEMBER, 'guitarra')), {
+        status: 'confirmed',
+        statusAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(deleteDoc(doc(db(OUTSIDER), aPath(MEMBER, 'guitarra'))));
+  });
+
   it('membro lê as atribuições da escala (contadores da Agenda)', async () => {
     await assertSucceeds(getDoc(doc(db(MEMBER), aPath(MEMBER, 'guitarra'))));
   });
@@ -531,6 +553,17 @@ describe('assignments', () => {
   });
   it('nega consulta de grupo sem filtrar pelo próprio memberId', async () => {
     await assertFails(getDocs(collectionGroup(db(MEMBER), 'assignments')));
+  });
+  it('nega consulta de grupo de membro de outro ministério (mesmo filtrando pelo próprio memberId)', async () => {
+    await assertFails(
+      getDocs(
+        query(
+          collectionGroup(db(OUTSIDER), 'assignments'),
+          where('memberId', '==', OUTSIDER),
+          where('ministryId', '==', 'hajaluz'),
+        ),
+      ),
+    );
   });
   it('nega consulta de grupo de membro removido do ministério (atribuição antiga ainda existe)', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
