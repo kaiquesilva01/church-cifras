@@ -8,17 +8,26 @@ export interface DialogProps {
   busy?: boolean;
   /** Element to return focus to on close (see useFocusTrap). */
   opener?: HTMLElement | null;
+  /** 'top' for windows whose height follows a search: they stay put and above the keyboard. */
+  align?: 'center' | 'top';
   children: ReactNode;
 }
 
 /** Modal shell: focus moves in, returns to the opener on close; Esc closes; Tab stays inside. */
-export function Dialog({ titleId, onClose, busy = false, opener, children }: DialogProps) {
+export function Dialog({
+  titleId,
+  onClose,
+  busy = false,
+  opener,
+  align = 'center',
+  children,
+}: DialogProps) {
   const root = useRef<HTMLDivElement>(null);
 
   useFocusTrap(root, { onEscape: onClose, busy, opener });
 
   return (
-    <div className="dialog-backdrop">
+    <div className={align === 'top' ? 'dialog-backdrop dialog-backdrop-top' : 'dialog-backdrop'}>
       <div
         ref={root}
         tabIndex={-1}
