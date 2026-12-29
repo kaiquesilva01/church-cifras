@@ -1,5 +1,12 @@
 import { describe, expectTypeOf, it } from 'vitest';
-import type { Assignment, AssignmentStatus, MemberRoles, Role, Schedule, Unavailability } from './types';
+import type {
+  Assignment,
+  AssignmentStatus,
+  MemberRoles,
+  Role,
+  Schedule,
+  Unavailability,
+} from './types';
 
 describe('tipos da agenda', () => {
   it('status de presença são exatamente pending, confirmed e absent', () => {
