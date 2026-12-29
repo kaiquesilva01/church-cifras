@@ -44,6 +44,21 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/ministries/$(mid)/members/$(request.auth.uid)).data.role == 'admin';
     }
 
+    // Id de função: nome normalizado (ver Global Constraints). Acento não é conferido aqui.
+    function validRoleId(roleId) {
+      return roleId.matches('[a-z0-9-]{1,60}');
+    }
+
+    // Função (Agenda): nome de 1 a 40 caracteres, criada pelo próprio admin autenticado.
+    function validRole(data) {
+      return data.keys().hasOnly(['name', 'createdBy', 'createdAt'])
+        && data.keys().hasAll(['name', 'createdBy', 'createdAt'])
+        && data.name is string
+        && data.name.size() >= 1 && data.name.size() <= 40
+        && data.createdBy == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
     // Mantenha igual a KEY_OPTIONS (packages/chords/src/keys.ts): maiores e depois menores.
     function keyNames() {
       return [
@@ -216,7 +231,20 @@ service cloud.firestore {
 
       match /members/{uid} {
         allow read: if signedIn() && (request.auth.uid == uid || isMinistryAdmin(mid) || isAppAdminClaim());
-        allow write: if false;
+        // Admin do ministério grava só `roles` (funções exercidas, até 30). Create e delete seguem fechados.
+        allow update: if isMinistryAdmin(mid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roles'])
+          && request.resource.data.roles is list
+          && request.resource.data.roles.size() <= 30;
+        allow create, delete: if false;
+      }
+
+      match /roles/{roleId} {
+        allow read: if isMemberOf(mid);
+        // Criar e apagar só do admin. Sem update: renomear é apagar e criar, e duplicata falha.
+        allow create: if isMinistryAdmin(mid) && validRoleId(roleId) && validRole(request.resource.data);
+        allow update: if false;
+        allow delete: if isMinistryAdmin(mid);
       }
 
       match /requests/{uid} {
