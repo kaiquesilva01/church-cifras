@@ -83,9 +83,18 @@ export function NovaFuncaoSheet({
 
   return (
     <div className="sheet-scrim" onClick={onScrimClick}>
-      <div ref={rootRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} className="sheet">
+      <div
+        ref={rootRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="sheet"
+      >
         <span className="sheet-handle" aria-hidden="true" />
-        <h2 id={titleId} className="sheet-title">Nova função</h2>
+        <h2 id={titleId} className="sheet-title">
+          Nova função
+        </h2>
         <form className="gestao-sheet-form" onSubmit={(e) => void submit(e)} noValidate>
           <div className="field">
             <label htmlFor={nameId}>Nome</label>
@@ -100,15 +109,26 @@ export function NovaFuncaoSheet({
               disabled={busy}
             />
             {fieldError && (
-              <p id={errorId} className="field-error">{fieldError}</p>
+              <p id={errorId} className="field-error">
+                {fieldError}
+              </p>
             )}
           </div>
           {serverError && (
-            <p role="alert" className="error-box">{serverError}</p>
+            <p role="alert" className="error-box">
+              {serverError}
+            </p>
           )}
           <div className="sheet-actions">
-            <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancelar</button>
-            <button type="submit" className="btn btn-primary sheet-actions-primary" disabled={busy} aria-busy={busy}>
+            <button type="button" className="btn" onClick={onClose} disabled={busy}>
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="btn btn-primary sheet-actions-primary"
+              disabled={busy}
+              aria-busy={busy}
+            >
               Criar função
             </button>
           </div>

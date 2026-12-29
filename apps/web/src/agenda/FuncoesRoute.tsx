@@ -10,11 +10,6 @@ export function FuncoesRoute({ services }: { services: FirebaseServices }) {
   const api = useMemo(() => createAgendaApi(services), [services]);
   if (!ministry) return null;
   return (
-    <FuncoesPage
-      key={ministry.id}
-      api={api}
-      ministryId={ministry.id}
-      createdBy={user?.uid ?? ''}
-    />
+    <FuncoesPage key={ministry.id} api={api} ministryId={ministry.id} createdBy={user?.uid ?? ''} />
   );
 }

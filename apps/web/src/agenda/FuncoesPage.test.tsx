@@ -5,7 +5,12 @@ import type { AgendaApi, MemberEntry } from './agendaApi';
 import { FuncoesPage } from './FuncoesPage';
 import type { Role } from './types';
 
-const GUITARRA: Role = { id: 'guitarra', name: 'Guitarra', createdAt: null, createdBy: 'uid-admin' };
+const GUITARRA: Role = {
+  id: 'guitarra',
+  name: 'Guitarra',
+  createdAt: null,
+  createdBy: 'uid-admin',
+};
 const BACKING: Role = {
   id: 'backing-vocal',
   name: 'Backing Vocal',
@@ -74,7 +79,9 @@ describe('FuncoesPage', () => {
         'Crie funções como Guitarra, Backing Vocal ou Sonoplastia para escalar a equipe.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Funções de Bruno: Sem função' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Funções de Bruno: Sem função' }),
+    ).toBeInTheDocument();
   });
 
   it('lista as funções e o resumo de cada membro', async () => {
@@ -103,7 +110,9 @@ describe('FuncoesPage', () => {
     renderPage(api);
 
     const alert = await screen.findByRole('alert');
-    expect(within(alert).getByText('Não foi possível carregar. Tente de novo.')).toBeInTheDocument();
+    expect(
+      within(alert).getByText('Não foi possível carregar. Tente de novo.'),
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
 
