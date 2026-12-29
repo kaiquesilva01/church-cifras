@@ -21,7 +21,7 @@ describe('add-song sheet css', () => {
     const head = rule(forms, '.dialog-head');
     expect(head).toMatch(/position:\s*sticky/);
     expect(head).toMatch(/top:\s*0/);
-    expect(head).toMatch(/margin:\s*0 -16px/);
+    expect(head).toMatch(/margin:\s*0 -20px/);
     expect(head).toMatch(/background:\s*var\(--color-surface\)/);
   });
 

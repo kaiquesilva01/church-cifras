@@ -150,8 +150,9 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  /* Desfaz o padding horizontal de 16px do .dialog: o cabeçalho vai até as bordas. */
-  margin: 0 -16px;
+  /* Desfaz o padding horizontal do .dialog (20px: esta regra, carregada depois de styles.css,
+     vence o "20px 16px" de lá) para o cabeçalho ir até as bordas. */
+  margin: 0 -20px;
   padding: 20px 20px 0;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface);
