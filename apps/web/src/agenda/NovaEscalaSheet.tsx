@@ -108,7 +108,8 @@ export function NovaEscalaSheet({
   }
 
   function onScrimClick(event: MouseEvent<HTMLDivElement>) {
-    if (event.target === event.currentTarget && !busy) onClose();
+    // No passo 2 um toque fora sem querer perderia a equipe escolhida: ali só Voltar ou Esc.
+    if (event.target === event.currentTarget && step === 1) onClose();
   }
 
   function goToTeam(event: FormEvent<HTMLFormElement>) {
@@ -152,6 +153,8 @@ export function NovaEscalaSheet({
       onCreated();
     } catch {
       setBusy(false);
+      // A recusa pode ser função excluída ou pessoa que saiu: a equipe atual tira quem sumiu.
+      loadTeam();
       setServerError(CREATE_FALLBACK);
     }
   }
@@ -243,7 +246,11 @@ export function NovaEscalaSheet({
               <EscalaTeamStep
                 team={team}
                 loadError={loadError}
-                onRetry={loadTeam}
+                onRetry={() => {
+                  loadTeam();
+                  // O botão some: o foco fica na folha.
+                  rootRef.current?.focus();
+                }}
                 selected={selected}
                 disabled={busy}
                 onAdd={(role, opener) => setPicker({ role, opener })}

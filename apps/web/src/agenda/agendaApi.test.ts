@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { deleteDoc, getDocs, setDoc, updateDoc, where } from 'firebase/firestore';
+import {
+  deleteDoc,
+  getDocs,
+  getDocsFromServer,
+  setDoc,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
 import { createAgendaApi } from './agendaApi';
 
 const { batches, commitResults } = vi.hoisted(() => ({
@@ -19,6 +26,7 @@ vi.mock('firebase/firestore', () => ({
   query: vi.fn((ref: unknown, ...constraints: unknown[]) => ({ ref, constraints })),
   where: vi.fn((field: string, op: string, value: unknown) => ({ field, op, value })),
   getDocs: vi.fn(),
+  getDocsFromServer: vi.fn(),
   setDoc: vi.fn(async () => undefined),
   deleteDoc: vi.fn(async () => undefined),
   updateDoc: vi.fn(async () => undefined),
@@ -98,26 +106,42 @@ describe('createAgendaApi', () => {
   });
 
   it('se um lote seguinte falha, desfaz a escala e as atribuições e repassa o erro', async () => {
-    commitResults.push(Promise.resolve(), Promise.reject(new Error('rede')));
+    commitResults.push(Promise.resolve(), Promise.reject(new Error('negado')));
     await expect(api().createScheduleWithAssignments('hajaluz', schedule, bigTeam)).rejects.toThrow(
-      'rede',
+      'negado',
     );
     const undo = batches[2]!;
     expect(undo.delete).toHaveBeenCalledTimes(1 + bigTeam.length);
     expect(undo.delete).toHaveBeenCalledWith(expect.objectContaining({ path: schedulePath }));
+    for (const { memberId } of bigTeam) {
+      expect(undo.delete).toHaveBeenCalledWith({
+        path: `${schedulePath}/assignments/${memberId}_vocal`,
+      });
+    }
     expect(undo.commit).toHaveBeenCalledTimes(1);
   });
 
-  it('se o primeiro lote falha, não há o que desfazer', async () => {
-    commitResults.push(Promise.reject(new Error('rede')));
+  it('se o desfazer também falha, o erro repassado é o original', async () => {
+    commitResults.push(
+      Promise.resolve(),
+      Promise.reject(new Error('negado')),
+      Promise.reject(new Error('desfazer')),
+    );
     await expect(api().createScheduleWithAssignments('hajaluz', schedule, bigTeam)).rejects.toThrow(
-      'rede',
+      'negado',
+    );
+  });
+
+  it('se o primeiro lote falha, não há o que desfazer', async () => {
+    commitResults.push(Promise.reject(new Error('negado')));
+    await expect(api().createScheduleWithAssignments('hajaluz', schedule, bigTeam)).rejects.toThrow(
+      'negado',
     );
     expect(batches).toHaveLength(1);
   });
 
-  it('listUnavailabilityOn filtra pela data', async () => {
-    vi.mocked(getDocs).mockResolvedValueOnce(
+  it('listUnavailabilityOn filtra pela data e lê do servidor, não do cache', async () => {
+    vi.mocked(getDocsFromServer).mockResolvedValueOnce(
       snap([
         {
           id: 'ana_2026-12-27',

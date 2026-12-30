@@ -20,8 +20,8 @@ naquela data e por quê, e decide. O admin também vê a indisponibilidade de to
 - **Rules:** `validAssignment` lê a escala com `getAfter`, para enxergar a que está sendo criada no mesmo lote.
 - **Limite medido no emulador:** o Firestore aceita até 20 documentos distintos consultados pelas Rules por lote.
   Cada lote gasta 2 (vínculo do admin e escala) mais as pessoas e funções distintas. `splitAssignments`
-  (`agenda/assignments.ts`) divide em até 15 e tira repetidos. A escala vai no primeiro lote; se um seguinte
-  falha, o cliente apaga a escala e todas as atribuições e repassa o erro.
+  (`agenda/assignments.ts`) divide em até 15 e tira repetidos. A escala vai no primeiro lote; se o servidor
+  recusa um seguinte, o cliente apaga a escala e todas as atribuições e repassa o erro.
 - **Interface:** uma folha com dois passos (`NovaEscalaSheet`), o passo 2 em `EscalaTeamStep` e o seletor
   `MemberPickerDialog` por cima. Só o último botão grava. Voltar preserva dados e escolhas; trocar a data refaz a
   consulta de indisponibilidade e, havendo conflito, leva o foco ao aviso.

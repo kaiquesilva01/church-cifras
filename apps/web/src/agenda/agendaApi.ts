@@ -3,6 +3,7 @@ import {
   deleteDoc,
   doc,
   getDocs,
+  getDocsFromServer,
   query,
   serverTimestamp,
   setDoc,
@@ -45,7 +46,7 @@ export interface AgendaApi {
   ): Promise<void>;
   deleteUnavailability(ministryId: string, id: string): Promise<void>;
   listSchedules(ministryId: string): Promise<Schedule[]>;
-  /** Cria a escala com quem vai servir. Se uma parte falha, desfaz o que gravou e repassa o erro. */
+  /** Cria a escala com quem vai servir. Se o servidor recusa uma parte, desfaz o que gravou e repassa o erro. */
   createScheduleWithAssignments(
     ministryId: string,
     schedule: { title: string; date: string; time: string; createdBy: string },
@@ -158,7 +159,8 @@ export function createAgendaApi({ db }: Pick<FirebaseServices, 'db'>): AgendaApi
     },
 
     async listUnavailabilityOn(ministryId, date) {
-      const snap = await getDocs(
+      // Do servidor: sem conexão, o cache esconderia uma indisponibilidade recente em vez de dar erro.
+      const snap = await getDocsFromServer(
         query(
           collection(db, 'ministries', ministryId, 'unavailability'),
           where('date', '==', date),

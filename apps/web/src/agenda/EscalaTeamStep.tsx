@@ -87,7 +87,18 @@ function RoleGroups({ team, selected, disabled, onAdd, onRemove }: RoleGroupsPro
   return (
     <>
       {conflicts.length > 0 && (
-        <p ref={warningRef} tabIndex={-1} role="alert" className="escala-aviso">
+        <p
+          ref={warningRef}
+          tabIndex={-1}
+          role="alert"
+          className="escala-aviso"
+          onKeyDown={(event) => {
+            // O aviso não é parada de Tab: volta à folha, e o useFocusTrap dá a volta dentro dela.
+            if (event.key === 'Tab' && event.shiftKey) {
+              event.currentTarget.closest<HTMLElement>('[role="dialog"]')?.focus();
+            }
+          }}
+        >
           {conflicts.length === 1
             ? '1 pessoa escalada está indisponível'
             : `${conflicts.length} pessoas escaladas estão indisponíveis`}{' '}

@@ -146,6 +146,7 @@ describe('NovaEscalaSheet, passo 2', () => {
     );
     expect(button('Criar escala')).toBeDisabled();
     press('Tentar de novo');
+    expect(screen.getByRole('dialog', { name: 'Quem vai servir' })).toHaveFocus();
     expect(await screen.findByRole('button', { name: 'Adicionar em Vocal' })).toBeInTheDocument();
   });
 
@@ -272,7 +273,7 @@ describe('NovaEscalaSheet, passo 2', () => {
     press('Continuar');
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Ana');
-    expect(alert).toHaveFocus();
+    await waitFor(() => expect(alert).toHaveFocus());
     expect(button('Remover Ana de Vocal, indisponível nessa data')).toBeInTheDocument();
   });
 
@@ -287,8 +288,67 @@ describe('NovaEscalaSheet, passo 2', () => {
       'Não foi possível criar a escala. Tente de novo.',
     );
     expect(onCreated).not.toHaveBeenCalled();
-    expect(button('Remover Ana de Vocal')).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Remover Ana de Vocal' })).toBeEnabled();
     expect(button('Criar escala')).toBeEnabled();
+  });
+
+  it('recusa por função excluída no meio: recarrega a equipe e a nova tentativa não a reenvia', async () => {
+    const listRoles = vi
+      .fn<AgendaApi['listRoles']>()
+      .mockResolvedValueOnce([role('guitarra', 'Guitarra'), role('vocal', 'Vocal')])
+      .mockResolvedValue([role('guitarra', 'Guitarra')]);
+    const createScheduleWithAssignments = vi
+      .fn<AgendaApi['createScheduleWithAssignments']>()
+      .mockRejectedValueOnce(new Error('permission-denied'))
+      .mockResolvedValue(undefined);
+    const { onCreated } = renderSheet({ listRoles, createScheduleWithAssignments });
+    await goToTeam();
+    assign('Vocal', 'Ana');
+    assign('Guitarra', 'Caio');
+    press('Criar escala');
+    await waitFor(() => expect(listRoles).toHaveBeenCalledTimes(2));
+    await screen.findByRole('button', { name: 'Remover Caio de Guitarra' });
+    expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível criar a escala.');
+    expect(screen.queryByRole('button', { name: 'Adicionar em Vocal' })).toBeNull();
+    press('Criar escala');
+    await waitFor(() => expect(onCreated).toHaveBeenCalledTimes(1));
+    expect(createScheduleWithAssignments).toHaveBeenLastCalledWith('hajaluz', expect.anything(), [
+      { memberId: 'caio', roleId: 'guitarra' },
+    ]);
+  });
+
+  it('com funções e ninguém escolhido, cria a escala sem equipe', async () => {
+    const { api, onCreated } = renderSheet();
+    await goToTeam();
+    press('Criar escala');
+    await waitFor(() => expect(onCreated).toHaveBeenCalledTimes(1));
+    expect(api.createScheduleWithAssignments).toHaveBeenCalledWith(
+      'hajaluz',
+      expect.anything(),
+      [],
+    );
+  });
+
+  it('toque fora da folha não descarta a equipe escolhida', async () => {
+    const { onClose } = renderSheet();
+    await goToTeam();
+    assign('Vocal', 'Ana');
+    fireEvent.click(document.querySelector('.sheet-scrim')!);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(button('Remover Ana de Vocal')).toBeInTheDocument();
+  });
+
+  it('Shift+Tab no aviso fica dentro da folha', async () => {
+    renderSheet();
+    await goToTeam();
+    assign('Vocal', 'Ana');
+    press('Voltar');
+    fill('Data', NATAL);
+    press('Continuar');
+    const alert = await screen.findByRole('alert');
+    await waitFor(() => expect(alert).toHaveFocus());
+    fireEvent.keyDown(alert, { key: 'Tab', shiftKey: true });
+    expect(button('Criar escala')).toHaveFocus();
   });
 
   it('sem conexão: avisa em vez de ficar salvando para sempre', async () => {

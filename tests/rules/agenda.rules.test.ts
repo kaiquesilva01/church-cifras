@@ -648,10 +648,17 @@ describe('assignments', () => {
 
   // O Firestore aceita até 20 documentos distintos consultados pelas Rules por lote. O cliente divide
   // em lotes de até 15 pessoas e funções distintas (ASSIGNMENT_LOOKUPS_MAX, em apps/web).
-  it('aceita o maior lote que o cliente grava: 8 pessoas em 7 funções', async () => {
+  it('aceita o lote no limite do cliente: 8 pessoas em 7 funções', async () => {
     await seedTeam(8, 7);
     await assertSucceeds(
       commitScheduleWith(Array.from({ length: 8 }, (_, i) => [`p${i}`, `f${i % 7}`])),
+    );
+  });
+
+  it('aceita o lote com todas as combinações de 8 pessoas em 7 funções (56 atribuições)', async () => {
+    await seedTeam(8, 7);
+    await assertSucceeds(
+      commitScheduleWith(Array.from({ length: 56 }, (_, i) => [`p${i % 8}`, `f${i % 7}`])),
     );
   });
 
