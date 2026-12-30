@@ -20,3 +20,20 @@ describe('extractCifraFromResponse', () => {
     expect(extractCifraFromResponse(MD_WITHOUT_CHORDS).body).toBeNull();
   });
 });
+
+const JINA_ERROR_WITH_HTML_CHORDS = [
+  'Title: Página Inventada',
+  'Warning: Target URL returned error 404: Not Found',
+  '<html><body>',
+  '  <button type="button" data-anchor="--chord-tone">Dm</button>',
+  '  <main id="chordPage"><article>',
+  '    <pre><div>[Intro] <b data-chord-name="Dm">Dm</b></div><div>Vento leve pela janela</div></pre>',
+  '  </article></main>',
+  '</body></html>',
+].join('\n');
+
+describe('extractCifraFromResponse: aviso de erro do Jina', () => {
+  it('aviso do Jina vence o HTML com cifra: tudo null', () => {
+    expect(extractCifraFromResponse(JINA_ERROR_WITH_HTML_CHORDS)).toEqual({ tone: null, capo: null, body: null });
+  });
+});

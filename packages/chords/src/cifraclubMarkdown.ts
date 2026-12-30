@@ -1,4 +1,5 @@
 import { classifyBody } from './cifraclubLines';
+import { isJinaTargetError } from './cifraclubJina';
 
 /** Campos crus do Markdown do leitor. Quem interpreta é `formatCifraClub`. */
 export interface MarkdownCifraFields {
@@ -21,10 +22,6 @@ const PREAMBLE = /^(Title:|URL Source:|Markdown Content:)/i;
 const FOOTER =
   /^(Composição|Compositor|Cifra Club|Enviada por|Veja também|Compartilhe|Tags?:|Confira)/i;
 const HEADING = /^#{1,6}\s/;
-// Aviso do Jina Reader (r.jina.ai) quando a URL-alvo deu erro: ele devolve 200 do mesmo jeito,
-// com esta linha antes da página de erro do destino (ex.: shell de 404 do Cifra Club). Sem essa
-// checagem, o classificador de linhas pode confundir nav/rodapé reais da página de erro com corpo.
-const JINA_TARGET_ERROR = /^Warning: Target URL returned error \d+/im;
 
 // Tira o que o Markdown acrescenta: negrito, títulos, citações e escapes (colchetes escapados pelo leitor).
 function clean(raw: string): string {
@@ -40,7 +37,7 @@ function isHeader(line: string): boolean {
 }
 
 export function extractCifraFromMarkdown(markdown: string): MarkdownCifraFields {
-  if (JINA_TARGET_ERROR.test(markdown)) return { tone: null, capo: null, body: null };
+  if (isJinaTargetError(markdown)) return { tone: null, capo: null, body: null };
 
   const raw = markdown.split('\n').filter((line) => !/^\s*```/.test(line));
   const lines = raw.map(clean);

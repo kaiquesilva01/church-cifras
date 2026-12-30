@@ -41,3 +41,4 @@ export type { CifraClubPageFields } from './cifraclubPage';
 export { extractCifraFromMarkdown } from './cifraclubMarkdown';
 export type { MarkdownCifraFields } from './cifraclubMarkdown';
 export { extractCifraFromResponse } from './cifraclubSource';
+export { isJinaTargetError } from './cifraclubJina';
