@@ -8,6 +8,7 @@ import {
   signInWithPopup,
   test,
 } from './fixtures/app';
+import { lettersTag } from './fixtures/names';
 
 // Um único teste, em ordem: o E2E compartilha o emulador (workers: 1).
 test('admin cria uma escala; membro vê a lista, a aba Minha Escala e nenhum botão de criar', async ({
@@ -16,6 +17,9 @@ test('admin cria uma escala; membro vê a lista, a aba Minha Escala e nenhum bot
 }, testInfo) => {
   const musico = await registerVisitor('musico');
   await promoteToMember(browser, testInfo, musico);
+  // Título único por execução: mobile e desktop compartilham o emulador e as escalas
+  // criadas não são apagadas entre execuções (sem cascata, decisão do módulo).
+  const titulo = `Culto de domingo ${lettersTag()}`;
 
   await signInAs(page, 'admin');
   await page.goto('/agenda');
@@ -25,14 +29,14 @@ test('admin cria uma escala; membro vê a lista, a aba Minha Escala e nenhum bot
   await expect(barra.getByRole('link', { name: 'Agenda' })).toHaveAttribute('aria-current', 'page');
 
   await page.getByRole('button', { name: '＋ Nova escala' }).click();
-  await page.getByLabel('Título').fill('Culto de domingo');
+  await page.getByLabel('Título').fill(titulo);
   await page.getByLabel('Data').fill('2026-12-27');
   await page.getByLabel('Horário').fill('19:30');
   await page.getByRole('button', { name: 'Criar escala' }).click();
-  const lista = page.locator('.agenda-list');
-  await expect(lista.getByText('Culto de domingo', { exact: true })).toBeVisible();
-  await expect(lista.getByText('Domingo · 19:30')).toBeVisible();
-  await expect(lista.getByText('Sem repertório').first()).toBeVisible();
+  const card = page.locator('.agenda-card').filter({ hasText: titulo });
+  await expect(card.getByText(titulo, { exact: true })).toBeVisible();
+  await expect(card.getByText('Domingo · 19:30')).toBeVisible();
+  await expect(card.getByText('Sem repertório')).toBeVisible();
   await shot(page, testInfo, 'agenda-1-criada');
 
   // Aba Minha Escala: estado fixo nesta entrega
@@ -45,7 +49,9 @@ test('admin cria uma escala; membro vê a lista, a aba Minha Escala e nenhum bot
     await signInWithPopup(membro.page, musico);
     await membro.page.goto('/agenda');
     await expect(
-      membro.page.locator('.agenda-list').getByText('Culto de domingo', { exact: true }),
+      membro.page.locator('.agenda-card').filter({ hasText: titulo }).getByText(titulo, {
+        exact: true,
+      }),
     ).toBeVisible();
     await expect(membro.page.getByRole('button', { name: '＋ Nova escala' })).toHaveCount(0);
     await expect(membro.page.getByRole('link', { name: 'Minha indisponibilidade' })).toBeVisible();
