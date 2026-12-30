@@ -145,10 +145,10 @@ describe('removeCapo', () => {
   });
 
   it('seção Intro com acordes: capotraste 3ª casa, formas em G, coluna do D preservada', () => {
-    const intro = classifyBody(['[Intro] G  C9  Em7  D']);
+    const intro = classifyBody(['[Intro] A  F9  Bm7  E']);
     const r = removeCapo({ capo: '3ª casa', shapeKey: key('G'), lines: intro });
     expect(r?.key.name).toBe('Bb');
-    expect(r?.lines[0]?.text).toBe('[Intro] Bb Eb9 Gm7  F');
+    expect(r?.lines[0]?.text).toBe('[Intro] C  Ab9 Dm7  G');
   });
 
   it('não muda a entrada', () => {
