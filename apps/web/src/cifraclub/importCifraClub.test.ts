@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PageSource } from './pageSources';
 import { importCifraClubPage } from './importCifraClub';
-import { JINA_MARKDOWN } from './__fixtures__/jina';
+import { JINA_HTML } from './__fixtures__/jina';
 import { PAGE } from './__fixtures__/page';
 
 const URL_OK = 'https://www.cifraclub.com.br/banda-x/musica-dois/';
@@ -17,11 +17,11 @@ const fixedSource = (
 });
 
 describe('importCifraClubPage', () => {
-  it('pelo Markdown do Jina: texto da cifra com tom, capotraste e fonte, sem avisos', async () => {
+  it('pelo HTML do Jina: texto da cifra com tom, capotraste e fonte, sem avisos', async () => {
     const fetchFn = vi.fn<typeof fetch>(async () => new Response('x'));
     const out = await importCifraClubPage(URL_OK, {
       fetch: fetchFn,
-      sources: [fixedSource('jina', 'primary', JINA_MARKDOWN)],
+      sources: [fixedSource('jina', 'primary', JINA_HTML)],
     });
     expect(out.url).toBe(URL_OK);
     expect(out.source).toBe('jina');
