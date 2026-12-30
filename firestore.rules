@@ -81,8 +81,9 @@ service cloud.firestore {
     }
 
     // Atribuição: id = memberId_roleId; cópias (ministryId, scheduleId, date) batem com o caminho e com a escala.
+    // getAfter: a escala pode estar sendo criada no mesmo lote que a atribuição.
     function validAssignment(data, assignmentId, mid, sid) {
-      let schedule = get(/databases/$(database)/documents/ministries/$(mid)/schedules/$(sid));
+      let schedule = getAfter(/databases/$(database)/documents/ministries/$(mid)/schedules/$(sid));
       return data.keys().hasOnly(['memberId', 'roleId', 'ministryId', 'scheduleId', 'date', 'status', 'statusAt', 'createdBy', 'createdAt'])
         && data.keys().hasAll(['memberId', 'roleId', 'ministryId', 'scheduleId', 'date', 'status', 'createdBy', 'createdAt'])
         && data.memberId is string

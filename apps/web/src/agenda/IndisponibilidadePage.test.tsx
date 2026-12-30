@@ -1,21 +1,21 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import type { AgendaApi } from './agendaApi';
 import { IndisponibilidadePage } from './IndisponibilidadePage';
 import type { Unavailability } from './types';
 
-const item = (date: string, reason?: string): Unavailability => ({
-  id: `ana_${date}`,
-  memberId: 'ana',
+const item = (date: string, reason?: string, memberId = 'ana'): Unavailability => ({
+  id: `${memberId}_${date}`,
+  memberId,
   date,
   ...(reason !== undefined ? { reason } : {}),
   createdAt: null,
-  createdBy: 'ana',
+  createdBy: memberId,
 });
 
 /** Api falsa; cada método pode ser sobrescrito pelo teste. */
-function renderPage(overrides: Partial<AgendaApi> = {}) {
+function renderPage(overrides: Partial<AgendaApi> = {}, isAdmin = false) {
   const api = {
     listUnavailability: vi.fn(async () => [] as Unavailability[]),
     createUnavailability: vi.fn(async () => undefined),
@@ -24,7 +24,13 @@ function renderPage(overrides: Partial<AgendaApi> = {}) {
   } as unknown as AgendaApi;
   render(
     <MemoryRouter>
-      <IndisponibilidadePage api={api} ministryId="hajaluz" memberId="ana" memberName="Ana" />
+      <IndisponibilidadePage
+        api={api}
+        ministryId="hajaluz"
+        memberId="ana"
+        memberName="Ana"
+        isAdmin={isAdmin}
+      />
     </MemoryRouter>,
   );
   return { api };
@@ -127,5 +133,66 @@ describe('IndisponibilidadePage', () => {
     expect(await screen.findByText('seg · 21/12/2026')).toBeInTheDocument();
     expect(listUnavailability).toHaveBeenCalledTimes(2);
     expect(api.createUnavailability).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('IndisponibilidadePage do admin', () => {
+  const member = (uid: string, displayName: string) => ({
+    uid,
+    displayName,
+    email: null,
+    photoURL: null,
+    roles: [],
+  });
+  const adminApi = (items: Unavailability[]) => ({
+    listAllUnavailability: vi.fn(async () => items),
+    listMembers: vi.fn(async () => [member('ana', 'Ana'), member('bia', 'Bia')]),
+  });
+  const team = () => screen.findByRole('region', { name: 'Indisponibilidade da equipe' });
+
+  it('mostra de quem é cada data da equipe, com o motivo', async () => {
+    renderPage(adminApi([item('2026-12-21', 'Viagem', 'bia')]), true);
+    const row = within(await team()).getByRole('listitem');
+    expect(row).toHaveTextContent('Bia');
+    expect(row).toHaveTextContent('seg · 21/12/2026');
+    expect(row).toHaveTextContent('Viagem');
+  });
+
+  it('separa as próprias datas das da equipe e só deixa remover as próprias', async () => {
+    renderPage(adminApi([item('2026-12-21', undefined, 'bia'), item('2027-01-10')]), true);
+    const region = await team();
+    expect(within(region).queryByText('dom · 10/01/2027')).toBeNull();
+    expect(within(region).queryByRole('button')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Remover indisponibilidade de dom · 10/01/2027' }),
+    ).toBeInTheDocument();
+  });
+
+  it('data já registrada por outra pessoa não impede o admin de registrar a própria', async () => {
+    const { api } = renderPage(adminApi([item('2026-12-21', undefined, 'bia')]), true);
+    fireEvent.click(await screen.findByRole('button', { name: '+ Nova indisponibilidade' }));
+    fireEvent.change(screen.getByLabelText('Data'), { target: { value: '2026-12-21' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar' }));
+    await waitFor(() => expect(api.createUnavailability).toHaveBeenCalledTimes(1));
+  });
+
+  it('quem saiu do ministério aparece sem nome, sem quebrar a lista', async () => {
+    renderPage(adminApi([item('2026-12-21', undefined, 'saiu')]), true);
+    expect(within(await team()).getByRole('listitem')).toHaveTextContent(
+      'Pessoa fora do ministério',
+    );
+  });
+
+  it('equipe sem registros mostra o vazio', async () => {
+    renderPage(adminApi([]), true);
+    expect(await team()).toHaveTextContent('Ninguém da equipe registrou indisponibilidade.');
+  });
+
+  it('o membro não vê a seção nem lê a dos outros', async () => {
+    const all = adminApi([]);
+    renderPage(all);
+    await screen.findByText('Nenhuma indisponibilidade registrada');
+    expect(screen.queryByRole('region', { name: 'Indisponibilidade da equipe' })).toBeNull();
+    expect(all.listAllUnavailability).not.toHaveBeenCalled();
   });
 });

@@ -391,6 +391,52 @@ export async function clearSetlists(ministryId: string = HAJALUZ): Promise<void>
   } while (pageToken);
 }
 
+/** Função da Escala com id próprio. Quem semeia apaga no fim (deleteRole): a lista é compartilhada. */
+export async function seedRole(id: string, name: string): Promise<void> {
+  await ensureHajaluz();
+  await commitWrites(
+    [
+      {
+        update: {
+          name: `${DOC_ROOT}/ministries/${HAJALUZ}/roles/${id}`,
+          fields: { name: str(name), createdBy: str('e2e-seed'), createdAt: ts(new Date()) },
+        },
+      },
+    ],
+    `seed role ${id}`,
+  );
+}
+
+export async function deleteRole(id: string): Promise<void> {
+  await ok(
+    await fetch(`${DOCS}/ministries/${HAJALUZ}/roles/${id}`, { method: 'DELETE', headers: OWNER }),
+    `delete role ${id}`,
+  );
+}
+
+type FirestoreDoc = { name: string; fields: Record<string, { stringValue?: string }> };
+
+/** Atribuições gravadas na escala com esse título (nenhuma tela as mostra até a #198). */
+export async function assignmentsOf(
+  title: string,
+): Promise<Array<{ roleId?: string; date?: string; status?: string }>> {
+  const list = async (path: string): Promise<FirestoreDoc[]> => {
+    const response = await ok(
+      await fetch(`http://localhost:8080/v1/${path}?pageSize=300`, { headers: OWNER }),
+      `list ${path}`,
+    );
+    return ((await response.json()) as { documents?: FirestoreDoc[] }).documents ?? [];
+  };
+  const schedules = await list(`${DOC_ROOT}/ministries/${HAJALUZ}/schedules`);
+  const schedule = schedules.find((d) => d.fields.title?.stringValue === title);
+  if (!schedule) throw new Error(`schedule ${title} not found`);
+  return (await list(`${schedule.name}/assignments`)).map(({ fields }) => ({
+    roleId: fields.roleId?.stringValue,
+    date: fields.date?.stringValue,
+    status: fields.status?.stringValue,
+  }));
+}
+
 /** Mono 16-bit PCM WAV of a quiet sine, generated in code (no audio files in the repo). */
 function syntheticWav(seconds = 2, sampleRate = 8000, frequency = 220): Uint8Array<ArrayBuffer> {
   const samples = seconds * sampleRate;
