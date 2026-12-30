@@ -82,7 +82,7 @@ service cloud.firestore {
 
     // Atribuição: id = memberId_roleId; cópias (ministryId, scheduleId, date) batem com o caminho e com a escala.
     function validAssignment(data, assignmentId, mid, sid) {
-      let schedule = get(/databases/$(database)/documents/ministries/$(mid)/schedules/$(sid));
+      let schedule = getAfter(/databases/$(database)/documents/ministries/$(mid)/schedules/$(sid));
       return data.keys().hasOnly(['memberId', 'roleId', 'ministryId', 'scheduleId', 'date', 'status', 'statusAt', 'createdBy', 'createdAt'])
         && data.keys().hasAll(['memberId', 'roleId', 'ministryId', 'scheduleId', 'date', 'status', 'createdBy', 'createdAt'])
         && data.memberId is string
@@ -90,7 +90,7 @@ service cloud.firestore {
         && assignmentId == data.memberId + '_' + data.roleId
         && data.ministryId == mid
         && data.scheduleId == sid
-        && data.date == schedule.data.date
+        && schedule != null && data.date == schedule.data.date
         && data.status in ['pending', 'confirmed', 'absent']
         && (!data.keys().hasAny(['statusAt']) || data.statusAt is timestamp)
         && exists(/databases/$(database)/documents/ministries/$(mid)/members/$(data.memberId))

@@ -600,4 +600,33 @@ describe('assignments', () => {
       ),
     );
   });
+
+  it('writeBatch atômico: cria escala e atribuição, validAssignment vê a escala com getAfter()', async () => {
+    const firestore = db(ADMIN);
+    const batch = firestore.batch();
+
+    const scheduleRef = doc(firestore, `${H}/schedules/s2`);
+    const assignmentRef = doc(firestore, `${H}/schedules/s2/assignments/${MEMBER}_guitarra`);
+
+    batch.set(scheduleRef, {
+      title: 'Culto batizado',
+      date: '2099-12-25',
+      time: '18:00',
+      createdBy: ADMIN,
+      createdAt: serverTimestamp(),
+    });
+
+    batch.set(assignmentRef, {
+      memberId: MEMBER,
+      roleId: 'guitarra',
+      ministryId: 'hajaluz',
+      scheduleId: 's2',
+      date: '2099-12-25',
+      status: 'pending',
+      createdBy: ADMIN,
+      createdAt: serverTimestamp(),
+    });
+
+    await assertSucceeds(batch.commit());
+  });
 });
