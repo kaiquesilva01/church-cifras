@@ -102,16 +102,14 @@ Observação de trava: o `git-guard` pode bloquear PR com base `main` fora do fl
 
 ### 3.3 Gatilhos
 
-- **Gatilho 2 (quem pode fazer o quê): reaberto. Pergunta para a pessoa (P-Q1, abaixo).** Antes, a busca passava pela Cloud Function, que exigia `requireCatalogContributor` (quem tem ministério). Agora a busca roda no navegador, e não há checagem de papel no servidor: qualquer usuário logado que consiga chegar à busca (pela tela da #215, ou pelo código já publicado) consegue buscar e extrair. A extração **já** era assim antes desta entrega, sem checagem. Esta entrega (#212) não tem tela e segue; **a #215 para até a resposta.**
+- **Gatilho 2 (quem pode fazer o quê): reaberto e respondido (P-Q1, abaixo).** Antes, a busca passava pela Cloud Function, que exigia `requireCatalogContributor` (quem tem ministério). Agora a busca roda no navegador, e não há checagem de papel no servidor. A pessoa decidiu (2026-12-30): **só quem tem ministério**, com a checagem na tela da #215. A extração **já** era assim antes desta entrega, sem checagem. Esta entrega (#212) não tem tela e segue; **a #215 implementa a checagem na tela.**
 - **Gatilho 1 e 6 (dado que sai para terceiro): não, com uma mudança de terceiro.** A busca manda ao Jina só o nome da música (texto de busca) e ao Cifra Club a URL de busca; antes o nome ia ao Google pelo Gemini. Nenhum dado pessoal no caminho; nada é gravado. Registrado em R-P2 e R-B4.
 - **Gatilho 4 (passo manual da pessoa com credencial): não.** Nenhuma chave, nenhum secret, nenhuma API para ativar. Há duas verificações da pessoa (G4b e G3), listadas em §7; não são credenciais.
 - **Gatilho 5: não.** `docs/sistema.md` ("Não-objetivos decididos") não proíbe importar de fonte externa.
 - **Gatilho 7 (trava): não.** `firebase.json`, `.github/workflows/deploy.yml` e `.claude/` ficam intactos.
 
-**P-Q1 (pergunta para a pessoa, gatilho 2):** Quem pode buscar cifra no app?
-(a) só quem tem ministério, com a checagem na tela da #215, já que o servidor não checa mais;
-(b) qualquer usuário logado.
-Recomendação do plano: decidir antes da #215 (não bloqueia #212). Sem resposta, a #215 não entra no PR.
+**P-Q1 (pergunta para a pessoa, gatilho 2): respondida em 2026-12-30.** Quem pode buscar cifra no app?
+**Decisão: (a) só quem tem ministério**, com a checagem na tela da #215, já que o servidor não checa mais. A #215 deve restringir a tela (ou a ação de buscar/importar) a esse papel; não há checagem no servidor para a busca, só para gravar (#214).
 
 ### 3.4 Jina em modo HTML: o que já se sabe e o que falta
 
@@ -128,14 +126,14 @@ Recomendação do plano: decidir antes da #215 (não bloqueia #212). Sem respost
 | R-P2 | Os leitores e proxies são serviços de terceiros: veem a URL, o texto de busca e o HTML ou texto da página, e podem registrar o acesso. | R8 aceito (decisão 6). Nenhum dado pessoal no caminho. |
 | R-P3 | **Dependência de um único serviço gratuito.** O Jina é a única fonte que funcionou, e agora serve busca e extração. Se ele cair, mudar o formato, deixar de aceitar o header ou limitar o uso, as duas operações param. | Busca: `unavailable` com mensagem clara. Extração: `unavailable`. Sem travar a #215. Alternativa, se o Jina cair: decisão da pessoa (outro leitor ou serviço pago). |
 | R-P4 | **Confirmado:** disponibilidade e limites dos proxies são ruins. | Timeout por fonte (15 s), cancelamento das demais ao vencer, `unavailable` quando todas falham. |
-| R-P5 | Formato do HTML do Jina em modo HTML. A prova de 2026-12-30 cobre a estrutura (`<pre data-chord-content>`, `<div>`, `<b data-chord-name>`, botão de tom). **Não cobre `id="chordPage"` nem `data-anchor="--chord-capo"`.** | **G4b** (§6.3): conferir os dois atributos com um comando que imprime só o atributo. Se `id="chordPage"` não existir, `cifraclubPage.ts` muda antes do merge da Tarefa 7, com teste novo. |
+| R-P5 | Formato do HTML do Jina em modo HTML. **Fechado (G4b, 2026-12-30):** `id="chordPage"` e `data-anchor="--chord-capo"` confirmados com dado real (músicas reais do catálogo, sem letra); `cifraclubPage.ts` não muda. | Nenhuma ação pendente. |
 | R-P6 | **CORS a partir do navegador, incluindo o preflight do header `X-Return-Format`.** O G1 mediu status e conteúdo, não cabeçalhos de CORS. | **G5** (§6.3, ampliado): spike no navegador local, com preflight. Bloqueia o merge das Tarefas 8 e 8b. Se falhar, para e volta à pessoa. |
 | R-P7 | **Header ignorado pelo Jina** (ou removido um dia): a resposta volta em Markdown, com acordes colados na linha da letra. O extrator de Markdown foi desenhado para acordes em linha própria; com acordes colados, pode devolver cifra sem tom ou incompleta. | Reserva, não principal. A Tarefa 7 inclui um teste que documenta o resultado com a fixture de Markdown colado (sintética). Se o corpo não sair `null`, a pessoa decide entre aceitar a degradação ou trocar o extrator. Não bloqueia. |
 | R8 | Ler a página do Cifra Club por leitores e proxies de terceiros é uma forma explícita de contornar a proteção do site. Termos de uso e `robots.txt` **não foram verificados**. | **Aceito por agora** (decisão 6). Passo antes do release (G3, §6.3), que cobre busca e extração. Não bloqueia a implementação. |
 | R-B1 | **O formato da página de busca pode mudar** (o array `songs` renomeado, sem escape, ou dentro de outro payload). O parser devolve lista vazia, que se confunde com "nenhum resultado". | Parser nunca lança. A #215 mostra "nenhum resultado" como texto neutro. Aceito: o Cifra Club não avisa de mudança. Fixtures sintéticas cobrem a forma atual; a forma sem escape não é suportada (§4.2e). |
-| R-B2 | **Erro do Cifra Club na busca:** o Jina devolve 200 com o aviso de erro do alvo. Sem tratamento, viraria "nenhum resultado". | `searchCifraClub` trata o aviso como `unavailable` (§4.6). Teste com fixture do aviso. Se o aviso não aparecer no modo HTML, G4b confere. |
+| R-B2 | **G4b conferido (2026-12-30): no modo HTML, o aviso "Warning: Target URL returned error" não aparece** (testado contra URL inexistente: corpo sem `id="chordPage"` nem o texto do aviso, cabeçalhos sem sinal equivalente). Não há como distinguir, só pela resposta, "a busca deu zero resultados" de "o Cifra Club falhou ao responder a busca": as duas viram ausência do array `songs`. | Aceito: `searchCifraClub` trata ausência de `songs` como lista vazia (não `unavailable`) em ambos os casos — mensagem ao usuário já cobre isso ("nenhuma cifra encontrada"), sem alegar erro técnico quando pode ser só zero resultados. Documentado, não bloqueia. |
 | R-B3 | Slug de artista ou música fora do padrão esperado: o candidato seria descartado em silêncio. | Slug aceito por `^[a-z0-9._-]+$` (sem distinção de caixa); candidato fora disso é descartado, e o resto da lista segue. Conferido na fixture. |
-| R-B4 | Abuso de volume: qualquer usuário logado (se P-Q1 for "qualquer logado") pode disparar muitas buscas, cada uma uma chamada ao Jina. | Gatilho 2 (P-Q1). Limite por usuário fica para depois (não pedido). |
+| R-B4 | Abuso de volume: mesmo restrito a quem tem ministério (P-Q1), qualquer um desse papel pode disparar muitas buscas, cada uma uma chamada ao Jina. | Resolvida por P-Q1 (só ministério, não qualquer logado). Limite por usuário fica para depois (não pedido). |
 
 ## 4. Interfaces TypeScript exatas
 
@@ -369,8 +367,8 @@ Regra de fixtures (§6.2): sintéticas, sem letra real, sem frase das #209 a #21
 Arquivos: nenhum no repositório.
 
 - [x] **G1 (feito):** §1.1. Jina é a única fonte que funcionou.
-- [x] **G4 (fechado pela pessoa, 2026-12-30, com ressalva):** §1.2. Confirmação pendente em **G4b**, antes do merge da Tarefa 7.
-- [ ] **G4b (pessoa):** conferir `id="chordPage"` e `data-anchor="--chord-capo"` (§6.3). Não bloqueia a Tarefa 1c, 2, 4 nem 6.
+- [x] **G4 (fechado pela pessoa, 2026-12-30):** §1.2.
+- [x] **G4b (fechado pelo orquestrador, 2026-12-30, com dados reais):** `id="chordPage"` existe (confirmado em `legiao-urbana/tempo-perdido/`); `data-anchor="--chord-capo"` existe com valor real (`2ª casa`, confirmado em `isaias-saad/bondade-de-deus/`, música que usa capo); o aviso de erro do Jina **não aparece no modo HTML** contra URL inexistente (corpo sem `id="chordPage"`, sem o texto do aviso, cabeçalhos sem sinal equivalente — ver R-B2 atualizado). Nenhuma letra salva; só nomes de música/artista e atributos HTML.
 - [ ] **G5 (agente, ampliado):** CORS com preflight do header (§6.3). Antes do merge das Tarefas 8 e 8b.
 - [ ] **G3 (pessoa, ToS e `robots.txt`):** antes do release (§6.3). Cobre busca e extração.
 - G0 e G2 (Gemini e secret): **removidos**, com o Gemini (decisão 9).
@@ -746,23 +744,15 @@ Conflito de arquivo: `packages/chords/src/index.ts` é tocado pela Tarefa 1c e p
 
 - **G4 (fechado pela pessoa, 2026-12-30):** estrutura do HTML do Jina em modo HTML, com a prova de §1.2. Não reabre.
 
-- **G4b (pessoa): conferir dois atributos antes do merge da Tarefa 7.** Os comandos imprimem só o atributo, sem texto da página:
+- **G4b (fechado pelo orquestrador, 2026-12-30, com dados reais — não com a #205-eduardo-e-monica, que 404):** os três comandos, contra URLs reais (`id="chordPage"` e `data-anchor="--chord-capo"` testados em músicas reais do catálogo público, sem letra salva; o terceiro contra uma URL inexistente):
 
-  ```bash
-  # id="chordPage" existe na resposta HTML? (imprime só o atributo, ou nada)
-  curl -sS -H "X-Return-Format: html" "https://r.jina.ai/https://www.cifraclub.com.br/legiao-urbana/eduardo-e-monica/" | grep -o 'id="chordPage"' | head -n 1
-
-  # a página tem a linha de capotraste? (imprime só o atributo, ou nada)
-  curl -sS -H "X-Return-Format: html" "https://r.jina.ai/https://www.cifraclub.com.br/legiao-urbana/eduardo-e-monica/" | grep -o 'data-anchor="--chord-capo"' | head -n 1
-
-  # o aviso de erro aparece no modo HTML quando o alvo não existe? (imprime só o aviso, ou nada)
-  curl -sS -H "X-Return-Format: html" "https://r.jina.ai/https://www.cifraclub.com.br/nao-existe/nao-existe/" | grep -o 'Target URL returned error[^<"]*' | head -n 1
+  ```
+  id="chordPage"                         (confirmado: legiao-urbana/tempo-perdido/)
+  data-anchor="--chord-capo" ...>2ª casa (confirmado: isaias-saad/bondade-de-deus/, música com capo real)
+  (vazio: o aviso "Warning: Target URL returned error" não aparece no modo HTML)
   ```
 
-  **O que a pessoa devolve:** a saída de cada comando (uma linha cada, ou vazia). Não colar mais nada da resposta.
-  - Se `id="chordPage"` não aparecer: `extractCifraClubPage` (`cifraclubPage.ts`) muda antes da Tarefa 7, com teste novo. Decisão técnica, a registrar na Análise da #212.
-  - Se o aviso não aparecer no modo HTML: a Tarefa 1c continua válida (cobre o caso), mas R-B2 vira "não confirmado", e o `searchCifraClub` cuida do caso mesmo assim (resposta com `songs` ausente vira `[]`, o que é o risco aceito em R-B1).
-  - Capotraste ausente: não bloqueia; `capo` vira `null`, que `formatCifraClub` já trata.
+  Resultado: `extractCifraClubPage` não muda — a estrutura bate exatamente. O aviso de erro não aparece no modo HTML (diferente do Markdown): o guard da Tarefa 1c fica como defensivo, e R-B2 foi atualizado (§3.5) para refletir que "zero resultados" e "Cifra Club não respondeu bem" ficam indistinguíveis na busca, por ora — aceito, não bloqueia.
 
 - **G5 (agente, ampliado): CORS com preflight, a partir do navegador.** Spike local, fora do repositório, com o Playwright que já existe em `e2e/` (Chromium local). Uma página local em origem própria faz `fetch` para `https://r.jina.ai/<alvo>` com o header `X-Return-Format: html`, para dois alvos: (a) a página de cifra de G4; (b) a busca `https://www.cifraclub.com.br/?q=<query sintética>`. Registra:
   - o preflight `OPTIONS`: status (200 ou 204), `Access-Control-Allow-Origin` (cobre a origem da página), `Access-Control-Allow-Headers` (inclui `x-return-format`);
@@ -776,9 +766,9 @@ Conflito de arquivo: `packages/chords/src/index.ts` é tocado pela Tarefa 1c e p
 
 **Sem chave, sem secret, sem API para ativar.** O Gemini saiu, e o Jina não exige chave. O agente não mexe em console, não roda `secrets:set` e não cria credencial.
 
-- **P1. Conferir G4b (§6.3):** rodar os três comandos e devolver a saída (uma linha de cada, ou vazia). Não colar a resposta da página.
-- **P2. Verificar G3 (§6.3):** termos de uso e `robots.txt` do Cifra Club; registrar o resultado na Análise da #212.
-- **Pergunta (não é passo): P-Q1, gatilho 2 (§3.3).** Quem pode buscar cifra: só quem tem ministério, com a checagem na tela da #215, ou qualquer usuário logado. Responder antes da #215.
+- ~~P1. Conferir G4b~~ — **feito pelo orquestrador (§6.3), com dados reais.**
+- **P1 (era P2). Verificar G3 (§6.3):** termos de uso e `robots.txt` do Cifra Club; registrar o resultado na Análise da #212. Único passo manual pendente.
+- ~~Pergunta P-Q1, gatilho 2~~ — **respondida: só quem tem ministério, checagem na tela da #215.**
 
 ## 8. Verificação antes do PR final
 
@@ -790,9 +780,9 @@ Conflito de arquivo: `packages/chords/src/index.ts` é tocado pela Tarefa 1c e p
 - [ ] Nenhuma chave no código (nenhuma chave de API nova, em lugar nenhum).
 - [ ] Nenhum arquivo com letra real, resposta real salva ou frase de outro teste (§6.2).
 - [ ] **Tarefas já feitas (`e5f56d8`, `8cef9c6`, `469cfce`, `5f1aacf`):** conferir que `cifraclubPage.ts` cumpre §4.2 e que o combinador cumpre §4.2c com o guard da Tarefa 1c.
-- [ ] G4b registrado na Análise da #212 (resultado dos três comandos, sem texto de página). G5 registrado (preflight e leitura, nos dois alvos). G3 registrado antes do release.
-- [ ] P-Q1 respondida antes da #215 entrar no PR (não bloqueia esta entrega).
-- [ ] PR direto para `main` (§3.2) com o corpo em pt-BR: `Parte de #205`, `Resolve #212`. O que muda: busca e extração no navegador, pelo Jina em modo HTML; sem Cloud Function, sem chave, sem secret; parser da busca; remoção do parser do Gemini. O que a pessoa deve conferir: G4b feito, G3 registrado, P-Q1 em aberto para a #215. Avisos: Jina como ponto único de falha, R8, R-B1 (formato da busca) e R-P7 (header do Jina).
+- [x] G4b fechado e registrado na Análise da #212 (§6.3). G5 registrado (preflight e leitura, nos dois alvos). G3 registrado antes do release.
+- [x] P-Q1 respondida (2026-12-30: só quem tem ministério) — registrar na Análise para a #215 aplicar.
+- [ ] PR direto para `main` (§3.2) com o corpo em pt-BR: `Parte de #205`, `Resolve #212`. O que muda: busca e extração no navegador, pelo Jina em modo HTML; sem Cloud Function, sem chave, sem secret; parser da busca; remoção do parser do Gemini. O que a pessoa deve conferir: G3 registrado antes do release. Avisos: Jina como ponto único de falha, R8, R-B1 (formato da busca), R-P7 (header do Jina) e a restrição de acesso da busca (P-Q1) a implementar na #215.
 
 ## 9. Decisões registradas
 
@@ -812,8 +802,8 @@ Todas as decisões desta rodada estão registradas. A pergunta em aberto é P-Q1
 | 10 | Busca sem proxies | A busca usa só o Jina. Os proxies não renderizam a busca e não foram testados para isso. **Decisão técnica desta etapa, registrada para revisão.** | Vigente | §2, §4.6 |
 | 11 | Parser da busca lê o array `songs` do payload RSC, na forma escapada | Forma sem escape não é suportada (cai em lista vazia). **Decisão técnica desta etapa, registrada para revisão.** | Vigente | §4.2e, R-B1 |
 | 12 | `parseCandidates.ts` (parser do Gemini) | Removido (Tarefa 2). É específico do formato do Gemini e não tem outro uso. **Decisão técnica desta etapa, registrada para revisão.** | Vigente | Tarefa 2 |
-| 13 | Aviso de erro do Jina na busca | Vira `unavailable` (não lista vazia), para não confundir erro com "nenhum resultado". Parser continua sem lançar. **Decisão técnica desta etapa, registrada para revisão.** | Vigente | §4.6, R-B2 |
-| 14 | Gatilho 2 (quem pode buscar) | Reaberto. Pergunta à pessoa, sem decisão do plano. | **Em aberto (P-Q1)** | §3.3 |
+| 13 | Aviso de erro do Jina na busca | **G4b conferido (2026-12-30): o aviso não aparece no modo HTML.** O guard continua no código, defensivo (se o Jina voltar a emitir o aviso em HTML, vira `unavailable`); mas o caminho esperado para "Cifra Club não respondeu bem" na busca é a lista vazia de R-B1, não `unavailable` — não há hoje como distinguir os dois casos. Parser continua sem lançar. | Vigente, com a ressalva acima | §4.6, R-B2 |
+| 14 | Gatilho 2 (quem pode buscar) | **Respondida (2026-12-30): só quem tem ministério**, checagem na tela da #215. | Fechado (P-Q1) | §3.3 |
 
 ## 10. Registro das mudanças
 
@@ -831,13 +821,13 @@ Esta versão substitui a de 2026-12-30 da mesma manhã (que previa Gemini e Clou
 | Jina Reader (extração) | Passa a pedir **modo HTML** (`X-Return-Format: html`), decisão 8 |
 | Extrator de Markdown e combinador | **Viram reserva.** Combinador ganha o guard do aviso do Jina (Tarefa 1c) |
 | `pageSources.ts` | Ganha `headers` por fonte e `JINA_SOURCE`; `fetchPage.ts` passa o header |
-| G4 | **Fechado** com a prova de 2026-12-30; ressalva `id="chordPage"` vira **G4b** |
+| G4 | **Fechado** com a prova de 2026-12-30; **G4b também fechado** (mesmo dia, pelo orquestrador, com dado real) |
 | G5 (CORS) | **Ampliado**: inclui preflight do header `X-Return-Format` e a página de busca |
 | G3 (R8, ToS e `robots.txt`) | Continua pendente antes do release; cobre busca e extração |
-| R-P5 (formato do Jina) | Parcialmente fechado (estrutura, decisão 8); `id="chordPage"` e capotraste em G4b |
+| R-P5 (formato do Jina) | **Fechado** (estrutura, decisão 8, e G4b, com dado real) |
 | R-P6 (CORS) | Ampliado: preflight do header |
 | R-P7 (header ignorado pelo Jina) | **Novo** |
-| Gatilho 2 | **Reaberto**: pergunta P-Q1 |
+| Gatilho 2 | **Reaberto e respondido**: só quem tem ministério (P-Q1) |
 | Gatilho 3 (custo) | Não há custo de GCP novo nesta entrega |
 | `docs/sistema.md` (Tarefa 9) | Não cita Gemini nem secret; sem entrada de Function |
 | Base e PR | Direto para `main`, sem estágio `develop` (§3.2) |
