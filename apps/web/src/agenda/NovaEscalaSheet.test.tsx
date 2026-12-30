@@ -333,9 +333,40 @@ describe('NovaEscalaSheet, passo 2', () => {
     const { onClose } = renderSheet();
     await goToTeam();
     assign('Vocal', 'Ana');
-    fireEvent.click(document.querySelector('.sheet-scrim')!);
+    const tapOutside = () => fireEvent.click(document.querySelector('.sheet-scrim')!);
+    tapOutside();
+    press('Voltar');
+    tapOutside();
     expect(onClose).not.toHaveBeenCalled();
-    expect(button('Remover Ana de Vocal')).toBeInTheDocument();
+    press('Continuar');
+    expect(await screen.findByRole('button', { name: 'Remover Ana de Vocal' })).toBeInTheDocument();
+  });
+
+  it('sem ninguém escolhido, o toque fora fecha a folha', async () => {
+    const { onClose } = renderSheet();
+    await goToTeam();
+    fireEvent.click(document.querySelector('.sheet-scrim')!);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('quem saiu do ministério no meio não é reenviado', async () => {
+    const listMembers = vi
+      .fn<AgendaApi['listMembers']>()
+      .mockResolvedValueOnce([member('ana', 'Ana'), member('caio', 'Caio')])
+      .mockResolvedValue([member('caio', 'Caio')]);
+    const { api } = renderSheet({ listMembers });
+    await goToTeam();
+    assign('Vocal', 'Ana');
+    assign('Vocal', 'Caio');
+    press('Voltar');
+    press('Continuar');
+    await screen.findByRole('button', { name: 'Remover Caio de Vocal' });
+    press('Criar escala');
+    await waitFor(() =>
+      expect(api.createScheduleWithAssignments).toHaveBeenCalledWith('hajaluz', expect.anything(), [
+        { memberId: 'caio', roleId: 'vocal' },
+      ]),
+    );
   });
 
   it('Shift+Tab no aviso fica dentro da folha', async () => {

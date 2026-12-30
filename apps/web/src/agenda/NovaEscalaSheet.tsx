@@ -108,8 +108,8 @@ export function NovaEscalaSheet({
   }
 
   function onScrimClick(event: MouseEvent<HTMLDivElement>) {
-    // No passo 2 um toque fora sem querer perderia a equipe escolhida: ali só Voltar ou Esc.
-    if (event.target === event.currentTarget && step === 1) onClose();
+    // Com alguém escolhido, um toque fora sem querer perderia a equipe.
+    if (event.target === event.currentTarget && !busy && selected.length === 0) onClose();
   }
 
   function goToTeam(event: FormEvent<HTMLFormElement>) {
