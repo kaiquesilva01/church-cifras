@@ -11,7 +11,7 @@
 
 **Tech Stack:** TypeScript `strict` (`noUncheckedIndexedAccess`), Vitest 5 (`packages/chords`, `apps/web`). Nenhuma dependência nova. Sem Gemini, sem `firebase-functions/params`, sem `defineSecret`. No navegador, timeout com `AbortController` e `setTimeout`, nunca `AbortSignal.timeout` nem `AbortSignal.any` (F11: o `apps/web` roda em jsdom).
 
-**Issue:** #212, "Parte de #205". **Base e PR:** `origin/main`, PR direto para `main` (§3.2). **Donos:** `backend-dev` (`packages/chords`; remoção de código morto em `apps/functions`) e `frontend-dev` (`apps/web/src/cifraclub/`). Nenhuma tela: a busca e a extração são módulos testáveis, chamados pela #215.
+**Issue:** #212, "Parte de #205". **Base e PR:** `origin/main` (já mesclada na branch, `d1be1eb`), PR direto para `main` (§3.2). **Donos:** `backend-dev` (`packages/chords`; remoção de código morto em `apps/functions`) e `frontend-dev` (`apps/web/src/cifraclub/`). Nenhuma tela: a busca e a extração são módulos testáveis, chamados pela #215.
 
 **Decisões registradas (não reabrir):** lista completa, com situação de cada uma, em §9. As decisões de 2026-12-30 são **8** (Jina em modo HTML como fonte principal) e **9** (Gemini abandonado de vez). Elas substituem as decisões 2, 3 e 5 da versão anterior do plano.
 
@@ -57,7 +57,7 @@ A cota gratuita do `google_search` do Gemini deu 429 em 7 modelos testados com a
 
 - `packages/chords/src/cifraclubErrors.ts` (Tarefa 1, `e5f56d8`): `CifraClubError`. Vale como está.
 - `packages/chords/src/cifraclubPage.ts` (Tarefa 1, `e5f56d8`): extração de HTML e `isCifraClubPageUrl`. Vale como está; agora é a **extração principal**.
-- `packages/chords/src/cifraclubMarkdown.ts` e `cifraclubSource.ts` (Tarefa 1b, `8cef9c6`, correção `469cfce`): extração de Markdown e combinador. Continuam, mas são **reserva**. O aviso de erro do Jina (`Warning: Target URL returned error`) já é detectado no extrator de Markdown (`469cfce`).
+- `packages/chords/src/cifraclubMarkdown.ts` e `cifraclubSource.ts` (Tarefa 1b, `8cef9c6`, correção `469cfce`): extração de Markdown e combinador. Continuam, mas são **reserva**. O aviso de erro do Jina (`Warning: Target URL returned error`) já é detectado no extrator de Markdown (`469cfce`), mas **ainda não no combinador**: `cifraclubSource.ts` chama o extrator de HTML sem checar o aviso antes. Isso é a Tarefa 1c (pendente), que cria `cifraclubJina.ts` com `isJinaTargetError` e põe o guard no topo de `extractCifraFromResponse`.
 - `apps/functions/src/cifraclub/parseCandidates.ts` (Tarefa 2, `e5f56d8`): parser das linhas do Gemini. **Código morto a partir de agora**; sai na Tarefa 2 (§5).
 - `apps/web/src/cifraclub/` (Tarefas 6 a 8, commit `5f1aacf`): `pageSources.ts` (fontes; hoje o Jina é pedido **sem** header), `fetchPage.ts` (corrida), `importCifraClub.ts`, `__fixtures__/` e testes. Hoje testam o Jina em Markdown (modo padrão), que não é mais o formato pedido ao Jina. Ajustados na §5.
 
@@ -98,6 +98,8 @@ A validação por extração é o que decide "válido" na extração: uma págin
 
 Consequência: **não existe estágio `develop` nesta entrega.** Quando este plano diz "antes do merge", quer dizer antes do merge direto em `main`, que é o único merge desta entrega. Pré-voos futuros não devem reabrir isso.
 
+Precedente: a decisão vem da Análise Agêntica da #205 (decisão explícita da pessoa, não desvio de processo), e já foi aplicada nas entregas anteriores da mesma #205: #209, #210 e #211 foram mescladas direto em `main` e estão em produção. Um pré-voo sem esse contexto não deve reabrir isso; se houver dúvida, o caminho é perguntar à pessoa, não mudar a base.
+
 Observação de trava: o `git-guard` pode bloquear PR com base `main` fora do fluxo do release. Se bloquear, é trava (gatilho 7) e vai para a pessoa.
 
 ### 3.3 Gatilhos
@@ -114,7 +116,7 @@ Observação de trava: o `git-guard` pode bloquear PR com base `main` fora do fl
 ### 3.4 Jina em modo HTML: o que já se sabe e o que falta
 
 - **Forma:** `GET https://r.jina.ai/<URL-alvo>` com o header `X-Return-Format: html`. Confirmado por `curl` do orquestrador (2026-12-30), para uma página de cifra (G4) e para a busca (§1.3). Sem o header, o Jina devolve Markdown com acordes colados na linha da letra, formato que o extrator de Markdown não cobre bem (R-P7).
-- **O header não é "simples"**: no navegador, a requisição vira **CORS com preflight** (`OPTIONS`). O `curl` não mostra isso. O Jina precisa responder ao preflight com `Access-Control-Allow-Origin` e `Access-Control-Allow-Headers` que incluam `x-return-format`. **Não testado.** Vira G5 (ampliado, §6.3), e bloqueia o merge das Tarefas 7, 8 e 8b.
+- **O header não é "simples"**: no navegador, a requisição vira **CORS com preflight** (`OPTIONS`). O `curl` não mostra isso. O Jina precisa responder ao preflight com `Access-Control-Allow-Origin` e `Access-Control-Allow-Headers` que incluam `x-return-format`. **Não testado.** Vira G5 (ampliado, §6.3; dono: `frontend-dev`), e bloqueia o merge das Tarefas 7, 8 e 8b (a 7 já manda o header ao `fetch`).
 - **Alvo da busca:** `https://www.cifraclub.com.br/?q=${encodeURIComponent(query)}`. O alvo entra no caminho do Jina sem codificar mais; o `encodeURIComponent` já cuida do `&`, `#` e espaços.
 
 ### 3.5 Riscos
@@ -127,13 +129,14 @@ Observação de trava: o `git-guard` pode bloquear PR com base `main` fora do fl
 | R-P3 | **Dependência de um único serviço gratuito.** O Jina é a única fonte que funcionou, e agora serve busca e extração. Se ele cair, mudar o formato, deixar de aceitar o header ou limitar o uso, as duas operações param. | Busca: `unavailable` com mensagem clara. Extração: `unavailable`. Sem travar a #215. Alternativa, se o Jina cair: decisão da pessoa (outro leitor ou serviço pago). |
 | R-P4 | **Confirmado:** disponibilidade e limites dos proxies são ruins. | Timeout por fonte (15 s), cancelamento das demais ao vencer, `unavailable` quando todas falham. |
 | R-P5 | Formato do HTML do Jina em modo HTML. **Fechado (G4b, 2026-12-30):** `id="chordPage"` e `data-anchor="--chord-capo"` confirmados com dado real (músicas reais do catálogo, sem letra); `cifraclubPage.ts` não muda. | Nenhuma ação pendente. |
-| R-P6 | **CORS a partir do navegador, incluindo o preflight do header `X-Return-Format`.** O G1 mediu status e conteúdo, não cabeçalhos de CORS. | **G5** (§6.3, ampliado): spike no navegador local, com preflight. Bloqueia o merge das Tarefas 8 e 8b. Se falhar, para e volta à pessoa. |
-| R-P7 | **Header ignorado pelo Jina** (ou removido um dia): a resposta volta em Markdown, com acordes colados na linha da letra. O extrator de Markdown foi desenhado para acordes em linha própria; com acordes colados, pode devolver cifra sem tom ou incompleta. | Reserva, não principal. A Tarefa 7 inclui um teste que documenta o resultado com a fixture de Markdown colado (sintética). Se o corpo não sair `null`, a pessoa decide entre aceitar a degradação ou trocar o extrator. Não bloqueia. |
+| R-P6 | **CORS a partir do navegador, incluindo o preflight do header `X-Return-Format`.** O G1 mediu status e conteúdo, não cabeçalhos de CORS. | **G5** (§6.3, ampliado; dono `frontend-dev`): spike no navegador local, com preflight. Bloqueia o merge das Tarefas 7, 8 e 8b. Se falhar, para e volta à pessoa. |
+| R-P7 | **Header ignorado pelo Jina** (ou removido um dia): a resposta volta em Markdown, com acordes colados na linha da letra. O extrator de Markdown foi desenhado para acordes em linha própria; com acordes colados, pode devolver cifra com a linha de acordes misturada à letra. | Reserva, não principal. A Tarefa 7 tem um teste com a fixture de Markdown colado (sintética) que **afirma** a separação: uma linha só de acordes e outra só de letra (critério concreto em §5, Tarefa 7). Se falhar, a Tarefa 7 para e a decisão volta à pessoa: aceitar a degradação ou trocar o extrator. Não é verificação manual. |
 | R8 | Ler a página do Cifra Club por leitores e proxies de terceiros é uma forma explícita de contornar a proteção do site. Termos de uso e `robots.txt` **não foram verificados**. | **Aceito por agora** (decisão 6). Passo antes do release (G3, §6.3), que cobre busca e extração. Não bloqueia a implementação. |
 | R-B1 | **O formato da página de busca pode mudar** (o array `songs` renomeado, sem escape, ou dentro de outro payload). O parser devolve lista vazia, que se confunde com "nenhum resultado". | Parser nunca lança. A #215 mostra "nenhum resultado" como texto neutro. Aceito: o Cifra Club não avisa de mudança. Fixtures sintéticas cobrem a forma atual; a forma sem escape não é suportada (§4.2e). |
 | R-B2 | **G4b conferido (2026-12-30): no modo HTML, o aviso "Warning: Target URL returned error" não aparece** (testado contra URL inexistente: corpo sem `id="chordPage"` nem o texto do aviso, cabeçalhos sem sinal equivalente). Não há como distinguir, só pela resposta, "a busca deu zero resultados" de "o Cifra Club falhou ao responder a busca": as duas viram ausência do array `songs`. | Aceito: `searchCifraClub` trata ausência de `songs` como lista vazia (não `unavailable`) em ambos os casos — mensagem ao usuário já cobre isso ("nenhuma cifra encontrada"), sem alegar erro técnico quando pode ser só zero resultados. Documentado, não bloqueia. |
 | R-B3 | Slug de artista ou música fora do padrão esperado: o candidato seria descartado em silêncio. | Slug aceito por `^[a-z0-9._-]+$` (sem distinção de caixa); candidato fora disso é descartado, e o resto da lista segue. Conferido na fixture. |
 | R-B4 | Abuso de volume: mesmo restrito a quem tem ministério (P-Q1), qualquer um desse papel pode disparar muitas buscas, cada uma uma chamada ao Jina. | Resolvida por P-Q1 (só ministério, não qualquer logado). Limite por usuário fica para depois (não pedido). |
+| R-B5 | **Não testado com dado real:** o Next.js pode dividir o payload RSC em vários `self.__next_f.push(...)`, e o array `songs` pode ficar partido entre dois. A prova de busca teve um `push` só. | Aceito por ora, não bloqueia. Se acontecer, nenhuma ocorrência de `push` fecha o array (§4.2e), o resultado é `[]` e não há aviso: o mesmo efeito de R-B1. Revisar se aparecer em uso. |
 
 ## 4. Interfaces TypeScript exatas
 
@@ -239,18 +242,50 @@ export function cifraClubSearchTarget(query: string): string;
 
 /**
  * Lê o texto cru da resposta do Jina em modo HTML da página de busca. Nunca lança.
- * 1. Procura a primeira ocorrência de `songs\":[` (forma escapada, como o Next.js grava no payload RSC).
- *    Sem ocorrência -> [].
- * 2. A partir do `[`, varre caractere a caractere: profundidade de `[`/`{` (+1) e `]`/`}` (-1);
- *    dentro de string (ligada e desligada por `\"`), colchete não conta; `\` pula o caractere seguinte.
- *    Para quando a profundidade volta a zero. Sem fechamento -> [].
- * 3. Trecho -> `JSON.parse('"' + trecho + '"')` (desfaz o escape de string JS) -> `JSON.parse` de novo.
- *    Não é array, ou qualquer exceção -> [].
- * 4. Cada item exige `name` (string não vazia), `url` (slug) e `artist` com `name` (string não vazia) e `url` (slug).
- *    Slug fora de `^[a-z0-9._-]+$` (sem distinção de caixa), ou URL montada que não passa em isCifraClubPageUrl:
- *    o item é descartado, e a lista segue.
- * 5. Dedupe pela URL; até MAX_CANDIDATES, na ordem do array.
- * Forma sem escape (`"songs":[` direto, sem `\`) não é suportada: não apareceu na prova e cai em [] (R-B1).
+ *
+ * O payload RSC aparece como `self.__next_f.push([1,"<literal JS>"])`, com dois níveis de escape:
+ * o literal JS (externo) e o JSON dentro dele, onde está `"songs":[...]`. As duas passagens desfazem
+ * um nível cada vez. (A versão anterior, que pulava o caractere depois de `\` e também alternava
+ * estado de string em `\"`, perdia a contagem com aspa interna no nome: ver teste de aspa ímpar.)
+ *
+ * PSEUDOCÓDIGO. Para cada ocorrência de PREFIXO = `self.__next_f.push([1,"`, em ordem do texto.
+ * Cada passo em try: falha num push -> passa à próxima ocorrência.
+ *
+ *   PASSAGEM 1 (literal externo, ainda escapado):
+ *     i = posição logo depois do `"` do PREFIXO.
+ *     enquanto i < fim:
+ *       se texto[i] == `\`: i += 2            // pula o caractere escapado seguinte
+ *       senão se texto[i] == `"`: fecha; literal = texto[início..i)
+ *       senão: i += 1
+ *     sem fechamento -> próxima ocorrência.
+ *
+ *   DECODIFICAÇÃO (um nível):
+ *     decodificado = JSON.parse('"' + literal + '"')   // \" vira ", \\ vira \, \uXXXX vira o caractere
+ *     erro de parse -> próxima ocorrência.
+ *
+ *   PASSAGEM 2 (array dentro do texto decodificado; agora as aspas são as do JSON):
+ *     k = primeira ocorrência de `"songs":[` em decodificado   // com a aspa antes de songs: `topsongs":[` não casa
+ *     sem ocorrência -> próxima ocorrência.
+ *     a partir de `[` (em k + len), profundidade = 0, dentroString = falso:
+ *       se dentroString:
+ *         se char == `\`: pula o próximo char
+ *         senão se char == `"`: dentroString = falso
+ *       senão:
+ *         se char == `"`: dentroString = verdadeiro
+ *         senão se char em `[{`: profundidade += 1
+ *         senão se char em `]}`: profundidade -= 1; se profundidade == 0: fecha aqui (inclusive)
+ *     sem fechamento -> próxima ocorrência.
+ *
+ *   PARSE E NORMALIZAÇÃO:
+ *     arr = JSON.parse(trecho); se não for array -> próxima ocorrência.
+ *     cada item exige `name` (string não vazia), `url` (slug) e `artist` com `name` (string não vazia) e `url` (slug).
+ *     slug fora de `^[a-z0-9._-]+$` (sem distinção de caixa), ou URL montada que não passa em isCifraClubPageUrl:
+ *       o item é descartado e a lista segue.
+ *     dedupe pela URL; até MAX_CANDIDATES, na ordem do array. Devolve.
+ *
+ * Nenhuma ocorrência válida -> [].
+ * Limites conhecidos: forma sem o wrapper `self.__next_f.push` ou sem escape não é suportada, cai em [] (R-B1);
+ * array partido entre dois `push` também cai em [] (R-B5).
  */
 export function parseCifraClubSearch(text: string): CifraClubCandidate[];
 ```
@@ -331,7 +366,15 @@ export function importCifraClubPage(
 ### 4.6 `apps/web/src/cifraclub/searchCifraClub.ts` (nova, Tarefa 8b)
 
 ```ts
-import type { CifraClubCandidate } from '@cifras/chords';
+import {
+  CifraClubError,
+  cifraClubSearchTarget,
+  isJinaTargetError,
+  normalizeQuery,
+  parseCifraClubSearch,
+  type CifraClubCandidate,
+} from '@cifras/chords';
+import { JINA_SOURCE } from './pageSources';
 
 export interface SearchDeps {
   fetch: typeof fetch;
@@ -369,7 +412,7 @@ Arquivos: nenhum no repositório.
 - [x] **G1 (feito):** §1.1. Jina é a única fonte que funcionou.
 - [x] **G4 (fechado pela pessoa, 2026-12-30):** §1.2.
 - [x] **G4b (fechado pelo orquestrador, 2026-12-30, com dados reais):** `id="chordPage"` existe (confirmado em `legiao-urbana/tempo-perdido/`); `data-anchor="--chord-capo"` existe com valor real (`2ª casa`, confirmado em `isaias-saad/bondade-de-deus/`, música que usa capo); o aviso de erro do Jina **não aparece no modo HTML** contra URL inexistente (corpo sem `id="chordPage"`, sem o texto do aviso, cabeçalhos sem sinal equivalente — ver R-B2 atualizado). Nenhuma letra salva; só nomes de música/artista e atributos HTML.
-- [ ] **G5 (agente, ampliado):** CORS com preflight do header (§6.3). Antes do merge das Tarefas 8 e 8b.
+- [ ] **G5 (`frontend-dev`, ampliado):** CORS com preflight do header (§6.3). Antes do merge das Tarefas 7, 8 e 8b.
 - [ ] **G3 (pessoa, ToS e `robots.txt`):** antes do release (§6.3). Cobre busca e extração.
 - G0 e G2 (Gemini e secret): **removidos**, com o Gemini (decisão 9).
 
@@ -383,13 +426,13 @@ Commits `8cef9c6` e `469cfce`. Continua como **reserva** (decisão 8). Sem mudan
 
 ### Tarefa 1c: guard do aviso do Jina no combinador (`backend-dev`)
 
-Grupo A (backend, serial: 1c → 4). Depende de 1 e 1b (feitas).
+Grupo A (backend, serial: T2 → T1c → T4, ordem de §6.1). Depende de 1 e 1b (feitas). **Ainda não implementada:** o `469cfce` só mexeu em `cifraclubMarkdown.ts`.
 
 Arquivos:
 - Criar: `packages/chords/src/cifraclubJina.ts`
 - Criar: `packages/chords/src/cifraclubJina.test.ts`
-- Modificar: `packages/chords/src/cifraclubMarkdown.ts` (usa `isJinaTargetError`; sai a constante local)
-- Modificar: `packages/chords/src/cifraclubSource.ts` (guard antes de tudo)
+- Modificar: `packages/chords/src/cifraclubMarkdown.ts` (importa `isJinaTargetError`; sai a constante local `JINA_TARGET_ERROR`)
+- Modificar: `packages/chords/src/cifraclubSource.ts` (guard no topo de `extractCifraFromResponse`)
 - Modificar: `packages/chords/src/cifraclubSource.test.ts`
 - Modificar: `packages/chords/src/index.ts` (reexport de `isJinaTargetError`)
 
@@ -409,9 +452,29 @@ describe('isJinaTargetError', () => {
 });
 ```
 
-- [ ] **Teste do combinador** (acrescentar em `cifraclubSource.test.ts`): texto com o aviso **e** com `<main id="chordPage"><pre>...</pre></main>` depois dele devolve `body: null`, `tone: null`. Usar fixture sintética de `cifraclubMarkdownFixtures.ts` (já tem o aviso).
+- [ ] **Teste do combinador** (em `cifraclubSource.test.ts`). **Não usar `MD_JINA_TARGET_404`** de `cifraclubMarkdownFixtures.ts`: tem o aviso, mas não tem `chordPage` nem `<pre>`, então não prova nada sobre o guard (o extrator de HTML não acharia cifra nela de qualquer forma). A fixture é local ao teste, sintética, e tem o aviso **seguido de um bloco HTML válido com cifra**, para provar que o guard vence o extrator de HTML:
+
+```ts
+const JINA_ERROR_WITH_HTML_CHORDS = [
+  'Title: Página Inventada',
+  'Warning: Target URL returned error 404: Not Found',
+  '<html><body>',
+  '  <button type="button" data-anchor="--chord-tone">Dm</button>',
+  '  <main id="chordPage"><article>',
+  '    <pre><div>[Intro] <b data-chord-name="Dm">Dm</b></div><div>Vento leve pela janela</div></pre>',
+  '  </article></main>',
+  '</body></html>',
+].join('\n');
+
+it('aviso do Jina vence o HTML com cifra: tudo null', () => {
+  expect(extractCifraFromResponse(JINA_ERROR_WITH_HTML_CHORDS)).toEqual({ tone: null, capo: null, body: null });
+});
+```
+
+  Pré-condição do teste: sem o guard, `extractCifraClubPage` acharia o `<pre>` e `tone: 'Dm'`. Se o teste passar sem o guard, a fixture está errada.
 - [ ] Rodar e ver a falha.
 - [ ] **Código:** `cifraclubJina.ts` com `isJinaTargetError`; `cifraclubMarkdown.ts` passa a importar essa função (comportamento igual, testes existentes continuam verdes); `extractCifraFromResponse` começa com `if (isJinaTargetError(text)) return { tone: null, capo: null, body: null };`.
+- [ ] `index.ts`: `export { isJinaTargetError } from './cifraclubJina';`.
 - [ ] `npm test -w @cifras/chords` e `npm run typecheck -w @cifras/chords` verdes.
 - [ ] Commit: `fix(212): guard jina target-error wrapper in the response combinator`.
 
@@ -435,13 +498,26 @@ Cliente do Gemini (`gemini.ts`) e callable `searchCifraClub` com `defineSecret`.
 
 ### Tarefa 4: parser da busca (`backend-dev`)
 
-Grupo A, depois da Tarefa 1c (ambas mexem em `packages/chords/src/index.ts`; mesmo agente, em série). Depende da Tarefa 1c (não de nenhuma outra).
+Grupo A, depois da Tarefa 1c (ordem de §6.1). Tecnicamente não depende da 1c (arquivos sem import entre si), mas roda depois dela no mesmo agente porque as duas mexem em `packages/chords/src/index.ts`. Não depende de nenhuma outra tarefa.
 
 Arquivos:
 - Criar: `packages/chords/src/__tests__/cifraclubSearchFixtures.ts`
 - Criar: `packages/chords/src/cifraclubSearch.test.ts`
 - Criar: `packages/chords/src/cifraclubSearch.ts`
-- Modificar: `packages/chords/src/index.ts` (reexports de §4.2e)
+- Modificar: `packages/chords/src/index.ts`, com:
+
+```ts
+export {
+  cifraClubSearchTarget,
+  MAX_CANDIDATES,
+  MAX_QUERY_LENGTH,
+  normalizeQuery,
+  parseCifraClubSearch,
+} from './cifraclubSearch';
+export type { CifraClubCandidate } from './cifraclubSearch';
+```
+
+  `CifraClubError` continua reexportado (Tarefa 1); conferir que ainda está lá, porque `searchCifraClub.ts` (Tarefa 8b) importa dele.
 
 - [ ] **Fixture sintética** (`cifraclubSearchFixtures.ts`). O payload é montado pelo próprio teste, na mesma escapagem do Next.js (JSON dentro de string JS), para não depender de texto colado à mão:
 
@@ -491,9 +567,19 @@ describe('parseCifraClubSearch', () => {
   it('descarta o item com slug fora do padrão e segue com os outros', () => {
     expect(parseCifraClubSearch(rscSearchPage([SONG_BAD_SLUG, SONG_A]))).toHaveLength(1);
   });
-  it('colchete dentro de nome não quebra a leitura', () => {
+  it('colchete balanceado dentro de nome não quebra a leitura', () => {
     const tricky = { ...SONG_A, id: 4, name: 'Canção [ao vivo] Inventada', url: 'cancao-ao-vivo' };
     expect(parseCifraClubSearch(rscSearchPage([tricky]))[0]?.title).toBe('Canção [ao vivo] Inventada');
+  });
+  it('aspa ímpar dentro do nome não derruba a leitura (contraexemplo da versão anterior)', () => {
+    const odd = { ...SONG_A, id: 5, name: 'Ela disse "oi [ao vivo]', url: 'ela-disse-oi' };
+    const out = parseCifraClubSearch(rscSearchPage([odd, SONG_B]));
+    expect(out.map((c) => c.title)).toEqual(['Ela disse "oi [ao vivo]', 'Outra Faixa']);
+  });
+  it('colchete e chave desbalanceados dentro de string são ignorados pelo recorte', () => {
+    const unbalanced = { ...SONG_A, id: 6, name: 'Faixa } com [ aberta {', url: 'faixa-aberta' };
+    const out = parseCifraClubSearch(rscSearchPage([unbalanced, SONG_B]));
+    expect(out.map((c) => c.title)).toEqual(['Faixa } com [ aberta {', 'Outra Faixa']);
   });
   it('sem o array songs, lista vazia (válido)', () => {
     expect(parseCifraClubSearch('<html>sem nada</html>')).toEqual([]);
@@ -501,13 +587,21 @@ describe('parseCifraClubSearch', () => {
   it('array vazio é lista vazia', () => {
     expect(parseCifraClubSearch(rscSearchPage([]))).toEqual([]);
   });
-  it('payload truncado não lança', () => {
-    expect(() => parseCifraClubSearch('self.__next_f.push([1,"{\\"songs\\":[{\\"id\\":1,\\"na')).not.toThrow();
-    expect(parseCifraClubSearch('self.__next_f.push([1,"{\\"songs\\":[{\\"id\\":1,\\"na')).toEqual([]);
+  it('payload truncado não lança e devolve lista vazia', () => {
+    const truncated = 'self.__next_f.push([1,"{\\"songs\\":[{\\"id\\":1,\\"na';
+    expect(() => parseCifraClubSearch(truncated)).not.toThrow();
+    expect(parseCifraClubSearch(truncated)).toEqual([]);
   });
-  it('dedupe pela URL e limite de MAX_CANDIDATES', () => {
+  it('chave que termina em songs não casa (topsongs)', () => {
+    const decoy = rscSearchPage([SONG_A]).replace('songs', 'topsongs');
+    expect(parseCifraClubSearch(decoy)).toEqual([]);
+  });
+  it('dedupe pela URL: [SONG_A, SONG_A, SONG_B] dá 2 itens', () => {
+    expect(parseCifraClubSearch(rscSearchPage([SONG_A, SONG_A, SONG_B]))).toHaveLength(2);
+  });
+  it('limite de MAX_CANDIDATES: mais itens distintos que o máximo são cortados', () => {
     const many = Array.from({ length: MAX_CANDIDATES + 5 }, (_, i) => ({ ...SONG_A, id: 100 + i, url: `m-${i}` }));
-    expect(parseCifraClubSearch(rscSearchPage([...many, SONG_A]))).toHaveLength(MAX_CANDIDATES);
+    expect(parseCifraClubSearch(rscSearchPage(many))).toHaveLength(MAX_CANDIDATES);
   });
 });
 
@@ -537,7 +631,8 @@ describe('cifraClubSearchTarget', () => {
 
 
 - [ ] Rodar e ver a falha.
-- [ ] **Código:** `cifraclubSearch.ts` conforme §4.2e. `normalizeQuery` é o mesmo código da antiga Tarefa 4 (trim, colapsa, faixa 2–100), agora em `packages/chords`. O parser não usa `classifyLine` nem regex sobre o HTML inteiro: só o recorte do `songs`.
+- [ ] **Código:** `cifraclubSearch.ts` conforme §4.2e, com as duas passagens (literal do `push`, depois `"songs":[` no texto decodificado) e o `try` em cada passo. `normalizeQuery` é o mesmo código da antiga Tarefa 4 (trim, colapsa, faixa 2–100), agora em `packages/chords`. O parser não usa `classifyLine` nem regex sobre o HTML inteiro: só o recorte do `songs`.
+- [ ] Os testes de aspa ímpar e de colchete desbalanceado precisam passar **com o código novo**. Se algum falhar, o problema é no algoritmo de §4.2e, não no teste: parar e avisar o orquestrador.
 - [ ] `npm test -w @cifras/chords` e `npm run typecheck -w @cifras/chords` verdes.
 - [ ] Commit: `feat(212): parse cifraclub search results from the rsc payload`.
 
@@ -562,13 +657,13 @@ Arquivos:
 
 ### Tarefa 7: corrida e fallback no navegador (`frontend-dev`)
 
-Grupo B-web (serial, depois da Tarefa 6 e da Tarefa 1c). Depende de 1c e 6. **Não mergear antes de G4b e G5.**
+Grupo B-web (serial, depois da Tarefa 6 e da Tarefa 1c). Depende de 1c e 6. **Primeira tarefa que manda o header `X-Return-Format` numa chamada real** (a T6 só declara o dado da fonte). Por isso **não mergear antes de G4b e G5** (G5 = CORS com preflight, dono `frontend-dev`, §6.3).
 
 Arquivos:
 - Modificar: `apps/web/src/cifraclub/fetchPage.ts` (passa `headers` ao `fetch`)
 - Modificar: `apps/web/src/cifraclub/fetchPage.test.ts`
 - Substituir: `apps/web/src/cifraclub/__fixtures__/jina.ts` (HTML sintético; Markdown fica como reserva)
-- Modificar: `apps/web/src/cifraclub/__fixtures__/page.ts` (o `<pre>` ganha `data-chord-content="true"`, como no Jina)
+- **Não** mexer em `apps/web/src/cifraclub/__fixtures__/page.ts`. Decisão: o atributo `data-chord-content="true"` no `<pre>` só aparece na fixture do Jina (`JINA_HTML`), que espelha a saída observada em G4. O extrator (`cifraclubPage.ts`) não lê esse atributo (usa `id="chordPage"` e o primeiro `<pre>` depois dele), então não é critério de teste. Fica como está.
 
 Sem `AbortSignal.any` nem `AbortSignal.timeout` (F11).
 
@@ -611,9 +706,14 @@ export const JINA_MARKDOWN_GLUED = [
 
 - [ ] **Teste** (`fetchPage.test.ts`, mock tipado, sem parâmetros não usados):
   - o Jina vence sozinho com `JINA_HTML`: `source: 'jina'`, `tone: 'Dm'`, `capo: '4ª casa'`, `body` com `[Intro]`; `fetch` chamado uma vez;
-  - a chamada ao Jina leva `headers: { 'X-Return-Format': 'html' }` (inspecionar o `init` do mock);
+  - **asserção que muda:** a checagem de `'[Intro] Dm  Gm7'` (hoje no `body` cru, por volta da linha 48) vira `'[Intro]'`. Motivo: com o Jina em modo HTML, o `body` cru é innerHTML (`[Intro] <b data-chord-name="Dm">Dm</b>…`), e a string de texto puro não aparece mais. A checagem do texto final fica com `formatCifraClub`, em `importCifraClub.test.ts` (Tarefa 8);
+  - **header (sem mudar o helper `source(...)`):** o teste usa `PAGE_SOURCES` real, sem `sources` no `deps`, com `fetch` injetado que devolve `JINA_HTML` na primeira chamada. Asserção: `(f.mock.calls[0]![1] as RequestInit).headers` é `toEqual({ 'X-Return-Format': 'html' })`. O helper `source(name, tier, body)` continua sem `headers`, porque só serve às fontes falsas dos testes de corrida, que não precisam do header;
   - reserva: Jina devolve `JINA_MARKDOWN` (sem o header, simulado pelo fonte falso): ainda vence, `source: 'jina'`;
-  - **R-P7 (documentar):** com `JINA_MARKDOWN_GLUED`, o teste registra o resultado. Se o `body` não for `null`, a Tarefa 7 **para** e a decisão volta à pessoa (degradação aceita ou troca do extrator). A tarefa não decide sozinha;
+  - **R-P7 (gate com critério concreto):** com `JINA_MARKDOWN_GLUED`, o teste **afirma** a separação, sobre `FetchedPage.body` (o corpo extraído, antes de `formatCifraClub`):
+    - existe uma linha que tem `Dm` e `Gm7` e **não** tem `Vento`;
+    - existe uma linha que tem `Vento leve` e **não** tem `Dm` nem `Gm7`.
+    Passa: a degradação não acontece com esse texto. Falha: a linha de acordes ficou colada na letra, que é o R-P7 de verdade. Nesse caso a Tarefa 7 **para** e a decisão volta à pessoa (aceitar a degradação ou trocar o extrator). A tarefa não decide sozinha.
+    Por que não "body não é `null`": `classifyLine` trata `[Intro]` como linha de seção, então o body nunca sai `null` com esse fixture, e o gate não discriminaria nada;
   - corrida das fallbacks, cancelamento, timeout do Jina, erro de leitura, `unavailable` e `invalid-url`: como antes, trocando `JINA_MARKDOWN` por `JINA_HTML` onde o teste pedia o Jina válido.
 - [ ] Rodar e ver a falha.
 - [ ] **Código:** em `attempt()`, a chamada vira `fetchFn(src.buildUrl(url), { signal: own.signal, headers: src.headers })`. O resto segue o código de §4.4, que já existe.
@@ -634,7 +734,7 @@ Arquivos:
 
 ### Tarefa 8b: busca no navegador (`frontend-dev`)
 
-Grupo B-web, depois da Tarefa 8. Depende da Tarefa 4 (parser em `@cifras/chords`) e da Tarefa 6 (`JINA_SOURCE`). **Não mergear antes de G5** (mesmo preflight, agora na página de busca).
+Grupo B-web, depois da Tarefa 8. Depende da Tarefa 1c (`isJinaTargetError`), da Tarefa 4 (parser em `@cifras/chords`) e da Tarefa 6 (`JINA_SOURCE`). **Não mergear antes de G5** (mesmo preflight, agora na página de busca). O parser é o do pacote (§4.2e): não há parser próprio no navegador, então a correção do algoritmo vale aqui sem nada a mais.
 
 Arquivos:
 - Criar: `apps/web/src/cifraclub/searchCifraClub.test.ts`
@@ -705,7 +805,7 @@ Grupo F. Depois das Tarefas 4, 8 e 8b.
 
 Arquivos: `docs/sistema.md`.
 
-Estado de partida: **300 linhas em `origin/main`**, o alvo do arquivo (F17). Conferido: o arquivo não cita Gemini, secret nem cifraclub hoje.
+Estado de partida: **300 linhas**, o alvo do arquivo (F17). **Reconferido em 2026-12-30** contra a base atual da branch (HEAD `d1be1eb`, com `origin/main` mesclada) e contra `origin/main`: 300 linhas nas duas, e nenhuma menção a Gemini, secret ou cifraclub. Antes de escrever, o `backend-dev` reconfere de novo (`git show HEAD:docs/sistema.md | wc -l`), porque a base pode ter andado.
 
 - [ ] Antes de escrever, escolher no próprio `docs/sistema.md` seções com texto redundante ou desatualizado, e enxugar **pelo menos o mesmo número de linhas** que a Tarefa 9 acrescenta. Mesmo PR.
 - [ ] Se não houver corte limpo, aceitar o excesso e justificar no corpo do PR.
@@ -719,13 +819,15 @@ Estado de partida: **300 linhas em `origin/main`**, o alvo do arquivo (F17). Con
 
 | Grupo | Tarefas | Quem | Depende de | Pode começar? |
 | --- | --- | --- | --- | --- |
-| 0 | G4b (pessoa), G5 (agente, ampliado), G3 (pessoa) | pessoa / agente | nada | **sim, agora** |
+| 0 | G4b (pessoa), G5 (`frontend-dev`, ampliado), G3 (pessoa) | pessoa / `frontend-dev` | nada | **sim, agora** |
 | A (backend, em série) | T2 (remover parser do Gemini) → T1c (guard do Jina) → T4 (parser da busca) | `backend-dev` | T1 e T1b (feitas) | **sim, agora** |
 | A-web | T6 (`pageSources`, header do Jina) | `frontend-dev` | nada | **sim, agora** |
-| B-web (em série) | T7 (`fetchPage`) → T8 (importação) → T8b (busca) | `frontend-dev` | T1c e T6 (T7); T4 (T8b) | depois de A e A-web |
+| B-web (em série) | T7 (`fetchPage`) → T8 (importação) → T8b (busca) | `frontend-dev` | T1c e T6 (T7); T1c, T4 e T6 (T8b) | depois de A e A-web |
 | F | T9 (docs) | `backend-dev` | T4, T8, T8b | por último |
 
-Resumo: o backend não espera a web e a web não espera o backend para começar. T8b depende de T4. G4b e G5 não bloqueiam a implementação; bloqueiam o merge de T7 (G4b), T8 e T8b (G5).
+**Ordem da trilha backend (decisão desta rodada):** T2 → T1c → T4. A ordem é a da tabela e vale nas duas seções (a Tarefa 1c e a Tarefa 4 dizem o mesmo). A T4 não depende tecnicamente da T1c (arquivos sem import entre si), mas roda depois dela porque as duas mexem em `packages/chords/src/index.ts`. A T8b depende das duas (T1c para `isJinaTargetError`, T4 para o parser), por isso ambas têm de estar prontas antes dela.
+
+Resumo: o backend não espera a web e a web não espera o backend para começar. T8b depende de T1c, T4 e T6. G4b e G5 não bloqueiam a implementação; bloqueiam o merge de **T7, T8 e T8b** (G4b e G5 na T7; G5 na T8 e na T8b).
 
 Conflito de arquivo: `packages/chords/src/index.ts` é tocado pela Tarefa 1c e pela Tarefa 4. Mesmo agente, em série. `apps/web` não recebe tela nem rota. `apps/functions` só perde o parser (T2): nenhuma linha nova.
 
@@ -754,11 +856,12 @@ Conflito de arquivo: `packages/chords/src/index.ts` é tocado pela Tarefa 1c e p
 
   Resultado: `extractCifraClubPage` não muda — a estrutura bate exatamente. O aviso de erro não aparece no modo HTML (diferente do Markdown): o guard da Tarefa 1c fica como defensivo, e R-B2 foi atualizado (§3.5) para refletir que "zero resultados" e "Cifra Club não respondeu bem" ficam indistinguíveis na busca, por ora — aceito, não bloqueia.
 
-- **G5 (agente, ampliado): CORS com preflight, a partir do navegador.** Spike local, fora do repositório, com o Playwright que já existe em `e2e/` (Chromium local). Uma página local em origem própria faz `fetch` para `https://r.jina.ai/<alvo>` com o header `X-Return-Format: html`, para dois alvos: (a) a página de cifra de G4; (b) a busca `https://www.cifraclub.com.br/?q=<query sintética>`. Registra:
+- **G5 (dono: `frontend-dev`, ampliado): CORS com preflight, a partir do navegador.** Quem roda o spike é o `frontend-dev`, porque é sobre `fetch` no navegador e usa o Playwright de `e2e/`. Spike local, fora do repositório (nenhum arquivo do spike entra em commit). Uma página local em origem própria faz `fetch` para `https://r.jina.ai/<alvo>` com o header `X-Return-Format: html`, para dois alvos: (a) a página de cifra de G4; (b) a busca `https://www.cifraclub.com.br/?q=<query sintética>`. Registra:
   - o preflight `OPTIONS`: status (200 ou 204), `Access-Control-Allow-Origin` (cobre a origem da página), `Access-Control-Allow-Headers` (inclui `x-return-format`);
   - se o corpo da resposta `GET` é legível pelo `fetch` (não bloqueado por CORS) e se contém a estrutura esperada;
   - no máximo 2 requisições `GET` por alvo (o preflight conta à parte).
-  **Critério:** preflight e leitura ok nos dois alvos. Se o preflight falhar, **parar** as Tarefas 8 e 8b e voltar à pessoa: o header não pode ser enviado pelo navegador, e a alternativa (Markdown sem header, com R-P7) muda a decisão 8. Antes do merge das Tarefas 8 e 8b.
+  **Critério:** preflight e leitura ok nos dois alvos. Se o preflight falhar, **parar** as Tarefas 7, 8 e 8b e voltar à pessoa: o header não pode ser enviado pelo navegador, e a alternativa (Markdown sem header, com R-P7) muda a decisão 8. Antes do merge das Tarefas 7, 8 e 8b.
+  **Resultado:** o `frontend-dev` devolve o resultado observado (status do preflight, headers de CORS, leitura do corpo, por alvo) no relatório dele, ao orquestrador. O agente **não escreve na issue**: quem registra na Análise da #212 é o orquestrador, como toda etapa (AGENTS.md, "Análise Agêntica").
 
 - **G3 (pessoa): ToS e `robots.txt` do Cifra Club, antes do release.** A pessoa verifica os termos de uso e o `robots.txt` do Cifra Club, que cobrem **busca e extração** (as duas usam o Jina contra o Cifra Club). Registra o resultado na Análise da #212. Não bloqueia a implementação. Não bloqueia o PR direto para `main`, mas bloqueia o release.
 
@@ -780,7 +883,9 @@ Conflito de arquivo: `packages/chords/src/index.ts` é tocado pela Tarefa 1c e p
 - [ ] Nenhuma chave no código (nenhuma chave de API nova, em lugar nenhum).
 - [ ] Nenhum arquivo com letra real, resposta real salva ou frase de outro teste (§6.2).
 - [ ] **Tarefas já feitas (`e5f56d8`, `8cef9c6`, `469cfce`, `5f1aacf`):** conferir que `cifraclubPage.ts` cumpre §4.2 e que o combinador cumpre §4.2c com o guard da Tarefa 1c.
-- [x] G4b fechado e registrado na Análise da #212 (§6.3). G5 registrado (preflight e leitura, nos dois alvos). G3 registrado antes do release.
+- [x] G4b fechado e registrado na Análise da #212 (§6.3).
+- [ ] G5 (`frontend-dev`): preflight e leitura nos dois alvos, resultado registrado pelo orquestrador na Análise da #212. Pendente.
+- [ ] G3 (pessoa): registrado antes do release (não bloqueia o PR).
 - [x] P-Q1 respondida (2026-12-30: só quem tem ministério) — registrar na Análise para a #215 aplicar.
 - [ ] PR direto para `main` (§3.2) com o corpo em pt-BR: `Parte de #205`, `Resolve #212`. O que muda: busca e extração no navegador, pelo Jina em modo HTML; sem Cloud Function, sem chave, sem secret; parser da busca; remoção do parser do Gemini. O que a pessoa deve conferir: G3 registrado antes do release. Avisos: Jina como ponto único de falha, R8, R-B1 (formato da busca), R-P7 (header do Jina) e a restrição de acesso da busca (P-Q1) a implementar na #215.
 
@@ -800,7 +905,7 @@ Todas as decisões desta rodada estão registradas. A pergunta em aberto é P-Q1
 | 8 | **Jina em modo HTML como fonte principal** | `X-Return-Format: html` no Jina, extrator de HTML primeiro; Markdown e proxies viram reserva. Fecha G4 (com ressalva G4b). **Decisão da pessoa, em 2026-12-30, confirmada por pergunta direta ("Recomendado").** | Vigente | §1.2, §3.4, Tarefas 6 e 7, G4b, G5 |
 | 9 | **Gemini abandonado de vez para a busca** | Cota gratuita deu 429 em 7 modelos testados com a chave da pessoa. Busca passa a ser a URL de busca do Cifra Club pelo Jina em modo HTML. Fecha G0 e G2 (deixam de existir). Remove R-G1 a R-G7 e P1 a P5. **Decisão da pessoa, em 2026-12-30, confirmada por pergunta direta ("Recomendado").** | Vigente | §1.4, §3.5, §4.6, Tarefas 2, 4 e 8b |
 | 10 | Busca sem proxies | A busca usa só o Jina. Os proxies não renderizam a busca e não foram testados para isso. **Decisão técnica desta etapa, registrada para revisão.** | Vigente | §2, §4.6 |
-| 11 | Parser da busca lê o array `songs` do payload RSC, na forma escapada | Forma sem escape não é suportada (cai em lista vazia). **Decisão técnica desta etapa, registrada para revisão.** | Vigente | §4.2e, R-B1 |
+| 11 | Parser da busca lê o array `songs` do payload RSC, na forma escapada | Forma sem escape não é suportada (cai em lista vazia). Scanner em duas passagens (§4.2e), após bug de aspa interna confirmado por teste real. **Decisão técnica desta etapa, registrada para revisão.** | Vigente (algoritmo corrigido em 2026-12-30) | §4.2e, R-B1, R-B5 |
 | 12 | `parseCandidates.ts` (parser do Gemini) | Removido (Tarefa 2). É específico do formato do Gemini e não tem outro uso. **Decisão técnica desta etapa, registrada para revisão.** | Vigente | Tarefa 2 |
 | 13 | Aviso de erro do Jina na busca | **G4b conferido (2026-12-30): o aviso não aparece no modo HTML.** O guard continua no código, defensivo (se o Jina voltar a emitir o aviso em HTML, vira `unavailable`); mas o caminho esperado para "Cifra Club não respondeu bem" na busca é a lista vazia de R-B1, não `unavailable` — não há hoje como distinguir os dois casos. Parser continua sem lançar. | Vigente, com a ressalva acima | §4.6, R-B2 |
 | 14 | Gatilho 2 (quem pode buscar) | **Respondida (2026-12-30): só quem tem ministério**, checagem na tela da #215. | Fechado (P-Q1) | §3.3 |
@@ -826,7 +931,13 @@ Esta versão substitui a de 2026-12-30 da mesma manhã (que previa Gemini e Clou
 | G3 (R8, ToS e `robots.txt`) | Continua pendente antes do release; cobre busca e extração |
 | R-P5 (formato do Jina) | **Fechado** (estrutura, decisão 8, e G4b, com dado real) |
 | R-P6 (CORS) | Ampliado: preflight do header |
-| R-P7 (header ignorado pelo Jina) | **Novo** |
+| R-P7 (header ignorado pelo Jina) | **Novo.** Gate da Tarefa 7 virou asserção concreta (linha de acordes separada da letra), não "body não é null" |
+| R-B5 (`songs` partido entre dois `push`) | **Novo**, aceito, não bloqueia |
+| Scanner de `songs` (§4.2e) | **Reescrito** em duas passagens: decodifica o literal do `push`, depois varre `"songs":[` no texto decodificado. Versão anterior tinha bug com aspa interna |
+| Tarefa 1c | Ainda não implementada no código. Teste do combinador com fixture própria (aviso + HTML com cifra), não `MD_JINA_TARGET_404` |
+| Ordem da trilha backend | T2 → T1c → T4 (§6.1), e T8b depende de T1c, T4 e T6 |
+| G5 | Dono `frontend-dev`; bloqueia 7, 8 e 8b; resultado registrado pelo orquestrador |
+| `docs/sistema.md` (Tarefa 9) | Reconferido: 300 linhas, sem menção a Gemini, secret ou cifraclub (2026-12-30) |
 | Gatilho 2 | **Reaberto e respondido**: só quem tem ministério (P-Q1) |
 | Gatilho 3 (custo) | Não há custo de GCP novo nesta entrega |
 | `docs/sistema.md` (Tarefa 9) | Não cita Gemini nem secret; sem entrada de Function |
