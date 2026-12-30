@@ -1,0 +1,55 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const uiDir = import.meta.dirname;
+const css = readFileSync(resolve(uiDir, 'redesign-agenda.css'), 'utf8');
+const main = readFileSync(resolve(uiDir, '../main.tsx'), 'utf8');
+const code = css.replace(/\/\*[\s\S]*?\*\//g, '');
+
+// body() igual ao de redesign-metronome.test.ts (copiado: o helper não é exportado).
+function body(selector: string, source = code): string {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = new RegExp(`(?:^|\\n|\\})\\s*${escaped}\\s*\\{([^}]*)\\}`).exec(source);
+  return match?.[1] ?? '';
+}
+
+describe('redesign-agenda.css (issue 192)', () => {
+  it('usa só tokens de cor, sem hex', () => {
+    expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+  });
+
+  it('não reaproveita o .met-switch do metrônomo nem o prefixo role- (papel de acesso)', () => {
+    expect(code).not.toMatch(/\.met-switch/);
+    expect(code).not.toMatch(/\.role-/);
+  });
+
+  it('desenha a alternância como trilho 52x30 com bolinha; ligada em accent', () => {
+    expect(body('.funcao-switch-track')).toMatch(/width:\s*52px/);
+    expect(body('.funcao-switch-track')).toMatch(/height:\s*30px/);
+    expect(body('.funcao-switch-track')).toMatch(/var\(--color-border-strong\)/);
+    expect(body(".funcao-switch[aria-checked='true'] .funcao-switch-track")).toMatch(
+      /background:\s*var\(--color-accent\)/,
+    );
+    expect(body(".funcao-switch[aria-checked='true'] .funcao-switch-knob")).toMatch(
+      /translateX\(22px\)/,
+    );
+  });
+
+  it('alvos de toque de 44 px na linha, na lixeira e na engrenagem', () => {
+    expect(body('.funcao-row')).toMatch(/min-height:\s*44px/);
+    expect(body('.funcao-trash')).toMatch(/min-width:\s*44px/);
+    expect(body('.funcao-trash')).toMatch(/var\(--color-error\)/);
+    expect(body('.funcao-gear')).toMatch(/width:\s*44px/);
+  });
+
+  it('desliga a transição da bolinha com redução de movimento', () => {
+    expect(code.slice(code.indexOf('prefers-reduced-motion'))).toMatch(
+      /\.funcao-switch-knob\s*\{\s*transition:\s*none;?\s*\}/,
+    );
+  });
+
+  it('o main.tsx importa a folha', () => {
+    expect(main).toContain("'./ui/redesign-agenda.css'");
+  });
+});

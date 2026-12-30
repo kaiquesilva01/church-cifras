@@ -17,6 +17,7 @@ import type { MinistriesApi } from './ministries/ministriesApi';
 import type { FirebaseServices } from './lib/firebase';
 import { MinistryScope, RepertoryScope } from './setlists/MinistryScope';
 import { PessoasRoute } from './people/PessoasRoute';
+import { FuncoesRoute } from './agenda/FuncoesRoute';
 import type { StatsApi } from './stats/statsApi';
 import { StatsPage } from './stats/StatsPage';
 import { loadViewerRoute } from './lib/prefetch';
@@ -154,6 +155,7 @@ function AppRoutes({
             </Route>
             <Route element={<RequireRole when="ministryAdmin" />}>
               <Route path="/pessoas" element={<PessoasRoute api={ministriesApi} />} />
+              <Route path="/agenda/funcoes" element={<FuncoesRoute services={services} />} />
               <Route
                 path="/estatisticas"
                 element={<StatsPage api={statsApi} variant="ministry" />}

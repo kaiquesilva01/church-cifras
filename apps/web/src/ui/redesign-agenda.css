@@ -1,0 +1,121 @@
+/* Funções da Agenda (issue 192): lista de funções, linha de membro e folha de alternâncias.
+ * Prefixo funcao-*. Cores só de tokens; sem token novo. */
+
+.funcao-add {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.funcao-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.funcao-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.funcao-row-name {
+  color: var(--color-text);
+}
+
+.funcao-trash {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--color-error);
+  cursor: pointer;
+}
+
+.funcao-trash svg {
+  width: 18px;
+  height: 18px;
+}
+
+.funcao-summary {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-elevated);
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.funcao-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.funcao-switch-track {
+  position: relative;
+  width: 52px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--color-border-strong);
+}
+
+.funcao-switch[aria-checked='true'] .funcao-switch-track {
+  background: var(--color-accent);
+}
+
+.funcao-switch-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--color-text);
+  transform: translateX(0);
+  transition: transform 160ms ease;
+}
+
+.funcao-switch[aria-checked='true'] .funcao-switch-knob {
+  background: var(--color-on-accent);
+  transform: translateX(22px);
+}
+
+.funcao-gear {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .funcao-switch-knob {
+    transition: none;
+  }
+}

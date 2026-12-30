@@ -1,8 +1,6 @@
 # Mapa do sistema — Church Cifras
 
-Cada PR de entrega atualiza este arquivo; o `code-reviewer` cobra quando faltar.
-
-Resumo do que o app faz hoje, para os agentes de negócio lerem antes de refinar uma issue. Quando um spec e o código divergem, vale o código e a divergência vai em "Limites conhecidos e pendências". Detalhes: specs em `docs/superpowers/specs/`, [design-system.md](design-system.md), [deploy.md](deploy.md). Fontes: os specs, `design-system.md`, `deploy.md`, `firestore.rules`, `storage.rules`, `firebase.json`, `.github/workflows/deploy.yml` e `site-teste.yml`, `apps/functions/src/index.ts`, `apps/web/src/App.tsx` e `apps/web/src/setlists/dates.ts`.
+Resumo do que o app faz hoje, para os agentes de negócio lerem antes de refinar uma issue. Cada PR de entrega atualiza este arquivo; o `code-reviewer` cobra quando faltar. Quando um spec e o código divergem, vale o código e a divergência vai em "Limites conhecidos e pendências". Detalhes: specs em `docs/superpowers/specs/`, [design-system.md](design-system.md), [deploy.md](deploy.md). Fontes: os specs, `design-system.md`, `deploy.md`, `firestore.rules`, `storage.rules`, `firebase.json`, `.github/workflows/deploy.yml` e `site-teste.yml`, `apps/functions/src/index.ts`, `apps/web/src/App.tsx` e `apps/web/src/setlists/dates.ts`.
 
 **Em uma frase:** site de cifras (PDFs com acordes) do ministério de louvor de uma igreja: busca, abre a cifra no celular, troca o tom sobrepondo acordes novos no PDF, monta repertórios de culto e toca um pad ambiente no tom da música. Todo acesso exige login Google e liberação de um admin (quem não foi liberado vê só a tela de acesso); não há link público.
 
@@ -25,6 +23,7 @@ Rotas em `apps/web/src/App.tsx`. Tudo fora de `/login` exige login e liberação
 | `/pessoas` | Pessoas do ministério | admin do ministério | Pedidos pendentes (aprovar ou recusar), membros (tornar admin ou membro; remover com confirmação); contador de pedidos |
 | `/estatisticas` | Estatísticas do ministério | admin do ministério | Só o ranking do ministério |
 | `/importar` | Importar em lote | admin do ministério ou da app | Vários PDFs de uma vez (pensada para computador) |
+| `/agenda/funcoes` | Funções da Agenda | admin do ministério | Cadastra e exclui funções e marca as funções de cada membro. Sem entrada visível até a tela Agenda (#194) |
 | `/gestao`, `/gestao/ministerios`, `/gestao/ministerios/:id`, `/gestao/admins`, `/gestao/estatisticas` | Gestão | admin da app | Ministérios (criar; editar nome e cidade), admins da app, Estatísticas da app (cards e filtro por ministério) |
 | qualquer rota | Entrada (pasta `apps/web/src/ministries/entry`) | logado sem ministério e sem ser admin da app | Escolher o ministério, confirmar o pedido, "Pedido enviado" (cancelar) ou "Pedido recusado" (escolher de novo); Sair. Aprovado, o app abre sem sair e entrar; a URL não muda |
 
@@ -74,9 +73,7 @@ Barra inferior (Músicas, Repertório, Busca, Banda, Mais) só nas 5 telas raiz;
 
 ### Padrões de UI que valem para toda tela
 
-- Mobile-first (390 px; testar 360 px), alvos de toque de 44 px, só tokens de cor, dois temas, Paper atualizado no mesmo PR (ver `docs/design-system.md`).
-- Estados obrigatórios: carregando, vazio, erro (quem não tem ministério vê só a entrada). Controles que o papel não pode usar não aparecem.
-- Texto de UI em pt-BR.
+- Mobile-first (390 px; testar 360 px), alvos de 44 px, só tokens de cor, dois temas, Paper no mesmo PR (ver `docs/design-system.md`). Estados obrigatórios: carregando, vazio, erro (quem não tem ministério vê só a entrada). Controles que o papel não pode usar não aparecem.
 
 ## Papéis e permissões
 
@@ -91,8 +88,7 @@ Três papéis. O do ministério fica em `ministries/{mid}/members/{uid}.role` (`
 
 - Primeiro admin da app: e-mails em `ADMIN_EMAILS`, só no primeiro login e com e-mail verificado. Depois, admins da app são promovidos e rebaixados em Gestão (`setAppAdmin`); papéis de ministério mudam em Pessoas do ministério. Mudança de papel só vale para escritas depois do refresh do token (o cliente força `refreshToken()` quando o claim diverge, com esperas de 1 a 16 s).
 - Claims `appAdmin`, `hasMinistry` e `canUploadSong`, gravados sempre os três juntos (`apps/functions/src/ministries/claims.ts`; `setCustomUserClaims` troca o objeto inteiro). Não há mais `role`: as Rules não têm fallback. `canUploadSong` vale no tom feito à mão (Rules de `arrangements`); `hasMinistry` e `appAdmin` valem no catálogo, nos ministérios, nos pads e no Storage.
-- Leitura exige vínculo com um ministério ou ser admin da app: logado sem ministério não lê nada. Só o provedor Google fica ativo no Auth (sem e-mail/senha nem anônimo).
-- Segurança vale no backend (Rules e Functions), não só na interface. Pad e compartilhamento são locais ao aparelho e liberados a membro e admin; o pad não sincroniza entre pessoas.
+- Leitura exige vínculo com um ministério ou ser admin da app: logado sem ministério não lê nada. Só o provedor Google fica ativo no Auth (sem e-mail/senha nem anônimo). Segurança vale no backend (Rules e Functions), não só na interface. Pad e compartilhamento são locais ao aparelho e liberados a membro e admin; o pad não sincroniza entre pessoas.
 
 ## Dados
 
@@ -127,8 +123,7 @@ Leitura: membro do ministério (pelo documento do ministério) ou admin da app, 
 - `setlists.items[].id` é um UUID do item (não da música). As Rules não validam o conteúdo de cada item nem se a música existe; o cliente tolera itens inválidos.
 - `songs`, `arrangements` e `songLyrics` são imutáveis para o cliente; edição e exclusão passam por Functions.
 - `pushDevices`, `avisosEnviados` e `config/*` são fechados ao cliente (deny-all); só Functions leem e gravam.
-- TTL do Firestore em `setlists.expiresAt` (com índice ascendente; por grupo, cobre também `ministries/*/setlists`) e em `avisosEnviados.expiresAt` (sem índice de campo). `setlistUsage` não pode ter TTL.
-- Índices de grupo: `members.uid` (recálculo de claims), `requests.uid` e `requests.status` (pedidos), `setlists.date` (estatísticas) e `setlists.rehearsalAt` (lembretes de ensaio). Índices compostos novos: `assignments` (`memberId`, `ministryId`, `date`; grupo) para Minha Escala e `unavailability` (`memberId`, `date`) para a lista da pessoa.
+- TTL do Firestore em `setlists.expiresAt` (com índice ascendente; por grupo, cobre também `ministries/*/setlists`) e em `avisosEnviados.expiresAt` (sem índice de campo). `setlistUsage` não pode ter TTL. Índices de grupo: `members.uid` (recálculo de claims), `requests.uid` e `requests.status` (pedidos), `setlists.date` (estatísticas) e `setlists.rehearsalAt` (lembretes de ensaio). Índices compostos novos: `assignments` (`memberId`, `ministryId`, `date`; grupo) para Minha Escala e `unavailability` (`memberId`, `date`) para a lista da pessoa.
 - `expiresAt` (fim do dia da data + 30 dias, fuso `America/Sao_Paulo`) é calculado pelo cliente (`apps/web/src/setlists/dates.ts`); `firestore.rules` só confere que é um timestamp. Nada no servidor impede um valor errado.
 - Contrato de `rehearsalAt` (#100): limpar é `deleteField()` (ou omitir o campo num `setDoc`); `null` é negado. Trocar `date` exige um `rehearsalAt` novo ou `deleteField()` na mesma gravação, pois o antigo é revalidado contra a nova janela. O instante é montado no fuso America/Sao_Paulo, sem horário de verão, não no fuso do aparelho.
 
@@ -199,23 +194,20 @@ Regra dos lembretes do ensaio:
 ### Pad ambiente
 
 - Base sustentada no tom da cifra aberta (não é a música em si), que segue o tom salvo exibido, nunca a prévia do Mudar tom. Um só timbre; 12 loops (um por nota) de ~1 MB, em `pads/v1/`. Tom menor toca o relativo maior (Am toca C); bemóis mapeiam para sustenidos.
-- Liga/desliga pelo botão **Pad** da cifra, pela aba Banda ou pelos blocos do repertório. Volume de 0 a 100 % (padrão 60 %), lembrado no aparelho.
-- Sempre com fade: nunca estalo nem corte; começa pelo início do arquivo (crescimento de ~3,5 s). Troca de tom faz transição cruzada; mesmo tom não reinicia.
+- Liga/desliga pelo botão **Pad** da cifra, pela aba Banda ou pelos blocos do repertório. Volume de 0 a 100 % (padrão 60 %), lembrado no aparelho. Sempre com fade: nunca estalo nem corte; começa pelo início do arquivo (crescimento de ~3,5 s). Troca de tom faz transição cruzada; mesmo tom não reinicia.
 - Continua ao navegar entre cifras e telas; para só ao tocar em Pad de novo (ou Parar), ao sair da conta ou fechar o app. Com o pad ou o metrônomo tocando, a aba Banda ganha uma bolinha verde na barra inferior. Mantém a tela acesa (Wake Lock); bloquear a tela à mão pode parar o pad (limite aceito).
 - Carrega sob demanda (nada no login), com pré-carga em segundo plano (tom exibido e, em repertório, os tons dos itens) e cache do PWA (`CacheFirst`, `cifras-pads`). Falha de download mostra "Pad indisponível · tentar de novo" e a cifra segue. Os áudios nunca vão para o git nem para o Hosting.
 
 ### Aba Banda
 
-Duas abas em pílula: **Pad** (como antes; bolinha verde na barra inferior quando toca) e **Metrônomo** (origem "Da cifra · título" ou "Manual"; blocos de acento, roda com o BPM, Tap, andamento e compasso; rodapé com ligar, volume e "···" para as folhas de BPM, compasso, subdivisão, timbre e tátil, presets).
-Aba inicial: a que toca (os dois tocando: Metrônomo); senão, a última usada; na primeira vez, Pad. Continua entre telas; para ao tocar em Parar, ao sair da conta ou fechar o app. Erro: "Tentar de novo".
+Duas abas em pílula: **Pad** (como antes; bolinha verde na barra inferior quando toca) e **Metrônomo** (origem "Da cifra · título" ou "Manual"; blocos de acento, roda com o BPM, Tap, andamento e compasso; rodapé com ligar, volume e "···" para as folhas de BPM, compasso, subdivisão, timbre e tátil, presets). Aba inicial: a que toca (os dois tocando: Metrônomo); senão, a última usada; na primeira vez, Pad. Continua entre telas; para ao tocar em Parar, ao sair da conta ou fechar o app. Erro: "Tentar de novo".
 
 ### PWA e desempenho
 
 - App instalável na tela inicial, com service worker do app shell e aviso "Atualizar" quando há versão nova.
 - Avisos (push, #99): `firebase-messaging-sw.js` é gerado no build com a config do Firebase e escopo `/firebase-cloud-messaging-push-scope` (padrão do SDK), separado do SW de cache (Workbox, `registerType: "prompt"`, sem mudança). Usa os scripts compat do `firebase` na mesma versão, vindos do gstatic. O app revalida o token ao abrir (membro ou admin com avisos ativos): regrava o registro só se o token mudou ou se tem mais de 7 dias. O chunk do SDK de mensagens fica fora do precache. Com o app aberto, o próprio SW também mostra o aviso (o SDK sozinho o esconderia). No iPhone, os avisos só funcionam com o app instalado na tela inicial (iOS 16.4+). O registro deste aparelho fica no `localStorage`, chave `cifras.push.v1` (token e `registeredAt`); Desativar e Sair apagam a chave.
 - Convites na aba Músicas (só membro e admin), com o mesmo cartão (`ConviteCard`). Instalar: no Android/Chromium o `beforeinstallprompt` é guardado já no carregamento e "Adicionar" abre o diálogo (recusar conta como "Agora não"); no iPhone e iPad com Safari, a instrução de Compartilhar; some no app instalado. Ative os avisos: só no app instalado, com o estado "disponível"; "Ativar" usa o mesmo fluxo da aba Mais e, no sucesso, manda um aviso de teste. Os dois nunca aparecem juntos. "Agora não" dispensa por 30 dias, com chaves próprias no `localStorage` (`cifras.installCard.v1` e `cifras.avisosCard.v1`); sem armazenamento, volta a cada carga.
-- PDFs com cache imutável; code splitting por rota; `pdf.js` e `pdf-lib` carregados sob demanda só no visualizador e no upload.
-- Meta: abrir uma cifra já visitada em menos de 1 s no celular; troca de tom na prévia em menos de 100 ms. Sem modo offline completo (só cache do app e dos arquivos já usados).
+- PDFs com cache imutável; code splitting por rota; `pdf.js` e `pdf-lib` carregados sob demanda só no visualizador e no upload. Meta: abrir uma cifra já visitada em menos de 1 s no celular; troca de tom na prévia em menos de 100 ms. Sem modo offline completo (só cache do app e dos arquivos já usados).
 
 ## Não-objetivos decididos
 
@@ -226,8 +218,7 @@ Cada item aponta para o spec e a seção de origem. Para reabrir um deles, o don
 | Editor de cifras no sistema (o PDF continua sendo feito no Google Docs) | [design principal](superpowers/specs/2026-11-13-church-cifras-design.md) §3 |
 | Modo offline completo (só cache do app e dos arquivos) | [design principal](superpowers/specs/2026-11-13-church-cifras-design.md) §3 e [pad](superpowers/specs/2026-11-17-pad-design.md) §3 |
 | OCR/PDF escaneado, PDF fora do padrão, upload de DOCX | [design principal](superpowers/specs/2026-11-13-church-cifras-design.md) §3 |
-| Comentários | [design principal](superpowers/specs/2026-11-13-church-cifras-design.md) §3 |
-| Comentários | [repertórios](superpowers/specs/2026-11-16-repertorios-design.md) §3 |
+| Comentários | [design principal](superpowers/specs/2026-11-13-church-cifras-design.md) §3; [repertórios](superpowers/specs/2026-11-16-repertorios-design.md) §3 |
 | Anotações por louvor; link público, exportar o repertório em um PDF ou imprimir | [repertórios](superpowers/specs/2026-11-16-repertorios-design.md) §3 |
 | Histórico de versões ou "desfazer" no repertório; gesto de deslizar para trocar de cifra; permissões por repertório | [repertórios](superpowers/specs/2026-11-16-repertorios-design.md) §3 |
 | Tocar a música em si, mixer, equalizador, efeitos, escolha de timbre | [pad](superpowers/specs/2026-11-17-pad-design.md) §3 e §8 |
@@ -261,8 +252,7 @@ Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 - Adicionar música (#182): no celular (iPhone e Android), com lista longa e teclado aberto, os últimos itens podem exigir rolar a tela ou fechar o teclado.
 - Avisos (#99): sem horário de silêncio na v1; com o modo foco do aparelho ligado, o aviso fica silenciado; a descoberta é só pela aba Mais.
 - Avisos (#99): Desativar apaga o registro local antes da resposta do servidor. Se o app fecha nesses até 5 s com rede ruim, o aparelho pode seguir recebendo avisos; recuperação: Ativar e depois Desativar, ou bloquear as notificações do site. Corridas muito estreitas entre Ativar, Desativar, a revalidação ao abrir e o teste (sub-segundo, em rede lenta) podem deixar servidor e aparelho fora de sincronia; a próxima revalidação ou a poda da #98 corrige.
-- Avisos (#99): "Tentar de novo" recarrega a linha e volta a "Ativar" (o pedido de permissão no Safari exige novo toque): um toque a mais depois de falha. "Enviar aviso de teste" vale para todos os aparelhos da conta; com outro aparelho ativo, este pode mostrar "enviado" mesmo tendo sido podado.
-- Avisos (#99): o registro local não guarda a conta. Se a sessão acaba sem Sair e outra pessoa entra no mesmo aparelho, a linha mostra "Ativados" para ela e a conta anterior segue recebendo neste aparelho até a revalidação (7 dias) ou um toque em Desativar.
+- Avisos (#99): "Tentar de novo" recarrega a linha e volta a "Ativar" (o pedido de permissão no Safari exige novo toque): um toque a mais depois de falha. "Enviar aviso de teste" vale para todos os aparelhos da conta; com outro aparelho ativo, este pode mostrar "enviado" mesmo tendo sido podado. O registro local não guarda a conta. Se a sessão acaba sem Sair e outra pessoa entra no mesmo aparelho, a linha mostra "Ativados" para ela e a conta anterior segue recebendo neste aparelho até a revalidação (7 dias) ou um toque em Desativar.
 - Edições do repertório vão ao servidor uma de cada vez; com rede muito ruim, as seguintes esperam a anterior terminar.
 - Troca de tom por sobreposição: o texto antigo dos acordes continua no conteúdo do PDF gerado, sob a camada desenhada (copiar texto traz o acorde velho). A abordagem de reescrever o conteúdo (`RewriteWriter`) segue só em esqueleto.
 - Os PDFs reais do acervo não vão para o git (letras com direitos autorais; repositório público). A CI usa PDFs sintéticos; a amostra real é pequena, então a importação em lote serve de teste em massa.
@@ -285,7 +275,8 @@ Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 - Lembretes do ensaio: até 1 min de atraso (cron). Se a função ficar parada por mais de 10 min, o aviso da véspera ou do dia daquela janela se perde. Falha de envio depois da marca perde o aviso (sem reenvio); com `config/push.enabled === false`, nada sai. Sem horário de silêncio na v1 (decisão da #85). A → B → A não reenvia o horário já avisado, mas pode enviar um tipo ainda não enviado para A; o "mudou" chega no próximo aviso devido.
 - Ranking do ministério lê `setlistUsage`, preenchido pelo job das 04:00: pode ficar com até cerca de um dia de atraso.
 - Escala (#191): as Rules não conferem a normalização de acento do `roleId` nem cada item de `members.roles` (o Firestore não itera lista). O cliente grava só ids de função existentes; a lista tem no máximo 30 itens.
-- Excluir uma função não a tira de `members.roles` nem das atribuições que a usam: a decisão de bloquear ou limpar é da #192.
+- Funções (#192): o id da função só tem ASCII; letras sem decomposição (ß, ø) viram `-`.
+- Funções (#192): excluir uma função não apaga as atribuições dela (cascata na entrega 5a+) e não a tira de `members.roles`; ela segue marcada nos membros até ser desmarcada (D2).
 - Apagar uma escala (schedule) não apaga suas atribuições (assignments) automaticamente: a exclusão em cascata é lógica do cliente, feita só nas entregas futuras #195/#198, não nesta.
 
 ### Pendências abertas
