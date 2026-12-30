@@ -112,10 +112,7 @@ export async function queryUnavailabilityByDate(
   mid: string,
   date: string,
 ): Promise<Unavailability[]> {
-  const q = query(
-    collection(db, `ministries/${mid}/unavailability`),
-    where('date', '==', date),
-  );
+  const q = query(collection(db, `ministries/${mid}/unavailability`), where('date', '==', date));
 
   const snap = await getDocs(q);
 

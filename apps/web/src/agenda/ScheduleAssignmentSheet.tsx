@@ -150,7 +150,6 @@ export function ScheduleAssignmentSheet({
     updateConflictWarning(nextAssignments, unavailableMembers);
   }
 
-
   async function submit(event: FormEvent<HTMLFormElement> | null = null) {
     if (event) event.preventDefault();
     if (busy) return;
@@ -176,7 +175,11 @@ export function ScheduleAssignmentSheet({
         });
       });
 
-      await api.createScheduleWithAssignments(ministryId, { title: title.trim(), date, time, createdBy }, assignmentList);
+      await api.createScheduleWithAssignments(
+        ministryId,
+        { title: title.trim(), date, time, createdBy },
+        assignmentList,
+      );
       onCreated();
     } catch {
       setBusy(false);
@@ -335,9 +338,7 @@ export function ScheduleAssignmentSheet({
                           <label htmlFor={`${base}-${role.id}-${member.uid}`}>
                             {member.displayName ?? member.email}
                           </label>
-                          {isUnavailable && reason && (
-                            <span className="chip-reason">{reason}</span>
-                          )}
+                          {isUnavailable && reason && <span className="chip-reason">{reason}</span>}
                         </div>
                       );
                     })}

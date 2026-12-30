@@ -57,12 +57,12 @@ describe('agendaApi - deduplication and query logic', () => {
 
       // Should only have 2 unique assignments (m1:vocais deduplicated to 1)
       expect(deduplicatedAssignments).toHaveLength(2);
-      expect(deduplicatedAssignments.some((a) => a.memberId === 'm1' && a.roleId === 'vocais')).toBe(
-        true,
-      );
-      expect(deduplicatedAssignments.some((a) => a.memberId === 'm2' && a.roleId === 'guitarra')).toBe(
-        true,
-      );
+      expect(
+        deduplicatedAssignments.some((a) => a.memberId === 'm1' && a.roleId === 'vocais'),
+      ).toBe(true);
+      expect(
+        deduplicatedAssignments.some((a) => a.memberId === 'm2' && a.roleId === 'guitarra'),
+      ).toBe(true);
     });
 
     it('keeps all assignments when no duplicates exist', () => {

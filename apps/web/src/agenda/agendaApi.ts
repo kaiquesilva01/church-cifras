@@ -51,10 +51,7 @@ export interface AgendaApi {
     schedule: { title: string; date: string; time: string; createdBy: string },
     assignments: Assignment[],
   ): Promise<{ scheduleId: string }>;
-  getMembersUnavailableByDate(
-    ministryId: string,
-    date: string,
-  ): Promise<Map<string, string>>;
+  getMembersUnavailableByDate(ministryId: string, date: string): Promise<Map<string, string>>;
 }
 
 const text = (value: unknown): string | null => (typeof value === 'string' ? value : null);
@@ -157,7 +154,9 @@ export function createAgendaApi(
     },
 
     async listAllUnavailability(ministryId) {
-      const snap = await getDocs(collection(services.db, 'ministries', ministryId, 'unavailability'));
+      const snap = await getDocs(
+        collection(services.db, 'ministries', ministryId, 'unavailability'),
+      );
       return snap.docs
         .map((d) => toUnavailability(d.id, d.data()))
         .sort((a, b) => a.date.localeCompare(b.date));

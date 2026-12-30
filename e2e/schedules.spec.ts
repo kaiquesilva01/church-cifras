@@ -56,9 +56,7 @@ test('admin cria escala e atribui 2 membros para vocais: um normal e um indispon
     await vocal2Session.page.getByRole('button', { name: '+ Nova indisponibilidade' }).click();
     await vocal2Session.page.getByLabel('Data').fill(dataEscala);
     await vocal2Session.page.getByRole('button', { name: 'Registrar' }).click();
-    await expect(
-      vocal2Session.page.getByText(`dom · ${dataEscalaFormatada}`),
-    ).toBeVisible();
+    await expect(vocal2Session.page.getByText(`dom · ${dataEscalaFormatada}`)).toBeVisible();
   } finally {
     await vocal2Session.context.close();
   }
@@ -93,9 +91,7 @@ test('admin cria escala e atribui 2 membros para vocais: um normal e um indispon
   // Passo 2: Escolhe função "Vocais" para vocal1
   const vocal1Row = page.locator('[role="option"]', { hasText: vocal1.name }).first();
   await vocal1Row.click();
-  await expect(
-    page.getByRole('button', { name: 'Vocais' }),
-  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Vocais' })).toBeVisible();
   await page.getByRole('button', { name: 'Vocais' }).click();
   await shot(page, testInfo, 'schedules-3-vocal1-atribuido');
 
@@ -105,9 +101,7 @@ test('admin cria escala e atribui 2 membros para vocais: um normal e um indispon
   await page.getByRole('option', { name: vocal2.name }).click();
 
   // Aviso consolidado deve estar visível para vocal2
-  await expect(
-    page.getByText(new RegExp(`${vocal2.name}.*indisponível`)),
-  ).toBeVisible();
+  await expect(page.getByText(new RegExp(`${vocal2.name}.*indisponível`))).toBeVisible();
   await shot(page, testInfo, 'schedules-4-vocal2-indisponivel-aviso');
 
   // Mesmo assim, consegue atribuir (o admin está ciente do aviso)
@@ -115,9 +109,7 @@ test('admin cria escala e atribui 2 membros para vocais: um normal e um indispon
   await vocal2Row.click();
 
   // Passo 2: Escolhe função "Vocais" para vocal2
-  await expect(
-    page.getByRole('button', { name: 'Vocais' }),
-  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Vocais' })).toBeVisible();
   await page.getByRole('button', { name: 'Vocais' }).click();
   await shot(page, testInfo, 'schedules-5-vocal2-atribuido-com-aviso');
 
@@ -239,10 +231,13 @@ test('membro já escalado fica desabilitado (não pode escalar 2x mesma função
   const memberOption = page.getByRole('option', { name: vocal.name });
 
   // Verifica se está desabilitado (atributo disabled ou visualmente desabilitado)
-  const isDisabled = await memberOption.evaluate(
-    (el) => (el as HTMLButtonElement).hasAttribute('disabled') ||
-           (el as HTMLButtonElement).getAttribute('aria-disabled') === 'true'
-  ).catch(() => false);
+  const isDisabled = await memberOption
+    .evaluate(
+      (el) =>
+        (el as HTMLButtonElement).hasAttribute('disabled') ||
+        (el as HTMLButtonElement).getAttribute('aria-disabled') === 'true',
+    )
+    .catch(() => false);
 
   if (isDisabled) {
     await expect(memberOption).toHaveAttribute('disabled');
