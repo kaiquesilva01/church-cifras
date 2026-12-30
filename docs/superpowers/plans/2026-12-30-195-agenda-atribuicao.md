@@ -402,3 +402,19 @@ Expected: Tudo PASS.
 - **Tarefa 5 (E2E) depois de 1–4:** Validação final.
 - **Gatilhos já disparados:** 1 (dado novo sobre pessoas), 2 (muda o que admin vê). Nenhum gatilho novo.
 - **Designer atualiza Paper:** Entrada externa, registrada como "referência" na Tarefa 4; não bloqueia (risco: MCP indisponível).
+
+---
+
+## Clarificações de Tech-Lead (Pré-voo)
+
+**Q1: `getAfter()` em Firestore Rules v2?**  
+✅ SIM, funciona e retorna documento completo. Sintaxe:
+```firestore
+let schedule = getAfter(/databases/$(database)/documents/ministries/$(mid)/schedules/$(sid));
+return schedule != null && data.date == schedule.data.date;
+```
+
+**Q2: Testes de Rules (`writeBatch` atômico)?**  
+✅ Estender `tests/rules/agenda.rules.test.ts` (suite 'assignments', linha 365). Novo teste para escala + atribuição atômicas com `getAfter`.
+
+**Status:** Bloqueadores desbloqueados. Backend-dev e frontend-dev podem começar em paralelo (Grupo A: T1 Rules + T2 API).
