@@ -18,7 +18,8 @@ test('admin cria, escala e exclui uma função; nome repetido mostra erro no cam
   await page.getByRole('button', { name: '+ Nova função' }).click();
   await page.getByLabel('Nome').fill('Guitarra');
   await page.getByRole('button', { name: 'Criar função' }).click();
-  await expect(page.getByText('Guitarra', { exact: true })).toBeVisible();
+  const funcaoList = page.locator('.funcao-list');
+  await expect(funcaoList.getByText('Guitarra', { exact: true })).toBeVisible();
   await shot(page, testInfo, 'funcoes-1-criada');
 
   // Duplicata (sem acento e caixa): erro no campo, a folha continua aberta
@@ -41,6 +42,6 @@ test('admin cria, escala e exclui uma função; nome repetido mostra erro no cam
   await page.getByRole('button', { name: 'Excluir função Guitarra' }).click();
   await expect(page.getByRole('heading', { name: 'Excluir função "Guitarra"?' })).toBeVisible();
   await page.getByRole('button', { name: 'Excluir', exact: true }).click();
-  await expect(page.getByText('Guitarra', { exact: true })).toHaveCount(0);
+  await expect(funcaoList.getByText('Guitarra', { exact: true })).toHaveCount(0);
   await shot(page, testInfo, 'funcoes-3-excluida');
 });
