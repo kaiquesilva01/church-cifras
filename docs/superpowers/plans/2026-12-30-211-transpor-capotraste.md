@@ -40,7 +40,7 @@ Fora do escopo desta entrega, de propósito:
 4. **Capotraste desconhecido devolve `null`.** Não remove o capotraste em silêncio: quem chama mostra o aviso.
 5. **Sem capotraste: nada muda.** `capo: null` vale 0 semitons; as linhas saem copiadas, sem respelling (um `A#` não vira `Bb` quando não há transposição).
 6. **Alinhamento preservado.** Cada acorde começa na coluna original. Ele só anda para a direita quando o novo encostaria no seguinte, com um espaço de folga (em cadeia, nunca para a esquerda). A indentação inicial é mantida. Não há espaço no fim (como `ClassifiedLine.text`).
-7. **Seção com acordes depois do colchete é transposta (desvio do enunciado, ver §8, pendência 2).** `[Intro] G  C9  Em7  D` é classificada como `section` (o colchete não é acorde), mas os acordes depois dele são do corpo. Se ficassem, o Intro sairia no tom antigo. Só a parte depois do colchete muda, e só quando ela é de acordes (ou um A/E sozinho, ambíguo). `[Ponte] A vida passa` (letra depois do colchete) não muda.
+7. **Seção com acordes depois do colchete é transposta (desvio do enunciado, ver §8, pendência 2).** `[Intro] A  F9  Bm7  E` é classificada como `section` (o colchete não é acorde), mas os acordes depois dele são do corpo. Se ficassem, o Intro sairia no tom antigo. Só a parte depois do colchete muda, e só quando ela é de acordes (ou um A/E sozinho, ambíguo). `[Ponte] A vida passa` (letra depois do colchete) não muda.
 8. **Linhas `lyric`, `label` e `blank` não mudam**, como no enunciado. `label` nunca tem acorde, por definição de `classifyLine`.
 9. **Saída:** `lines` (linhas transpostas, mesmos `kind` e `ambiguous`), `text` (só o corpo, sem cabeçalho), `key` (tom soante, grafia da tabela `KEY_OPTIONS`) e `semitones`.
 10. **Pura:** não muta a entrada; devolve cópias.
@@ -370,10 +370,10 @@ describe('removeCapo', () => {
   });
 
   it('seção Intro com acordes: capotraste 3ª casa, formas em G, coluna do D preservada', () => {
-    const intro = classifyBody(['[Intro] G  C9  Em7  D']);
+    const intro = classifyBody(['[Intro] A  F9  Bm7  E']);
     const r = removeCapo({ capo: '3ª casa', shapeKey: key('G'), lines: intro });
     expect(r?.key.name).toBe('Bb');
-    expect(r?.lines[0]?.text).toBe('[Intro] Bb Eb9 Gm7  F');
+    expect(r?.lines[0]?.text).toBe('[Intro] C  Ab9 Dm7  G');
   });
 
   it('não muda a entrada', () => {
@@ -551,7 +551,7 @@ Não há grupos paralelos nesta entrega. Tudo cai no mesmo módulo (`cifraclubCa
 ## 8. Riscos e pendências
 
 1. **Tom das formas sem a expressão `(com forma de X)`.** A função não adivinha. Se a cifra tiver capotraste e não tiver a expressão, a #215 deve avisar e não remover o capotraste em silêncio. Proposta para a pessoa decidir antes da #215: confirmar se, no Cifra Club, o tom sem a expressão é o tom das formas ou o tom soante. Não há essa informação no código nem no corpo da #205.
-2. **Desvio do enunciado: seção com acordes.** O enunciado diz que `section` não muda, mas `[Intro] G  C9  Em7  D` é `section` e tem acordes depois do colchete. Esta entrega transpõe só a parte depois do colchete, e só quando ela é de acordes (§2, decisão 7). Se a pessoa preferir o texto literal, a mudança é uma linha em `transposeLine` e um teste a menos. A recomendação é manter, porque sem isso o Intro sai no tom antigo.
+2. **Desvio do enunciado: seção com acordes.** O enunciado diz que `section` não muda, mas uma seção como `[Intro] A  F9  Bm7  E` é `section` e tem acordes depois do colchete. Esta entrega transpõe só a parte depois do colchete, e só quando ela é de acordes (§2, decisão 7). Se a pessoa preferir o texto literal, a mudança é uma linha em `transposeLine` e um teste a menos. A recomendação é manter, porque sem isso o Intro sai no tom antigo.
 3. **Pendência herdada (não é desta entrega):** `packages/chords/src/cifraclubLines.test.ts` (da #209, em produção) tem trechos de letra real da música citada na #205. Já está registrada na Análise Agêntica da #205 como pendência, com decisão da pessoa de corrigir depois. Esta entrega não toca no arquivo; a conferência de §7 mostra esse arquivo como único resultado esperado.
 4. **Alinhamento aproximado em linhas muito carregadas.** Quando um acorde novo é mais largo e a linha já está cheia, os seguintes são empurrados um pouco (folga de um espaço). O texto continua legível, mas as colunas deixam de bater com a letra abaixo nesse trecho. Sem a fonte real no navegador, não dá para medir o efeito; a #215 deve mostrar a prévia para conferir.
 5. **Tom soante e grafia:** a grafia vem da tabela `KEY_OPTIONS` (Bb, Eb, F#), a mesma do `<select>`. Um tom que não está na tabela (ex.: `Db`) não aparece como opção, e isso é comportamento já existente do formulário, não desta entrega.
