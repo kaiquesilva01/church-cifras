@@ -5,9 +5,9 @@ describe('returnPathFrom', () => {
   it.each([
     ['/repertorios/r1', '/repertorios/r1'],
     ['/musicas/s1?tom=G&repertorio=r1&item=a', '/musicas/s1?tom=G&repertorio=r1&item=a'],
-    ['/busca?q=sonda', '/busca?q=sonda'],
+    ['/?q=sonda', '/?q=sonda'],
     ['/repertorios/r1#item-b', '/repertorios/r1#item-b'],
-    ['/busca?q=a#top', '/busca?q=a#top'],
+    ['/?q=a#top', '/?q=a#top'],
   ])('keeps an internal path (%s)', (from, expected) => {
     expect(returnPathFrom({ from })).toBe(expected);
   });

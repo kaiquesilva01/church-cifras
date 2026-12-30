@@ -29,7 +29,6 @@ import { RequireAuth } from './routes/RequireAuth';
 import { ErrorBoundary } from './routes/ErrorBoundary';
 import { RequireRole } from './routes/RequireRole';
 import { ArtistPage } from './search/ArtistPage';
-import { BuscaPage } from './search/BuscaPage';
 import { HomePage } from './search/HomePage';
 import { MaisPage } from './more/MaisPage';
 import { PadPage } from './pad/PadPage';
@@ -103,7 +102,6 @@ function AppRoutes({
             }
           >
             <Route index element={<HomePage />} />
-            <Route path="/busca" element={<BuscaPage />} />
             <Route path="/pad" element={<PadPage />} />
             <Route path="/mais" element={<MaisPage api={ministriesApi} />} />
             <Route path="/agenda" element={<AgendaRoute services={services} />} />
