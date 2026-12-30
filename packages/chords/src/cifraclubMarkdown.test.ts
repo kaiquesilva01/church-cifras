@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { extractCifraFromMarkdown } from './cifraclubMarkdown';
 import {
   MD_CAPO,
+  MD_JINA_TARGET_404,
   MD_PAGE,
   MD_TONE,
   MD_WITHOUT_CHORDS,
@@ -32,6 +33,11 @@ describe('extractCifraFromMarkdown', () => {
 
   it('sem linha de acordes, body é null', () => {
     expect(extractCifraFromMarkdown(MD_WITHOUT_CHORDS).body).toBeNull();
+  });
+
+  it('aviso do Jina de erro na URL-alvo vira tudo null, mesmo com nav/rodapé reais no corpo', () => {
+    const f = extractCifraFromMarkdown(MD_JINA_TARGET_404);
+    expect(f).toEqual({ tone: null, capo: null, body: null });
   });
 
   it('capotraste ausente vira null', () => {
