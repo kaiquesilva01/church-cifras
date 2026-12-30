@@ -38,3 +38,6 @@ export { CifraClubError } from './cifraclubErrors';
 export type { CifraClubErrorCode } from './cifraclubErrors';
 export { extractCifraClubPage, isCifraClubPageUrl } from './cifraclubPage';
 export type { CifraClubPageFields } from './cifraclubPage';
+export { extractCifraFromMarkdown } from './cifraclubMarkdown';
+export type { MarkdownCifraFields } from './cifraclubMarkdown';
+export { extractCifraFromResponse } from './cifraclubSource';
