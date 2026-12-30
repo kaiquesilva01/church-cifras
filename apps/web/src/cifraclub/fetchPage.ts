@@ -58,7 +58,7 @@ async function attempt(
   const onCancel = () => own.abort();
   cancel?.addEventListener('abort', onCancel);
   try {
-    const res = await fetchFn(src.buildUrl(url), { signal: own.signal });
+    const res = await fetchFn(src.buildUrl(url), { signal: own.signal, headers: src.headers });
     if (!res.ok) throw new Error(`http ${res.status}`);
     const page = extractCifraFromResponse(await src.readBody(res));
     if (page.body === null) throw new Error('no-cifra');

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CifraClubError } from '@cifras/chords';
 import type { PageSource, PageSourceName } from './pageSources';
 import { fetchCifraClubFields } from './fetchPage';
-import { JINA_MARKDOWN } from './__fixtures__/jina';
+import { JINA_HTML, JINA_MARKDOWN, JINA_MARKDOWN_GLUED } from './__fixtures__/jina';
 import { PAGE } from './__fixtures__/page';
 
 const URL_OK = 'https://www.cifraclub.com.br/banda-x/musica-dois/';
@@ -37,16 +37,39 @@ function fakeFetch(delays: Partial<Record<PageSourceName, number>> = {}) {
 }
 
 describe('fetchCifraClubFields', () => {
-  it('o Jina vence sozinho: não chama as fallbacks', async () => {
+  it('o Jina vence sozinho com o HTML: não chama as fallbacks', async () => {
     const f = fakeFetch();
     const sources = [
-      source('jina', 'primary', JINA_MARKDOWN),
+      source('jina', 'primary', JINA_HTML),
       source('codetabs', 'fallback', PAGE),
     ];
     const out = await fetchCifraClubFields(URL_OK, { fetch: f, sources });
     expect(out).toMatchObject({ source: 'jina', tone: 'Dm', capo: '4ª casa' });
-    expect(out.body).toContain('[Intro] Dm  Gm7');
+    // Com o HTML do Jina, o body cru é innerHTML: a string de texto puro não aparece aqui.
+    expect(out.body).toContain('[Intro]');
     expect(f).toHaveBeenCalledTimes(1);
+  });
+  it('a busca da página manda o header X-Return-Format: html ao Jina (PAGE_SOURCES real)', async () => {
+    const f = vi.fn<typeof fetch>(async () => new Response(JINA_HTML, { status: 200 }));
+    await fetchCifraClubFields(URL_OK, { fetch: f });
+    expect(f).toHaveBeenCalled();
+    expect((f.mock.calls[0]![1] as RequestInit).headers).toEqual({ 'X-Return-Format': 'html' });
+  });
+  it('reserva: Jina devolve o Markdown (header ignorado) e ainda vence', async () => {
+    const sources = [
+      source('jina', 'primary', JINA_MARKDOWN),
+      source('codetabs', 'fallback', PAGE),
+    ];
+    await expect(
+      fetchCifraClubFields(URL_OK, { fetch: fakeFetch(), sources }),
+    ).resolves.toMatchObject({ source: 'jina', tone: 'Dm', capo: '4ª casa' });
+  });
+  // Registro de limitação aceita (R-P7), não critério de aprovação: a pessoa aceitou esse risco
+  // em 2026-12-30 e decidiu não investir em separar acordes da letra heuristicamente agora.
+  it('reserva (Markdown sem header): acorde e letra ficam juntos quando colados na mesma linha — degradação aceita (R-P7), não bloqueia', async () => {
+    const sources = [source('jina', 'primary', JINA_MARKDOWN_GLUED)];
+    const out = await fetchCifraClubFields(URL_OK, { fetch: fakeFetch(), sources });
+    expect(out.body).toContain('Dm  Gm7 Vento leve pela janela');
   });
   it('se o Jina falha, a corrida das fallbacks decide pela primeira válida', async () => {
     const sources = [
@@ -71,7 +94,7 @@ describe('fetchCifraClubFields', () => {
   });
   it('timeout do Jina cai para as fallbacks', async () => {
     const sources = [
-      source('jina', 'primary', JINA_MARKDOWN),
+      source('jina', 'primary', JINA_HTML),
       source('codetabs', 'fallback', PAGE),
     ];
     const f = fakeFetch({ jina: 1000 });
@@ -102,7 +125,7 @@ describe('fetchCifraClubFields', () => {
     await expect(
       fetchCifraClubFields('https://evil.test/x/y/', {
         fetch: f,
-        sources: [source('jina', 'primary', JINA_MARKDOWN)],
+        sources: [source('jina', 'primary', JINA_HTML)],
       }),
     ).rejects.toMatchObject({ code: 'invalid-url' });
     expect(f).not.toHaveBeenCalled();
