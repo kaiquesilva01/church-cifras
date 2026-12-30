@@ -36,8 +36,7 @@ export function MenuIcon({ children }: { children: ReactNode }) {
 }
 
 // Path do ícone tag do Feather Icons (MIT), de Cole Bemis — adaptado ao strokeWidth do projeto.
-const TAG_PATH =
-  'M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z';
+const TAG_PATH = 'M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z';
 
 /** Lixeira de 18 px, traço 2: ícone de remover (linhas de Funções e de Minha indisponibilidade). */
 export function TrashIcon() {
