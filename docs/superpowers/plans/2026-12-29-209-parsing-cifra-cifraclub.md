@@ -31,43 +31,12 @@ Fora do escopo desta entrega, de propósito:
 
 Proposta explícita de mudança: nenhuma no spec. A decisão cabe no pacote existente.
 
-**Interface pública** (em `packages/chords/src/cifraclub.ts`, reexportada por `index.ts`):
+**Interface pública** (em `packages/chords/src/cifraclub.ts`, reexportada por `index.ts`). A declaração completa está só na Tarefa 5; aqui, o resumo:
 
-```ts
-import type { Key } from './keys';
-import type { ClassifiedLine } from './cifraclubLines';
-
-export interface CifraClubInput {
-  /** textContent (ou innerHTML residual) de `button[data-anchor="--chord-tone"]`. */
-  tone?: string | null;
-  /** textContent (ou innerHTML) de `button[data-anchor="--chord-capo"]`. Ausente quando não há capotraste. */
-  capo?: string | null;
-  /** textContent (ou innerHTML) de `#chordPage article pre`. */
-  body: string;
-}
-
-export type CifraClubWarning =
-  | 'missing-tone' // sem tom: linha `Tom:` omitida
-  | 'unknown-key' // o tom não começa com uma nota reconhecível: linha mantida, `key` = null
-  | 'missing-body' // corpo vazio: só o cabeçalho sai
-  | 'ambiguous-line'; // há linha de uma só letra A/E; ver heurística (§4)
-
-export interface CifraClubText {
-  /** Texto final no formato da #205. Sem `\u200B`. Linha `Capotraste:` só quando há capotraste. */
-  text: string;
-  /** Tom como veio da página, ex.: `Bb (com forma de G)`. */
-  tone: string | null;
-  /** Tônica do tom (`parseKey` sobre a raiz), ex.: Bb. Null se não reconhecida. */
-  key: Key | null;
-  /** Capotraste como veio da página, ex.: `3ª casa`. */
-  capo: string | null;
-  /** Linhas do corpo, na ordem do `text`, com o tipo de cada uma. Para #210 e #211 (ver §4). */
-  lines: ClassifiedLine[];
-  warnings: CifraClubWarning[];
-}
-
-export function formatCifraClub(input: CifraClubInput): CifraClubText;
-```
+- `formatCifraClub(input: CifraClubInput): CifraClubText`.
+- `CifraClubInput`: `tone?`, `capo?` (textContent ou HTML residual de `button[data-anchor="--chord-tone"]` e `button[data-anchor="--chord-capo"]`; capo ausente quando não há capotraste) e `body` (textContent ou HTML de `#chordPage article pre`).
+- `CifraClubText`: `text` (formato final, sem `\u200B`), `tone`, `key` (`Key | null`, tônica do tom), `capo`, `lines` (`ClassifiedLine[]` do corpo, para #210 e #211, ver §4) e `warnings`.
+- `CifraClubWarning`: `'missing-tone' | 'unknown-key' | 'missing-body' | 'ambiguous-line'`.
 
 ## 3. Formato de saída
 
@@ -107,7 +76,7 @@ Cada linha, depois de `trimEnd`, é classificada assim:
 4. Se algum token é **word**, a linha é **lyric**. Isso inclui linha com acorde e palavra juntos (`G Oi`): o acorde não é detectado e a linha sai como está, sem erro.
 5. Se só há **label** (sem acorde), a linha é **label** (`(2x)`, `x2`), mantida como está.
 6. Se há acordes e nenhuma palavra, a linha é **chords**, salvo o caso ambíguo do item 7.
-7. **Ambiguidade A/E:** se a linha tem exatamente um acorde e ele é `A` ou `E` (sem qualidade), ela é **ambígua**. Provisoriamente vira **lyric**, e `classifyBody` a resolve: vira **chords** se a linha imediatamente abaixo é **lyric**; senão continua **lyric**. Linha com dois acordes (`A   E`) não é ambígua: é **chords**.
+7. **Ambiguidade A/E:** se a linha tem exatamente um acorde e ele é `A` ou `E` (sem qualidade; parênteses em volta, como `(E)`, não mudam nada, são tirados antes da checagem), ela é **ambígua**. Provisoriamente vira **lyric**, e `classifyBody` a resolve: vira **chords** se a linha imediatamente abaixo é **lyric**; senão continua **lyric**. Linha com dois acordes (`A   E`) não é ambígua: é **chords**.
 
 Ao resolver uma ambígua, o resultado `ambiguous: true` é mantido, e `formatCifraClub` acrescenta `ambiguous-line` aos avisos. O texto de saída não muda com a resolução: a linha sai igual. A classificação importa para as próximas entregas (#211 precisa saber quais tokens transpor).
 
@@ -167,7 +136,8 @@ export const BODY_LINES: string[] = [
 
 export const BODY_TEXT = BODY_LINES.join('\n');
 
-// Mesmo conteúdo em HTML residual: cada linha é uma <div>; acordes em <b>.
+// Mesmo conteúdo em HTML residual: cada linha inteira envolvida numa <div>. Não há <b> nos
+// acordes: a fixture não separa os acordes. Cobrir <b> é feito nos testes de htmlToText (Tarefa 2).
 // Sem \n entre as <div>, porque o HTML real não tem quebra entre blocos.
 export const BODY_HTML = BODY_LINES.map((l) => `<div>${l}</div>`).join('');
 
@@ -273,7 +243,13 @@ Arquivos:
 - Criar: `packages/chords/src/cifraclubHeader.test.ts`
 - Criar: `packages/chords/src/cifraclubHeader.ts`
 
-**Teste primeiro.** Casos:
+**Teste primeiro.** Os testes importam as fixtures da Tarefa 1 com este caminho (relativo ao arquivo de teste em `src/`):
+
+```ts
+import { CAPO, TONE } from './__tests__/cifraclubFixtures';
+```
+
+Casos:
 - `parseHeader({ tone: TONE, capo: CAPO })` (fixtures): `tone` é `'Bb (com forma de G)'`, `key?.name` é `'Bb'`, `key?.minor` é `false`, `capo` é `'3ª casa'`, `warnings` é `[]`.
 - Capotraste ausente (`capo` omitido) vira `capo: null`, sem aviso. O mesmo para `capo: ''` e `capo: '   '`.
 - Tom com lixo invisível: `'\u200BBb\u00A0(com forma de G)\u200B'` vira `'Bb (com forma de G)'`.
@@ -350,6 +326,7 @@ Arquivos:
 `classifyBody` (resolução de ambíguas, por linha vizinha imediata):
 - `['A', '  Estou sonhando']`: `A` vira `chords` com `ambiguous: true`.
 - `['E', '', '  Vamos']`: `E` continua `lyric` com `ambiguous: true` (vizinha imediata é vazia).
+- `['(E)', '  Oi']`: `(E)` é tratado como `E`: vira `chords` com `ambiguous: true`.
 - `['A                    E', '  Oi']`: não é ambígua (dois acordes), `chords`, `ambiguous: false`.
 - `['  Vou com E', '', 'E', '  Somos']`: `E` vira `chords` (vizinha imediata é letra).
 - Limite pinado: `['E', '  Estou aqui']` vira `chords` mesmo se a letra for a palavra "E" sozinha. O teste documenta o comportamento; não é um acerto.
@@ -377,9 +354,14 @@ const LABEL_WORD = /^\p{L}+:$/u;
 
 type TokenKind = 'chord' | 'label' | 'word';
 
+// Tira parênteses e colchetes das pontas: `(G` -> `G`, `[Am]` -> `Am`, `(E)` -> `E`.
+function stripBrackets(token: string): string {
+  return token.replace(/^[(\[]+/, '').replace(/[)\]]+$/, '');
+}
+
 function classifyToken(token: string): TokenKind {
   if (parseChord(token)) return 'chord';
-  const core = token.replace(/^[(\[]+/, '').replace(/[)\]]+$/, '');
+  const core = stripBrackets(token);
   if (core === '' || PUNCTUATION.test(core) || COUNTER.test(core) || LABEL_WORD.test(core)) {
     return 'label';
   }
@@ -399,7 +381,7 @@ export function classifyLine(raw: string): ClassifiedLine {
   if (kinds.includes('word')) return { kind: 'lyric', text, ambiguous: false };
   const chords = tokens.filter((_, i) => kinds[i] === 'chord');
   if (chords.length === 0) return { kind: 'label', text, ambiguous: false };
-  if (chords.length === 1 && AMBIGUOUS_CHORDS.has(chords[0]!)) {
+  if (chords.length === 1 && AMBIGUOUS_CHORDS.has(stripBrackets(chords[0]!))) {
     return { kind: 'lyric', text, ambiguous: true };
   }
   return { kind: 'chords', text, ambiguous: false };
@@ -428,7 +410,7 @@ Arquivos:
 - Criar: `packages/chords/src/cifraclub.test.ts`
 - Criar: `packages/chords/src/cifraclub.ts`
 
-**Teste primeiro.** Casos (usar as fixtures da Tarefa 1):
+**Teste primeiro.** Importar as fixtures com `import { BODY_HTML, BODY_TEXT, EXPECTED_FULL, TONE, CAPO } from './__tests__/cifraclubFixtures';`. Casos:
 - Caso feliz: `formatCifraClub({ tone: TONE, capo: CAPO, body: BODY_TEXT }).text === EXPECTED_FULL`.
 - Capotraste ausente: `formatCifraClub({ tone: TONE, body: BODY_TEXT }).text === EXPECTED_FULL.replace('Capotraste: 3ª casa\n', '')`. Não há linha `Capotraste:`, `capo === null`, sem aviso por isso.
 - HTML residual dá a mesma saída: `formatCifraClub({ tone: TONE, capo: CAPO, body: BODY_HTML }).text === EXPECTED_FULL`.
@@ -564,9 +546,9 @@ Grupo A pode rodar em dois subagentes, cada um com a própria tarefa. Nenhum dos
 - [ ] `npm test -w @cifras/chords`: tudo verde, incluindo os testes que já existiam.
 - [ ] `npm run typecheck -w @cifras/chords`: verde (strict, `noUncheckedIndexedAccess`).
 - [ ] `npm run lint`: verde para os arquivos novos.
-- [ ] `npx prettier --check packages/chords/src docs/superpowers/plans/2026-12-29-209-parsing-cifra-cifraclub.md`: verde.
+- [ ] `npx prettier --check packages/chords/src`: verde. (O `.prettierignore` já ignora `docs` e `*.md`, então o plano não entra na checagem.)
 - [ ] Busca por `\u200B` (ferramenta Grep, padrão `\\u200B`) em `packages/chords/src`: aparece só em `cifraclubFixtures.ts`, `cifraclubText.ts` e nos testes. Nenhum dado real.
-- [ ] Confirmar que nenhum arquivo fora de `packages/chords/src/` foi alterado (`git diff --stat origin/develop`). `docs/sistema.md` não muda: a entrega não altera comportamento do app.
+- [ ] Confirmar que nenhum arquivo fora de `packages/chords/src/` foi alterado (`git diff --stat origin/develop...HEAD`, com três pontos, a partir do merge-base; o comando sem os três pontos compara com a `develop` inteira, que tem divergência de main e não diz nada desta entrega). `docs/sistema.md` não muda: a entrega não altera comportamento do app.
 
 Fora de escopo nesta entrega, e que não exigem nada aqui: teste no celular (não mexe em `viewer/`, `setlists/` nem `pad/`), Paper e `docs/design-system.md` (sem UI).
 
