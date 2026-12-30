@@ -180,9 +180,8 @@ describe('EscalaPage, para qualquer membro', () => {
 
   it('escala inexistente: avisa e leva às escalas', async () => {
     renderPage({ getSchedule: vi.fn(async () => null) });
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Escala não encontrada' }),
-    ).toHaveFocus();
+    const h1 = await screen.findByRole('heading', { level: 1, name: 'Escala não encontrada' });
+    await waitFor(() => expect(h1).toHaveFocus());
     fireEvent.click(screen.getByRole('link', { name: 'Ver escalas' }));
     expect(screen.getByText(/^Agenda:/)).toBeInTheDocument();
   });
@@ -206,7 +205,7 @@ describe('EscalaPage, ajustes do admin', () => {
     await waitFor(() => expect(names('Vocal')).toEqual(['Ana (você)', 'Bia', 'Caio']));
     expect(api.addAssignment).toHaveBeenCalledWith('hajaluz', culto, 'ana', pair('caio', 'vocal'));
     expect(screen.getByText('Caio entrou em Vocal.')).toBeInTheDocument();
-    expect(button('Adicionar em Vocal')).toHaveFocus();
+    await waitFor(() => expect(button('Adicionar em Vocal')).toHaveFocus());
   });
 
   it('pode escalar quem está indisponível; quem já está na função fica bloqueado', async () => {
@@ -228,11 +227,12 @@ describe('EscalaPage, ajustes do admin', () => {
     fireEvent.click(button('Remover Bia de Vocal, indisponível nessa data'));
     await waitFor(() => expect(names('Vocal')).toEqual(['Ana (você)']));
     expect(api.removeAssignment).toHaveBeenCalledWith('hajaluz', 's1', pair('bia', 'vocal'));
-    expect(button('Desfazer')).toHaveFocus();
+    // O foco chega num efeito, depois de o aviso aparecer.
+    await waitFor(() => expect(button('Desfazer')).toHaveFocus());
     fireEvent.click(button('Desfazer'));
     await waitFor(() => expect(names('Vocal')).toEqual(['Ana (você)', 'Bia']));
     expect(screen.getByText('Bia voltou para Vocal.')).toBeInTheDocument();
-    expect(button('Adicionar em Vocal')).toHaveFocus();
+    await waitFor(() => expect(button('Adicionar em Vocal')).toHaveFocus());
   });
 
   it('toque duplo em remover grava uma vez', async () => {
@@ -255,7 +255,8 @@ describe('EscalaPage, ajustes do admin', () => {
     await waitFor(() => expect(names('Vocal')).toEqual([]));
     expect(api.removeAssignment).toHaveBeenCalledWith('hajaluz', 's1', pair('saiu', 'vocal'));
     expect(screen.queryByRole('button', { name: 'Desfazer' })).toBeNull();
-    expect(await heading()).toHaveFocus();
+    const h1 = await heading();
+    await waitFor(() => expect(h1).toHaveFocus());
   });
 
   it('falha ao gravar: avisa na função e mostra a equipe real', async () => {
@@ -338,7 +339,7 @@ describe('EscalaPage, ajustes do admin', () => {
     await waitFor(() => expect(button('Desfazer')).toHaveFocus());
     fireEvent.click(button('Desfazer'));
     await waitFor(() => expect(names('Vocal')).toEqual(['Ana (você)', 'Bia']));
-    expect(h1).toHaveFocus();
+    await waitFor(() => expect(h1).toHaveFocus());
   });
 
   it('sem conexão: avisa e não tenta gravar', async () => {
