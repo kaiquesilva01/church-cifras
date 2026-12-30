@@ -412,7 +412,7 @@ Arquivos: nenhum no repositório.
 - [x] **G1 (feito):** §1.1. Jina é a única fonte que funcionou.
 - [x] **G4 (fechado pela pessoa, 2026-12-30):** §1.2.
 - [x] **G4b (fechado pelo orquestrador, 2026-12-30, com dados reais):** `id="chordPage"` existe (confirmado em `legiao-urbana/tempo-perdido/`); `data-anchor="--chord-capo"` existe com valor real (`2ª casa`, confirmado em `isaias-saad/bondade-de-deus/`, música que usa capo); o aviso de erro do Jina **não aparece no modo HTML** contra URL inexistente (corpo sem `id="chordPage"`, sem o texto do aviso, cabeçalhos sem sinal equivalente — ver R-B2 atualizado). Nenhuma letra salva; só nomes de música/artista e atributos HTML.
-- [ ] **G5 (`frontend-dev`, ampliado):** CORS com preflight do header (§6.3). Antes do merge das Tarefas 7, 8 e 8b.
+- [x] **G5 (fechado pelo `frontend-dev`, 2026-12-30, spike real com Playwright):** preflight `OPTIONS` 200 nos dois alvos (cifra e busca), `Access-Control-Allow-Origin` ecoa a origem da página, `Access-Control-Allow-Headers` inclui `x-return-format`; `fetch` resolveu com 200 e corpo legível (`chordPage` presente) nos dois. CORS não bloqueia.
 - [ ] **G3 (pessoa, ToS e `robots.txt`):** antes do release (§6.3). Cobre busca e extração.
 - G0 e G2 (Gemini e secret): **removidos**, com o Gemini (decisão 9).
 
@@ -856,7 +856,7 @@ Conflito de arquivo: `packages/chords/src/index.ts` é tocado pela Tarefa 1c e p
 
   Resultado: `extractCifraClubPage` não muda — a estrutura bate exatamente. O aviso de erro não aparece no modo HTML (diferente do Markdown): o guard da Tarefa 1c fica como defensivo, e R-B2 foi atualizado (§3.5) para refletir que "zero resultados" e "Cifra Club não respondeu bem" ficam indistinguíveis na busca, por ora — aceito, não bloqueia.
 
-- **G5 (dono: `frontend-dev`, ampliado): CORS com preflight, a partir do navegador.** Quem roda o spike é o `frontend-dev`, porque é sobre `fetch` no navegador e usa o Playwright de `e2e/`. Spike local, fora do repositório (nenhum arquivo do spike entra em commit). Uma página local em origem própria faz `fetch` para `https://r.jina.ai/<alvo>` com o header `X-Return-Format: html`, para dois alvos: (a) a página de cifra de G4; (b) a busca `https://www.cifraclub.com.br/?q=<query sintética>`. Registra:
+- **G5 (fechado pelo `frontend-dev`, 2026-12-30): CORS com preflight, a partir do navegador.** Spike real com Chromium headless (Playwright do projeto), página servida numa origem própria (`http://127.0.0.1:<porta>/`), script fora do repositório, removido ao final. Dois alvos: (a) a página de cifra `legiao-urbana/tempo-perdido/`; (b) a busca `?q=tempo+perdido`. **Resultado:** preflight `OPTIONS` 200 nos dois, `Access-Control-Allow-Origin` ecoa a origem da página, `Access-Control-Allow-Headers` inclui `x-return-format`; o `fetch` (um `GET` por alvo) resolveu com status 200 e corpo legível (~399 mil e ~335 mil caracteres, `chordPage` presente nos dois) — não houve rejeição por CORS. **Não reabre.** Checklist original, para referência:
   - o preflight `OPTIONS`: status (200 ou 204), `Access-Control-Allow-Origin` (cobre a origem da página), `Access-Control-Allow-Headers` (inclui `x-return-format`);
   - se o corpo da resposta `GET` é legível pelo `fetch` (não bloqueado por CORS) e se contém a estrutura esperada;
   - no máximo 2 requisições `GET` por alvo (o preflight conta à parte).
@@ -884,7 +884,7 @@ Conflito de arquivo: `packages/chords/src/index.ts` é tocado pela Tarefa 1c e p
 - [ ] Nenhum arquivo com letra real, resposta real salva ou frase de outro teste (§6.2).
 - [ ] **Tarefas já feitas (`e5f56d8`, `8cef9c6`, `469cfce`, `5f1aacf`):** conferir que `cifraclubPage.ts` cumpre §4.2 e que o combinador cumpre §4.2c com o guard da Tarefa 1c.
 - [x] G4b fechado e registrado na Análise da #212 (§6.3).
-- [ ] G5 (`frontend-dev`): preflight e leitura nos dois alvos, resultado registrado pelo orquestrador na Análise da #212. Pendente.
+- [x] G5 (`frontend-dev`, 2026-12-30): preflight e leitura ok nos dois alvos. Fechado; registrado pelo orquestrador na Análise da #212.
 - [ ] G3 (pessoa): registrado antes do release (não bloqueia o PR).
 - [x] P-Q1 respondida (2026-12-30: só quem tem ministério) — registrar na Análise para a #215 aplicar.
 - [ ] PR direto para `main` (§3.2) com o corpo em pt-BR: `Parte de #205`, `Resolve #212`. O que muda: busca e extração no navegador, pelo Jina em modo HTML; sem Cloud Function, sem chave, sem secret; parser da busca; remoção do parser do Gemini. O que a pessoa deve conferir: G3 registrado antes do release. Avisos: Jina como ponto único de falha, R8, R-B1 (formato da busca), R-P7 (header do Jina) e a restrição de acesso da busca (P-Q1) a implementar na #215.
