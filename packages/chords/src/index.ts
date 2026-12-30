@@ -26,3 +26,7 @@ export { artistIdFromName, compareKeys, keyFromSlug, keySlug } from './catalog';
 export { normalizeText, suggestMetadata } from './metadata';
 export type { MetadataSuggestion } from './metadata';
 export { BPM_MAX, BPM_MIN, isValidBpm } from './bpm';
+export { formatCifraClub } from './cifraclub';
+export type { CifraClubInput, CifraClubText, CifraClubWarning } from './cifraclub';
+export { classifyBody, classifyLine } from './cifraclubLines';
+export type { ClassifiedLine, LineKind } from './cifraclubLines';

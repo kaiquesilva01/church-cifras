@@ -21,7 +21,11 @@ describe('formatCifraClub', () => {
   });
 
   it('newline cru entre <div> também dá a mesma saída', () => {
-    const r = formatCifraClub({ tone: TONE, capo: CAPO, body: BODY_HTML.replace(/<\/div><div>/g, '</div>\n<div>') });
+    const r = formatCifraClub({
+      tone: TONE,
+      capo: CAPO,
+      body: BODY_HTML.replace(/<\/div><div>/g, '</div>\n<div>'),
+    });
     expect(r.text).toBe(EXPECTED_FULL);
   });
 
@@ -75,6 +79,8 @@ describe('formatCifraClub', () => {
 
   it('corpo de lines bate com o corpo de EXPECTED_FULL', () => {
     const r = formatCifraClub({ tone: TONE, capo: CAPO, body: BODY_TEXT });
-    expect(r.lines.map((l) => l.text).join('\n')).toBe(EXPECTED_FULL.split('\n').slice(3).join('\n'));
+    expect(r.lines.map((l) => l.text).join('\n')).toBe(
+      EXPECTED_FULL.split('\n').slice(3).join('\n'),
+    );
   });
 });
