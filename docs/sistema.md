@@ -287,6 +287,7 @@ Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 - O Paper não mostra o chip Harpa nas telas 03b e 03c da busca por letra (spec da busca por letra).
 - Avisos (push, #85): a tela fica na aba Mais (#99) e só aparece com `VITE_FIREBASE_MESSAGING_SENDER_ID` e `VITE_FIREBASE_VAPID_KEY` no build (`apps/web/src/lib/env.ts`).
 - Roteiro de teste no celular do metrônomo (#159), da aba Banda (#160) e da aba Metrônomo (#166) pendentes.
+- Passos manuais únicos de `deploy.md`: TTL e índice de `setlists` (§10), job do Cloud Scheduler e `setlistUsage` sem TTL (§11), autorizar o domínio e o CORS do site de teste (§13), job do Cloud Scheduler dos lembretes e teste no aparelho do ensaio (§16), índices de grupo e conferência do pacote de ministérios (§19).
 - Termos de uso e `robots.txt` do Cifra Club ainda não verificados (R8): cobre busca e extração; precisa estar resolvido antes do release, fora desta entrega.
 
 ### Divergências entre spec e código (o código vale)
