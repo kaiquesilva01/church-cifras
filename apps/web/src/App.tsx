@@ -18,6 +18,7 @@ import type { FirebaseServices } from './lib/firebase';
 import { MinistryScope, RepertoryScope } from './setlists/MinistryScope';
 import { PessoasRoute } from './people/PessoasRoute';
 import { FuncoesRoute } from './agenda/FuncoesRoute';
+import { IndisponibilidadeRoute } from './agenda/IndisponibilidadeRoute';
 import type { StatsApi } from './stats/statsApi';
 import { StatsPage } from './stats/StatsPage';
 import { loadViewerRoute } from './lib/prefetch';
@@ -104,6 +105,10 @@ function AppRoutes({
             <Route path="/busca" element={<BuscaPage />} />
             <Route path="/pad" element={<PadPage />} />
             <Route path="/mais" element={<MaisPage api={ministriesApi} />} />
+            <Route
+              path="/agenda/indisponibilidade"
+              element={<IndisponibilidadeRoute services={services} />}
+            />
             <Route path="/cantores/:artistId" element={<ArtistPage />} />
             <Route
               path="/musicas/:songId"

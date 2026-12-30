@@ -49,6 +49,12 @@ describe('redesign-agenda.css (issue 192)', () => {
     );
   });
 
+  it('a linha de indisponibilidade empilha data e motivo em coluna, com o motivo em --color-muted', () => {
+    expect(body('.indisp-row-text')).toMatch(/display:\s*flex/);
+    expect(body('.indisp-row-text')).toMatch(/flex-direction:\s*column/);
+    expect(body('.indisp-reason')).toMatch(/var\(--color-muted\)/);
+  });
+
   it('o main.tsx importa a folha', () => {
     expect(main).toContain("'./ui/redesign-agenda.css'");
   });
