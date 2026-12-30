@@ -1,49 +1,145 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { addDoc, deleteDoc, getDocs, setDoc, updateDoc, where } from 'firebase/firestore';
+import { deleteDoc, getDocs, setDoc, updateDoc, where } from 'firebase/firestore';
 import { createAgendaApi } from './agendaApi';
+
+const { batches, commitResults } = vi.hoisted(() => ({
+  batches: [] as Array<Record<'set' | 'delete' | 'commit', ReturnType<typeof vi.fn>>>,
+  commitResults: [] as Array<Promise<void>>,
+}));
 
 // Caminhos como objetos `{ path }`, para afirmar o caminho exato sem o SDK real.
 vi.mock('firebase/firestore', () => ({
   collection: vi.fn((_db: unknown, ...segments: string[]) => ({ path: segments.join('/') })),
-  doc: vi.fn((_db: unknown, ...segments: string[]) => ({ path: segments.join('/') })),
+  // Só a coleção: id automático, como no SDK.
+  doc: vi.fn((parent: { path?: string }, ...segments: string[]) =>
+    segments.length === 0
+      ? { id: 'auto-id', path: `${parent.path}/auto-id` }
+      : { path: segments.join('/') },
+  ),
   query: vi.fn((ref: unknown, ...constraints: unknown[]) => ({ ref, constraints })),
   where: vi.fn((field: string, op: string, value: unknown) => ({ field, op, value })),
-  addDoc: vi.fn(async () => ({ id: 'auto-id' })),
   getDocs: vi.fn(),
   setDoc: vi.fn(async () => undefined),
   deleteDoc: vi.fn(async () => undefined),
   updateDoc: vi.fn(async () => undefined),
   serverTimestamp: vi.fn(() => 'SERVER_TS'),
+  writeBatch: vi.fn(() => {
+    const batch = {
+      set: vi.fn(),
+      delete: vi.fn(),
+      commit: vi.fn(() => commitResults.shift() ?? Promise.resolve()),
+    };
+    batches.push(batch);
+    return batch;
+  }),
 }));
 
 const db = {} as never;
-const loadFunctions = vi.fn() as never;
-const api = () => createAgendaApi({ db, loadFunctions });
+const api = () => createAgendaApi({ db });
 const snap = (docs: Array<{ id: string; data: Record<string, unknown> }>) =>
   ({ docs: docs.map((d) => ({ id: d.id, data: () => d.data })) }) as never;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  batches.length = 0;
+  commitResults.length = 0;
 });
 
 describe('createAgendaApi', () => {
-  it('createSchedule grava título, data, horário, createdBy e createdAt do servidor, em id automático', async () => {
-    await api().createSchedule('hajaluz', {
-      title: 'Culto de domingo',
-      date: '2026-12-27',
-      time: '19:30',
-      createdBy: 'uid-admin',
+  const schedule = {
+    title: 'Culto de domingo',
+    date: '2026-12-27',
+    time: '19:30',
+    createdBy: 'uid-admin',
+  };
+  const schedulePath = 'ministries/hajaluz/schedules/auto-id';
+  const bigTeam = Array.from({ length: 20 }, (_, i) => ({ memberId: `p${i}`, roleId: 'vocal' }));
+
+  it('createScheduleWithAssignments grava a escala e as atribuições no mesmo lote', async () => {
+    await api().createScheduleWithAssignments('hajaluz', schedule, [
+      { memberId: 'ana', roleId: 'vocal' },
+    ]);
+    expect(batches).toHaveLength(1);
+    expect(batches[0]!.set).toHaveBeenCalledWith(expect.objectContaining({ path: schedulePath }), {
+      ...schedule,
+      createdAt: 'SERVER_TS',
     });
-    expect(addDoc).toHaveBeenCalledWith(
-      { path: 'ministries/hajaluz/schedules' },
+    expect(batches[0]!.set).toHaveBeenCalledWith(
+      { path: `${schedulePath}/assignments/ana_vocal` },
       {
-        title: 'Culto de domingo',
+        memberId: 'ana',
+        roleId: 'vocal',
+        ministryId: 'hajaluz',
+        scheduleId: 'auto-id',
         date: '2026-12-27',
-        time: '19:30',
+        status: 'pending',
         createdBy: 'uid-admin',
         createdAt: 'SERVER_TS',
       },
     );
+    expect(batches[0]!.commit).toHaveBeenCalledTimes(1);
+  });
+
+  it('createScheduleWithAssignments sem ninguém escalado grava só a escala', async () => {
+    await api().createScheduleWithAssignments('hajaluz', schedule, []);
+    expect(batches).toHaveLength(1);
+    expect(batches[0]!.set).toHaveBeenCalledTimes(1);
+  });
+
+  it('equipe grande: a escala vai no primeiro lote e o resto nos seguintes', async () => {
+    await api().createScheduleWithAssignments('hajaluz', schedule, bigTeam);
+    expect(batches).toHaveLength(2);
+    const sets = batches.flatMap((b) => b.set.mock.calls);
+    expect(sets).toHaveLength(1 + bigTeam.length);
+    expect(batches[1]!.set).not.toHaveBeenCalledWith(
+      expect.objectContaining({ path: schedulePath }),
+      expect.anything(),
+    );
+  });
+
+  it('se um lote seguinte falha, desfaz a escala e as atribuições e repassa o erro', async () => {
+    commitResults.push(Promise.resolve(), Promise.reject(new Error('rede')));
+    await expect(api().createScheduleWithAssignments('hajaluz', schedule, bigTeam)).rejects.toThrow(
+      'rede',
+    );
+    const undo = batches[2]!;
+    expect(undo.delete).toHaveBeenCalledTimes(1 + bigTeam.length);
+    expect(undo.delete).toHaveBeenCalledWith(expect.objectContaining({ path: schedulePath }));
+    expect(undo.commit).toHaveBeenCalledTimes(1);
+  });
+
+  it('se o primeiro lote falha, não há o que desfazer', async () => {
+    commitResults.push(Promise.reject(new Error('rede')));
+    await expect(api().createScheduleWithAssignments('hajaluz', schedule, bigTeam)).rejects.toThrow(
+      'rede',
+    );
+    expect(batches).toHaveLength(1);
+  });
+
+  it('listUnavailabilityOn filtra pela data', async () => {
+    vi.mocked(getDocs).mockResolvedValueOnce(
+      snap([
+        {
+          id: 'ana_2026-12-27',
+          data: { memberId: 'ana', date: '2026-12-27', reason: 'Viagem', createdBy: 'ana' },
+        },
+      ]),
+    );
+    const items = await api().listUnavailabilityOn('hajaluz', '2026-12-27');
+    expect(where).toHaveBeenCalledWith('date', '==', '2026-12-27');
+    expect(items).toMatchObject([{ memberId: 'ana', reason: 'Viagem' }]);
+  });
+
+  it('listAllUnavailability traz a de todos, por data crescente', async () => {
+    vi.mocked(getDocs).mockResolvedValueOnce(
+      snap([
+        { id: 'bia_2027-01-10', data: { memberId: 'bia', date: '2027-01-10' } },
+        { id: 'ana_2026-12-21', data: { memberId: 'ana', date: '2026-12-21' } },
+      ]),
+    );
+    const items = await api().listAllUnavailability('hajaluz');
+    expect(where).not.toHaveBeenCalled();
+    expect(items.map((i) => i.memberId)).toEqual(['ana', 'bia']);
   });
 
   it('listSchedules ordena por data e horário; campos ausentes viram texto vazio', async () => {

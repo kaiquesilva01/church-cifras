@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { TrashIcon } from '../ui/menuIcons';
-import type { AgendaApi } from './agendaApi';
+import type { AgendaApi, MemberEntry } from './agendaApi';
+import { memberLabel } from './memberLabel';
 import { NovaIndisponibilidadeSheet } from './NovaIndisponibilidadeSheet';
 import type { Unavailability } from './types';
 import { formatUnavailabilityDate } from './unavailability';
@@ -11,22 +12,24 @@ export interface IndisponibilidadePageProps {
   ministryId: string;
   memberId: string;
   memberName: string;
-  backTo?: string;
+  /** O admin vê também a indisponibilidade da equipe. */
   isAdmin?: boolean;
+  backTo?: string;
 }
 
 const REMOVE_FALLBACK = 'Não foi possível remover. Tente de novo.';
 
-/** Tela Minha indisponibilidade: as datas em que a própria pessoa não pode se apresentar. Admin vê todas. */
+/** Tela Minha indisponibilidade: as datas da própria pessoa e, para o admin, as da equipe. */
 export function IndisponibilidadePage({
   api,
   ministryId,
   memberId,
   memberName,
-  backTo = '/',
   isAdmin = false,
+  backTo = '/',
 }: IndisponibilidadePageProps) {
   const [items, setItems] = useState<Unavailability[] | null>(null);
+  const [members, setMembers] = useState<MemberEntry[]>([]);
   const [loadError, setLoadError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -36,12 +39,16 @@ export function IndisponibilidadePage({
 
   useEffect(() => {
     let active = true;
-    const loadList = isAdmin
-      ? api.listAllUnavailability(ministryId)
-      : api.listUnavailability(ministryId, memberId);
-    loadList
-      .then((list) => {
-        if (active) setItems(list);
+    Promise.all([
+      isAdmin
+        ? api.listAllUnavailability(ministryId)
+        : api.listUnavailability(ministryId, memberId),
+      isAdmin ? api.listMembers(ministryId) : [],
+    ])
+      .then(([list, people]) => {
+        if (!active) return;
+        setItems(list);
+        setMembers(people);
       })
       .catch(() => {
         if (active) setLoadError(true);
@@ -49,7 +56,7 @@ export function IndisponibilidadePage({
     return () => {
       active = false;
     };
-  }, [api, ministryId, memberId, attempt, isAdmin]);
+  }, [api, ministryId, memberId, isAdmin, attempt]);
 
   function retry() {
     setLoadError(false);
@@ -74,7 +81,8 @@ export function IndisponibilidadePage({
     }
   }
 
-  const list = items ?? [];
+  const list = (items ?? []).filter((i) => i.memberId === memberId);
+  const team = (items ?? []).filter((i) => i.memberId !== memberId);
 
   return (
     <section className="people-screen">
@@ -143,6 +151,8 @@ export function IndisponibilidadePage({
               {removeError}
             </p>
           )}
+
+          {isAdmin && <TeamUnavailability items={team} members={members} />}
         </>
       )}
 
@@ -160,6 +170,41 @@ export function IndisponibilidadePage({
             reload();
           }}
         />
+      )}
+    </section>
+  );
+}
+
+/** Só leitura: cada pessoa remove as próprias datas (as Rules negam o resto). */
+function TeamUnavailability({
+  items,
+  members,
+}: {
+  items: Unavailability[];
+  members: MemberEntry[];
+}) {
+  const names = new Map(members.map((m) => [m.uid, memberLabel(m)]));
+  return (
+    <section aria-labelledby="indisp-equipe" className="indisp-equipe">
+      <h2 id="indisp-equipe" className="section-title">
+        Indisponibilidade da equipe
+      </h2>
+      {items.length === 0 ? (
+        <p className="empty-card-text">Ninguém da equipe registrou indisponibilidade.</p>
+      ) : (
+        <ul className="funcao-list">
+          {items.map((item) => (
+            <li key={item.id} className="funcao-row">
+              <div className="indisp-row-text">
+                <span className="funcao-row-name">
+                  {names.get(item.memberId) ?? 'Pessoa fora do ministério'}
+                </span>
+                <span className="indisp-reason">{formatUnavailabilityDate(item.date)}</span>
+                {item.reason && <span className="indisp-reason">{item.reason}</span>}
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );

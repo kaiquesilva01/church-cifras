@@ -29,10 +29,6 @@ function fakeAgendaApi() {
     listAllUnavailability: async () => [],
     createUnavailability: async () => {},
     deleteUnavailability: async () => {},
-    createScheduleWithAssignments: async () => ({ scheduleId: '' }),
-    getMembersUnavailableByDate: async () => new Map(),
-    listSchedules: async () => [],
-    createSchedule: async () => {},
   };
 }
 

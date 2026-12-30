@@ -1,104 +1,304 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
-import type { AgendaApi } from './agendaApi';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { AgendaApi, MemberEntry } from './agendaApi';
 import { NovaEscalaSheet } from './NovaEscalaSheet';
+import type { Role, Unavailability } from './types';
 
-function renderSheet(createSchedule: AgendaApi['createSchedule'] = vi.fn(async () => undefined)) {
-  const api = { createSchedule } as unknown as AgendaApi;
+const role = (id: string, name: string): Role => ({ id, name, createdAt: null, createdBy: 'u' });
+const member = (uid: string, displayName: string, roles: string[] = []): MemberEntry => ({
+  uid,
+  displayName,
+  email: null,
+  photoURL: null,
+  roles,
+});
+const away = (memberId: string, date: string, reason?: string): Unavailability => ({
+  id: `${memberId}_${date}`,
+  memberId,
+  date,
+  ...(reason ? { reason } : {}),
+  createdAt: null,
+  createdBy: memberId,
+});
+
+const DOMINGO = '2026-12-27';
+const NATAL = '2026-12-25';
+
+function renderSheet(overrides: Partial<AgendaApi> = {}) {
+  const api = {
+    listRoles: vi.fn(async () => [role('guitarra', 'Guitarra'), role('vocal', 'Vocal')]),
+    listMembers: vi.fn(async () => [
+      member('ana', 'Ana'),
+      member('bia', 'Bia', ['vocal']),
+      member('caio', 'Caio', ['guitarra']),
+    ]),
+    // Bia viaja no domingo; Ana não pode no Natal.
+    listUnavailabilityOn: vi.fn(async (_mid: string, date: string) =>
+      date === DOMINGO ? [away('bia', DOMINGO, 'Viagem')] : [away('ana', NATAL)],
+    ),
+    createScheduleWithAssignments: vi.fn(async () => undefined),
+    ...overrides,
+  };
   const onClose = vi.fn();
   const onCreated = vi.fn();
   render(
     <NovaEscalaSheet
-      api={api}
+      api={api as unknown as AgendaApi}
       ministryId="hajaluz"
       createdBy="uid-admin"
       onClose={onClose}
       onCreated={onCreated}
     />,
   );
-  return { createSchedule, onClose, onCreated };
+  return { api, onClose, onCreated };
 }
 
-const titleInput = () => screen.getByLabelText('Título');
-const dateInput = () => screen.getByLabelText('Data');
-const timeInput = () => screen.getByLabelText('Horário');
-const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Criar escala' }));
+const button = (name: string) => screen.getByRole('button', { name });
+const press = (name: string) => fireEvent.click(button(name));
+const fill = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
-describe('NovaEscalaSheet', () => {
+function fillSchedule(date = DOMINGO) {
+  fill('Título', '  Culto de domingo  ');
+  fill('Data', date);
+  fill('Horário', '19:30');
+}
+
+async function goToTeam(date = DOMINGO) {
+  fillSchedule(date);
+  press('Continuar');
+  await screen.findByRole('button', { name: 'Adicionar em Vocal' });
+}
+
+const picker = (roleName: string) => screen.getByRole('dialog', { name: `Escalar em ${roleName}` });
+
+function assign(roleName: string, person: string) {
+  press(`Adicionar em ${roleName}`);
+  fireEvent.click(within(picker(roleName)).getByRole('button', { name: new RegExp(`^${person}`) }));
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('NovaEscalaSheet, passo 1', () => {
   it('foca o campo Título ao abrir', () => {
     renderSheet();
-    expect(titleInput()).toHaveFocus();
+    expect(screen.getByRole('dialog', { name: 'Nova escala' })).toHaveTextContent('Passo 1 de 2');
+    expect(screen.getByLabelText('Título')).toHaveFocus();
   });
 
-  it('título vazio: erro no campo e nenhuma chamada à API', () => {
-    const { createSchedule } = renderSheet();
-    submit();
+  it('campos vazios: um erro por campo e não avança', () => {
+    const { api } = renderSheet();
+    press('Continuar');
     expect(screen.getByText('Digite o título da escala.')).toBeInTheDocument();
-    expect(createSchedule).not.toHaveBeenCalled();
+    expect(screen.getByText('Escolha a data.')).toBeInTheDocument();
+    expect(screen.getByText('Escolha o horário.')).toBeInTheDocument();
+    expect(api.listRoles).not.toHaveBeenCalled();
   });
 
   it('título com mais de 80 caracteres: erro no campo', () => {
-    const { createSchedule } = renderSheet();
-    fireEvent.change(titleInput(), { target: { value: 'a'.repeat(81) } });
-    fireEvent.change(dateInput(), { target: { value: '2026-12-27' } });
-    fireEvent.change(timeInput(), { target: { value: '19:30' } });
-    submit();
+    renderSheet();
+    fillSchedule();
+    fill('Título', 'a'.repeat(81));
+    press('Continuar');
     expect(screen.getByText('Use até 80 caracteres.')).toBeInTheDocument();
-    expect(createSchedule).not.toHaveBeenCalled();
   });
 
-  it('data e horário vazios: um erro para cada campo', () => {
-    const { createSchedule } = renderSheet();
-    fireEvent.change(titleInput(), { target: { value: 'Culto de domingo' } });
-    submit();
-    expect(screen.getByText('Escolha a data.')).toBeInTheDocument();
-    expect(screen.getByText('Escolha o horário.')).toBeInTheDocument();
-    expect(createSchedule).not.toHaveBeenCalled();
+  it('Esc fecha sem criar', () => {
+    const { api, onClose } = renderSheet();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(api.createScheduleWithAssignments).not.toHaveBeenCalled();
+  });
+});
+
+describe('NovaEscalaSheet, passo 2', () => {
+  it('Continuar não grava nada, troca o conteúdo da mesma folha e foca nela', async () => {
+    const { api } = renderSheet();
+    await goToTeam();
+    const sheet = screen.getByRole('dialog', { name: 'Quem vai servir' });
+    expect(sheet).toHaveTextContent('Passo 2 de 2');
+    expect(sheet).toHaveFocus();
+    expect(document.querySelectorAll('.sheet-scrim')).toHaveLength(1);
+    expect(api.listUnavailabilityOn).toHaveBeenCalledWith('hajaluz', DOMINGO);
+    expect(api.createScheduleWithAssignments).not.toHaveBeenCalled();
   });
 
-  it('cria a escala com título aparado, data e horário', async () => {
-    const { createSchedule } = renderSheet();
-    fireEvent.change(titleInput(), { target: { value: '  Culto de domingo  ' } });
-    fireEvent.change(dateInput(), { target: { value: '2026-12-27' } });
-    fireEvent.change(timeInput(), { target: { value: '19:30' } });
-    submit();
-    await waitFor(() =>
-      expect(createSchedule).toHaveBeenCalledWith('hajaluz', {
-        title: 'Culto de domingo',
-        date: '2026-12-27',
-        time: '19:30',
-        createdBy: 'uid-admin',
-      }),
+  it('enquanto carrega: esqueleto e Criar escala desabilitado', () => {
+    renderSheet({ listMembers: vi.fn(() => new Promise<MemberEntry[]>(() => {})) });
+    fillSchedule();
+    press('Continuar');
+    expect(document.querySelector('[aria-busy="true"] .skeleton')).not.toBeNull();
+    expect(button('Criar escala')).toBeDisabled();
+  });
+
+  it('erro ao carregar: Tentar de novo recarrega', async () => {
+    const listMembers = vi
+      .fn<AgendaApi['listMembers']>()
+      .mockRejectedValueOnce(new Error('rede'))
+      .mockResolvedValueOnce([member('ana', 'Ana')]);
+    renderSheet({ listMembers });
+    fillSchedule();
+    press('Continuar');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível carregar a equipe',
+    );
+    expect(button('Criar escala')).toBeDisabled();
+    press('Tentar de novo');
+    expect(await screen.findByRole('button', { name: 'Adicionar em Vocal' })).toBeInTheDocument();
+  });
+
+  it('sem função cadastrada: explica onde criar e ainda deixa criar a escala', async () => {
+    const { api, onCreated } = renderSheet({ listRoles: vi.fn(async () => []) });
+    fillSchedule();
+    press('Continuar');
+    expect(await screen.findByText('Nenhuma função cadastrada')).toBeInTheDocument();
+    press('Criar escala');
+    await waitFor(() => expect(onCreated).toHaveBeenCalledTimes(1));
+    expect(api.createScheduleWithAssignments).toHaveBeenCalledWith(
+      'hajaluz',
+      { title: 'Culto de domingo', date: DOMINGO, time: '19:30', createdBy: 'uid-admin' },
+      [],
     );
   });
 
-  it('depois de criar, avisa quem chamou e não mostra erro', async () => {
-    const { onCreated } = renderSheet();
-    fireEvent.change(titleInput(), { target: { value: 'Culto de domingo' } });
-    fireEvent.change(dateInput(), { target: { value: '2026-12-27' } });
-    fireEvent.change(timeInput(), { target: { value: '19:30' } });
-    submit();
-    await waitFor(() => expect(onCreated).toHaveBeenCalledTimes(1));
-    expect(screen.queryByRole('alert')).toBeNull();
+  it('o seletor põe primeiro, com ★, quem tem a função no perfil', async () => {
+    renderSheet();
+    await goToTeam();
+    press('Adicionar em Vocal');
+    const options = within(picker('Vocal')).getAllByRole('listitem');
+    expect(options.map((o) => o.querySelector('.escala-nome')?.textContent)).toEqual([
+      'Bia',
+      'Ana',
+      'Caio',
+    ]);
+    expect(options[0]).toHaveTextContent('★');
+    expect(options[0]).toHaveTextContent('Tem esta função no perfil');
+    expect(options[1]).not.toHaveTextContent('★');
   });
 
-  it('erro do servidor: alerta do formulário e a folha continua aberta', async () => {
-    const { onCreated } = renderSheet(vi.fn(async () => Promise.reject(new Error('rede'))));
-    fireEvent.change(titleInput(), { target: { value: 'Culto de domingo' } });
-    fireEvent.change(dateInput(), { target: { value: '2026-12-27' } });
-    fireEvent.change(timeInput(), { target: { value: '19:30' } });
-    submit();
+  it('a busca do seletor ignora acento e caixa', async () => {
+    renderSheet({ listMembers: vi.fn(async () => [member('j', 'João'), member('ana', 'Ana')]) });
+    await goToTeam();
+    press('Adicionar em Vocal');
+    fill('Buscar pessoa…', 'JOAO');
+    expect(within(picker('Vocal')).getAllByRole('listitem')).toHaveLength(1);
+    fill('Buscar pessoa…', 'zzz');
+    expect(within(picker('Vocal')).getByText('Nada encontrado para “zzz”.')).toBeInTheDocument();
+  });
+
+  it('escolher põe o chip, fecha o seletor e devolve o foco a + Adicionar', async () => {
+    renderSheet();
+    await goToTeam();
+    button('Adicionar em Vocal').focus();
+    assign('Vocal', 'Ana');
+    expect(screen.queryByRole('dialog', { name: 'Escalar em Vocal' })).toBeNull();
+    expect(button('Remover Ana de Vocal')).toBeInTheDocument();
+    expect(button('Adicionar em Vocal')).toHaveFocus();
+  });
+
+  it('a mesma pessoa não repete na função, mas pode servir em outra', async () => {
+    const { api } = renderSheet();
+    await goToTeam();
+    assign('Vocal', 'Ana');
+    press('Adicionar em Vocal');
+    const again = within(picker('Vocal')).getByRole('button', { name: /^Ana/ });
+    expect(again).toBeDisabled();
+    expect(again).toHaveTextContent('Já escalado');
+    fireEvent.keyDown(picker('Vocal'), { key: 'Escape' });
+    assign('Guitarra', 'Ana');
+    press('Criar escala');
+    await waitFor(() =>
+      expect(api.createScheduleWithAssignments).toHaveBeenCalledWith('hajaluz', expect.anything(), [
+        { memberId: 'ana', roleId: 'guitarra' },
+        { memberId: 'ana', roleId: 'vocal' },
+      ]),
+    );
+  });
+
+  it('o chip remove a pessoa e o foco vai para + Adicionar da função', async () => {
+    renderSheet();
+    await goToTeam();
+    assign('Vocal', 'Ana');
+    press('Remover Ana de Vocal');
+    expect(screen.queryByRole('button', { name: 'Remover Ana de Vocal' })).toBeNull();
+    expect(button('Adicionar em Vocal')).toHaveFocus();
+  });
+
+  it('indisponível: o seletor mostra o motivo, avisa ao escalar e deixa criar', async () => {
+    const { api } = renderSheet();
+    await goToTeam();
+    press('Adicionar em Vocal');
+    const bia = within(picker('Vocal')).getByRole('button', { name: /^Bia/ });
+    expect(bia).toHaveTextContent('Indisponível nessa data');
+    expect(bia).toHaveTextContent('Viagem');
+    expect(bia).toBeEnabled();
+    fireEvent.click(bia);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '1 pessoa escalada está indisponível nessa data: Bia (Viagem). Você pode criar a escala mesmo assim.',
+    );
+    expect(button('Remover Bia de Vocal, indisponível nessa data')).toHaveTextContent(
+      'Indisponível',
+    );
+    press('Criar escala');
+    await waitFor(() =>
+      expect(api.createScheduleWithAssignments).toHaveBeenCalledWith('hajaluz', expect.anything(), [
+        { memberId: 'bia', roleId: 'vocal' },
+      ]),
+    );
+  });
+
+  it('Esc no seletor fecha só o seletor', async () => {
+    const { onClose } = renderSheet();
+    await goToTeam();
+    press('Adicionar em Vocal');
+    fireEvent.keyDown(picker('Vocal'), { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Escalar em Vocal' })).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'Quem vai servir' })).toBeInTheDocument();
+  });
+
+  it('Voltar e trocar a data preserva as escolhas e foca o aviso do novo conflito', async () => {
+    renderSheet();
+    await goToTeam();
+    assign('Vocal', 'Ana');
+    expect(screen.queryByRole('alert')).toBeNull();
+    press('Voltar');
+    expect(screen.getByLabelText('Título')).toHaveValue('  Culto de domingo  ');
+    expect(screen.getByLabelText('Data')).toHaveFocus();
+    fill('Data', NATAL);
+    press('Continuar');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Ana');
+    expect(alert).toHaveFocus();
+    expect(button('Remover Ana de Vocal, indisponível nessa data')).toBeInTheDocument();
+  });
+
+  it('erro ao gravar: alerta, folha aberta e escolhas intactas para tentar de novo', async () => {
+    const { onCreated } = renderSheet({
+      createScheduleWithAssignments: vi.fn(async () => Promise.reject(new Error('rede'))),
+    });
+    await goToTeam();
+    assign('Vocal', 'Ana');
+    press('Criar escala');
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Não foi possível criar a escala. Tente de novo.',
     );
     expect(onCreated).not.toHaveBeenCalled();
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(button('Remover Ana de Vocal')).toBeEnabled();
+    expect(button('Criar escala')).toBeEnabled();
   });
 
-  it('Esc fecha sem criar', () => {
-    const { createSchedule, onClose } = renderSheet();
-    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
-    expect(onClose).toHaveBeenCalledTimes(1);
-    expect(createSchedule).not.toHaveBeenCalled();
+  it('sem conexão: avisa em vez de ficar salvando para sempre', async () => {
+    const { api } = renderSheet();
+    await goToTeam();
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    press('Criar escala');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Sem conexão. Conecte-se à internet para criar a escala.',
+    );
+    expect(api.createScheduleWithAssignments).not.toHaveBeenCalled();
   });
 });

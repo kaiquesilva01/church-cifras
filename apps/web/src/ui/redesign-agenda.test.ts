@@ -76,6 +76,12 @@ describe('redesign-agenda.css (issue 192)', () => {
     expect(code).not.toMatch(/\.role-/);
   });
 
+  it('o chip de músico é um alvo de 44 px e o indisponível usa os tokens de aviso', () => {
+    expect(body('.escala-chip')).toMatch(/min-height:\s*44px/);
+    expect(body('.escala-chip--conflito')).toMatch(/background:\s*var\(--color-warn-soft\)/);
+    expect(body('.escala-aviso')).toMatch(/color:\s*var\(--color-warn\)/);
+  });
+
   it('o main.tsx importa a folha', () => {
     expect(main).toContain("'./ui/redesign-agenda.css'");
   });

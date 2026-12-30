@@ -29,7 +29,7 @@ function fakeAgendaApi() {
     createUnavailability: async () => {},
     deleteUnavailability: async () => {},
     listSchedules: async () => [],
-    createSchedule: async () => {},
+    createScheduleWithAssignments: async () => {},
   };
 }
 

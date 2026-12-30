@@ -211,3 +211,72 @@
 .unavailable-icon-x {
   stroke: var(--color-error);
 }
+
+/* Quem vai servir (issue 195): passo 2 da Nova escala e seletor de pessoa. Prefixo escala-*. */
+.escala-funcoes {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.escala-funcao-nome {
+  margin: 0 0 6px;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.escala-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.escala-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--color-elevated);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.escala-chip--conflito {
+  border-color: var(--color-warn);
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+}
+
+.escala-chip-nome {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.escala-chip-marca {
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.escala-aviso {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+  overflow-wrap: anywhere;
+}
+
+.escala-estrela {
+  color: var(--color-accent);
+}
+
+.indisp-equipe {
+  margin-top: 24px;
+}

@@ -18,6 +18,7 @@ import {
   Timestamp,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 
@@ -601,34 +602,72 @@ describe('assignments', () => {
     );
   });
 
-  it('writeBatch atômico: cria escala e atribuição, validAssignment vê a escala com getAfter()', async () => {
+  /** Escala nova e atribuições no mesmo lote, como o cliente grava. */
+  const commitScheduleWith = (pairs: Array<[memberId: string, roleId: string]>, date?: string) => {
     const firestore = db(ADMIN);
-    const batch = firestore.batch();
-
-    const scheduleRef = doc(firestore, `${H}/schedules/s2`);
-    const assignmentRef = doc(firestore, `${H}/schedules/s2/assignments/${MEMBER}_guitarra`);
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    batch.set(scheduleRef as any, {
-      title: 'Culto batizado',
+    const batch = writeBatch(firestore);
+    batch.set(doc(firestore, `${H}/schedules/s2`), {
+      title: 'Culto de Natal',
       date: '2099-12-25',
       time: '18:00',
       createdBy: ADMIN,
       createdAt: serverTimestamp(),
     });
+    for (const [memberId, roleId] of pairs) {
+      batch.set(
+        doc(firestore, aPath(memberId, roleId, 's2')),
+        aBody({ memberId, roleId, scheduleId: 's2', date: date ?? '2099-12-25' }),
+      );
+    }
+    return batch.commit();
+  };
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    batch.set(assignmentRef as any, {
-      memberId: MEMBER,
-      roleId: 'guitarra',
-      ministryId: 'hajaluz',
-      scheduleId: 's2',
-      date: '2099-12-25',
-      status: 'pending',
-      createdBy: ADMIN,
-      createdAt: serverTimestamp(),
+  /** `members` pessoas (p0, p1…) e `roles` funções (f0, f1…) cadastradas no ministério. */
+  const seedTeam = (members: number, roles: number) =>
+    env.withSecurityRulesDisabled(async (ctx) => {
+      const d = ctx.firestore();
+      for (let i = 0; i < members; i++) {
+        await setDoc(doc(d, `${H}/members/p${i}`), { uid: `p${i}`, role: 'member', roles: [] });
+      }
+      for (let i = 0; i < roles; i++) {
+        await setDoc(doc(d, `${H}/roles/f${i}`), {
+          name: `F${i}`,
+          createdBy: ADMIN,
+          createdAt: Timestamp.now(),
+        });
+      }
     });
 
+  it('admin cria a escala e a atribuição no mesmo lote', async () => {
+    await assertSucceeds(commitScheduleWith([[MEMBER, 'guitarra']]));
+  });
+
+  it('nega o lote inteiro se a data da atribuição difere da escala nova', async () => {
+    await assertFails(commitScheduleWith([[MEMBER, 'guitarra']], '2099-12-26'));
+  });
+
+  // O Firestore aceita até 20 documentos distintos consultados pelas Rules por lote. O cliente divide
+  // em lotes de até 15 pessoas e funções distintas (ASSIGNMENT_LOOKUPS_MAX, em apps/web).
+  it('aceita o maior lote que o cliente grava: 8 pessoas em 7 funções', async () => {
+    await seedTeam(8, 7);
+    await assertSucceeds(
+      commitScheduleWith(Array.from({ length: 8 }, (_, i) => [`p${i}`, `f${i % 7}`])),
+    );
+  });
+
+  it('nega a equipe grande num lote só: 12 pessoas em 8 funções', async () => {
+    await seedTeam(12, 8);
+    await assertFails(
+      commitScheduleWith(Array.from({ length: 12 }, (_, i) => [`p${i}`, `f${i % 8}`])),
+    );
+  });
+
+  it('admin apaga a escala e as atribuições no mesmo lote (desfazer do cliente)', async () => {
+    const firestore = db(ADMIN);
+    const batch = writeBatch(firestore);
+    batch.delete(doc(firestore, aPath(MEMBER, 'guitarra')));
+    batch.delete(doc(firestore, aPath(MEMBER, 'nunca-gravada')));
+    batch.delete(doc(firestore, `${H}/schedules/s1`));
     await assertSucceeds(batch.commit());
   });
 });

@@ -27,11 +27,10 @@ const culto: Schedule = {
 function fakeApi(overrides: Partial<AgendaApi> = {}): AgendaApi {
   return {
     listSchedules: vi.fn(async () => []),
-    createSchedule: vi.fn(async () => undefined),
+    createScheduleWithAssignments: vi.fn(async () => undefined),
     listRoles: vi.fn(async () => []),
     listMembers: vi.fn(async () => []),
-    createScheduleWithAssignments: vi.fn(async () => ({ scheduleId: 'sid-123' })),
-    getMembersUnavailableByDate: vi.fn(async () => new Map()),
+    listUnavailabilityOn: vi.fn(async () => []),
     ...overrides,
   } as unknown as AgendaApi;
 }
@@ -115,7 +114,7 @@ describe('AgendaPage', () => {
 
   it('depois de criar, a folha fecha e a lista é lida de novo', async () => {
     const listSchedules = vi.fn(async () => [] as Schedule[]);
-    const createScheduleWithAssignments = vi.fn(async () => ({ scheduleId: 'sid-123' }));
+    const createScheduleWithAssignments = vi.fn(async () => undefined);
     renderPage(fakeApi({ listSchedules, createScheduleWithAssignments }), { role: 'admin' });
     fireEvent.click(await screen.findByRole('button', { name: '＋ Nova escala' }));
     const dialog = screen.getByRole('dialog', { name: 'Nova escala' });
@@ -124,16 +123,11 @@ describe('AgendaPage', () => {
     });
     fireEvent.change(within(dialog).getByLabelText('Data'), { target: { value: '2026-12-27' } });
     fireEvent.change(within(dialog).getByLabelText('Horário'), { target: { value: '19:30' } });
-    // Clicar "Próximo" para ir ao passo 2
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Próximo' }));
-    // Aguardar o passo 2 carregarse
-    await waitFor(() => {
-      expect(within(dialog).getByRole('button', { name: 'Criar escala' })).toBeInTheDocument();
-    });
-    // Clicar "Criar escala" no passo 2
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Criar escala' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Continuar' }));
+    await screen.findByText('Nenhuma função cadastrada');
+    fireEvent.click(screen.getByRole('button', { name: 'Criar escala' }));
     await waitFor(() => expect(listSchedules).toHaveBeenCalledTimes(2));
-    expect(screen.queryByRole('dialog', { name: 'Nova escala' })).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(createScheduleWithAssignments).toHaveBeenCalledTimes(1);
   });
 
