@@ -255,7 +255,6 @@ Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 - Avisos (#99): "Tentar de novo" recarrega a linha e volta a "Ativar" (o pedido de permissão no Safari exige novo toque): um toque a mais depois de falha. "Enviar aviso de teste" vale para todos os aparelhos da conta; com outro aparelho ativo, este pode mostrar "enviado" mesmo tendo sido podado. O registro local não guarda a conta. Se a sessão acaba sem Sair e outra pessoa entra no mesmo aparelho, a linha mostra "Ativados" para ela e a conta anterior segue recebendo neste aparelho até a revalidação (7 dias) ou um toque em Desativar.
 - Edições do repertório vão ao servidor uma de cada vez; com rede muito ruim, as seguintes esperam a anterior terminar.
 - Troca de tom por sobreposição: o texto antigo dos acordes continua no conteúdo do PDF gerado, sob a camada desenhada (copiar texto traz o acorde velho). A abordagem de reescrever o conteúdo (`RewriteWriter`) segue só em esqueleto.
-- Os PDFs reais do acervo não vão para o git (letras com direitos autorais; repositório público). A CI usa PDFs sintéticos; a amostra real é pequena, então a importação em lote serve de teste em massa.
 - Corridas de escrita: renomear ou criar músicas ao mesmo tempo pode gerar duas com a mesma identidade (`titleNormalized + artistId`), resolvido pelo admin à mão; BPM (#158), se dois admins gravarem, vale o último, sem bloqueio.
 - Papel novo só vale depois do refresh do token; o cliente força o refresh quando o claim diverge do vínculo (sem isso, até cerca de 1 h).
 - Ministérios: cifra subida por admin da app sem ministério fica sem `createdInMinistry`; PDF pode ficar órfão no Storage se o cliente falhar entre o upload e a gravação do tom (`discardUpload` cobre o caso comum). O filtro de destinatários do aviso de repertório novo tem só testes unitários, sem E2E. O aparelho só é apagado sem ministério nenhum (quem troca segue com os avisos do atual); a migração (#135) criou pedidos pendentes para os antigos visitantes.
@@ -278,6 +277,7 @@ Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 - Indisponibilidade (#193): a Rule de leitura de `unavailability` (`isMemberOf`) deixa qualquer membro do ministério ler, pelo SDK direto, a indisponibilidade dos outros; a tela só mostra a própria. Correção na issue #207 (follow-up já aberto; decisão da pessoa: resolver à parte, não nesta entrega). Datas passadas podem ser registradas; a mensagem "já registrada" também cobre outra negação do servidor, como a perda de vínculo. O id só tem ASCII (letras sem decomposição, como ß e ø, viram `-`); excluir uma função não apaga as atribuições dela (cascata na entrega 5a+) nem a tira de `members.roles`, então ela segue marcada até ser desmarcada.
 - Apagar uma escala (schedule) não apaga suas atribuições (assignments) automaticamente: a exclusão em cascata é lógica do cliente, feita só nas entregas futuras #195/#198, não nesta.
 - Agenda (#194): a Busca com o filtro Tudo (músicas, cantores e Harpa juntos) saiu; a Início tem Músicas, Cantores, Harpa e "Na letra", e `/busca` antigo cai em `/`. A lista mostra todas as escalas, inclusive as passadas, em ordem crescente (a confirmar com o dono do produto). Escala não se edita nem se apaga pela interface, embora a Rule já permita título, horário e exclusão pelo admin.
+- Busca e extração de cifra do Cifra Club rodam no navegador, pelo Jina Reader (`r.jina.ai`, modo HTML): serviço gratuito de terceiros, sem contrato nem chave, e ponto único de falha hoje (os quatro proxies HTML de reserva da extração não funcionam). A busca depende do formato da página de busca do Cifra Club, que pode mudar sem aviso.
 
 ### Pendências abertas
 
@@ -288,6 +288,7 @@ Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 - Avisos (push, #85): a tela fica na aba Mais (#99) e só aparece com `VITE_FIREBASE_MESSAGING_SENDER_ID` e `VITE_FIREBASE_VAPID_KEY` no build (`apps/web/src/lib/env.ts`).
 - Roteiro de teste no celular do metrônomo (#159), da aba Banda (#160) e da aba Metrônomo (#166) pendentes.
 - Passos manuais únicos de `deploy.md`: TTL e índice de `setlists` (§10), job do Cloud Scheduler e `setlistUsage` sem TTL (§11), autorizar o domínio e o CORS do site de teste (§13), job do Cloud Scheduler dos lembretes e teste no aparelho do ensaio (§16), índices de grupo e conferência do pacote de ministérios (§19).
+- Termos de uso e `robots.txt` do Cifra Club ainda não verificados (R8): cobre busca e extração; precisa estar resolvido antes do release, fora desta entrega.
 
 ### Divergências entre spec e código (o código vale)
 
