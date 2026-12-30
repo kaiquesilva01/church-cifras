@@ -369,6 +369,13 @@ describe('removeCapo', () => {
     expect(r?.lines[0]?.text).toBe('[Intro] F#');
   });
 
+  it('seção Intro com acordes: capotraste 3ª casa, formas em G, coluna do D preservada', () => {
+    const intro = classifyBody(['[Intro] G  C9  Em7  D']);
+    const r = removeCapo({ capo: '3ª casa', shapeKey: key('G'), lines: intro });
+    expect(r?.key.name).toBe('Bb');
+    expect(r?.lines[0]?.text).toBe('[Intro] Bb Eb9 Gm7  F');
+  });
+
   it('não muda a entrada', () => {
     const snapshot = JSON.parse(JSON.stringify(lines));
     removeCapo({ capo: CAPO, shapeKey: key('D'), lines });
@@ -490,8 +497,10 @@ Depende das Tarefas 5 e 7.
 ## 5. Fixtures e direitos autorais
 
 - Todas as fixtures são sintéticas, em `__tests__/cifraclubCapoFixtures.ts` (Tarefa 1), com letra inventada do zero.
-- **Proibido** nesta entrega: qualquer frase do corpo da #205 (a música do exemplo), e as frases dos testes da #209 e da #210. Lista de conferência (ver §7): as frases da #209 e da #210 que estão no repositório são estas, e não podem reaparecer nos arquivos novos: `Um caminho novo`, `Eu sigo com passos`, `Canto um hino`, `Somos um só povo`, `Vento leve na varanda`, `Sopra a tarde sem pressa`, `Ponte feita de sombra`, `Vou com a fé`, `Mais uma linha`.
-- A lista de frases da #205 **não** é escrita no repositório nem neste plano. Para conferir, o implementador gera um arquivo de padrões fora da worktree (ver §7).
+- **Proibido** nesta entrega: qualquer frase do corpo da #205 (a música do exemplo), e as frases das fixtures e testes da #209 e da #210. Não podem reaparecer nos arquivos novos:
+  - fixtures sintéticas da #209/#210: `Um caminho novo`, `Eu sigo com passos`, `Canto um hino`, `Somos um só povo`, `Vento leve na varanda`, `Sopra a tarde sem pressa`, `Ponte feita de sombra`, `Vou com a fé`, `Mais uma linha`, `Estou aqui`, `Vou com E`;
+  - três frases de **letra real** que estão em `packages/chords/src/cifraclubLines.test.ts` (pendência 1 da Análise Agêntica da #205). Elas **não são escritas neste plano nem no repositório**: entram só no arquivo de padrões fora da worktree (§7).
+- O corpo da #205 também entra só no arquivo de padrões fora da worktree (§7).
 - Os testes não acessam rede, Cifra Club nem Firebase.
 
 ## 6. Grupos de execução
@@ -516,14 +525,19 @@ Não há grupos paralelos nesta entrega. Tudo cai no mesmo módulo (`cifraclubCa
 - [ ] `npm run typecheck -w @cifras/chords`: verde (strict, `noUncheckedIndexedAccess`).
 - [ ] `npm run lint`: verde.
 - [ ] `npx prettier --check packages/chords/src`: verde (`printWidth` 100). `docs` e `*.md` estão no `.prettierignore`.
-- [ ] **Letra real, arquivos novos.** Gerar o arquivo de padrões **fora da worktree** (ex.: `$env:TEMP`), com uma frase por linha: as frases do corpo da #205 (`gh issue view 205 --json body -q .body`) e os trechos de letra que estão em `packages/chords/src/cifraclubLines.test.ts` (ver §8, pendência 3). Depois:
-  `git grep -n -i -F -f <arquivo-fora-da-worktree> -- packages/chords/src/cifraclubCapo.ts packages/chords/src/cifraclubCapo.test.ts packages/chords/src/__tests__/cifraclubCapoFixtures.ts`
-  Esperado: nenhum resultado. Nunca copiar as frases para o repositório nem para o PR.
-- [ ] **Letra real, pacote inteiro.** Mesmo padrão em `-- packages apps e2e`. Esperado: **só** `packages/chords/src/cifraclubLines.test.ts`, que já tinha trechos antes desta entrega (pendência da #205, ver §8). Nenhum resultado em qualquer outro arquivo.
-- [ ] **Reuso das frases da #209 e da #210 nos arquivos novos:**
-  `git grep -n -F -e "Um caminho novo" -e "Eu sigo com passos" -e "Canto um hino" -e "Somos um só povo" -e "Vento leve na varanda" -e "Sopra a tarde sem pressa" -e "Ponte feita de sombra" -e "Vou com a fé" -e "Mais uma linha" -- packages/chords/src/cifraclubCapo.ts packages/chords/src/cifraclubCapo.test.ts packages/chords/src/__tests__/cifraclubCapoFixtures.ts`
+- [ ] **Preparar o arquivo de padrões (fora da worktree e fora do repositório).** Criar `$TEMP/211-proibidas.txt` com uma frase por linha: as três frases de letra real de `packages/chords/src/cifraclubLines.test.ts` (pendência 1 da Análise da #205) e as frases do corpo da #205 (`gh issue view 205 --json body -q .body`). Nunca copiar essas frases para o repositório, para o plano ou para o PR.
+- [ ] **Filtrar o arquivo de padrões.** Linha vazia ou de 1 caractere (`A`, `E`) casa com quase tudo e deixa o gate sem valor. Rodar `grep -E '.{12,}' "$TEMP/211-proibidas.txt" > "$TEMP/211-proibidas-filtrado.txt"` e conferir que o resultado tem pelo menos uma linha (`test -s`). Se não tiver, parar: o gate não está verificando nada.
+- [ ] **Gate vivo (prova de que o padrão funciona).** Rodar a busca do passo seguinte contra `packages/chords/src/cifraclubLines.test.ts`: tem que achar as três frases de letra real. Se não achar, o arquivo de padrões está errado; corrigir antes de seguir.
+- [ ] **Letra real, arquivos novos (inclui não rastreados).** `git grep --untracked -n -i -F -f "$TEMP/211-proibidas-filtrado.txt" -- packages/chords/src/cifraclubCapo.ts packages/chords/src/cifraclubCapo.test.ts packages/chords/src/__tests__/cifraclubCapoFixtures.ts`
+  Esperado: nenhum resultado. A opção `--untracked` é obrigatória: sem ela, `git grep` ignora arquivo novo que ainda não foi adicionado ao índice.
+- [ ] **Letra real, pacote inteiro.** `git grep --untracked -n -i -F -f "$TEMP/211-proibidas-filtrado.txt" -- packages apps e2e`. Esperado: **só** `packages/chords/src/cifraclubLines.test.ts`, que já tinha trechos antes desta entrega (pendência da #205, ver §8). Nenhum resultado em qualquer outro arquivo.
+- [ ] **Frases curtas das fixtures da #209/#210 nos arquivos novos** (abaixo de 12 caracteres, por isso fora do filtro, com `-w` para casar palavra inteira):
+  `git grep --untracked -n -w -F -e "Estou aqui" -e "Vou com E" -- packages/chords/src/cifraclubCapo.ts packages/chords/src/cifraclubCapo.test.ts packages/chords/src/__tests__/cifraclubCapoFixtures.ts`
   Esperado: nenhum resultado.
-- [ ] **Caractere invisível:** `git grep -n -P "\x{200B}" -- packages/chords/src/cifraclubCapo*.ts packages/chords/src/__tests__/cifraclubCapoFixtures.ts` não deve achar nada (a limpeza do texto cru é da #209).
+- [ ] **Reuso das frases da #209 e da #210 nos arquivos novos:**
+  `git grep --untracked -n -F -e "Um caminho novo" -e "Eu sigo com passos" -e "Canto um hino" -e "Somos um só povo" -e "Vento leve na varanda" -e "Sopra a tarde sem pressa" -e "Ponte feita de sombra" -e "Vou com a fé" -e "Mais uma linha" -- packages/chords/src/cifraclubCapo.ts packages/chords/src/cifraclubCapo.test.ts packages/chords/src/__tests__/cifraclubCapoFixtures.ts`
+  Esperado: nenhum resultado.
+- [ ] **Caractere invisível:** `git grep --untracked -n -P "\x{200B}" -- packages/chords/src/cifraclubCapo*.ts packages/chords/src/__tests__/cifraclubCapoFixtures.ts` não deve achar nada (a limpeza do texto cru é da #209).
 - [ ] **Diff-stat contra `origin/main` com três pontos**, depois de `git fetch origin`: `git diff --stat origin/main...HEAD`. Esperado, exatamente:
   - `docs/superpowers/plans/2026-12-30-211-transpor-capotraste.md` (este plano);
   - `packages/chords/src/cifraclubCapo.ts`;
