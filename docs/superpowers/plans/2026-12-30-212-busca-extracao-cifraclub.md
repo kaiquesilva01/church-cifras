@@ -8,11 +8,13 @@
 
 - `packages/chords` (puro, sem I/O): extrai os três campos do HTML da página (`cifraclubPage.ts`) e valida a URL de destino (allowlist do host). Sem dependência nova.
 - `apps/functions/src/cifraclub/` (I/O injetado por `deps`): `fetchPage.ts` (fetch com headers, mapeia erros), `search.ts` (normaliza a busca e lê os candidatos do HTML renderizado), `extract.ts` (compõe fetch + extração + `formatCifraClub`), `browser.ts` (único arquivo que fala com o Chromium; sem teste unitário, coberto por smoke).
-- `apps/functions/src/index.ts`: dois `onCall` novos, com o guard de catálogo; o de busca tem memória para Chromium; o de extração não precisa de Chromium.
+- `apps/functions/src/index.ts`: dois `onCall` novos, com o guard de catálogo; o de busca tem memória para o Chromium; o de extração não precisa de Chromium.
 
-**Tech Stack:** TypeScript `strict` (`noUncheckedIndexedAccess`), Vitest 5 (`packages/chords` e `apps/functions`), `puppeteer-core` + `@sparticuz/chromium` (só o de busca), Firebase Functions Gen 2 (`firebase-functions/v2/https`).
+**Tech Stack:** TypeScript `strict` (`noUncheckedIndexedAccess`), Vitest 5 (`packages/chords` e `apps/functions`), `puppeteer-core` e `@sparticuz/chromium` (só o de busca), Firebase Functions Gen 2 (`firebase-functions/v2/https`).
 
 **Issue:** #212, "Parte de #205". Base: `origin/main` (`9582a5f`), já com #209, #210 e #211, conforme a decisão registrada para esta entrega. Dono: `backend-dev` (todo o trabalho é de backend). Nenhum arquivo de `apps/web` é tocado: `frontend-dev` não entra nesta entrega.
+
+**Decisões da pessoa (§7):** A/A/A. Validar o IP por Cloud Shell e sonda; buscar com `requireCatalogContributor`; manter o headless.
 
 ---
 
@@ -23,19 +25,18 @@ A #205 quer que a pessoa pesquise uma música no Cifra Club, escolha o resultado
 Reaproveitado, sem cópia:
 
 - `formatCifraClub` (`cifraclub.ts`): recebe `{ tone, capo, body }` (HTML) e devolve texto, tom, `key`, capotraste, linhas classificadas e avisos. Já limpa `\u200B`, trata `<div>`/`<b>` e colapsa linhas em branco.
-- `parseHeader` (`cifraclubHeader.ts`) é chamado por dentro do `formatCifraClub`. Não é chamado direto aqui.
-- `htmlToText` (`cifraclubText.ts`), idem.
-- `isCifraClubPageUrl` é novo, mas fica em `cifraclubPage.ts` ao lado do extrator (ver §4).
+- `parseHeader` (`cifraclubHeader.ts`) e `htmlToText` (`cifraclubText.ts`) são chamados por dentro do `formatCifraClub`. A extração de título de resultado (Tarefa 4) também usa `htmlToText`, reexportado na Tarefa 2.
+- `isCifraClubPageUrl` é novo, mas fica em `cifraclubPage.ts`, ao lado do extrator (§4.1).
 - `requireCatalogContributor` (`apps/functions/src/auth/guards.ts`) e `guardDeps` (`index.ts`).
 
 Não reaproveitado: `packages/chords/src/cifraclubCapo.ts` (#211). Transpor é a próxima etapa (#215 decide o tom), não esta.
 
-## 2. Abordagem proposta (e o que a pessoa precisa decidir)
+## 2. Abordagem
 
-1. **Busca com navegador headless (escolha da pessoa, Análise da #205).** Chromium via `@sparticuz/chromium` + `puppeteer-core`, numa função **Gen 2** (`onCall`, região `southamerica-east1`). Gen 2 é o padrão do `onCall` v2 que o projeto já usa, e o runtime `nodejs22` do `firebase.json` só existe na Gen 2. A configuração (memória, timeout, instâncias) fica no código, então **`firebase.json` não muda**.
+1. **Busca com navegador headless (escolha da pessoa, Análise da #205).** Chromium via `@sparticuz/chromium` + `puppeteer-core`, numa função **Gen 2** (`onCall`, região `southamerica-east1`). A configuração (memória, timeout, instâncias) fica no código, então **`firebase.json` não muda**.
 2. **Extração sem navegador.** `fetch` com os headers de navegador da issue, na função `extractCifraClub` (256 MiB, sem Chromium). Só a busca paga o custo do Chromium.
-3. **Antes de implementar a busca, validar o IP** (bloqueante da issue), com um teste de custo mínimo: a **sonda** (§3, risco R1). Se o Cifra Club recusar o IP do GCP, a #212 para antes de qualquer código de busca.
-4. **Antes da busca, uma spike local** (sem GCP, sem commit, fora do repositório): descobrir a URL de busca, os seletores dos resultados e se a SPA chama algum endpoint JSON. Se houver endpoint JSON, a busca pode não precisar de Chromium; isso muda o plano e vai para a pessoa (pergunta 3).
+3. **Antes de implementar a busca, validar o IP** (bloqueante da issue), com o menor custo: primeiro um `curl` no Cloud Shell (sem deploy), depois a **sonda** (§3.3). Se o Cifra Club recusar o IP do GCP, a #212 para antes de qualquer código de busca.
+4. **Antes da busca, uma spike local** (sem GCP, sem commit, fora do repositório): descobrir a URL de busca, os seletores dos resultados e se a SPA chama algum endpoint JSON. Se houver endpoint JSON, a pessoa decide (pergunta 3, já respondida como headless; reabre só se o Chromium falhar, R2).
 
 Sem superengenharia: sem Cloud Run separado, sem container próprio, sem fila, sem cache, sem persistência.
 
@@ -47,7 +48,7 @@ Sem superengenharia: sem Cloud Run separado, sem container próprio, sem fila, s
 
 | Item | O que é | Custo |
 | --- | --- | --- |
-| `searchCifraClub` | Gen 2, 2 GiB, timeout 60 s, até 2 instâncias, concorrência 1 | ~2 GiB × tempo de execução por busca (estimativa 5 a 15 s, a medir) ≈ 10 a 30 GB-s por busca |
+| `searchCifraClub` | Gen 2, 2 GiB, timeout 90 s, até 2 instâncias, concorrência 1 | ~2 GiB × tempo de execução por busca (estimativa 5 a 15 s, a medir) ≈ 10 a 30 GB-s por busca |
 | `extractCifraClub` | Gen 2, 256 MiB, timeout 30 s | ~0,25 GB-s por extração |
 | sonda (`cifraclubProbe`) | Gen 2, 256 MiB, removida na release seguinte | desprezível: poucas chamadas |
 | Artifact Registry | a imagem do deploy passa a levar o Chromium (dezenas de MB por release) | pequeno, mas cresce a cada release; conferir a política de limpeza de versões antigas que o Firebase CLI aplica, no primeiro deploy |
@@ -58,11 +59,11 @@ Nenhuma API nova: `docs/deploy.md` já lista Cloud Functions, Cloud Build, Artif
 **Gatilho 4 (depende de passo manual da pessoa): sim, em dois pontos, ambos leves:**
 
 - **Teste do IP com `curl` no Cloud Shell** (§3.3, passo 1): a pessoa roda um comando no console do GCP. Sem deploy, sem custo.
-- **URL e chave da sonda**: a sonda é `onRequest`. Hipótese a confirmar no pré-voo: no Gen 2, o Firebase cria o invocador `allUsers` automaticamente para `onRequest`. Se confirmado, é uma mudança de IAM feita pelo deploy, e não por um passo manual, mas a pessoa precisa saber. A proteção é uma chave na header (`x-probe-key`), guardada no código só como SHA-256 (sem passo manual de secret). A pessoa recebe a chave em texto e a usa no `curl`.
+- **Uso da chave da sonda**: a sonda é `onRequest`. Hipótese a confirmar no smoke ou no primeiro release: no Gen 2, o Firebase cria o invocador `allUsers` automaticamente para `onRequest`. O repositório não tem nenhuma referência a isso (conferido), então não é fato verificado. Se confirmado, é mudança de IAM feita pelo deploy, não passo manual, mas a pessoa precisa saber. A proteção é a chave na header `x-probe-key` (guardada no código só como SHA-256, sem passo manual de secret). A pessoa recebe a chave em texto pelo orquestrador e a usa no `curl`.
 
 Nenhuma configuração no console além disso.
 
-**Gatilho 2 (muda o que um papel faz): sim, em forma leve, com pergunta (§7, pergunta 2).** A busca e a extração passam a permitir que quem tem ministério use uma fonte externa para criar catálogo. Proposta: `requireCatalogContributor` (já existe, é o guard de quem cria cifra). Quem decide é a pessoa.
+**Gatilho 2 (muda o que um papel faz): sim, em forma leve, respondido pela pessoa (§7, pergunta 2: `requireCatalogContributor`).** Quem tem ministério passa a poder buscar e extrair cifra de fonte externa para o catálogo.
 
 **Gatilho 7 (altera as travas): não previsto.** `firebase.json`, `.github/workflows/`, `.claude/`, `AGENTS.md` e `CLAUDE.md` ficam intactos. Se o pré-voo mostrar que o deploy precisa de mudança ali, o texto exato entra como pergunta e a pessoa faz o merge. Observação de fluxo, não de trava: a base é `origin/main`, como a Análise da #205 registra para esta entrega. Se o `git-guard` bloquear o PR com base `main`, é trava e vai para a pessoa.
 
@@ -74,40 +75,45 @@ Nenhuma configuração no console além disso.
 
 | # | Risco | Como lidar |
 | --- | --- | --- |
-| R1 | **Bloqueante:** o Cifra Club recusa o IP de datacenter do GCP. O teste manual da issue foi de IP residencial. | **Sonda** (§5, Tarefa P). Antes de qualquer código de busca. Resultado 403/429 para o IP do GCP → a #212 para (§6, gate). |
-| R2 | O Chromium do `@sparticuz/chromium` pode não rodar no ambiente da Gen 2 (é um build para outro runtime). | Spike local e smoke no contêiner Linux do emulador (`docker compose`) antes do release. Se falhar, a alternativa é o endpoint JSON da SPA (spike) ou um Cloud Run separado (gatilho 7 e 4, pergunta). |
-| R3 | Memória e tempo: Chromium consome memória (o `/tmp` da Gen 2 também conta), e o cold start é longo. | 2 GiB e 60 s no ponto de partida; medir na sonda ou no smoke e ajustar antes do release da busca. `concurrency: 1` evita duas buscas dividindo a memória. |
-| R4 | Seletores da lista de resultados são desconhecidos (a issue só traz os da página da cifra). | Spike (Tarefa 1). `parseSearchResults` fica com a forma da interface, e o seletor entra quando a spike fechar. |
-| R5 | **SSRF e abuso:** a extração recebe uma URL do cliente. A busca consome CPU. | `isCifraClubPageUrl` (allowlist de `https` e host do Cifra Club), validação de `res.url` depois do redirect, `requireCatalogContributor`, limite de 100 caracteres na busca, máximo de 10 candidatos, `maxInstances: 2`. |
-| R6 | O Cloud Build instala só o `apps/functions/package.json`, sem lockfile (`.npmrc` com `legacy-peer-deps`). Versão solta vira outra versão no deploy. | Versões **exatas** (como o resto do arquivo). Escolhidas no pré-voo com `npm view <pacote> version` e com o Chromium compatível com o pacote. |
+| R1 | **Bloqueante:** o Cifra Club recusa o IP de datacenter do GCP. O teste manual da issue foi de IP residencial. | `curl` no Cloud Shell (§3.3, passo 1) e sonda (passo 2). 403/429 para o IP do GCP → a #212 para (gate A). |
+| R2 | O Chromium do `@sparticuz/chromium` pode não rodar no ambiente da Gen 2 (é um build para outro runtime). | Smoke no contêiner Linux do emulador (`docker compose`) antes do release da busca. Se falhar, a alternativa é o endpoint JSON da SPA (spike), decisão da pessoa, ou um Cloud Run separado (gatilhos 7 e 4). |
+| R3 | Memória e tempo: o Chromium consome memória (o `/tmp` da Gen 2 também conta) e o cold start é longo. | 2 GiB e 90 s no ponto de partida. Orçamento: launch (até 15 s, a medir) + `goto` (≤ 30 s) + espera do resultado (≤ 15 s) + fechar o navegador, com folga até 90 s. Medir no smoke e ajustar o timeout da callable, nunca os limites internos sem reavaliar. `concurrency: 1` evita duas buscas dividindo a memória. |
+| R4 | Seletores da lista de resultados são desconhecidos (a issue só traz os da página da cifra). | Spike (Tarefa 1). Os seletores e as regex de `search.ts` entram quando a spike fechar; a forma da interface já está fixada. |
+| R5 | **SSRF e abuso:** a extração recebe uma URL do cliente. A busca consome CPU. | `isCifraClubPageUrl` (`https`, host do Cifra Club, caminho com pelo menos dois segmentos), validação de `res.url` depois do redirect (§5, Tarefa 3), `requireCatalogContributor`, limite de 100 caracteres na busca, máximo de 10 candidatos, `maxInstances: 2`. |
+| R6 | O Cloud Build instala só o `apps/functions/package.json`, sem lockfile (`.npmrc` com `legacy-peer-deps`). Versão solta vira outra versão no deploy. **Engines:** `puppeteer-core` 26.3.0 exige Node ≥ 22.12; `@sparticuz/chromium` 158.0.1 exige `^22.17.0` (na linha 22). | Versões **exatas**. Para o `@sparticuz/chromium`, o runtime `nodejs22` da Cloud Function precisa ter Node ≥ 22.17: conferir a versão do runtime na documentação do Google Cloud no pré-voo. Se não bater, fixar a última versão do pacote compatível com o runtime (`npm view @sparticuz/chromium@<v> engines`). |
 | R7 | O site muda a marcação. Sem `<pre>` a extração devolve `null`. | Erro claro `not-a-chord-page`, não texto vazio. Fixtures sintéticas com a estrutura confirmada pela spike. |
-| R8 | **Não verificado nesta etapa:** termos de uso e `robots.txt` do Cifra Club. | Não checado (sem acesso de rede a esse conteúdo no planejamento). Entra como risco para a pessoa decidir antes do release da busca (§7, nota). |
-| R9 | A sonda fica pública em produção (sem login), por um tempo. | Chave por SHA-256 em tempo constante, resposta só com status, tamanho e `hasBody` (nunca o HTML nem a letra), removida na release seguinte. Confirmar no log do release que a remoção apaga a função (o `deploy.yml` usa `--force`). |
+| R8 | **Não verificado nesta etapa:** termos de uso e `robots.txt` do Cifra Club. | Não checado. Entra como risco para a pessoa decidir antes do release da busca (§7, nota). |
+| R9 | A sonda fica pública em produção (sem login), por um release. | Chave por SHA-256 em tempo constante. Resposta só com `status`, `bytes`, `hasBody` e o código de erro (nunca o HTML nem a letra). Removida na release seguinte. Confirmar no log do release que a função some (o `deploy.yml` usa `--force`). |
 
 ### 3.3 Validação do IP (R1): o menor custo que responde
 
 Ordem, da mais barata para a mais cara:
 
-1. **Passo 1, sem deploy (pessoa, Cloud Shell):** `curl` com os headers da issue, da mesma rede do GCP, para uma página de cifra conhecida. Mostra o código HTTP e o tamanho. Atenção: o 403 que a pessoa relatou na issue veio de `curl` simples, sem os headers. Não se sabe se a causa foi o IP ou a falta dos headers, então esse teste só vale com eles.
+1. **Passo 1, sem deploy (pessoa, Cloud Shell):** `curl` com os headers da issue, da mesma rede do GCP, para uma página de cifra. O 403 que a pessoa relatou na issue veio de `curl` simples, sem os headers; por isso o teste só vale com eles.
 
    ```bash
    curl -sS -o /dev/null -w "%{http_code} %{size_download}\n" \
-     -H "User-Agent: <UA de navegador fixado no pré-voo>" \
+     -H "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36" \
      -H "Accept-Language: pt-BR,pt;q=0.9,en;q=0.8" \
      -H "Referer: https://www.cifraclub.com.br/" \
      -H "Upgrade-Insecure-Requests: 1" \
      -H "Sec-Fetch-Dest: document" -H "Sec-Fetch-Mode: navigate" -H "Sec-Fetch-Site: same-origin" \
-     "<URL DE UMA CIFRA>"
+     "https://www.cifraclub.com.br/legiao-urbana/eduardo-e-monica/"
    ```
 
-   - **403 ou 429:** bloqueio por IP de datacenter. Parar (gate, §6). Não avançar.
-   - **200:** o Cloud Shell passou. Não prova o Cloud Functions (outro pool de IPs). Segue para o passo 2.
+   - **403 ou 429:** bloqueio por IP de datacenter. Parar (gate A). Não avançar.
+   - **404:** a URL de teste não existe mais. Trocar por outra página do mesmo artista e repetir. Só 403/429 contam como bloqueio.
+   - **200:** o Cloud Shell passou. Não prova a Cloud Function (outro pool de IPs). Segue para o passo 2.
 
-2. **Passo 2, release da sonda (Tarefa P):** a sonda usa o mesmo `fetchCifraClubHtml` das Tarefas 2 e 3, no IP real da Cloud Function. A pessoa roda o `curl` (abaixo) com a chave que o orquestrador passar no chat. A resposta é JSON com `status`, `bytes` e `hasBody`. Nada mais.
+2. **Passo 2, release da sonda (Tarefa P):** a sonda usa o mesmo `fetchCifraClubHtml` das Tarefas 2 e 3, no IP real da Cloud Function. A pessoa roda o `curl` abaixo com a chave que o orquestrador passar no chat. A resposta é JSON com `status`, `bytes`, `hasBody` e `error` (`null` quando a página veio). Nada mais: nunca o HTML.
 
    ```bash
-   curl -sS -H "x-probe-key: <CHAVE>" "<URL DA SONDA impressa pelo deploy>?url=<URL DE UMA CIFRA>"
+   curl -sS -H "x-probe-key: <CHAVE>" "<URL DA SONDA impressa pelo deploy>?url=https://www.cifraclub.com.br/legiao-urbana/eduardo-e-monica/"
    ```
+
+   - `status` 200 e `hasBody: true`: o IP passou e a extração encontra a cifra. Seguir.
+   - `status` 403 ou 429: bloqueio para o IP do GCP. Gate A.
+   - `hasBody: false` com 200: a página abriu, mas a marcação mudou ou a página não é de cifra. Não é bloqueio: reportar e rever a extração (R7) antes de seguir.
 
 3. **Passo 3, se o passo 2 der bloqueio:** a #212 para. Alternativas para a pessoa escolher (sem implementar nada antes): projeto Firebase de teste separado (passo manual e gatilho 3 de novo), ou desistir da busca automática e voltar para colar a cifra. Não é decisão desta etapa.
 
@@ -129,15 +135,19 @@ export interface CifraClubPageFields {
 /** Lê os três campos. Não interpreta nada: quem interpreta é `formatCifraClub`. */
 export function extractCifraClubPage(html: string): CifraClubPageFields;
 
-/** true só para `https` e host do Cifra Club (`www.` ou raiz), sem usuário, senha, porta nem caminho vazio. */
+/**
+ * true só para `https`, host do Cifra Club (`www.` ou raiz), sem usuário, senha nem porta,
+ * e caminho com pelo menos dois segmentos (`/banda/musica/`). `/busca/?q=...` é recusado.
+ */
 export function isCifraClubPageUrl(url: string): boolean;
 ```
 
-Reexportado em `packages/chords/src/index.ts`:
+Reexportado em `packages/chords/src/index.ts` (Tarefa 2): as funções novas e `htmlToText`, que hoje não é reexportado e a Tarefa 4 precisa.
 
 ```ts
 export { extractCifraClubPage, isCifraClubPageUrl } from './cifraclubPage';
 export type { CifraClubPageFields } from './cifraclubPage';
+export { htmlToText } from './cifraclubText';
 ```
 
 ### 4.2 `apps/functions/src/cifraclub/fetchPage.ts`
@@ -152,13 +162,17 @@ export type CifraClubErrorCode =
   | 'not-a-chord-page';
 
 export class CifraClubError extends Error {
-  constructor(readonly code: CifraClubErrorCode) {
+  /** Código HTTP quando a resposta chegou (403, 429, 404, 5xx); ausente em erro de rede ou timeout. */
+  constructor(
+    readonly code: CifraClubErrorCode,
+    readonly status?: number,
+  ) {
     super(code);
     this.name = 'CifraClubError';
   }
 }
 
-/** Headers de navegador da issue #212. Valores fixados na spike (UA de um Chrome real). */
+/** Headers de navegador da issue #212, com o UA fixado no pré-voo. */
 export const BROWSER_HEADERS: Readonly<Record<string, string>>;
 
 export interface FetchDeps {
@@ -166,17 +180,23 @@ export interface FetchDeps {
   timeoutMs?: number; // padrão 10_000
 }
 
-/** Devolve o HTML da página. Lança CifraClubError: invalid-url, blocked (403/429), not-found (404), unavailable (5xx, rede, timeout). */
+/**
+ * Devolve o HTML da página (só em 2xx). Lança CifraClubError:
+ * invalid-url (URL fora da allowlist, ou o destino final do redirect fora dela),
+ * blocked (403/429), not-found (404), unavailable (outros 4xx/5xx, rede, timeout, falha ao ler o corpo).
+ */
 export function fetchCifraClubHtml(url: string, deps: FetchDeps): Promise<string>;
 ```
+
+Redirect: segue o padrão (`redirect: 'follow'`) e confere `res.url`. Descartei `redirect: 'manual'`: redirecionamentos legítimos do próprio site (por exemplo, para o host canônico) passariam a falhar, e o destino final é conferido de qualquer modo. O servidor que redireciona é o do Cifra Club, então o atacante não escolhe o destino intermediário.
 
 ### 4.3 `apps/functions/src/cifraclub/search.ts`
 
 ```ts
 export interface CifraClubCandidate {
-  title: string;  // nome da música, como aparece no resultado
-  artist: string; // artista
-  url: string;    // link da cifra; sempre passa isCifraClubPageUrl
+  title: string;  // nome da música, texto puro (entidades HTML decodificadas); nunca vazio
+  artist: string; // artista, texto puro; string vazia quando o resultado não traz artista
+  url: string;    // link absoluto da cifra; sempre passa isCifraClubPageUrl
 }
 
 export const MAX_CANDIDATES = 10;
@@ -185,7 +205,14 @@ export const MAX_QUERY_LENGTH = 100;
 /** Tira espaço das pontas e colapsa espaços internos. Menos de 2 ou mais de 100 caracteres -> CifraClubError('invalid-query'). */
 export function normalizeQuery(raw: string): string;
 
-/** Lê os candidatos do HTML já renderizado. Ignora item sem título ou com link fora da allowlist. Seletores fixados na spike (R4). */
+/**
+ * Lê os candidatos do HTML já renderizado. Regras:
+ * - href relativo resolve contra `https://www.cifraclub.com.br/`;
+ * - item sem título (após trim) é descartado;
+ * - item cujo link resolvido não passa `isCifraClubPageUrl` é descartado;
+ * - artista ausente vira `''`;
+ * - título e artista passam por `htmlToText` com `<span>` em volta (htmlToText só decodifica entidades quando há tag).
+ */
 export function parseSearchResults(html: string): CifraClubCandidate[];
 
 export interface SearchDeps {
@@ -216,7 +243,7 @@ export function extractSong(
 ### 4.5 `apps/functions/src/cifraclub/browser.ts` (I/O, sem teste unitário)
 
 ```ts
-/** Monta a URL da busca (padrão a confirmar na spike) e abre no Chromium. Bloqueia imagem, fonte e mídia. */
+/** Monta a URL da busca (padrão a confirmar na spike) e abre no Chromium. Bloqueia imagem, fonte, mídia e folha de estilo. */
 export function renderSearchPage(query: string): Promise<string>;
 ```
 
@@ -230,9 +257,9 @@ export function probeAuthorized(headerValue: string | undefined, expectedSha256H
 ### 4.7 `apps/functions/src/index.ts`: callables
 
 ```ts
-// Busca: navegador headless, memória para o Chromium.
+// Busca: navegador headless, memória para o Chromium, timeout com folga (R3).
 export const searchCifraClub = onCall(
-  { region: REGION, memory: '2GiB', timeoutSeconds: 60, maxInstances: 2, concurrency: 1 },
+  { region: REGION, memory: '2GiB', timeoutSeconds: 90, maxInstances: 2, concurrency: 1 },
   async (request) => { /* requireCatalogContributor(guardDeps, uid); findCandidates(...) */ },
 );
 
@@ -243,14 +270,14 @@ export const extractCifraClub = onCall(
 );
 ```
 
-Entrada: `searchCifraClub({ query: string })` e `extractCifraClub({ url: string })`. Erros de `CifraClubError` viram `HttpsError` em pt-BR: `invalid-query` e `invalid-url` -> `invalid-argument`; `blocked` e `unavailable` -> `unavailable`; `not-found` -> `not-found`; `not-a-chord-page` -> `failed-precondition`. Saída de `extractCifraClub` é o `CifraClubText` (inclui `lines` e `warnings`).
+Entrada: `searchCifraClub({ query: string })` e `extractCifraClub({ url: string })`. Erros de `CifraClubError` viram `HttpsError` em pt-BR: `invalid-query` e `invalid-url` -> `invalid-argument`; `blocked` e `unavailable` -> `unavailable`; `not-found` -> `not-found`; `not-a-chord-page` -> `failed-precondition`. Saída de `extractCifraClub` é o `CifraClubText` com `url` (inclui `lines` e `warnings`).
 
 Sonda (só até a release seguinte):
 
 ```ts
 export const cifraclubProbe = onRequest(
   { region: REGION, memory: '256MiB', timeoutSeconds: 30, maxInstances: 1 },
-  async (req, res) => { /* probeAuthorized(req.get('x-probe-key'), PROBE_KEY_SHA256); ?url validada por isCifraClubPageUrl; devolve { status, bytes, hasBody } */ },
+  async (req, res) => { /* ver Tarefa P */ },
 );
 ```
 
@@ -269,14 +296,14 @@ Arquivos: nenhum.
 
 Arquivos: nenhum no repositório. Rascunhos fora dele (pasta de scratchpad da sessão).
 
-Usa o Playwright já presente em `e2e/` (Chromium local, não o da Cloud Function). Até 10 requisições ao Cifra Club no total.
+Usa o Playwright já presente em `e2e/` (Chromium local, não o da Cloud Function). Até 10 requisições ao Cifra Club no total. O UA já está fixado (§5, Tarefa 3): a spike confirma se a página abre com ele e quais headers são necessários.
 
 - [ ] Descobrir a URL de busca e o seletor de cada resultado (título, artista, link). Registrar os seletores.
-- [ ] Interceptar as respostas da busca: se houver JSON com os candidatos, registrar a URL e o formato. Se houver, a pessoa decide entre headless e JSON (§7, pergunta 3).
+- [ ] Interceptar as respostas da busca: se houver JSON com os candidatos, registrar a URL e o formato. Se houver, o orquestrador leva à pessoa (já há resposta: headless, §7, pergunta 3; reabre só se R2 falhar).
 - [ ] Confirmar os três seletores da página da cifra (`button[data-anchor="--chord-tone"]`, `button[data-anchor="--chord-capo"]`, `#chordPage article pre`) e o uso de `textContent`.
-- [ ] Testar os headers de §5.2 com a UA escolhida: quais são necessários para a página abrir.
-- [ ] Salvar o HTML de uma página **só fora do repositório** e só para estudar a estrutura. Esse HTML tem letra real: não entra no repositório nem no plano, nem em fixture, nem no commit.
-- [ ] Devolver ao orquestrador um texto com: URL de busca, seletores dos resultados, versão de UA, se há endpoint JSON e um parágrafo sobre R2 (Chromium): aparece o problema de runtime? Sem trechos de letra.
+- [ ] Testar os headers de §5, Tarefa 3, com o UA fixado: quais são necessários para a página abrir.
+- [ ] Salvar o HTML de uma página **só fora do repositório** e só para estudar a estrutura. Esse HTML tem letra real: não entra no repositório, no plano, em fixture ou em commit.
+- [ ] Devolver ao orquestrador um texto com: URL de busca, seletores dos resultados, se há endpoint JSON, marcação de "sem resultado" (se houver), e um parágrafo sobre R2 (o Chromium do pacote sobe no Linux do contêiner?). Sem trechos de letra.
 
 ### Tarefa 2: extração da página (pura) (`packages/chords`)
 
@@ -286,7 +313,7 @@ Arquivos:
 - Criar: `packages/chords/src/cifraclubPage.test.ts`
 - Criar: `packages/chords/src/cifraclubPage.ts`
 - Criar: `packages/chords/src/__tests__/cifraclubPageFixtures.ts`
-- Modificar: `packages/chords/src/index.ts` (reexport, §4.1)
+- Modificar: `packages/chords/src/index.ts` (reexports, §4.1)
 
 - [ ] **Fixture sintética** (`cifraclubPageFixtures.ts`). Nada de letra real: palavras inventadas, acordes de exemplo.
 
@@ -311,7 +338,7 @@ export const PAGE_HTML = `
 export const PAGE_WITHOUT_CAPO = PAGE_HTML.replace(/<button class="btn" data-anchor="--chord-capo">.*?<\/button>/, '');
 
 // Sem o bloco da cifra.
-export const PAGE_WITHOUT_PRE = '<html><body><main id="chordPage"><article><p>Sem cifra</p></article></main></body></html>';
+export const PAGE_WITHOUT_PRE = '<html><body><main id="chordPage"><article><p>Página sem bloco de acordes</p></article></main></body></html>';
 ```
 
 - [ ] **Teste** (`cifraclubPage.test.ts`), antes do código:
@@ -361,7 +388,9 @@ describe('isCifraClubPageUrl', () => {
     'https://www.cifraclub.com.br.evil.test/x/', // host de outro domínio
     'https://user:pass@www.cifraclub.com.br/x/', // credenciais
     'https://www.cifraclub.com.br:8443/x/', // porta
-    'https://www.cifraclub.com.br/', // sem caminho de música
+    'https://www.cifraclub.com.br/', // sem caminho
+    'https://www.cifraclub.com.br/banda/', // um segmento só
+    'https://www.cifraclub.com.br/busca/?q=abc', // página de busca, não de música
     'not a url',
     '',
   ])('recusa %s', (url) => expect(isCifraClubPageUrl(url)).toBe(false));
@@ -395,13 +424,14 @@ export function extractCifraClubPage(html: string): CifraClubPageFields {
 export function isCifraClubPageUrl(raw: string): boolean {
   try {
     const url = new URL(raw);
+    const segments = url.pathname.split('/').filter(Boolean);
     return (
       url.protocol === 'https:' &&
       HOSTS.has(url.hostname) &&
       url.username === '' &&
       url.password === '' &&
       url.port === '' &&
-      url.pathname.length > 1
+      segments.length >= 2
     );
   } catch {
     return false;
@@ -409,18 +439,17 @@ export function isCifraClubPageUrl(raw: string): boolean {
 }
 ```
 
+- [ ] Reexports em `packages/chords/src/index.ts` (§4.1, inclui `htmlToText`).
 - [ ] `npm test -w @cifras/chords` verde; `npm run typecheck -w @cifras/chords`.
 - [ ] Commit: `feat(212): extract cifraclub page fields and validate page url`.
 
 ### Tarefa 3: fetch da página (`apps/functions`)
 
-Grupo A (paralelo à Tarefa 2: nenhum arquivo em comum; este módulo não importa `packages/chords`).
+Grupo A (paralelo à Tarefa 2 no arquivo; esta tarefa importa `isCifraClubPageUrl` de `@cifras/chords`, então só roda o teste **depois** que a Tarefa 2 estiver no branch).
 
 Arquivos:
 - Criar: `apps/functions/src/cifraclub/fetchPage.test.ts`
 - Criar: `apps/functions/src/cifraclub/fetchPage.ts`
-
-Dependência: `isCifraClubPageUrl` da Tarefa 2 (import de `@cifras/chords`). Por isso esta tarefa começa **depois** que a Tarefa 2 estiver no branch (sequência dentro do grupo; o trabalho de escrever o teste pode andar em paralelo).
 
 - [ ] **Teste** (`fetchPage.test.ts`), antes do código:
 
@@ -430,29 +459,37 @@ import { BROWSER_HEADERS, CifraClubError, fetchCifraClubHtml } from './fetchPage
 
 const URL_OK = 'https://www.cifraclub.com.br/banda/musica-inventada/';
 
-function fakeFetch(res: Partial<Response> & { text?: () => Promise<string> }) {
-  return vi.fn(async () => ({ ok: true, status: 200, url: URL_OK, text: async () => '<html></html>', ...res }) as Response);
+type FakeResponse = { ok: boolean; status: number; url: string; text: () => Promise<string> };
+
+// Mock tipado: parâmetros explícitos, para o `mock.calls` ter tipo.
+function fakeFetch(res: Partial<FakeResponse> = {}) {
+  return vi.fn(async (_url: string, _init?: RequestInit): Promise<Response> => {
+    const base: FakeResponse = { ok: true, status: 200, url: URL_OK, text: async () => '<html></html>' };
+    return { ...base, ...res } as unknown as Response;
+  });
 }
+
+const depsOf = (f: ReturnType<typeof fakeFetch>) => ({ fetch: f as unknown as typeof fetch });
 
 describe('fetchCifraClubHtml', () => {
   it('manda os headers de navegador e devolve o HTML', async () => {
-    const fetch = fakeFetch({ text: async () => 'OK' });
-    await expect(fetchCifraClubHtml(URL_OK, { fetch: fetch as typeof globalThis.fetch })).resolves.toBe('OK');
-    const init = fetch.mock.calls[0]![1] as RequestInit;
+    const f = fakeFetch({ text: async () => 'OK' });
+    await expect(fetchCifraClubHtml(URL_OK, depsOf(f))).resolves.toBe('OK');
+    const init = f.mock.calls[0]![1] as RequestInit;
     expect(init.headers).toEqual(BROWSER_HEADERS);
     expect(BROWSER_HEADERS['Accept-Language']).toMatch(/pt-BR/);
     expect(BROWSER_HEADERS['Upgrade-Insecure-Requests']).toBe('1');
   });
 
   it('não chama o fetch para URL fora da allowlist', async () => {
-    const fetch = fakeFetch({});
-    await expect(fetchCifraClubHtml('https://evil.test/x/', { fetch: fetch as typeof globalThis.fetch })).rejects.toMatchObject({ code: 'invalid-url' });
-    expect(fetch).not.toHaveBeenCalled();
+    const f = fakeFetch();
+    await expect(fetchCifraClubHtml('https://evil.test/x/y/', depsOf(f))).rejects.toMatchObject({ code: 'invalid-url' });
+    expect(f).not.toHaveBeenCalled();
   });
 
   it('redirecionamento para outro host vira invalid-url', async () => {
-    const fetch = fakeFetch({ url: 'https://evil.test/x/' });
-    await expect(fetchCifraClubHtml(URL_OK, { fetch: fetch as typeof globalThis.fetch })).rejects.toMatchObject({ code: 'invalid-url' });
+    const f = fakeFetch({ url: 'https://evil.test/x/y/' });
+    await expect(fetchCifraClubHtml(URL_OK, depsOf(f))).rejects.toMatchObject({ code: 'invalid-url' });
   });
 
   it.each([
@@ -460,16 +497,23 @@ describe('fetchCifraClubHtml', () => {
     [429, 'blocked'],
     [404, 'not-found'],
     [500, 'unavailable'],
-  ])('status %i vira %s', async (status, code) => {
-    const fetch = fakeFetch({ ok: false, status });
-    await expect(fetchCifraClubHtml(URL_OK, { fetch: fetch as typeof globalThis.fetch })).rejects.toMatchObject({ code });
+  ])('status %i vira %s e guarda o status', async (status, code) => {
+    const f = fakeFetch({ ok: false, status });
+    await expect(fetchCifraClubHtml(URL_OK, depsOf(f))).rejects.toMatchObject({ code, status });
   });
 
-  it('erro de rede ou timeout vira unavailable', async () => {
-    const fetch = vi.fn(async () => { throw new TypeError('fetch failed'); });
-    const err = await fetchCifraClubHtml(URL_OK, { fetch: fetch as unknown as typeof globalThis.fetch }).catch((e: unknown) => e);
+  it('erro de rede ou timeout vira unavailable, sem status', async () => {
+    const f = vi.fn(async (_url: string, _init?: RequestInit): Promise<Response> => {
+      throw new TypeError('fetch failed');
+    });
+    const err = await fetchCifraClubHtml(URL_OK, depsOf(f as unknown as ReturnType<typeof fakeFetch>)).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(CifraClubError);
-    expect((err as CifraClubError).code).toBe('unavailable');
+    expect(err).toMatchObject({ code: 'unavailable', status: undefined });
+  });
+
+  it('falha ao ler o corpo (timeout no meio) vira unavailable', async () => {
+    const f = fakeFetch({ text: async () => { throw new Error('aborted'); } });
+    await expect(fetchCifraClubHtml(URL_OK, depsOf(f))).rejects.toMatchObject({ code: 'unavailable', status: 200 });
   });
 });
 ```
@@ -489,15 +533,18 @@ export type CifraClubErrorCode =
   | 'not-a-chord-page';
 
 export class CifraClubError extends Error {
-  constructor(readonly code: CifraClubErrorCode) {
+  constructor(
+    readonly code: CifraClubErrorCode,
+    readonly status?: number,
+  ) {
     super(code);
     this.name = 'CifraClubError';
   }
 }
 
-// UA e valores exatos: fixados na spike (Tarefa 1). Os nomes dos headers são os da issue #212.
+// UA fixado no pré-voo (Chrome 158 em Windows). Headers da issue #212.
 export const BROWSER_HEADERS: Readonly<Record<string, string>> = {
-  'User-Agent': '<UA da spike>',
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36',
   Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
   'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8',
   Referer: 'https://www.cifraclub.com.br/',
@@ -524,11 +571,15 @@ export async function fetchCifraClubHtml(url: string, deps: FetchDeps): Promise<
   } catch {
     throw new CifraClubError('unavailable');
   }
-  if (!isCifraClubPageUrl(res.url)) throw new CifraClubError('invalid-url');
-  if (res.status === 403 || res.status === 429) throw new CifraClubError('blocked');
-  if (res.status === 404) throw new CifraClubError('not-found');
-  if (!res.ok) throw new CifraClubError('unavailable');
-  return res.text();
+  if (!isCifraClubPageUrl(res.url)) throw new CifraClubError('invalid-url', res.status);
+  if (res.status === 403 || res.status === 429) throw new CifraClubError('blocked', res.status);
+  if (res.status === 404) throw new CifraClubError('not-found', res.status);
+  if (!res.ok) throw new CifraClubError('unavailable', res.status);
+  try {
+    return await res.text();
+  } catch {
+    throw new CifraClubError('unavailable', res.status);
+  }
 }
 ```
 
@@ -537,12 +588,18 @@ export async function fetchCifraClubHtml(url: string, deps: FetchDeps): Promise<
 
 ### Tarefa P: sonda de IP (release separado)
 
-Grupo: sequencial depois das Tarefas 2 e 3. **Um PR pequeno, só com a sonda**, para o release ser isolado e a remoção simples.
+Grupo: sequencial depois das Tarefas 2 e 3. **Um PR pequeno, só com a sonda**, para o release ser isolado e a remoção simples. Só começa **depois do passo 1 do §3.3** (curl no Cloud Shell) dar 200 ou 404 corrigido: 403/429 no passo 1 já para a #212 sem deploy.
 
 Arquivos:
 - Criar: `apps/functions/src/cifraclub/probe.test.ts`
 - Criar: `apps/functions/src/cifraclub/probe.ts`
 - Modificar: `apps/functions/src/index.ts` (só o `export const cifraclubProbe`, §4.7)
+
+Constante fixada no pré-voo (a chave em texto não entra no repositório):
+
+```ts
+export const PROBE_KEY_SHA256 = '6d5bd4ca5aefa769513718d9feccfb416b780097c763e38cba0fc3618cb55c84';
+```
 
 - [ ] **Teste** (`probe.test.ts`), antes do código:
 
@@ -575,22 +632,59 @@ export function probeAuthorized(headerValue: string | undefined, expectedSha256H
 }
 ```
 
-- [ ] `cifraclubProbe` (§4.7) em `index.ts`: lê `x-probe-key`, confere com `probeAuthorized`, valida `?url=` com `isCifraClubPageUrl`, chama `fetchCifraClubHtml` com `fetch` global, responde `{ status, bytes, hasBody }` (sem o HTML). `PROBE_KEY_SHA256` é a constante com o hash da chave, gerada no pré-voo. A chave em texto **não** vai para o repositório.
+- [ ] `cifraclubProbe` em `index.ts`, com este corpo (a chave errada responde 404, para não revelar a sonda):
+
+```ts
+export const cifraclubProbe = onRequest(
+  { region: REGION, memory: '256MiB', timeoutSeconds: 30, maxInstances: 1 },
+  async (req, res) => {
+    if (!probeAuthorized(req.get('x-probe-key'), PROBE_KEY_SHA256)) {
+      res.status(404).end();
+      return;
+    }
+    const url = String(req.query.url ?? '');
+    if (!isCifraClubPageUrl(url)) {
+      res.status(400).json({ error: 'invalid-url' });
+      return;
+    }
+    try {
+      const html = await fetchCifraClubHtml(url, { fetch });
+      res.json({
+        status: 200,
+        bytes: Buffer.byteLength(html),
+        hasBody: extractCifraClubPage(html).body !== null,
+        error: null,
+      });
+    } catch (err) {
+      const failed = err instanceof CifraClubError;
+      res.json({
+        status: failed ? (err.status ?? null) : null,
+        bytes: 0,
+        hasBody: false,
+        error: failed ? err.code : 'unknown',
+      });
+    }
+  },
+);
+```
+
+  `status` é 200 quando a página veio (`fetchCifraClubHtml` só devolve em 2xx; a sonda reporta 200). Com erro, reporta o código HTTP real ou `null` (rede/timeout). Nenhum conteúdo da página sai na resposta.
+
 - [ ] Testes verdes; `npm run build -w @cifras/functions`.
 - [ ] Commit: `feat(212): add temporary ip probe for cifraclub fetch`.
 - [ ] PR para `main` (base confirmada no pré-voo, §3.1), só com esta tarefa. Release pelo orquestrador. Depois do deploy, a pessoa roda o passo 2 de §3.3.
-- [ ] **Gate (§6).** Se der 403/429 para o IP do GCP: parar a #212, escrever na Análise, perguntar (§3.3, passo 3). Se der 200 com `hasBody: true`: seguir.
-- [ ] **Remover a sonda** no PR seguinte (junto com a Tarefa 7, ou sozinho): apagar `probe.ts`, `probe.test.ts` e o export. O release seguinte apaga a função (confirmar no log).
+- [ ] **Gate A (§6.3).** `status` 403/429 para o IP do GCP: parar a #212 e perguntar (§3.3, passo 3). `status` 200 com `hasBody: true`: seguir. `hasBody: false` com 200: rever a extração antes (R7).
+- [ ] **Remover a sonda** no PR seguinte (junto com a Tarefa 7, se o gate já tiver passado): apagar `probe.ts`, `probe.test.ts`, o export e a constante `PROBE_KEY_SHA256`. O release seguinte apaga a função (confirmar no log).
 
 ### Tarefa 4: busca (candidatos) (`apps/functions/src/cifraclub/search.ts`)
 
-Grupo B (paralelo à Tarefa 5 e à Tarefa 6: arquivos diferentes). Depende da spike (seletores, R4).
+Grupo B (paralelo às Tarefas 5 e 6: arquivos diferentes). Depende da spike (seletores, R4) e do gate A. Depende de `htmlToText` reexportado na Tarefa 2.
 
 Arquivos:
 - Criar: `apps/functions/src/cifraclub/search.test.ts`
 - Criar: `apps/functions/src/cifraclub/search.ts`
 
-- [ ] **Teste** (`search.test.ts`), antes do código. A fixture de resultados é sintética e usa **os seletores da spike** (substituir `<SEL_ITEM>`, `<SEL_TITULO>`, `<SEL_ARTISTA>` no pré-voo):
+- [ ] **Teste** (`search.test.ts`), antes do código. A fixture usa **os seletores da spike** (substituir `<SEL_ITEM>`, `<SEL_TITULO>`, `<SEL_ARTISTA>` no pré-voo):
 
 ```ts
 import { describe, expect, it, vi } from 'vitest';
@@ -599,27 +693,40 @@ import { MAX_CANDIDATES, findCandidates, normalizeQuery, parseSearchResults } fr
 
 const RESULTS_HTML = `
 <ul>
-  <li class="<SEL_ITEM>"><a class="<SEL_TITULO>" href="https://www.cifraclub.com.br/banda-x/musica-um/">Música Um</a><span class="<SEL_ARTISTA>">Banda X</span></li>
-  <li class="<SEL_ITEM>"><a class="<SEL_TITULO>" href="https://evil.test/x/">Fora</a><span class="<SEL_ARTISTA>">Ninguém</span></li>
-  <li class="<SEL_ITEM>"><a class="<SEL_TITULO>" href="https://www.cifraclub.com.br/banda-y/musica-dois/"></a><span class="<SEL_ARTISTA>">Sem título</span></li>
+  <li class="<SEL_ITEM>"><a class="<SEL_TITULO>" href="/banda-x/musica-um/">Música Um</a><span class="<SEL_ARTISTA>">Banda X</span></li>
+  <li class="<SEL_ITEM>"><a class="<SEL_TITULO>" href="https://evil.test/x/y/">Fora</a><span class="<SEL_ARTISTA>">Ninguém</span></li>
+  <li class="<SEL_ITEM>"><a class="<SEL_TITULO>" href="/banda-y/musica-dois/"></a><span class="<SEL_ARTISTA>">Sem título</span></li>
+  <li class="<SEL_ITEM>"><a class="<SEL_TITULO>" href="/banda-z/rock-e-roll/">Rock &amp; Roll</a></li>
 </ul>`;
+
+function thrownCode(fn: () => unknown): unknown {
+  try {
+    fn();
+  } catch (e) {
+    return e;
+  }
+  return undefined;
+}
 
 describe('normalizeQuery', () => {
   it('tira espaços das pontas e colapsa o do meio', () => {
     expect(normalizeQuery('  Canção   inventada ')).toBe('Canção inventada');
   });
   it('menos de 2 caracteres é invalid-query', () => {
-    expect(() => normalizeQuery(' a ')).toThrow(CifraClubError);
+    expect(thrownCode(() => normalizeQuery(' a '))).toMatchObject({ code: 'invalid-query' });
   });
   it('mais de 100 caracteres é invalid-query', () => {
-    expect(() => normalizeQuery('x'.repeat(101))).toThrow(expect.objectContaining({ code: 'invalid-query' }) as never);
+    const err = thrownCode(() => normalizeQuery('x'.repeat(101)));
+    expect(err).toBeInstanceOf(CifraClubError);
+    expect(err).toMatchObject({ code: 'invalid-query' });
   });
 });
 
 describe('parseSearchResults', () => {
-  it('devolve só itens com título e link da allowlist', () => {
+  it('resolve href relativo, descarta fora da allowlist e sem título, decodifica entidades e aceita artista vazio', () => {
     expect(parseSearchResults(RESULTS_HTML)).toEqual([
       { title: 'Música Um', artist: 'Banda X', url: 'https://www.cifraclub.com.br/banda-x/musica-um/' },
+      { title: 'Rock & Roll', artist: '', url: 'https://www.cifraclub.com.br/banda-z/rock-e-roll/' },
     ]);
   });
   it('sem resultado devolve []', () => {
@@ -630,24 +737,25 @@ describe('parseSearchResults', () => {
 describe('findCandidates', () => {
   it('chama o navegador com a busca normalizada e limita a MAX_CANDIDATES', async () => {
     const many = Array.from({ length: MAX_CANDIDATES + 5 }, (_, i) =>
-      `<li class="<SEL_ITEM>"><a class="<SEL_TITULO>" href="https://www.cifraclub.com.br/b/m${i}/">M${i}</a><span class="<SEL_ARTISTA>">B</span></li>`,
+      `<li class="<SEL_ITEM>"><a class="<SEL_TITULO>" href="/b/m${i}/">M${i}</a><span class="<SEL_ARTISTA>">B</span></li>`,
     ).join('');
-    const renderSearch = vi.fn(async () => many);
+    const renderSearch = vi.fn(async (_q: string) => many);
     const out = await findCandidates('  Canção  ', { renderSearch });
     expect(renderSearch).toHaveBeenCalledWith('Canção');
     expect(out).toHaveLength(MAX_CANDIDATES);
   });
   it('renderSearch que falha propaga o erro sem virar lista vazia', async () => {
-    const renderSearch = vi.fn(async () => { throw new CifraClubError('unavailable'); });
+    const renderSearch = vi.fn(async (_q: string): Promise<string> => { throw new CifraClubError('unavailable'); });
     await expect(findCandidates('abc', { renderSearch })).rejects.toMatchObject({ code: 'unavailable' });
   });
 });
 ```
 
-- [ ] **Código** (`search.ts`): `normalizeQuery` (trim, `replace(/\s+/g, ' ')`, faixa 2–100), `parseSearchResults` (lê `<SEL_ITEM>` com `DOMParser`? **Não**: sem DOM no Node; usar regex por item, como `cifraclubPage.ts`, ou `node-html-parser` se a spike mostrar aninhamento; decisão no pré-voo, registrada aqui), `findCandidates` (§4.3). Sem `console.log` com a busca.
-
-   Recomendação para `parseSearchResults`: regex por bloco, mesmo padrão de `cifraclubPage.ts`, para não criar dependência nova no Cloud Build (R6). Se a spike mostrar que a marcação não é regular, a dependência entra com versão exata e a pergunta vai para a pessoa.
-
+- [ ] Rodar e ver a falha.
+- [ ] **Código** (`search.ts`):
+  - `normalizeQuery`: `raw.trim().replace(/\s+/g, ' ')`; fora de 2–100 caracteres → `CifraClubError('invalid-query')`.
+  - `parseSearchResults`: uma regex por item (`<li ... class="<SEL_ITEM>" ...>...</li>`), e dentro dela uma para o título (`<a ... class="<SEL_TITULO>" ... href="...">...</a>`) e uma para o artista (`<span ... class="<SEL_ARTISTA>">...</span>`). As regex seguem a marcação confirmada na spike. Para cada item: `href` resolvido com `new URL(href, 'https://www.cifraclub.com.br/').toString()`; descartado se não passa `isCifraClubPageUrl`. Texto de título e artista: `textOf(inner) = htmlToText(\`<span>${inner}</span>\`).replace(/\s+/g, ' ').trim()`. O `<span>` em volta existe porque `htmlToText` só decodifica entidades quando há tag. Título vazio → descarta. Sem regex de `DOMParser` nem parser novo (R6).
+  - `findCandidates`: `normalizeQuery`, `deps.renderSearch(query)`, `parseSearchResults(html).slice(0, MAX_CANDIDATES)`. Sem `console.log` com a busca.
 - [ ] Testes verdes. Commit: `feat(212): search cifraclub candidates from rendered results`.
 
 ### Tarefa 5: extração (`apps/functions/src/cifraclub/extract.ts`)
@@ -655,10 +763,24 @@ describe('findCandidates', () => {
 Grupo B (paralelo às Tarefas 4 e 6). Depende das Tarefas 2 e 3 (já no branch).
 
 Arquivos:
+- Criar: `apps/functions/src/cifraclub/__fixtures__/page.ts`
 - Criar: `apps/functions/src/cifraclub/extract.test.ts`
 - Criar: `apps/functions/src/cifraclub/extract.ts`
 
-- [ ] **Teste** (`extract.test.ts`), antes do código: reutiliza `PAGE_HTML` de `packages/chords/src/__tests__/cifraclubPageFixtures.ts`? **Não importar de `packages`** (é fixture de outro pacote); copiar uma página sintética própria, com outras palavras, para `apps/functions/src/cifraclub/__fixtures__/page.ts`.
+Não importar fixture de outro pacote: a página abaixo é própria e inventada.
+
+- [ ] **Fixture** (`__fixtures__/page.ts`): tom `Dm`, capotraste `1ª casa`, corpo só com acordes sem token ambíguo e uma linha de letra inventada. Sem frase de #209–#211 (§6.2).
+
+```ts
+// Página inventada. Sem letra real.
+export const PAGE = `<html><body>
+  <button data-anchor="--chord-tone">Dm</button>
+  <button data-anchor="--chord-capo">1ª casa</button>
+  <main id="chordPage"><article><pre><div><b>Dm</b>   <b>Gm7</b></div><div>Vento leve pela janela</div><div><b>Dm</b>   <b>Gm7</b></div></pre></article></main>
+</body></html>`;
+```
+
+- [ ] **Teste** (`extract.test.ts`), antes do código. Expectativas verificadas: `parseHeader('Dm')` → `key` Dm, sem aviso (`cifraclubHeader.ts`: a raiz `Dm` é válida em `keys.ts`); o corpo só tem linhas `chords` e `lyric` não ambíguas (`cifraclubLines.ts`, regra de `classifyLine`, sem tokens de uma letra). O teste roda de fato na implementação; se o `warnings` vier não vazio, a fixture é trocada, não o teste.
 
 ```ts
 import { describe, expect, it, vi } from 'vitest';
@@ -670,23 +792,24 @@ const URL_OK = 'https://www.cifraclub.com.br/banda-x/musica-dois/';
 
 describe('extractSong', () => {
   it('extrai e formata a cifra com formatCifraClub (tom, capotraste, corpo)', async () => {
-    const out = await extractSong(URL_OK, { fetchHtml: vi.fn(async () => PAGE) });
+    const out = await extractSong(URL_OK, { fetchHtml: vi.fn(async (_u: string) => PAGE) });
     expect(out.url).toBe(URL_OK);
-    expect(out.tone).toBe('<TOM DA FIXTURE>');
-    expect(out.capo).toBe('<CAPO DA FIXTURE>');
-    expect(out.text).toContain('Tom: <TOM DA FIXTURE>');
+    expect(out.tone).toBe('Dm');
+    expect(out.capo).toBe('1ª casa');
+    expect(out.text).toContain('Tom: Dm\nCapotraste: 1ª casa');
     expect(out.warnings).toEqual([]);
   });
   it('página sem cifra -> not-a-chord-page', async () => {
-    await expect(extractSong(URL_OK, { fetchHtml: async () => '<html></html>' })).rejects.toMatchObject({ code: 'not-a-chord-page' });
+    await expect(extractSong(URL_OK, { fetchHtml: async (_u: string) => '<html></html>' })).rejects.toMatchObject({ code: 'not-a-chord-page' });
   });
   it('erro do fetch sobe sem mudar', async () => {
-    await expect(extractSong(URL_OK, { fetchHtml: async () => { throw new CifraClubError('blocked'); } })).rejects.toMatchObject({ code: 'blocked' });
+    await expect(extractSong(URL_OK, { fetchHtml: async (_u: string): Promise<string> => { throw new CifraClubError('blocked', 403); } }))
+      .rejects.toMatchObject({ code: 'blocked', status: 403 });
   });
 });
 ```
 
-- [ ] **Código** (`extract.ts`, §4.4):
+- [ ] **Código** (`extract.ts`):
 
 ```ts
 import { extractCifraClubPage, formatCifraClub, type CifraClubText } from '@cifras/chords';
@@ -705,53 +828,55 @@ export async function extractSong(url: string, deps: ExtractDeps): Promise<Cifra
 
 - [ ] Testes verdes. Commit: `feat(212): extract and format cifraclub song from page`.
 
-  Nota: `formatCifraClub` já exporta `CifraClubText` com `lines`/`warnings`. Confirmar que `CifraClubText` e `formatCifraClub` estão reexportados em `packages/chords/src/index.ts` (estão: `formatCifraClub` e `CifraClubText` na linha 1 e 2 do índice).
-
 ### Tarefa 6: navegador (`apps/functions/src/cifraclub/browser.ts`)
 
-Grupo B (paralelo às Tarefas 4 e 5). Sem teste unitário: é a fronteira com o Chromium. Coberto por smoke no contêiner Linux (passo abaixo) e pelo uso real depois.
+Grupo B (paralelo às Tarefas 4 e 5). Sem teste unitário: é a fronteira com o Chromium. Coberto por smoke no contêiner Linux e pelo uso real depois.
 
 Arquivos:
 - Criar: `apps/functions/src/cifraclub/browser.ts`
-- Modificar: `apps/functions/package.json` (dependências **exatas**, `puppeteer-core` e `@sparticuz/chromium`, versões escolhidas no pré-voo com `npm view`)
+- Modificar: `apps/functions/package.json` (dependências **exatas**: `"puppeteer-core": "26.3.0"` e `"@sparticuz/chromium": "158.0.1"`, sujeito à checagem de engines de R6)
 
-- [ ] Esboço (API a confirmar na versão fixada, R2 e R6):
+- [ ] Código (API a confirmar na versão fixada; `launch` e o `try` são um só bloco, para que falha de launch vire `unavailable`):
 
 ```ts
 import chromium from '@sparticuz/chromium';
-import puppeteer from 'puppeteer-core';
+import puppeteer, { type Browser } from 'puppeteer-core';
 import { CifraClubError } from './fetchPage';
 
 const SEARCH_URL = (query: string): string => `<URL DE BUSCA DA SPIKE>?q=${encodeURIComponent(query)}`;
 const RESULT_READY = '<SEL_ITEM>';
 const BLOCKED = new Set(['image', 'font', 'media', 'stylesheet']);
-const TIMEOUT_MS = 45_000;
+const GOTO_TIMEOUT_MS = 30_000;
+const RESULT_TIMEOUT_MS = 15_000;
 
 export async function renderSearchPage(query: string): Promise<string> {
-  const browser = await puppeteer.launch({
-    args: chromium.args,
-    executablePath: await chromium.executablePath(),
-    headless: true,
-  });
+  let browser: Browser | undefined;
   try {
+    browser = await puppeteer.launch({
+      args: chromium.args,
+      executablePath: await chromium.executablePath(),
+      headless: true,
+    });
     const page = await browser.newPage();
     await page.setRequestInterception(true);
     page.on('request', (req) => (BLOCKED.has(req.resourceType()) ? req.abort() : req.continue()));
-    await page.goto(SEARCH_URL(query), { waitUntil: 'domcontentloaded', timeout: TIMEOUT_MS });
-    await page.waitForSelector(RESULT_READY, { timeout: TIMEOUT_MS }).catch(() => undefined);
+    await page.goto(SEARCH_URL(query), { waitUntil: 'domcontentloaded', timeout: GOTO_TIMEOUT_MS });
+    // Espera que expira não é erro: devolve o HTML atual, e parseSearchResults devolve [].
+    await page.waitForSelector(RESULT_READY, { timeout: RESULT_TIMEOUT_MS }).catch(() => undefined);
     return await page.content();
   } catch {
     throw new CifraClubError('unavailable');
   } finally {
-    await browser.close();
+    await browser?.close().catch(() => undefined);
   }
 }
 ```
 
-  `waitForSelector` que expira não lança: devolve o HTML atual, e `parseSearchResults` devolve `[]` (sem resultado). Isso separa "a busca não achou nada" de "o navegador caiu".
+  Orçamento: launch (a medir; alvo ≤ 15 s no cold start) + `goto` ≤ 30 s + espera ≤ 15 s + `close`, dentro dos 90 s da callable (§4.7). Se o launch medido passar de 15 s, o ajuste é no timeout da callable, não nos limites internos.
+
+  Trade-off assumido: uma espera que expira sem resultados é lida como "sem candidatos". A spike procura uma marcação de "sem resultado" para distinguir; se achar, a espera passa a procurar essa marcação também.
 
 - [ ] **Smoke** (sem deploy): `docker compose run --rm --no-deps functions` com um script de uma linha que chama `renderSearchPage('<consulta inventada>')` e imprime o tamanho do HTML. Passa se o Chromium sobe no Linux do contêiner. Se não subir: parar e reportar (R2).
-
 - [ ] Commit: `feat(212): render cifraclub search with headless chromium`.
 
 ### Tarefa 7: callables e exports (`apps/functions/src/index.ts`)
@@ -762,32 +887,47 @@ Arquivos:
 - Modificar: `apps/functions/src/index.ts` (`searchCifraClub`, `extractCifraClub`, mapeamento de erro)
 - Modificar: `apps/functions/src/index.exports.test.ts` (novos asserts)
 
-- [ ] **Teste primeiro** (acrescentar a `index.exports.test.ts`): o arquivo lê o código-fonte e confere com regex; seguir o padrão existente.
+- [ ] **Teste primeiro** (acrescentar a `index.exports.test.ts`). O recorte de cada callable vai do `export const` até o `\n);` que fecha o `onCall`, para que um callable não empreste asserts do outro:
 
 ```ts
-  it('searchCifraClub e extractCifraClub são callables com requireCatalogContributor', () => {
-    expect(src).toMatch(/export const searchCifraClub = onCall\(\s*\{[^}]*memory: '2GiB'/);
-    expect(src).toMatch(/export const searchCifraClub = onCall[\s\S]*?requireCatalogContributor\(guardDeps/);
-    expect(src).toMatch(/export const extractCifraClub = onCall[\s\S]*?requireCatalogContributor\(guardDeps/);
-    expect(src).toMatch(/concurrency: 1/);
+function callableBlock(name: string): string {
+  const start = src.indexOf(`export const ${name} = onCall(`);
+  expect(start).toBeGreaterThanOrEqual(0);
+  const end = src.indexOf('\n);', start);
+  expect(end).toBeGreaterThan(start);
+  return src.slice(start, end);
+}
+
+  it('searchCifraClub: 2GiB, timeout 90, concorrência 1 e requireCatalogContributor', () => {
+    const block = callableBlock('searchCifraClub');
+    expect(block).toMatch(/memory: '2GiB'/);
+    expect(block).toMatch(/timeoutSeconds: 90/);
+    expect(block).toMatch(/concurrency: 1/);
+    expect(block).toMatch(/requireCatalogContributor\(guardDeps/);
+  });
+  it('extractCifraClub: requireCatalogContributor e sem Chromium (256MiB)', () => {
+    const block = callableBlock('extractCifraClub');
+    expect(block).toMatch(/memory: '256MiB'/);
+    expect(block).toMatch(/requireCatalogContributor\(guardDeps/);
+    expect(block).not.toMatch(/2GiB/);
   });
   it('a sonda não está exportada depois da remoção', () => {
     expect(src).not.toMatch(/cifraclubProbe/);
   });
 ```
 
-  O segundo `it` só passa depois da remoção da sonda: se a sonda ainda existir nesta fase, o `it` fica para a release seguinte, e a Tarefa 7 não é mergeada antes disso.
+  O último `it` só passa depois da remoção da sonda: se a sonda ainda existir, a Tarefa 7 não é mergeada antes disso.
 
 - [ ] Rodar e ver as falhas.
-- [ ] **Código:** os dois `onCall` (§4.7) com `request.auth?.uid`, `requireCatalogContributor(guardDeps, uid)` antes de qualquer I/O, `(request.data as { query?: unknown })?.query` validado como string; mapeamento de `CifraClubError` para `HttpsError` (§4.7). Deps: `fetchHtml: (u) => fetchCifraClubHtml(u, { fetch })`, `renderSearch: renderSearchPage`.
-- [ ] Testes verdes; `npm run typecheck -w @cifras/functions`; `npm run build -w @cifras/functions`; `npm test` do `index.exports.test.ts`.
+- [ ] **Código:** os dois `onCall` (§4.7), com `request.auth?.uid` e `requireCatalogContributor(guardDeps, uid)` antes de qualquer I/O; `query` e `url` lidos de `request.data` e validados como string; mapeamento de `CifraClubError` para `HttpsError` (§4.7). Deps: `fetchHtml: (u) => fetchCifraClubHtml(u, { fetch })` e `renderSearch: renderSearchPage`.
+- [ ] Testes verdes; `npm run typecheck -w @cifras/functions`; `npm run build -w @cifras/functions`.
 - [ ] Commit: `feat(212): expose search and extract callables`.
 
 ### Tarefa 8: documentação (`docs/sistema.md`)
 
 Grupo: depois da Tarefa 7. Arquivo único, sem conflito.
 
-- [ ] Acrescentar na tabela "Functions e jobs" as duas callables (papel: admin da app ou membro de ministério, conforme o guard; faz: busca candidatos / extrai cifra, sem gravar). Acrescentar em "Limites conhecidos e pendências" que a busca depende do site do Cifra Club e de Chromium (R2, R7).
+- [ ] Acrescentar na tabela "Functions e jobs" as duas callables (papel: admin da app ou quem tem ministério, pelo guard; faz: busca candidatos / extrai cifra, sem gravar). Acrescentar em "Limites conhecidos e pendências" que a busca depende do site do Cifra Club e do Chromium (R2, R7).
 - [ ] Commit: `docs(212): document cifraclub search and extraction callables`.
 
 ## 6. Ordem, paralelismo e gates
@@ -798,10 +938,11 @@ Grupo: depois da Tarefa 7. Arquivo único, sem conflito.
 | --- | --- | --- | --- |
 | 0 | T0 (ambiente) | nenhum | — |
 | 1 | T1 (spike local) | nenhum no repositório | sim, com o grupo A |
-| A | T2 (`packages/chords`) ∥ T3 (`apps/functions/src/cifraclub/fetchPage*`) | arquivos disjuntos | sim |
+| 1b | `curl` do Cloud Shell (§3.3, passo 1) | nenhum | pessoa, em paralelo; gate A se der 403/429 |
+| A | T2 (`packages/chords`) ∥ T3 (`apps/functions/src/cifraclub/fetchPage*`) | arquivos disjuntos; T3 testa depois de T2 | sim |
 | P | Tarefa P (sonda) | `probe*`, `index.ts` (só o export) | sequencial depois de A; **release isolado** |
-| — | **gate do IP** (§6.3) | — | — |
-| B | T4 (`search*`) ∥ T5 (`extract*`) ∥ T6 (`browser.ts`, `package.json`) | arquivos disjuntos | sim, depois da spike e do gate |
+| — | **gate A (IP)** (§6.3) | — | — |
+| B | T4 (`search*`) ∥ T5 (`extract*`) ∥ T6 (`browser.ts`, `package.json`) | arquivos disjuntos | sim, depois da spike e do gate A |
 | 7 | T7 (`index.ts`, `index.exports.test.ts`) | — | sequencial |
 | 8 | T8 (`docs/sistema.md`) | — | sequencial |
 
@@ -809,36 +950,29 @@ Quem faz: `backend-dev` (todas). `frontend-dev` não entra. Nenhuma tarefa de `a
 
 Conflito de arquivo: `index.ts` é tocado pela Tarefa P (export da sonda) e pela Tarefa 7. Por isso a P sai num release à parte, e a 7 começa depois.
 
+Conflito de arquivo, segundo ponto: `packages/chords/src/index.ts` é tocado só pela Tarefa 2 (reexports, incluindo `htmlToText`). A Tarefa 4 depende dele, mas não edita o arquivo.
+
 ### 6.2 Fixtures e direitos autorais
 
 - Todas as fixtures são **sintéticas**: palavras inventadas e acordes de exemplo. Nada copiado de cifra real.
-- As frases das fixtures não podem coincidir com letras já usadas nas #209, #210 e #211, nem com as da Análise da #205. Antes do commit, rodar `git grep -n -i -F "<trecho>" -- packages apps` para cada frase nova. Se aparecer em outro lugar, trocar a frase.
+- As frases das fixtures não podem coincidir com letras já usadas nas #209, #210 e #211, nem com as da Análise da #205, nem com títulos de teste de outras partes do repositório (caso de "Sem cifra" em `e2e/pad.spec.ts`, já trocado). Antes do commit, rodar `git grep -n -i -F "<trecho>" -- packages apps e2e` para cada frase nova. Se aparecer em outro lugar, trocar a frase.
 - O HTML real da spike (Tarefa 1) fica **fora do repositório** e não entra em nenhum arquivo versionado.
 - Pendência 1 da Análise da #205 (letra real em `cifraclubLines.test.ts`) não é corrigida aqui: é decisão da pessoa, e esta entrega não a agrava.
 
 ### 6.3 Gates (pontos de parada)
 
-- **Gate A (IP):** depois do release da sonda, o resultado do passo 2 de §3.3. 403/429 → a #212 para e a pergunta vai para a pessoa. Não seguir para as Tarefas 4 a 7.
-- **Gate B (spike):** se a spike achar endpoint JSON, parar e perguntar (§7, pergunta 3) antes de escrever `browser.ts`. Se não achar, seguir com headless.
+- **Gate A (IP):** o passo 1 (Cloud Shell) ou o passo 2 (sonda) do §3.3. 403/429 → a #212 para e a pergunta vai para a pessoa. Não seguir para as Tarefas 4 a 7.
+- **Gate B (spike):** se a spike achar endpoint JSON, o orquestrador leva à pessoa antes de escrever `browser.ts`. A resposta já dada é headless; a troca só se R2 falhar.
 - **Gate C (smoke):** se o Chromium não subir no contêiner Linux, parar e reportar (R2).
+- **Gate D (engines):** se o runtime `nodejs22` da Cloud Function não tiver Node ≥ 22.17, fixar o `@sparticuz/chromium` numa versão compatível (R6) antes da Tarefa 6.
 
-## 7. Perguntas para a pessoa
+## 7. Decisões da pessoa (respondidas)
 
-Até 3. Cada uma com opções, implicação e recomendação.
-
-1. **Como validar o IP do GCP (bloqueante)?**
-   - **A (recomendada):** passo 1 no Cloud Shell (sem deploy), e a sonda por um release pequeno, com chave por hash e remoção no release seguinte. Implica: a sonda fica pública por um release, protegida pela chave (R9). Custo desprezível.
-   - **B:** projeto Firebase de teste separado para a sonda. Implica: passo manual de criar o projeto e ativar o Blaze (gatilho 4 e 3 de novo) e mais configuração. Isola a produção.
-   - **C:** só o Cloud Shell, sem sonda. Implica: o resultado é indicativo (outro pool de IPs), e o risco de descobrir o bloqueio só depois de implementar a busca.
-   - **Recomendação:** A.
-2. **Quem pode usar a busca e a extração?** A proposta é `requireCatalogContributor`: admin da app ou quem tem algum ministério (gatilho 2, leve).
-   - **A (recomendada):** `requireCatalogContributor`, o mesmo de quem já cadastra música.
-   - **B:** só admin da app. Implica: membro comum não usa a importação (a #215 terá de esconder o botão para os demais).
-   - **Recomendação:** A.
-3. **Busca por navegador headless ou por endpoint JSON, se a spike achar um?** A Análise da #205 registra o headless como escolha da pessoa. Se a spike achar um endpoint JSON da própria SPA, a busca pode ser um `fetch`, sem Chromium (menos memória, menos cold start, sem R2).
-   - **A (recomendada):** confirmar o headless para esta entrega, e reabrir só se a spike mostrar que o Chromium não sobe no GCP (R2).
-   - **B:** trocar para o endpoint JSON, se a spike achar um. Implica: decisão contrária ao que a pessoa escolheu, então precisa da confirmação dela.
-   - **Recomendação:** A, com a troca só se R2 falhar.
+| # | Pergunta | Resposta | Consequência neste plano |
+| --- | --- | --- | --- |
+| 1 | Como validar o IP do GCP? | **A:** Cloud Shell (sem deploy) e sonda em release pequeno, com chave por hash e remoção no release seguinte | §3.3, Tarefa P |
+| 2 | Quem pode usar busca e extração? | **A:** `requireCatalogContributor` | §4.7, Tarefa 7 |
+| 3 | Headless ou endpoint JSON, se a spike achar um? | **A:** manter o headless; reabre só se R2 falhar | Tarefa 6, gate B |
 
 Nota (não é pergunta desta etapa): R8, termos de uso e `robots.txt` do Cifra Club, não verificados. Recomendo a pessoa decidir antes do release da busca.
 
@@ -850,4 +984,25 @@ Nota (não é pergunta desta etapa): R8, termos de uso e `robots.txt` do Cifra C
 - [ ] `git diff --stat origin/main -- firebase.json .github AGENTS.md CLAUDE.md .claude` vazio (nenhuma trava mexida).
 - [ ] Commits por tarefa, em inglês, com o rodapé do harness.
 - [ ] Nenhum arquivo com letra real: `git grep -n -i -F` das frases de fixture contra `origin/main` (§6.2).
-- [ ] PR para `main` (exceção da Análise, §3.1) com o corpo em pt-BR: `Parte de #205`, `Resolve #212`, o que muda (duas callables, sem gravação), e o que a pessoa deve conferir (passo 1 e 2 de §3.3).
+- [ ] Sonda removida (Tarefa P, passo de remoção) antes do PR final da busca.
+- [ ] PR para `main` (exceção da Análise, §3.1) com o corpo em pt-BR: `Parte de #205`, `Resolve #212`, o que muda (duas callables, sem gravação), e o que a pessoa deve conferir (passos 1 e 2 de §3.3, se ainda não feitos).
+
+## 9. Correções do pré-voo (registro)
+
+| Achado | Onde foi corrigido |
+| --- | --- |
+| A1: sonda sem status HTTP e `hasBody` indefinido | `CifraClubError(code, status?)` (§4.2); `hasBody = extractCifraClubPage(html).body !== null`; resposta `{ status, bytes, hasBody, error }` (§3.3 passo 2; Tarefa P) |
+| A2: `res.text()` fora do `try` | §4.2 e Tarefa 3 (código e teste de timeout na leitura) |
+| A3: launch fora do `try` no `browser.ts` | Tarefa 6: `browser` declarado antes, launch dentro do `try`, `close` condicional |
+| A4: orçamento de tempo acima de 60 s | `goto` ≤ 30 s, espera ≤ 15 s, callable com 90 s (§3.1, R3, §4.7, Tarefa 6) |
+| A5: href relativo, entidades, artista ausente | §4.3 (regras), Tarefa 4 (teste e código); `htmlToText` reexportado na Tarefa 2 |
+| A6: `isCifraClubPageUrl` aceitava `/busca/` | `segments.length >= 2` (§4.1, Tarefa 2 código e teste) |
+| A7: mock sem tipo quebra `calls[0]![1]` | Tarefa 3: `vi.fn(async (_url: string, _init?: RequestInit): Promise<Response> => ...)` e `depsOf` |
+| A8: `toThrow(expect.objectContaining)` | Tarefa 4: `thrownCode` com `toMatchObject` |
+| A9: regex lazy atravessa callables | Tarefa 7: `callableBlock` recorta até o `\n);` |
+| A10: descrição do bloqueio sem `stylesheet` | §4.5 alinhada ao código |
+| A11: redirect | Mantido `follow` com `res.url` conferido; justificativa em §4.2 |
+| A12: fixture "Sem cifra" | Trocada por "Página sem bloco de acordes" (Tarefa 2); a varredura passou a incluir `e2e` (§6.2). Achado: no `origin/main` a expressão aparece em `e2e/pad.spec.ts` como título em minúscula ("aba Metrônomo sem cifra"), que a busca exata com maiúscula não pegava |
+| A13: `warnings: []` na fixture | Verificado no código: `Dm` é raiz válida; corpo só com acordes e letra não ambígua (Tarefa 5). Se o teste real achar aviso, troca-se a fixture |
+| Valores fixados | UA (Tarefa 3, §3.3); URL de teste (§3.3, com plano B para 404); `PROBE_KEY_SHA256` (Tarefa P); `puppeteer-core` 26.3.0 e `@sparticuz/chromium` 158.0.1 (Tarefa 6, com gate D para o engine) |
+| Hipótese do `allUsers` | Continua hipótese: o repositório não tem referência (§3.1), confirmar no smoke ou no primeiro release |
