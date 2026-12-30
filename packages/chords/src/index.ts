@@ -30,3 +30,5 @@ export { formatCifraClub } from './cifraclub';
 export type { CifraClubInput, CifraClubText, CifraClubWarning } from './cifraclub';
 export { classifyBody, classifyLine } from './cifraclubLines';
 export type { ClassifiedLine, LineKind } from './cifraclubLines';
+export { collapseRepeats } from './cifraclubCollapse';
+export type { CollapseResult, StropheCollapse } from './cifraclubCollapse';
