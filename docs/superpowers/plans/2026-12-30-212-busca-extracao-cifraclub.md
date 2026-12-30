@@ -1,64 +1,79 @@
 # Buscar e extrair cifra do Cifra Club: plano de implementação (#212)
 
-> **For agentic workers:** execute tarefa a tarefa, na ordem dos grupos (§6). Cada tarefa começa pelo teste (TDD). Passos com checkbox (`- [ ]`) para acompanhamento. **Nenhum passo deste plano faz deploy:** produção só muda pelo merge do release, feito pelo orquestrador com as travas. Os passos manuais da pessoa estão todos em §7.
+> **For agentic workers:** execute tarefa a tarefa, na ordem dos grupos (§6). Cada tarefa começa pelo teste (TDD). Passos com checkbox (`- [ ]`) para acompanhamento. **Nenhum passo deste plano faz deploy:** produção só muda pelo merge direto em `main`, feito pelo orquestrador com as travas. Os passos manuais da pessoa estão em §7.
 
 **Goal:** dar à entrega de importação (#215) duas operações: (1) **buscar por nome** no Cifra Club e devolver candidatos (nome, artista, link); (2) **obter a página** de um candidato escolhido e devolver tom, capotraste e corpo, pelo mesmo `formatCifraClub` das #209 a #211. Esta entrega **não grava nada** (#214) e **não tem tela** (#215).
 
 **Architecture:** três partes, sem nenhuma chamada do servidor ao Cifra Club:
 
-- `packages/chords` (puro, sem I/O, compartilhado): `CifraClubError`, extração dos três campos do HTML (`cifraclubPage.ts`) e validação da URL de destino (`isCifraClubPageUrl`). Nenhuma dependência nova.
-- `apps/functions/src/cifraclub/` (Cloud Function leve, sem Chromium): a **busca** pede ao Gemini API, com a ferramenta `google_search`, a lista de links do Cifra Club em texto formatado. A chave é um secret do Firebase Functions. Nenhuma dependência nova: `fetch` é global no Node 22.
-- `apps/web/src/cifraclub/` (navegador, sem chave): a **extração** pede a página a quatro proxies públicos em paralelo e fica com a primeira resposta que traz a cifra. Quem visita o Cifra Club é o servidor do proxy.
+- `packages/chords` (puro, sem I/O, compartilhado): `CifraClubError`; extração de HTML (`cifraclubPage.ts`, feita); extração de Markdown (`cifraclubMarkdown.ts`, nova); validação de URL (`isCifraClubPageUrl`). Nenhuma dependência nova.
+- `apps/functions/src/cifraclub/` (Cloud Function leve, sem Chromium): a **busca** pede ao Gemini API, com `google_search`, a lista de links do Cifra Club em texto formatado. A chave é um secret do Firebase Functions. Nenhuma dependência nova.
+- `apps/web/src/cifraclub/` (navegador, sem chave): a **extração** pede a página ao **Jina Reader** (fonte primária, Markdown) e, se ele falhar, a quatro proxies HTML em corrida (fallbacks). Cada resposta passa pelos dois extratores; fica com o primeiro resultado válido.
 
-**Tech Stack:** TypeScript `strict` (`noUncheckedIndexedAccess`), Vitest 5 (`packages/chords`, `apps/functions`, `apps/web`), `firebase-functions/params` (`defineSecret`), Gemini API (endpoint, modelo e formato de resposta a confirmar em G0, §6.3).
+**Tech Stack:** TypeScript `strict` (`noUncheckedIndexedAccess`), Vitest 5 (`packages/chords`, `apps/functions`, `apps/web`), `firebase-functions/params` (`defineSecret`), Gemini API (endpoint, modelo e formato da resposta a confirmar em G0, §6.3).
 
-**Issue:** #212, "Parte de #205". **Base e PR:** `origin/main`, PR direto para `main` (ver §3.2). **Donos:** `backend-dev` (`packages/chords`, `apps/functions`) e `frontend-dev` (`apps/web/src/cifraclub/`). Nenhuma tela: a extração é um módulo testável, chamado pela #215.
+**Issue:** #212, "Parte de #205". **Base e PR:** `origin/main`, PR direto para `main` (§3.2). **Donos:** `backend-dev` (`packages/chords`, `apps/functions`) e `frontend-dev` (`apps/web/src/cifraclub/`). Nenhuma tela: a extração é um módulo testável, chamado pela #215.
 
 **Decisões registradas (não reabrir):**
-1. Gemini + proxies no lugar de Chromium. Chromium, Puppeteer, Gen 2, sonda e os gates antigos de Chromium estão descartados.
+1. Gemini + extração por leitor/proxy no lugar de Chromium. Chromium, Puppeteer, Gen 2, sonda e os gates antigos de Chromium estão descartados.
 2. Busca: Cloud Function leve, secret `GEMINI_API_KEY`. Extração: no navegador, sem chave.
 3. Guard de quem busca: `requireCatalogContributor`.
-4. **Jina Reader fora da cadeia** (decisão da pessoa): devolve Markdown, sem os campos de cifra.
+4. **Jina Reader volta para a cadeia, como fonte primária** (decisão da pessoa, após o G1). Reverte a decisão anterior de tirá-lo. Ele devolve Markdown, então existe um extrator de Markdown (Tarefa 1b).
 5. **Gemini no plano gratuito** (decisão da pessoa, não o pago recomendado). Consequência em §3.1 e R-G5/R-G6.
-6. **R8 aceito por agora** (decisão da pessoa). Verificar termos de uso e `robots.txt` do Cifra Club é passo antes do release, não bloqueia a implementação (§3.4, G3).
+6. **R8 aceito por agora** (decisão da pessoa). Verificar termos de uso e `robots.txt` do Cifra Club é passo antes do release, não bloqueia a implementação (§3.5, G3).
+7. **Ordem da extração:** Jina **sozinho e primeiro**; só se ele falhar, os quatro proxies HTML em corrida. Motivo: os proxies falharam no G1 e não têm benefício em ser chamados quando o Jina funciona; chamar cinco terceiros por busca piora o R-P2 à toa. Decisão técnica desta etapa, registrada aqui para revisão.
 
 ---
 
 ## 1. Contexto e o que mudou
 
-O `curl` do Cloud Shell no IP do GCP deu **403 com corpo de 429 bytes** (captura da pessoa, com os headers da issue). O Cifra Club recusa IP de datacenter do Google Cloud. Por isso nada sai do servidor do Google para o site. A busca passa a ser feita pelo Gemini, cuja pesquisa no Google é infraestrutura do Gemini. A extração passa a ser feita no navegador, por proxies públicos.
+**Resultado do G1 (fechado pelo coordenador; testes da pessoa em rede residencial e do ambiente do agente):**
 
-Reaproveitado (existia só no plano anterior; reescrito aqui com a mesma interface, com fixtures e testes próprios):
+| Fonte | Resultado | Leitura |
+| --- | --- | --- |
+| Cifra Club direto, sem headers especiais | 403, de qualquer rede | Não é só IP de datacenter: o site recusa requisição que não parece de navegador (provável TLS ou Cloudflare). Confirma a observação da #205 |
+| AllOrigins (`raw` e `get`) | 500/521 nos dois ambientes | Fora do ar ou com erro de origem; não é bloqueio por IP |
+| CodeTabs | 500/521 nos dois ambientes | Idem |
+| CorsProxy.io | fora da cadeia antes (exige chave de API) | Fora |
+| **`r.jina.ai` (Jina Reader)** | **200, com conteúdo real, nos dois ambientes** | **Única fonte que funcionou** |
 
-- `cifraclubPage.ts`: `extractCifraClubPage` e `isCifraClubPageUrl`. É agnóstico de como o HTML foi obtido.
-- O guard `requireCatalogContributor` (`apps/functions/src/auth/guards.ts`) e `guardDeps` (`apps/functions/src/index.ts`).
-- `formatCifraClub` (`packages/chords/src/cifraclub.ts`), usado sem mudança.
+Consequências: R-P1 e R-P4 se confirmam (os proxies HTML não funcionam hoje). O Jina Reader é a aposta principal, e o plano passa a depender dele. A observação de que "o Jina nunca vence a corrida" (correção anterior) não vale mais: ele é a fonte primária, e o extrator de Markdown existe para isso.
 
-Não reaproveitado: `cifraclubCapo.ts` (#211). Transpor é da #215.
+**Já implementado nesta branch** (commit `e5f56d8`, de outro agente, depois do meu último push; confirmado no histórico):
+
+- `packages/chords/src/cifraclubErrors.ts` (Tarefa 1): `CifraClubError`.
+- `packages/chords/src/cifraclubPage.ts` (Tarefa 1): extração de HTML e `isCifraClubPageUrl`.
+- `apps/functions/src/cifraclub/parseCandidates.ts` (Tarefa 2): parser das linhas do Gemini.
+
+Esses três valem como estão, com uma verificação na §8 (conferir que o parser cumpre §4.3, incluindo a regra F13).
+
+Reaproveitado de outras entregas: `classifyLine` e `classifyBody` (`cifraclubLines.ts`, #209), `formatCifraClub` (`cifraclub.ts`), `parseHeader` (via `formatCifraClub`), e o guard `requireCatalogContributor`.
 
 ## 2. Fluxo
 
-1. **Busca (servidor).** O navegador chama `searchCifraClub({ query })` (a #215 fará a chamada). A função valida a busca, pede ao Gemini a lista de links do Cifra Club, lê as linhas em formato de tabela, descarta o que não passa na allowlist e devolve até 10 candidatos.
-2. **Extração (navegador).** `importCifraClubPage(url)` tenta as **quatro fontes** em paralelo. Cada fonte só vence se o HTML que devolve **passa na extração** (`extractCifraClubPage(html).body !== null`). Vence a primeira válida; as outras são canceladas. Se nenhuma vence, erro `unavailable`.
+1. **Busca (servidor).** O navegador chama `searchCifraClub({ query })` (a #215 fará a chamada). A função pede ao Gemini a lista de links do Cifra Club, lê as linhas em formato de tabela, descarta o que não passa na allowlist e devolve até 10 candidatos.
+2. **Extração (navegador).**
+   - **Passo 1:** `r.jina.ai` sozinho. A resposta passa por `extractCifraFromResponse` (HTML primeiro, depois Markdown). Se vier cifra, termina.
+   - **Passo 2 (só se o passo 1 falhar, por erro, timeout ou resposta sem cifra):** os quatro proxies HTML em corrida. A primeira resposta válida vence; as outras são canceladas.
+   - Nenhuma fonte válida: erro `unavailable`.
 3. O texto final sai de `formatCifraClub`. Nada é gravado.
 
-A regra de validação por extração é a única mudança em relação à ideia original de "primeira resposta": sem ela, uma página de erro do proxy venceria sem trazer cifra.
+A validação por extração é o que decide "válido": uma página de erro de proxy, ou um Markdown sem cifra, não vence.
 
 ## 3. Gatilhos e riscos
 
 ### 3.1 Gatilho 3 (custo novo): reavaliado
 
-Antes (plano de Chromium): Gen 2, 2 GiB, Chromium, imagem de deploy com o binário. Agora:
-
 | Item | O que é | Custo |
 | --- | --- | --- |
-| `searchCifraClub` | Cloud Function leve, memória e timeout padrão do v2 (timeout 60 s para a chamada ao Gemini) | desprezível: sem binário, sem imagem grande |
-| Chamada ao Gemini API | uma chamada por busca, com `google_search` (grounding), **plano gratuito** | **custo zero dentro da cota gratuita**, que é cobrada em conta própria, fora do compute do GCP. Os limites da cota gratuita (requisições por minuto e por dia) **não foram verificados** nesta etapa: conferir na página de limites antes do release |
-| Cota compartilhada | a cota do plano gratuito é da chave, e a chave é de todo o ministério | **Se a cota acabar, a busca cai para todas as pessoas ao mesmo tempo.** O Gemini responde 429, que vira `unavailable` (§4.4). É aceitável para o uso de um ministério, mas fica registrado: a pessoa precisa saber disso ao ver "busca indisponível" |
-| Extração (quatro fontes) | no navegador | zero custo de GCP; custo e limites são dos proxies (não verificados) |
-| Volume | estimativa: dezenas de buscas por semana (a confirmar pela pessoa) | dentro da cota, se a estimativa estiver certa |
+| `searchCifraClub` | Cloud Function leve, memória e timeout padrão do v2 (timeout 60 s) | desprezível: sem binário, sem imagem grande |
+| Chamada ao Gemini API | uma chamada por busca, com `google_search`, **plano gratuito** | zero dentro da cota gratuita, cobrada em conta própria (fora do compute do GCP). Limites da cota **não verificados**: conferir antes do release |
+| Cota compartilhada | a cota é da chave, que é de todo o ministério | **Cota esgotada derruba a busca para todos ao mesmo tempo.** O Gemini responde 429, que vira `unavailable` (§4.4). Aceito e registrado: é o que a pessoa escolheu |
+| Jina Reader | serviço gratuito, sem chave (G1: 200 sem autenticação) | zero custo de GCP. **Limites de uso e continuidade do serviço não verificados** (R-P3) |
+| Proxies HTML (fallback) | sem custo de GCP | não funcionam hoje (G1); custo zero, mas sem utilidade até voltarem |
+| Volume | estimativa: dezenas de buscas e extrações por semana (a confirmar pela pessoa) | dentro da cota, se a estimativa estiver certa |
 
-Nenhuma API nova no GCP além das que o projeto já usa. O Secret Manager guarda o secret do Firebase; se a API não estiver ativa no projeto, o CLI pede a ativação (passo manual, §7).
+Nenhuma API nova no GCP além das que o projeto já usa. O Secret Manager guarda o secret do Firebase; se a API não estiver ativa, o CLI pede a ativação (passo manual, §7).
 
 ### 3.2 Base e PR: sem estágio develop nesta entrega
 
@@ -70,10 +85,10 @@ Observação de trava: o `git-guard` pode bloquear PR com base `main` fora do fl
 
 ### 3.3 Gatilhos (demais)
 
-- **Gatilho 2 (muda o que um papel faz): sim, decidido.** Quem tem ministério passa a poder buscar cifras pela Cloud Function (guard `requireCatalogContributor`). A extração no navegador **não passa pelo servidor**: qualquer usuário logado consegue rodá-la no próprio navegador se a #215 não restringir a tela. A #215 precisa restringir (registrar no plano dela).
-- **Gatilho 4 (passo manual da pessoa): sim, em §7.** Criar a chave, ativar a API, guardar o secret no Firebase, e garantir que o secret existe **antes do merge direto em `main`** da PR que traz o callable. Sem o secret, o `firebase deploy` do release falha, e isso vira incidente.
-- **Gatilho 7 (trava): não.** `firebase.json`, `.github/workflows/deploy.yml` e `.claude/` ficam intactos. O deploy usa o secret sem mudar o workflow.
-- **Gatilho 1 e 6: não.** Nada é gravado. A busca manda ao Gemini só o nome da música (não é dado pessoal). A extração manda a URL da página aos proxies (R8).
+- **Gatilho 2 (muda o que um papel faz): sim, decidido.** Quem tem ministério passa a poder buscar cifras pela Cloud Function (guard `requireCatalogContributor`). A extração no navegador **não passa pelo servidor**: qualquer usuário logado consegue rodá-la se a #215 não restringir a tela. A #215 precisa restringir (registrar no plano dela).
+- **Gatilho 4 (passo manual da pessoa): sim, em §7.** A chave do Gemini, a API e o secret. O Jina **não** exige chave (G1), então não há passo manual para a extração. Garantir que o secret existe **antes do merge direto em `main`** da PR que traz o callable.
+- **Gatilho 7 (trava): não.** `firebase.json`, `.github/workflows/deploy.yml` e `.claude/` ficam intactos.
+- **Gatilho 1 e 6: não.** Nada é gravado. A busca manda ao Gemini só o nome da música. A extração manda a URL da página ao Jina e aos proxies (R8).
 - **Gatilho 5: não.** `docs/sistema.md` ("Não-objetivos decididos") não proíbe importar de fonte externa.
 
 ### 3.4 Modelo e endpoint do Gemini: verificação
@@ -86,29 +101,32 @@ Verificado com a documentação oficial (lida por um resumidor, que redirecionou
   - Forma B, `interactions` (documentação lida): `POST .../v1beta/interactions`, com header `Api-Revision: 2026-05-20`, com `"tools": [{"type": "google_search"}]`. Resposta em `steps`, com o passo `type: "model_output"` e o texto em `content`. **A forma da resposta não é a da forma A.**
 - **Modelo:** o protótipo usa `gemini-3-flash-preview`, que a documentação lida mostra como **Preview**, não descontinuado. A mesma página cita `gemini-3.5-flash-lite` e `gemini-helium` como recomendados. **Não confirmei os IDs na página bruta.**
 
-**Pendência explícita (bloqueia a Tarefa 3):** G0 (§6.3). A pessoa confirma endpoint, modelo e forma, e devolve o JSON bruto da resposta (sem a chave). Com o JSON bruto, o parser de `readGeminiText` é desenhado e testado contra a resposta real, e não contra o que se lembra da documentação. Se G0 escolher a forma B, `readGeminiText` muda por inteiro, não só a URL.
+**Pendência (bloqueia só a Tarefa 3, não a extração):** G0 (§6.3). A pessoa confirma endpoint, modelo e forma, e devolve o JSON bruto da resposta (sem a chave). Se G0 escolher a forma B, `readGeminiText` muda por inteiro.
 
 ### 3.5 Riscos
 
 | # | Risco | Como lidar |
 | --- | --- | --- |
-| R1 | O Cifra Club recusa o IP do GCP (**confirmado**, 403 com 429 bytes). | Nenhum acesso do servidor ao site. Busca no Gemini, página pelos proxies. |
-| R-P1 | Os quatro proxies também podem ser bloqueados pelo Cifra Club (são IPs compartilhados e conhecidos). | G1: spike local (§5, Tarefa 0). Se nenhuma fonte passa, a #212 para e volta para a pessoa. Se só algumas passam, a cadeia final tem só essas. |
-| R-P2 | Os proxies são serviços de terceiros: veem a URL, devolvem o HTML inteiro e podem registrar o acesso. | Assumido, com R8 aceito (§0, decisão 6). Não há dado pessoal no caminho. |
-| R-P3 | Disponibilidade e limites de uso dos proxies são desconhecidos. | Timeout por fonte (15 s), cancelamento das demais ao vencer, erro `unavailable` quando todas falham. |
+| R1 | **Confirmado:** o Cifra Club recusa requisição que não parece de navegador (403 de qualquer rede, G1). Não é só IP de datacenter. | Nenhum acesso direto do servidor ou do navegador ao site. Busca no Gemini; página pelo Jina e, se preciso, pelos proxies. |
+| R-P1 | **Confirmado:** AllOrigins (2 formas) e CodeTabs dão 500/521 (G1). | Ficam como fallback no código, sem custo extra de implementação. Não são a aposta principal. |
+| R-P2 | Os leitores e proxies são serviços de terceiros: veem a URL, recebem o HTML ou o texto da página e podem registrar o acesso. | R8 aceito (decisão 6). Não há dado pessoal no caminho. |
+| R-P3 | **Novo (consequência do G1): dependência de um único serviço gratuito.** O Jina é a única fonte que funcionou. Se ele cair, mudar o formato ou limitar o uso, a extração para (os fallbacks não funcionam hoje). | Registrado. Extração falha com `unavailable` e mensagem clara, sem travar a #215. Monitorar: se o Jina cair, a alternativa é um novo extrator ou um serviço pago, decisão da pessoa. |
+| R-P4 | **Confirmado:** disponibilidade e limites dos proxies são ruins. | Timeout por fonte (15 s), cancelamento das demais ao vencer, `unavailable` quando todas falham. |
+| R-P5 | **Formato do Markdown do Jina não verificado na resposta real.** O extrator (Tarefa 1b) foi desenhado sobre um exemplo sintético, inferido do uso típico de leitores de página. | **G4** (§6.3): a pessoa devolve a estrutura (não a letra) da resposta do Jina para a URL de teste. Se diferir, o extrator e a fixture mudam antes do merge. |
+| R-P6 | **CORS não verificado a partir do navegador.** G1 mediu status e conteúdo, não o cabeçalho `Access-Control-Allow-Origin`. Sem ele, o navegador bloqueia a leitura. | **G5** (§6.3): spike no navegador local (Playwright, fora do repositório) antes do merge da Tarefa 8. |
 | R-G1 | Endpoint, modelo e forma da resposta do Gemini podem não ser os do protótipo (§3.4). | G0 antes da Tarefa 3. Se G0 mudar a forma da resposta, muda `readGeminiText` (§4.4). |
 | R-G2 | O Gemini pode inventar URLs ou responder fora do formato. | Cada linha é lida com regex, a URL passa na allowlist, o host é normalizado e linhas inválidas são descartadas. Texto sem nenhuma linha válida é lista vazia (F14). |
 | R-G3 | Abuso de custo: qualquer catalog contributor pode fazer muitas buscas. | `maxInstances: 5` e o guard. Limite por usuário fica para depois (não pedido). |
-| R-G4 | **Secret ausente no release:** o `firebase deploy` das Functions falha se `GEMINI_API_KEY` não existe no projeto de produção. Isso vira incidente. | Gate G2 (§6.3): o secret existe antes do merge direto em `main`. |
-| R-G5 | **Plano gratuito:** o Google pode usar os dados das requisições gratuitas para melhorar produtos (termos da própria API). | Decisão da pessoa (decisão 5). O prompt é só o nome da música. Registrado. |
-| R-G6 | **Cota compartilhada:** cota esgotada derruba a busca para todas as pessoas ao mesmo tempo (429 vira `unavailable`). | Aceito e registrado (§3.1). A mensagem ao usuário diz "busca indisponível agora", sem detalhe do Gemini. |
+| R-G4 | **Secret ausente no release:** o `firebase deploy` falha se `GEMINI_API_KEY` não existe no projeto de produção. Isso vira incidente. | Gate G2 (§6.3). |
+| R-G5 | **Plano gratuito:** o Google pode usar os dados das requisições gratuitas para melhorar produtos (termos da API). | Decisão da pessoa (decisão 5). O prompt é só o nome da música. |
+| R-G6 | **Cota compartilhada:** cota esgotada derruba a busca para todos (429 vira `unavailable`). | Aceito e registrado (§3.1). A mensagem ao usuário diz "busca indisponível agora", sem detalhe do Gemini. |
 | R-G7 | Falha de configuração (modelo errado, chave errada) vira `unavailable` silencioso. | `generateSearchText` registra no log o status HTTP quando a chamada falha (F15). Nunca a query nem a chave. |
-| R-S | Prompt injection pelo texto da busca. | A saída é lida em formato estrito e cada URL passa na allowlist. Não há ação que dependa do texto além de montar candidatos. |
-| R8 | Rotear a página do Cifra Club por proxies de terceiros é uma forma explícita de contornar a proteção do site. Termos de uso e `robots.txt` **não foram verificados**. | **Aceito por agora** (decisão 6). Passo antes do release, não bloqueia a implementação: a pessoa verifica os termos e o `robots.txt` e registra o resultado na Análise da #212 (G3). |
+| R-S | Prompt injection pelo texto da busca. | A saída é lida em formato estrito e cada URL passa na allowlist. |
+| R8 | Ler a página do Cifra Club por leitores e proxies de terceiros é uma forma explícita de contornar a proteção do site. Termos de uso e `robots.txt` **não foram verificados**. | **Aceito por agora** (decisão 6). Passo antes do release (G3): verificar os termos e o `robots.txt` e registrar na Análise da #212. Não bloqueia a implementação. |
 
 ## 4. Interfaces TypeScript exatas
 
-### 4.1 `packages/chords/src/cifraclubErrors.ts` (puro, compartilhado)
+### 4.1 `packages/chords/src/cifraclubErrors.ts` (feito, `e5f56d8`)
 
 ```ts
 export type CifraClubErrorCode =
@@ -131,7 +149,7 @@ export class CifraClubError extends Error {
 }
 ```
 
-### 4.2 `packages/chords/src/cifraclubPage.ts` (puro, compartilhado)
+### 4.2 `packages/chords/src/cifraclubPage.ts` (feito, `e5f56d8`): extração de HTML
 
 ```ts
 export interface CifraClubPageFields {
@@ -143,19 +161,45 @@ export interface CifraClubPageFields {
   body: string | null;
 }
 
-/** Lê os três campos. Não interpreta: quem interpreta é `formatCifraClub`. */
 export function extractCifraClubPage(html: string): CifraClubPageFields;
 
-/**
- * true só para `https`, host `www.cifraclub.com.br` ou `cifraclub.com.br`, sem usuário, senha
- * nem porta, e caminho com pelo menos dois segmentos (`/banda/musica/`). `/busca/?q=...` é recusado.
- */
+/** true só para `https`, host `www.cifraclub.com.br` ou `cifraclub.com.br`, sem usuário, senha nem porta, e caminho com pelo menos dois segmentos. */
 export function isCifraClubPageUrl(url: string): boolean;
 ```
 
-Reexports em `packages/chords/src/index.ts` (Tarefa 1): `CifraClubError`, `CifraClubErrorCode`, `extractCifraClubPage`, `isCifraClubPageUrl`, `CifraClubPageFields`. **Não** reexportar `htmlToText`: nenhuma tarefa desta entrega precisa dele (F7).
+### 4.2b `packages/chords/src/cifraclubMarkdown.ts` (nova, Tarefa 1b): extração de Markdown
 
-### 4.3 `apps/functions/src/cifraclub/parseCandidates.ts` (puro)
+```ts
+export interface MarkdownCifraFields {
+  /** Valor depois de `Tom:` (negrito e marcadores de lista tirados); null se não achou. */
+  tone: string | null;
+  /** Valor depois de `Capotraste:`; null se não achou. */
+  capo: string | null;
+  /**
+   * Trecho da cifra, como texto puro, com uma linha por linha do Markdown (acordes e letra preservados).
+   * Começa na primeira linha de seção (`[Intro]`) ou de acordes; termina antes do primeiro rodapé
+   * (`Composição:`, `Cifra Club`, etc.) ou de título. Null se não há nenhuma linha de acordes.
+   */
+  body: string | null;
+}
+
+/** Extrator de Markdown. Reusa `classifyLine` (cifraclubLines.ts) para reconhecer acordes e seções. */
+export function extractCifraFromMarkdown(markdown: string): MarkdownCifraFields;
+```
+
+### 4.2c `packages/chords/src/cifraclubSource.ts` (nova, Tarefa 1b): combinador
+
+```ts
+/**
+ * Tenta os dois formatos na mesma resposta, sem precisar saber de antemão qual fonte devolve qual.
+ * HTML primeiro (exige `<pre>` da página); se não achou, Markdown. Body null = resposta sem cifra.
+ */
+export function extractCifraFromResponse(text: string): CifraClubPageFields;
+```
+
+`cifraclubSource.ts` importa `extractCifraClubPage` (cifraclubPage.ts) e `extractCifraFromMarkdown` (cifraclubMarkdown.ts). Reexports em `packages/chords/src/index.ts` (Tarefa 1b): `extractCifraFromMarkdown`, `MarkdownCifraFields`, `extractCifraFromResponse`.
+
+### 4.3 `apps/functions/src/cifraclub/parseCandidates.ts` (feito, `e5f56d8`)
 
 ```ts
 export interface CifraClubCandidate {
@@ -168,14 +212,11 @@ export const MAX_CANDIDATES = 10;
 
 /**
  * Lê o texto do modelo linha a linha, em formato de tabela: `ITEM | Nome | Artista | URL`.
- * - tira `*`, crases e os `|` das pontas da linha (tabela markdown);
- * - acha a URL por regex (`https?://` até espaço, `)`, `]`, `>`, aspas ou crase), tirando pontuação final,
- *   então aceita URL dentro de link markdown ou seguida de `)`/`>`;
+ * - tira `*`, crases e os `|` das pontas da linha;
+ * - acha a URL por regex (`https?://` até espaço, `)`, `]`, `>`, aspas ou crase), tirando pontuação final;
  * - nome e artista são os campos antes da URL, sem a coluna ITEM (texto ou número);
- * - host normalizado: a URL devolvida é sempre `https://www.cifraclub.com.br/<caminho>`, com ou sem `www.`
- *   na resposta, e o dedupe é pelo caminho;
- * - descarta linha sem URL, URL fora da allowlist, nome vazio, caminho repetido.
- * Devolve até MAX_CANDIDATES, na ordem do texto. Texto sem nenhuma linha válida devolve [] (válido).
+ * - host normalizado: `https://www.cifraclub.com.br/<caminho>`; dedupe pelo caminho.
+ * Descarta linha sem URL, URL fora da allowlist, nome vazio, caminho repetido. Até MAX_CANDIDATES.
  */
 export function parseGeminiCandidates(text: string): CifraClubCandidate[];
 ```
@@ -188,14 +229,13 @@ import { CifraClubError } from '@cifras/chords';
 /** Confirmado em G0 (§6.3). Placeholder até lá; nenhum teste depende do valor. */
 export const GEMINI_MODEL: string;
 
-/** Corpo da chamada com grounding, na forma confirmada em G0 (A `generateContent` ou B `interactions`). */
+/** Corpo da chamada com grounding, na forma confirmada em G0. */
 export function buildSearchBody(query: string): unknown;
 
 /**
- * Lê o texto da resposta, na forma confirmada em G0. **Pode mudar por inteiro** conforme G0:
- * forma A lê `candidates[0].content.parts[*].text`; forma B lê os `content` dos passos `model_output`.
- * Regra (F14): sem nenhum texto na resposta -> CifraClubError('unavailable'); texto sem linha válida
- * não é erro aqui (o parser devolve []).
+ * Lê o texto da resposta, na forma confirmada em G0. **Pode mudar por inteiro:** forma A lê
+ * `candidates[0].content.parts[*].text`; forma B lê os `content` dos passos `model_output`.
+ * Sem nenhum texto na resposta -> CifraClubError('unavailable'). Texto sem linha válida não é erro (o parser devolve []).
  */
 export function readGeminiText(json: unknown): string;
 
@@ -207,18 +247,15 @@ export interface GeminiDeps {
 
 /**
  * POST com a chave no header `x-goog-api-key` (nunca na URL). Toda falha vira CifraClubError('unavailable'):
- * rede (sem status), HTTP não-2xx (com status), corpo que não é JSON ou sem texto. Falha HTTP e de
- * rede são registradas com `console.error` contendo só o status (nunca a query, nunca a chave, nunca o corpo).
+ * rede (sem status), HTTP não-2xx (com status), corpo que não é JSON ou sem texto (`res.json()` dentro do try).
+ * Falha HTTP e de rede são registradas com `console.error` contendo só o status (nunca a query, a chave ou o corpo).
  */
 export function generateSearchText(query: string, deps: GeminiDeps): Promise<string>;
 ```
 
-### 4.5 `apps/functions/src/cifraclub/search.ts` (puro com dependência injetada)
+### 4.5 `apps/functions/src/cifraclub/search.ts`
 
 ```ts
-import { CifraClubError } from '@cifras/chords';
-import type { CifraClubCandidate } from './parseCandidates';
-
 export const MAX_QUERY_LENGTH = 100;
 
 /** Trim, colapsa espaços. Menos de 2 ou mais de 100 caracteres -> CifraClubError('invalid-query'). */
@@ -260,41 +297,41 @@ export const searchCifraClub = onCall(
 `GEMINI_API_KEY.value()` só dentro do handler. `toHttpsError(err)`:
 
 - `CifraClubError` com `invalid-query` ou `invalid-url` -> `invalid-argument`;
-- `CifraClubError` com `unavailable`, `blocked` -> `unavailable` (mensagem: "Busca indisponível agora. Tente de novo."), sem detalhe do Gemini;
+- `CifraClubError` com `unavailable` ou `blocked` -> `unavailable` ("Busca indisponível agora. Tente de novo."), sem detalhe do Gemini;
 - qualquer outro erro -> `HttpsError('internal', 'Não foi possível buscar agora. Tente de novo.')`, com `console.error` contendo só o nome da classe do erro (F9).
-
-O resultado é `{ candidates: CifraClubCandidate[] }`.
 
 ### 4.7 `apps/web/src/cifraclub/pageSources.ts`
 
 ```ts
-export type PageSourceName = 'allorigins-raw' | 'allorigins-get' | 'codetabs' | 'corsproxy';
+export type PageSourceName = 'jina' | 'allorigins-raw' | 'allorigins-get' | 'codetabs' | 'corsproxy';
 
 export interface PageSource {
   readonly name: PageSourceName;
-  /** URL do proxy para a página-alvo (já validada). */
+  /** `primary` é tentada sozinha e primeiro; `fallback` só depois, em corrida. */
+  readonly tier: 'primary' | 'fallback';
+  /** URL da fonte para a página-alvo (já validada). */
   buildUrl(target: string): string;
   /** Lê o corpo como texto. `allorigins-get` devolve JSON com `contents`; lança se não vier string. */
   readBody(res: Response): Promise<string>;
 }
 
-/** Quatro fontes (Jina Reader fora, decisão 4 do §0). A lista final é conferida contra o resultado de G1 (F16). */
 export const PAGE_SOURCES: readonly PageSource[];
 ```
 
-| Fonte | `buildUrl(target)` | Corpo |
-| --- | --- | --- |
-| `allorigins-raw` | `https://api.allorigins.win/raw?url=${encodeURIComponent(target)}` | HTML cru |
-| `allorigins-get` | `https://api.allorigins.win/get?url=${encodeURIComponent(target)}` | JSON, campo `contents` |
-| `codetabs` | `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(target)}` | HTML cru |
-| `corsproxy` | `https://corsproxy.io/?${encodeURIComponent(target)}` | HTML cru |
+| Fonte | Tier | `buildUrl(target)` | Corpo |
+| --- | --- | --- | --- |
+| `jina` | primary | `https://r.jina.ai/${target}` | texto (Markdown) |
+| `allorigins-raw` | fallback | `https://api.allorigins.win/raw?url=${encodeURIComponent(target)}` | HTML cru |
+| `allorigins-get` | fallback | `https://api.allorigins.win/get?url=${encodeURIComponent(target)}` | JSON, campo `contents` |
+| `codetabs` | fallback | `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(target)}` | HTML cru |
+| `corsproxy` | fallback | `https://corsproxy.io/?${encodeURIComponent(target)}` | HTML cru |
 
-Diferença em relação ao protótipo: o alvo é sempre `encodeURIComponent`, para o proxy não confundir a `?` da página com a sua própria query string.
+Os fallbacks são mantidos no código, sem custo extra de implementação, para o caso de algum voltar a funcionar (G1). O alvo dos proxies HTML é `encodeURIComponent`, para o proxy não confundir a `?` da página com a própria query string. O Jina recebe a URL crua, como o G1 testou.
 
 ### 4.8 `apps/web/src/cifraclub/fetchPage.ts`
 
 ```ts
-import { CifraClubError, extractCifraClubPage } from '@cifras/chords';
+import { CifraClubError, extractCifraFromResponse, isCifraClubPageUrl } from '@cifras/chords';
 import type { PageSource, PageSourceName } from './pageSources';
 
 export interface FetchedPage {
@@ -311,8 +348,9 @@ export interface FetchPageDeps {
 }
 
 /**
- * Corrida entre as fontes: vence a primeira cujo HTML tem o `<pre>` da cifra. As demais são canceladas.
- * URL fora da allowlist -> invalid-url, sem chamada. Nenhuma fonte válida -> unavailable.
+ * Ordem: (1) fontes `primary`, uma a uma; (2) só se nenhuma venceu, fontes `fallback` em corrida.
+ * "Vencer" = a resposta tem cifra, por `extractCifraFromResponse` (HTML ou Markdown). URL fora da allowlist
+ * -> invalid-url, sem chamada. Nenhuma fonte válida -> unavailable.
  */
 export function fetchCifraClubFields(url: string, deps: FetchPageDeps): Promise<FetchedPage>;
 ```
@@ -333,7 +371,7 @@ export function importCifraClubPage(
 
 ## 5. Tarefas
 
-Fluxo de cada tarefa: teste primeiro (vermelho), código, teste verde, commit em inglês (Conventional Commits). **Nenhum teste faz rede real:** todo `fetch` é mock tipado, sem parâmetros nomeados que não são usados (F6): mocks que não leem os argumentos usam `vi.fn<typeof fetch>(async () => ...)` ou não declaram parâmetros.
+Fluxo de cada tarefa: teste primeiro (vermelho), código, teste verde, commit em inglês (Conventional Commits). **Nenhum teste faz rede real:** todo `fetch` é mock tipado. Mocks que não leem os argumentos não declaram parâmetros nomeados (F6): `vi.fn<typeof fetch>(async () => ...)`.
 
 Regra de fixtures (§6.2): sintéticas, sem letra real, sem frase das #209 a #211 nem da Análise da #205, sem frase de outro teste do repositório. Capotraste de exemplo: `4ª casa` (`1ª casa` já está em `cifraclubCapo.test.ts`, F5).
 
@@ -341,211 +379,209 @@ Regra de fixtures (§6.2): sintéticas, sem letra real, sem frase das #209 a #21
 
 Arquivos: nenhum no repositório. Rascunhos fora dele.
 
-- [ ] **G0 (pessoa, Gemini):** ver §6.3. Saída: a forma (A ou B), o `<MODELO>`, e o JSON bruto da resposta (sem a chave).
-- [ ] **G1 (agente, spike local):** rodar as quatro fontes de §4.7 com a URL de teste `https://www.cifraclub.com.br/legiao-urbana/eduardo-e-monica/`, a partir da máquina de desenvolvimento (IP residencial), no máximo 2 requisições por fonte. Para cada uma: status HTTP, bytes, se o HTML tem `data-anchor="--chord-tone"` e `#chordPage` com `<pre>` (regex só para decidir), e se o cabeçalho `Access-Control-Allow-Origin` permite o navegador. **Sem HTML salvo no repositório** (tem letra real); se for salvar para estudo, fora do repositório, e apagar depois.
-- [ ] Devolver ao orquestrador o resultado de G1: quais fontes passam. Se nenhuma passar, parar (gate G1).
+- [x] **G1 (feito):** resultado em §1. Jina é a única fonte que funcionou.
+- [ ] **G4 (pessoa, estrutura do Jina):** ver §6.3. Não bloqueia a Tarefa 1b; confirma ou corrige o extrator antes do merge.
+- [ ] **G5 (agente, CORS):** ver §6.3. Antes do merge da Tarefa 8.
+- [ ] **G0 (pessoa, Gemini):** ver §6.3. Só bloqueia a Tarefa 3.
 
-### Tarefa 1: `packages/chords`: erro e extração (`backend-dev`)
+### Tarefa 1: `packages/chords`: erro e extração de HTML (feita, `e5f56d8`)
 
-Grupo A, primeiro passo (não depende de G0 nem de G1).
+Commit `e5f56d8`. Nada a fazer além da verificação da §8. Não alterar `cifraclubPage.ts`: continua sendo o extrator de HTML, agora um de dois.
 
-Arquivos:
-- Criar: `packages/chords/src/cifraclubErrors.ts`
-- Criar: `packages/chords/src/cifraclubPage.ts`
-- Criar: `packages/chords/src/cifraclubPage.test.ts`
-- Criar: `packages/chords/src/__tests__/cifraclubPageFixtures.ts`
-- Modificar: `packages/chords/src/index.ts` (reexports, §4.2)
+### Tarefa 1b: extrator de Markdown e combinador (`backend-dev`)
 
-- [ ] **Fixture** (`cifraclubPageFixtures.ts`):
-
-```ts
-// Página inventada, com a estrutura do Cifra Club. Sem letra real.
-export const TONE_HTML = 'Dm (com forma de F)';
-export const CAPO_HTML = '4ª casa';
-
-export const PAGE_HTML = `
-<html><body>
-  <div class="cabecalho">
-    <button data-anchor="--chord-tone" class="btn">${TONE_HTML}</button>
-    <button class="btn" data-anchor="--chord-capo">${CAPO_HTML}</button>
-  </div>
-  <div id="menu"><pre>NAO DEVE SER LIDO</pre></div>
-  <main id="chordPage"><article>
-    <pre><div><b>F</b>   <b>Bb</b></div><div>Janela sem nome ao vento</div></pre>
-  </article></main>
-</body></html>`;
-
-export const PAGE_WITHOUT_CAPO = PAGE_HTML.replace(/<button class="btn" data-anchor="--chord-capo">.*?<\/button>/, '');
-
-export const PAGE_WITHOUT_PRE = '<html><body><main id="chordPage"><article><p>Página sem bloco de acordes</p></article></main></body></html>';
-```
-
-- [ ] **Teste** (`cifraclubPage.test.ts`):
-
-```ts
-import { describe, expect, it } from 'vitest';
-import { extractCifraClubPage, isCifraClubPageUrl } from './cifraclubPage';
-import { CAPO_HTML, PAGE_HTML, PAGE_WITHOUT_CAPO, PAGE_WITHOUT_PRE, TONE_HTML } from './__tests__/cifraclubPageFixtures';
-
-describe('extractCifraClubPage', () => {
-  it('lê tom, capotraste e o primeiro pre depois de chordPage', () => {
-    const f = extractCifraClubPage(PAGE_HTML);
-    expect(f.tone).toBe(TONE_HTML);
-    expect(f.capo).toBe(CAPO_HTML);
-    expect(f.body).toContain('<div><b>F</b>');
-    expect(f.body).not.toContain('NAO DEVE SER LIDO');
-  });
-  it('capotraste ausente vira null', () => {
-    expect(extractCifraClubPage(PAGE_WITHOUT_CAPO).capo).toBeNull();
-  });
-  it('sem o pre da cifra, body é null', () => {
-    expect(extractCifraClubPage(PAGE_WITHOUT_PRE).body).toBeNull();
-  });
-  it('aceita atributos em outra ordem e aspas simples', () => {
-    const html = "<button class='x' data-anchor='--chord-tone'>G</button><main id='chordPage'><pre>a</pre></main>";
-    expect(extractCifraClubPage(html)).toMatchObject({ tone: 'G', body: 'a' });
-  });
-  it('HTML vazio devolve tudo null', () => {
-    expect(extractCifraClubPage('')).toEqual({ tone: null, capo: null, body: null });
-  });
-});
-
-describe('isCifraClubPageUrl', () => {
-  it.each([
-    'https://www.cifraclub.com.br/banda/musica/',
-    'https://cifraclub.com.br/banda/musica/',
-  ])('aceita %s', (url) => expect(isCifraClubPageUrl(url)).toBe(true));
-
-  it.each([
-    'http://www.cifraclub.com.br/banda/musica/',
-    'https://www.cifraclub.com.br.evil.test/x/y/',
-    'https://user:pass@www.cifraclub.com.br/x/y/',
-    'https://www.cifraclub.com.br:8443/x/y/',
-    'https://www.cifraclub.com.br/',
-    'https://www.cifraclub.com.br/banda/',
-    'https://www.cifraclub.com.br/busca/?q=abc',
-    'not a url',
-    '',
-  ])('recusa %s', (url) => expect(isCifraClubPageUrl(url)).toBe(false));
-});
-```
-
-- [ ] Rodar e ver a falha.
-- [ ] **Código** (`cifraclubErrors.ts` como em §4.1; `cifraclubPage.ts`):
-
-```ts
-const HOSTS = new Set(['www.cifraclub.com.br', 'cifraclub.com.br']);
-const TONE_BUTTON = /<button\b[^>]*\bdata-anchor=["']--chord-tone["'][^>]*>([\s\S]*?)<\/button>/i;
-const CAPO_BUTTON = /<button\b[^>]*\bdata-anchor=["']--chord-capo["'][^>]*>([\s\S]*?)<\/button>/i;
-const CHORD_PAGE = /id=["']chordPage["']/i;
-const PRE = /<pre\b[^>]*>([\s\S]*?)<\/pre>/i;
-
-export function extractCifraClubPage(html: string): CifraClubPageFields {
-  const tone = TONE_BUTTON.exec(html)?.[1] ?? null;
-  const capo = CAPO_BUTTON.exec(html)?.[1] ?? null;
-  const anchor = CHORD_PAGE.exec(html);
-  const body = anchor ? (PRE.exec(html.slice(anchor.index))?.[1] ?? null) : null;
-  return { tone, capo, body };
-}
-
-export function isCifraClubPageUrl(raw: string): boolean {
-  try {
-    const url = new URL(raw);
-    const segments = url.pathname.split('/').filter(Boolean);
-    return (
-      url.protocol === 'https:' &&
-      HOSTS.has(url.hostname) &&
-      url.username === '' &&
-      url.password === '' &&
-      url.port === '' &&
-      segments.length >= 2
-    );
-  } catch {
-    return false;
-  }
-}
-```
-
-- [ ] `npm test -w @cifras/chords` verde; `npm run typecheck -w @cifras/chords`.
-- [ ] Commit: `feat(212): add cifraclub page extraction and shared error type`.
-
-### Tarefa 2: `parseGeminiCandidates` (`backend-dev`)
-
-Grupo A, segundo passo: **depende da Tarefa 1** (usa `isCifraClubPageUrl`). Não depende de G0.
+Grupo A. **Não depende de G0 nem de G4** (a fixture é sintética). Depende de `classifyLine` (`cifraclubLines.ts`, #209) e de `cifraclubPage.ts` (Tarefa 1).
 
 Arquivos:
-- Criar: `apps/functions/src/cifraclub/parseCandidates.test.ts`
-- Criar: `apps/functions/src/cifraclub/parseCandidates.ts`
+- Criar: `packages/chords/src/__tests__/cifraclubMarkdownFixtures.ts`
+- Criar: `packages/chords/src/cifraclubMarkdown.test.ts`
+- Criar: `packages/chords/src/cifraclubMarkdown.ts`
+- Criar: `packages/chords/src/cifraclubSource.test.ts`
+- Criar: `packages/chords/src/cifraclubSource.ts`
+- Modificar: `packages/chords/src/index.ts` (reexports, §4.2b e §4.2c)
 
-- [ ] **Teste** (sintético):
+- [ ] **Fixture sintética** (`cifraclubMarkdownFixtures.ts`). Texto inventado, no formato que um leitor de páginas costuma devolver (cabeçalho com `Title:`, `URL Source:`, `Markdown Content:`; `Tom:` e `Capotraste:` em negrito; cifra com colchetes escapados; rodapé de composição). **O formato é um palpite até G4**; o teste é atualizado se G4 mostrar outro.
 
 ```ts
-import { describe, expect, it } from 'vitest';
-import { MAX_CANDIDATES, parseGeminiCandidates } from './parseCandidates';
+// Texto inventado, no formato típico de um leitor de página (Markdown). Sem letra real.
+export const MD_TONE = 'Ebm';
+export const MD_CAPO = '4ª casa';
 
-const TEXT = [
-  'ITEM | Nome | Artista | URL',
-  'ITEM | Canção Inventada | Banda Fictícia | https://www.cifraclub.com.br/banda-ficticia/cancao-inventada/',
-  '**2** | **Outra Letra** | Grupo Teste | https://cifraclub.com.br/grupo-teste/outra-letra/.',
-  'texto solto sem link',
-  'ITEM | Fora | Ninguém | https://exemplo.invalido/x/y/',
-  'ITEM | Canção Inventada | Banda Fictícia | https://www.cifraclub.com.br/banda-ficticia/cancao-inventada/',
-  'ITEM | Sem link | Alguém |',
-  'ITEM |  | Alguém | https://www.cifraclub.com.br/alguem/sem-titulo/',
-  '| ITEM | Tabela | Markdown | https://www.cifraclub.com.br/tabela/markdown/ |',
-  '1. Link | [Título com link](https://www.cifraclub.com.br/banda-link/titulo-link/) | Artista Link',
-  'ITEM | Entre aspas | Banda | <https://www.cifraclub.com.br/banda-aspas/entre-aspas/>',
+export const MD_PAGE = [
+  'Title: Música Inventada - Banda Fictícia',
+  '',
+  'URL Source: https://www.cifraclub.com.br/banda-ficticia/musica-inventada/',
+  '',
+  'Markdown Content:',
+  '# Música Inventada - Banda Fictícia',
+  '',
+  `**Tom:** ${MD_TONE}`,
+  `**Capotraste:** ${MD_CAPO}`,
+  '',
+  '\\[Intro\\] Dm  Gm7  Bb',
+  '',
+  '\\[Primeira Parte\\]',
+  '',
+  '    Dm            Gm7',
+  'Vento leve pela janela',
+  '',
+  'Composição: Autor Inventado',
+  'Cifra Club PRO',
 ].join('\n');
 
-describe('parseGeminiCandidates', () => {
-  it('lê só as linhas válidas, normaliza o host, sem duplicar', () => {
-    expect(parseGeminiCandidates(TEXT)).toEqual([
-      { title: 'Canção Inventada', artist: 'Banda Fictícia', url: 'https://www.cifraclub.com.br/banda-ficticia/cancao-inventada/' },
-      { title: 'Outra Letra', artist: 'Grupo Teste', url: 'https://www.cifraclub.com.br/grupo-teste/outra-letra/' },
-      { title: 'Tabela', artist: 'Markdown', url: 'https://www.cifraclub.com.br/tabela/markdown/' },
-      { title: 'Título com link', artist: 'Artista Link', url: 'https://www.cifraclub.com.br/banda-link/titulo-link/' },
-      { title: 'Entre aspas', artist: 'Banda', url: 'https://www.cifraclub.com.br/banda-aspas/entre-aspas/' },
-    ]);
+// Página de erro em HTML: o combinador não pode tomá-la por cifra.
+export const HTML_ERROR_PAGE = '<html><body><h1>Página indisponível</h1></body></html>';
+
+// Markdown sem nenhuma linha de acordes: sem cifra.
+export const MD_WITHOUT_CHORDS = 'Title: Outra coisa\n\nMarkdown Content:\nTexto solto sem acordes.';
+```
+
+- [ ] **Teste** (`cifraclubMarkdown.test.ts`):
+
+```ts
+import { describe, expect, it } from 'vitest';
+import { extractCifraFromMarkdown } from './cifraclubMarkdown';
+import { MD_CAPO, MD_PAGE, MD_TONE, MD_WITHOUT_CHORDS } from './__tests__/cifraclubMarkdownFixtures';
+
+describe('extractCifraFromMarkdown', () => {
+  it('lê tom e capotraste mesmo com negrito', () => {
+    const f = extractCifraFromMarkdown(MD_PAGE);
+    expect(f.tone).toBe(MD_TONE);
+    expect(f.capo).toBe(MD_CAPO);
   });
-  it('a mesma música com e sem www é um candidato só', () => {
-    const out = parseGeminiCandidates(
-      'ITEM | A | B | https://cifraclub.com.br/x/y/\nITEM | A | B | https://www.cifraclub.com.br/x/y/',
-    );
-    expect(out).toHaveLength(1);
+  it('o corpo começa no [Intro], sem o cabeçalho, e inclui acordes e letra', () => {
+    const f = extractCifraFromMarkdown(MD_PAGE);
+    expect(f.body).not.toBeNull();
+    expect(f.body!.startsWith('[Intro] Dm  Gm7  Bb')).toBe(true);
+    expect(f.body).toContain('    Dm            Gm7');
+    expect(f.body).toContain('Vento leve pela janela');
+    expect(f.body).not.toContain('Title:');
+    expect(f.body).not.toContain('Tom:');
   });
-  it('texto vazio ou sem linha válida devolve []', () => {
-    expect(parseGeminiCandidates('')).toEqual([]);
-    expect(parseGeminiCandidates('nenhum resultado encontrado')).toEqual([]);
+  it('para no rodapé de composição', () => {
+    const f = extractCifraFromMarkdown(MD_PAGE);
+    expect(f.body).not.toContain('Composição');
+    expect(f.body).not.toContain('Cifra Club PRO');
   });
-  it('limita a MAX_CANDIDATES e mantém a ordem', () => {
-    const many = Array.from({ length: MAX_CANDIDATES + 3 }, (_, i) =>
-      `ITEM | Faixa ${i} | Artista ${i} | https://www.cifraclub.com.br/artista-${i}/musica-${i}/`,
-    ).join('\n');
-    const out = parseGeminiCandidates(many);
-    expect(out).toHaveLength(MAX_CANDIDATES);
-    expect(out[0]!.title).toBe('Faixa 0');
+  it('sem linha de acordes, body é null', () => {
+    expect(extractCifraFromMarkdown(MD_WITHOUT_CHORDS).body).toBeNull();
   });
-  it('artista vazio é aceito como string vazia', () => {
-    expect(parseGeminiCandidates('ITEM | Título | | https://www.cifraclub.com.br/banda/titulo/')).toEqual([
-      { title: 'Título', artist: '', url: 'https://www.cifraclub.com.br/banda/titulo/' },
-    ]);
+  it('capotraste ausente vira null', () => {
+    const semCapo = MD_PAGE.replace(/\*\*Capotraste:\*\*.*\n/, '');
+    expect(extractCifraFromMarkdown(semCapo).capo).toBeNull();
+  });
+  it('tira escapes do Markdown dos colchetes', () => {
+    expect(extractCifraFromMarkdown(MD_PAGE).body).toContain('[Intro]');
+    expect(extractCifraFromMarkdown(MD_PAGE).body).not.toContain('\\[');
+  });
+});
+```
+
+- [ ] **Teste do combinador** (`cifraclubSource.test.ts`):
+
+```ts
+import { describe, expect, it } from 'vitest';
+import { extractCifraFromResponse } from './cifraclubSource';
+import { HTML_ERROR_PAGE, MD_PAGE, MD_WITHOUT_CHORDS } from './__tests__/cifraclubMarkdownFixtures';
+import { PAGE_HTML, TONE_HTML } from './__tests__/cifraclubPageFixtures';
+
+describe('extractCifraFromResponse', () => {
+  it('HTML com a cifra vai pelo extrator de HTML', () => {
+    expect(extractCifraFromResponse(PAGE_HTML)).toMatchObject({ tone: TONE_HTML });
+  });
+  // Nota: TONE_HTML é o tom já usado no fixture HTML (cifraclubPageFixtures.ts); o combinador só lê o valor.
+  it('Markdown com a cifra vai pelo extrator de Markdown', () => {
+    expect(extractCifraFromResponse(MD_PAGE).body).toContain('[Intro]');
+  });
+  it('página de erro em HTML não vira cifra', () => {
+    expect(extractCifraFromResponse(HTML_ERROR_PAGE).body).toBeNull();
+  });
+  it('Markdown sem acordes não vira cifra', () => {
+    expect(extractCifraFromResponse(MD_WITHOUT_CHORDS).body).toBeNull();
   });
 });
 ```
 
 - [ ] Rodar e ver a falha.
-- [ ] **Código:** por linha: remover `*`, crases e os `|` das pontas; achar a URL com `/https?:\/\/[^\s)\]>"'`]+/`; tirar pontuação final (`.,;:`); validar com `isCifraClubPageUrl` e normalizar para `https://www.cifraclub.com.br${new URL(u).pathname}`; a parte da linha sem a URL vira `fields` (`split('|')`, `trim`); se o primeiro campo é `ITEM` ou número, sai; título é o primeiro campo, artista o segundo (ou `''`). Título vazio descarta. Dedupe pelo caminho. Parar em `MAX_CANDIDATES`.
-- [ ] Testes verdes. Commit: `feat(212): parse gemini search lines into cifraclub candidates`.
+- [ ] **Código** (`cifraclubMarkdown.ts`):
+
+```ts
+import { classifyLine } from './cifraclubLines';
+
+export interface MarkdownCifraFields {
+  tone: string | null;
+  capo: string | null;
+  body: string | null;
+}
+
+const TONE = /^(?:[-*]\s+)?Tom:\s*(.+?)\s*$/i;
+const CAPO = /^(?:[-*]\s+)?Capotraste:\s*(.+?)\s*$/i;
+const PREAMBLE = /^(Title:|URL Source:|Markdown Content:)/i;
+const FOOTER = /^(Composição|Compositor|Cifra Club|Enviada por|Veja também|Compartilhe|Tags?:|Confira)/i;
+
+// Tira o que o Markdown acrescenta: negrito, títulos, citações e escapes (colchetes escapados pelo leitor).
+function clean(raw: string): string {
+  return raw
+    .replace(/\*\*|__/g, '')
+    .replace(/^#{1,6}\s+/, '')
+    .replace(/^>\s?/, '')
+    .replace(/\\([\[\]()*_`#\\-])/g, '$1');
+}
+
+export function extractCifraFromMarkdown(markdown: string): MarkdownCifraFields {
+  const raw = markdown.split('\n').filter((l) => !/^\s*```/.test(l));
+  const lines = raw.map(clean);
+
+  const tone = lines.map((l) => TONE.exec(l)?.[1]).find((v) => v !== undefined) ?? null;
+  const capo = lines.map((l) => CAPO.exec(l)?.[1]).find((v) => v !== undefined) ?? null;
+
+  // Início: seção ou linha de acordes, sem ser cabeçalho. A ambígua (A/E sozinho) não inicia.
+  const isHeader = (l: string) => TONE.test(l) || CAPO.test(l) || PREAMBLE.test(l.trim());
+  const start = lines.findIndex((l) => !isHeader(l) && (classifyLine(l).kind === 'section' || classifyLine(l).kind === 'chords'));
+  if (start === -1) return { tone, capo, body: null };
+
+  // Fim: rodapé ou título markdown (linha que era `#` no original).
+  let end = start + 1;
+  while (end < lines.length && !FOOTER.test(lines[end]!.trim()) && !/^#{1,6}\s/.test(raw[end]!)) end++;
+
+  const body = lines.slice(start, end).join('\n').trimEnd();
+  return { tone, capo, body };
+}
+```
+
+  (`cifraclubSource.ts`):
+
+```ts
+import { extractCifraClubPage, type CifraClubPageFields } from './cifraclubPage';
+import { extractCifraFromMarkdown } from './cifraclubMarkdown';
+
+export function extractCifraFromResponse(text: string): CifraClubPageFields {
+  const html = extractCifraClubPage(text);
+  if (html.body !== null) return html;
+  const md = extractCifraFromMarkdown(text);
+  return { tone: md.tone, capo: md.capo, body: md.body };
+}
+```
+
+  Nota: `extractCifraClubPage` procura `<pre>` depois de `id="chordPage"`; numa página de erro em HTML, não acha, e o combinador cai no Markdown, que não acha acordes. Portanto `body` é null. Testado.
+
+- [ ] Reexports em `packages/chords/src/index.ts` (§4.2b e §4.2c).
+- [ ] `npm test -w @cifras/chords` verde; `npm run typecheck -w @cifras/chords`.
+- [ ] Commit: `feat(212): add markdown cifra extractor and response combinator`.
+
+### Tarefa 2: `parseGeminiCandidates` (feita, `e5f56d8`)
+
+Commit `e5f56d8`. Verificação na §8: conferir que a implementação cumpre §4.3 (regex da URL, host normalizado, `|` das pontas, dedupe por caminho). Se não cumprir, correção em commit próprio.
 
 ### Tarefa 3: cliente do Gemini (`backend-dev`)
 
-Grupo B. **Depende de G0** (forma, modelo e JSON bruto) e da Tarefa 1 (`CifraClubError`). Não começa antes de G0.
+Grupo B1. **Depende de G0** (forma, modelo e JSON bruto) e da Tarefa 1 (`CifraClubError`).
 
 Arquivos:
 - Criar: `apps/functions/src/cifraclub/gemini.test.ts`
 - Criar: `apps/functions/src/cifraclub/gemini.ts`
 
-- [ ] **Teste** (mock tipado; a chave nunca aparece na URL nem nos logs). A resposta de exemplo é a do JSON bruto de G0, reescrita com texto sintético e sem a chave.
+- [ ] **Teste** (mock tipado; a chave nunca aparece na URL nem nos logs). Resposta de exemplo sintética, na forma A. Trocar pela forma de G0 se a forma B for a escolhida.
 
 ```ts
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -555,7 +591,6 @@ import { buildSearchBody, generateSearchText, readGeminiText } from './gemini';
 const KEY = 'chave-inventada-para-teste';
 const QUERY = 'Canção Inventada';
 
-// Resposta de exemplo na forma A. Trocar pela forma de G0 se a forma B for a escolhida.
 const OK_JSON = { candidates: [{ content: { parts: [{ text: 'ITEM | Canção Inventada | Banda Fictícia | https://www.cifraclub.com.br/banda/cancao/' }] } }] };
 
 function fakeFetch(res: { ok?: boolean; status?: number; body?: unknown; jsonThrows?: boolean } = {}) {
@@ -589,7 +624,7 @@ describe('readGeminiText', () => {
     const json = { candidates: [{ content: { parts: [{ text: 'linha 1' }, { text: 'linha 2' }] } }] };
     expect(readGeminiText(json)).toBe('linha 1\nlinha 2');
   });
-  it('resposta sem nenhum texto é unavailable (falha do serviço, não lista vazia)', () => {
+  it('resposta sem nenhum texto é unavailable', () => {
     let caught: unknown;
     try {
       readGeminiText({ candidates: [] });
@@ -622,7 +657,7 @@ describe('generateSearchText', () => {
     expect(logged).not.toContain(KEY);
     expect(logged).not.toContain(QUERY);
   });
-  it('corpo que não é JSON vira unavailable (F9), não SyntaxError', async () => {
+  it('corpo que não é JSON vira unavailable, não SyntaxError', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     await expect(generateSearchText(QUERY, depsOf(fakeFetch({ jsonThrows: true }))))
       .rejects.toMatchObject({ code: 'unavailable', status: 200 });
@@ -639,20 +674,20 @@ describe('generateSearchText', () => {
 - [ ] Rodar e ver a falha.
 - [ ] **Código:**
   - `GEMINI_MODEL` e a URL interna: forma A `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`; forma B `https://generativelanguage.googleapis.com/v1beta/interactions`, com `Api-Revision: 2026-05-20`. Conforme G0.
-  - `buildSearchBody(query)`: prompt em pt-BR que pede pesquisar no Google a música entre aspas, listar até 10 páginas de `cifraclub.com.br`, responder só com linhas `ITEM | Nome | Artista | URL`, sem texto antes nem depois. A ferramenta de pesquisa do Google no formato de G0.
-  - `readGeminiText`: na forma A, lê `candidates[0].content.parts`; sem nenhum `text` string, lança `unavailable`. Na forma B, a regra é a mesma sobre os `model_output` de `steps` (a ser confirmado com o JSON de G0).
-  - `generateSearchText`: `fetch` com `method: 'POST'`, `headers` com `content-type` e `x-goog-api-key`, `body` em JSON, `signal: AbortSignal.timeout(timeoutMs ?? 45_000)` (aqui é Node 22, não jsdom: o F11 vale só para `apps/web`). Rede: `console.error('cifraclub: gemini network error')` e `unavailable`. HTTP não-2xx: `console.error('cifraclub: gemini http error', { status })` e `unavailable(status)`. Depois, `res.json()` **dentro do try** (F9): JSON inválido vira `unavailable(status)`. Nenhuma query, chave ou corpo no log.
+  - `buildSearchBody(query)`: prompt em pt-BR que pede pesquisar no Google a música entre aspas, listar até 10 páginas de `cifraclub.com.br`, responder só com linhas `ITEM | Nome da música | Artista | URL`, sem texto antes nem depois.
+  - `readGeminiText`: forma A lê `candidates[0].content.parts`; sem nenhum `text` string, lança `unavailable`. Forma B: mesma regra sobre os `model_output` de `steps`, a confirmar com o JSON de G0.
+  - `generateSearchText`: `fetch` com `method: 'POST'`, headers `content-type` e `x-goog-api-key`, `body` em JSON, `signal: AbortSignal.timeout(timeoutMs ?? 45_000)` (aqui é Node 22, não jsdom: o F11 vale só para `apps/web`). Rede: `console.error('cifraclub: gemini network error')` e `unavailable`. HTTP não-2xx: `console.error('cifraclub: gemini http error', { status })` e `unavailable(status)`. `res.json()` **dentro do try** (F9): JSON inválido vira `unavailable(status)`.
 - [ ] Testes verdes. Commit: `feat(212): add gemini grounded search client`.
 
 ### Tarefa 4: busca (`backend-dev`)
 
-Grupo: depois das Tarefas 2 e 3.
+Grupo B1, depois da Tarefa 3.
 
 Arquivos:
 - Criar: `apps/functions/src/cifraclub/search.test.ts`
 - Criar: `apps/functions/src/cifraclub/search.ts`
 
-- [ ] **Teste** (geradores como mock tipado, sem parâmetros não usados, F6):
+- [ ] **Teste:**
 
 ```ts
 import { describe, expect, it, vi } from 'vitest';
@@ -713,7 +748,7 @@ describe('findCandidates', () => {
 
 ### Tarefa 5: callable e secret (`backend-dev`)
 
-Grupo: depois da Tarefa 4. **Não mergear antes do gate G2** (§6.3).
+Grupo B1, depois da Tarefa 4. **Não mergear antes do gate G2** (§6.3).
 
 Arquivos:
 - Modificar: `apps/functions/src/index.ts` (`defineSecret`, `searchCifraClub`, `toHttpsError`)
@@ -745,13 +780,13 @@ function callableBlock(name: string): string {
 ```
 
 - [ ] Rodar e ver as falhas.
-- [ ] **Código:** o `defineSecret` e o `onCall` de §4.6; `requireCatalogContributor(guardDeps, uid)` antes de qualquer outra coisa; `data = (request.data ?? {})` como em `getStats` (F10); `toHttpsError` conforme §4.6, com `console.error` só do nome da classe do erro.
+- [ ] **Código:** o `defineSecret` e o `onCall` de §4.6; `requireCatalogContributor(guardDeps, uid)` antes de qualquer outra coisa; `data = (request.data ?? {})` como em `getStats` (F10); `toHttpsError` conforme §4.6.
 - [ ] `npm test -w @cifras/functions`, `npm run typecheck -w @cifras/functions`, `npm run build -w @cifras/functions` verdes.
 - [ ] Commit: `feat(212): expose searchCifraClub callable with gemini secret`.
 
 ### Tarefa 6: fontes de página no navegador (`frontend-dev`)
 
-Grupo A, paralelo à cadeia T1→T2. **Não depende de G0.** A lista final de fontes é conferida contra o resultado de G1 antes do commit (F16): se G1 tirar alguma fonte, a lista e os testes mudam juntos.
+Grupo A. **Não depende de G0 nem de G4.** A lista é conferida contra G5 (CORS) antes do merge da Tarefa 8.
 
 Arquivos:
 - Criar: `apps/web/src/cifraclub/pageSources.test.ts`
@@ -767,10 +802,12 @@ const TARGET = 'https://www.cifraclub.com.br/banda-inventada/musica-inventada/';
 const byName = (name: PageSourceName) => PAGE_SOURCES.find((s) => s.name === name)!;
 
 describe('PAGE_SOURCES', () => {
-  it('tem as quatro fontes, sem Jina Reader', () => {
-    expect(PAGE_SOURCES.map((s) => s.name)).toEqual(['allorigins-raw', 'allorigins-get', 'codetabs', 'corsproxy']);
+  it('tem as cinco fontes; o Jina é a única primária', () => {
+    expect(PAGE_SOURCES.map((s) => s.name)).toEqual(['jina', 'allorigins-raw', 'allorigins-get', 'codetabs', 'corsproxy']);
+    expect(PAGE_SOURCES.filter((s) => s.tier === 'primary').map((s) => s.name)).toEqual(['jina']);
   });
-  it('cada buildUrl monta a URL da fonte, com o alvo escapado', () => {
+  it('cada buildUrl monta a URL da fonte, com o alvo escapado onde o proxy usa query string', () => {
+    expect(byName('jina').buildUrl(TARGET)).toBe(`https://r.jina.ai/${TARGET}`);
     expect(byName('allorigins-raw').buildUrl(TARGET)).toBe(`https://api.allorigins.win/raw?url=${encodeURIComponent(TARGET)}`);
     expect(byName('allorigins-get').buildUrl(TARGET)).toBe(`https://api.allorigins.win/get?url=${encodeURIComponent(TARGET)}`);
     expect(byName('codetabs').buildUrl(TARGET)).toBe(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(TARGET)}`);
@@ -784,36 +821,56 @@ describe('PAGE_SOURCES', () => {
     const res = new Response(JSON.stringify({ contents: null }));
     await expect(byName('allorigins-get').readBody(res)).rejects.toThrow();
   });
-  it('readBody das fontes de HTML cru devolve o texto da resposta', async () => {
+  it('readBody do Jina e dos proxies HTML devolve o texto da resposta', async () => {
+    await expect(byName('jina').readBody(new Response('Title: x'))).resolves.toBe('Title: x');
     await expect(byName('codetabs').readBody(new Response('<p>oi</p>'))).resolves.toBe('<p>oi</p>');
   });
 });
 ```
 
 - [ ] Rodar e ver a falha.
-- [ ] **Código:** `PAGE_SOURCES` com os quatro objetos de §4.7. `allorigins-get` faz `JSON.parse(await res.text())` e confere `typeof contents === 'string'`; as demais leem `res.text()`.
+- [ ] **Código:** `PAGE_SOURCES` com os cinco objetos de §4.7. `allorigins-get` faz `JSON.parse(await res.text())` e confere `typeof contents === 'string'`; as demais leem `res.text()`.
 - [ ] Testes verdes; typecheck do `apps/web`.
-- [ ] Commit: `feat(212): add cifraclub page proxy sources`.
+- [ ] Commit: `feat(212): add cifraclub page sources with jina as primary`.
 
-### Tarefa 7: corrida entre fontes (`frontend-dev`)
+### Tarefa 7: corrida e fallback no navegador (`frontend-dev`)
 
-Grupo: **depende de G1** (lista final de fontes), da Tarefa 1 (`CifraClubError`, `extractCifraClubPage`) e da Tarefa 6.
+Grupo B2. **Depende da Tarefa 1b, da Tarefa 6 e de G1 (feito).** Não depende de G0.
 
 Arquivos:
 - Criar: `apps/web/src/cifraclub/fetchPage.test.ts`
 - Criar: `apps/web/src/cifraclub/fetchPage.ts`
+- Criar: `apps/web/src/cifraclub/__fixtures__/jina.ts`
 - Criar: `apps/web/src/cifraclub/__fixtures__/page.ts`
 
-Sem `AbortSignal.any` nem `AbortSignal.timeout` (F11): o `apps/web` roda em jsdom 31.0.1 (`vite.config.ts`, `environment: 'jsdom'`), e esses métodos não estão garantidos ali. Usa-se `AbortController` e `setTimeout` com limpeza em `finally`.
+Sem `AbortSignal.any` nem `AbortSignal.timeout` (F11): o `apps/web` roda em jsdom 31.0.1 (`vite.config.ts`, `environment: 'jsdom'`), e esses métodos não estão garantidos ali. Usa-se `AbortController` e `setTimeout`, com limpeza em `finally`.
 
-- [ ] **Fixture própria** (não importar de `packages`; sem letra real):
+- [ ] **Fixtures próprias** (não importar de `packages`; sem letra real). Markdown no formato do leitor (mesmo palpite de §5, Tarefa 1b; ajustar com G4) e uma página HTML:
 
 ```ts
-// Página inventada. Sem letra real.
+// __fixtures__/jina.ts: Markdown inventado, no formato do leitor. Sem letra real.
+export const JINA_MARKDOWN = [
+  'Title: Música Inventada - Banda Fictícia',
+  '',
+  'Markdown Content:',
+  '**Tom:** Dm',
+  '**Capotraste:** 4ª casa',
+  '',
+  '\\[Intro\\] Dm  Gm7',
+  '',
+  '    Dm            Gm7',
+  'Vento leve pela janela',
+  '',
+  'Composição: Autor Inventado',
+].join('\n');
+```
+
+```ts
+// __fixtures__/page.ts: página HTML inventada, com a estrutura do Cifra Club. Sem letra real.
 export const PAGE = `<html><body>
   <button data-anchor="--chord-tone">Dm</button>
   <button data-anchor="--chord-capo">4ª casa</button>
-  <main id="chordPage"><article><pre><div><b>Dm</b>   <b>Gm7</b></div><div>Vento leve pela janela</div><div><b>Dm</b>   <b>Gm7</b></div></pre></article></main>
+  <main id="chordPage"><article><pre><div><b>Dm</b>   <b>Gm7</b></div><div>Vento leve pela janela</div></pre></article></main>
 </body></html>`;
 ```
 
@@ -824,14 +881,16 @@ import { describe, expect, it, vi } from 'vitest';
 import { CifraClubError } from '@cifras/chords';
 import type { PageSource, PageSourceName } from './pageSources';
 import { fetchCifraClubFields } from './fetchPage';
+import { JINA_MARKDOWN } from './__fixtures__/jina';
 import { PAGE } from './__fixtures__/page';
 
 const URL_OK = 'https://www.cifraclub.com.br/banda-x/musica-dois/';
 
 // Fonte falsa: o nome vai no caminho do proxy, para o fakeFetch saber quem está chamando.
-function source(name: PageSourceName, body: string | Error): PageSource {
+function source(name: PageSourceName, tier: PageSource['tier'], body: string | Error): PageSource {
   return {
     name,
+    tier,
     buildUrl: (t: string) => `https://proxy.invalido/${name}?u=${encodeURIComponent(t)}`,
     readBody: async () => {
       if (body instanceof Error) throw body;
@@ -857,44 +916,46 @@ function fakeFetch(delays: Partial<Record<PageSourceName, number>> = {}) {
 }
 
 describe('fetchCifraClubFields', () => {
-  it('vence a primeira fonte cujo HTML tem a cifra', async () => {
-    const sources = [source('allorigins-get', 'texto sem cifra'), source('codetabs', PAGE)];
-    const out = await fetchCifraClubFields(URL_OK, { fetch: fakeFetch(), sources });
-    expect(out.source).toBe('codetabs');
-    expect(out.tone).toBe('Dm');
-    expect(out.capo).toBe('4ª casa');
-    expect(out.body).toContain('<div><b>Dm</b>');
+  it('o Jina vence sozinho: não chama as fallbacks', async () => {
+    const f = fakeFetch();
+    const sources = [source('jina', 'primary', JINA_MARKDOWN), source('codetabs', 'fallback', PAGE)];
+    const out = await fetchCifraClubFields(URL_OK, { fetch: f, sources });
+    expect(out).toMatchObject({ source: 'jina', tone: 'Dm', capo: '4ª casa' });
+    expect(out.body).toContain('[Intro] Dm  Gm7');
+    expect(f).toHaveBeenCalledTimes(1);
   });
-  it('cancela as demais ao vencer', async () => {
+  it('se o Jina falha, a corrida das fallbacks decide pela primeira válida', async () => {
+    const sources = [source('jina', 'primary', 'página sem cifra'), source('codetabs', 'fallback', PAGE), source('corsproxy', 'fallback', '<html></html>')];
+    await expect(fetchCifraClubFields(URL_OK, { fetch: fakeFetch(), sources })).resolves.toMatchObject({ source: 'codetabs' });
+  });
+  it('cancela as fallbacks ao vencer uma', async () => {
     const f = fakeFetch({ 'allorigins-raw': 5000 });
-    const sources = [source('codetabs', PAGE), source('allorigins-raw', PAGE)];
+    const sources = [source('jina', 'primary', 'sem cifra'), source('codetabs', 'fallback', PAGE), source('allorigins-raw', 'fallback', PAGE)];
     await fetchCifraClubFields(URL_OK, { fetch: f, sources });
     const slowCall = f.mock.calls.find(([input]) => String(input).includes('/allorigins-raw'));
     expect((slowCall?.[1] as RequestInit).signal?.aborted).toBe(true);
   });
-  it('ignora fonte que lança erro de leitura', async () => {
-    const sources = [source('allorigins-get', new Error('json inválido')), source('corsproxy', PAGE)];
+  it('timeout do Jina cai para as fallbacks', async () => {
+    const sources = [source('jina', 'primary', JINA_MARKDOWN), source('codetabs', 'fallback', PAGE)];
+    const f = fakeFetch({ jina: 1000 });
+    await expect(fetchCifraClubFields(URL_OK, { fetch: f, sources, timeoutMs: 10 })).resolves.toMatchObject({ source: 'codetabs' });
+  });
+  it('fonte que lança erro de leitura é ignorada', async () => {
+    const sources = [source('jina', 'primary', new Error('falha de leitura')), source('corsproxy', 'fallback', PAGE)];
     await expect(fetchCifraClubFields(URL_OK, { fetch: fakeFetch(), sources })).resolves.toMatchObject({ source: 'corsproxy' });
   });
-  it('timeout por fonte sem resposta -> unavailable', async () => {
-    const sources = [source('codetabs', PAGE)];
-    await expect(fetchCifraClubFields(URL_OK, { fetch: fakeFetch({ codetabs: 1000 }), sources, timeoutMs: 10 }))
-      .rejects.toMatchObject({ code: 'unavailable' });
-  });
   it('nenhuma fonte válida -> unavailable', async () => {
-    const sources = [source('allorigins-raw', 'sem cifra'), source('corsproxy', '<html></html>')];
+    const sources = [source('jina', 'primary', 'sem cifra'), source('codetabs', 'fallback', '<html></html>')];
     await expect(fetchCifraClubFields(URL_OK, { fetch: fakeFetch(), sources })).rejects.toBeInstanceOf(CifraClubError);
   });
   it('URL fora da allowlist -> invalid-url, sem chamada', async () => {
     const f = fakeFetch();
-    await expect(fetchCifraClubFields('https://evil.test/x/y/', { fetch: f, sources: [source('codetabs', PAGE)] }))
+    await expect(fetchCifraClubFields('https://evil.test/x/y/', { fetch: f, sources: [source('jina', 'primary', JINA_MARKDOWN)] }))
       .rejects.toMatchObject({ code: 'invalid-url' });
     expect(f).not.toHaveBeenCalled();
   });
 });
 ```
-
-Nota: o `fakeFetch` acima devolve `Response` com status 200, então `res.ok` é verdadeiro. Testes de HTTP não-2xx por fonte (`ok: false`) entram se G1 mostrar algum caso real.
 
 - [ ] Rodar e ver a falha.
 - [ ] **Código:**
@@ -904,13 +965,24 @@ export async function fetchCifraClubFields(url: string, deps: FetchPageDeps): Pr
   if (!isCifraClubPageUrl(url)) throw new CifraClubError('invalid-url');
   const sources = deps.sources ?? PAGE_SOURCES;
   const timeoutMs = deps.timeoutMs ?? 15_000;
+  // 1. Primárias, uma a uma: só chama as fallbacks se nenhuma venceu.
+  for (const src of sources.filter((s) => s.tier === 'primary')) {
+    try {
+      return await attempt(src, url, deps.fetch, undefined, timeoutMs);
+    } catch {
+      // segue para a próxima
+    }
+  }
+  // 2. Fallbacks em corrida: a primeira válida vence; as demais são canceladas.
   const shared = new AbortController();
   try {
-    return await Promise.any(sources.map((src) => attempt(src, url, deps.fetch, shared.signal, timeoutMs)));
+    return await Promise.any(
+      sources.filter((s) => s.tier === 'fallback').map((s) => attempt(s, url, deps.fetch, shared.signal, timeoutMs)),
+    );
   } catch {
     throw new CifraClubError('unavailable');
   } finally {
-    shared.abort(); // cancela as demais: vencedora ou todas falharam
+    shared.abort();
   }
 }
 
@@ -918,111 +990,118 @@ async function attempt(
   src: PageSource,
   url: string,
   fetchFn: typeof fetch,
-  cancel: AbortSignal,
+  cancel: AbortSignal | undefined,
   timeoutMs: number,
 ): Promise<FetchedPage> {
   const own = new AbortController();
   const timer = setTimeout(() => own.abort(), timeoutMs);
   const onCancel = () => own.abort();
-  cancel.addEventListener('abort', onCancel);
+  cancel?.addEventListener('abort', onCancel);
   try {
     const res = await fetchFn(src.buildUrl(url), { signal: own.signal });
     if (!res.ok) throw new Error(`http ${res.status}`);
-    const page = extractCifraClubPage(await src.readBody(res));
-    if (page.body === null) throw new Error('no-body');
+    const page = extractCifraFromResponse(await src.readBody(res));
+    if (page.body === null) throw new Error('no-cifra');
     return { tone: page.tone, capo: page.capo, body: page.body, source: src.name };
   } finally {
     clearTimeout(timer);
-    cancel.removeEventListener('abort', onCancel);
+    cancel?.removeEventListener('abort', onCancel);
   }
 }
 ```
 
 - [ ] Testes verdes; typecheck do `apps/web`.
-- [ ] Commit: `feat(212): race cifraclub page sources and keep first valid extraction`.
+- [ ] Commit: `feat(212): fetch cifraclub page via jina then proxy fallbacks`.
 
 ### Tarefa 8: importação (`frontend-dev`)
 
-Grupo: depois da Tarefa 7 (que depende de G1).
+Grupo B2, depois da Tarefa 7. **Não mergear antes de G5** (CORS a partir do navegador, §6.3).
 
 Arquivos:
 - Criar: `apps/web/src/cifraclub/importCifraClub.test.ts`
 - Criar: `apps/web/src/cifraclub/importCifraClub.ts`
 
-- [ ] **Teste** (fonte única com HTML de fixture, sem parâmetros não usados):
+- [ ] **Teste** (duas fontes falsas, uma com Markdown e outra com HTML; sem parâmetros não usados):
 
 ```ts
 import { describe, expect, it, vi } from 'vitest';
 import type { PageSource } from './pageSources';
 import { importCifraClubPage } from './importCifraClub';
+import { JINA_MARKDOWN } from './__fixtures__/jina';
 import { PAGE } from './__fixtures__/page';
 
 const URL_OK = 'https://www.cifraclub.com.br/banda-x/musica-dois/';
-const onlySource = (html: string): PageSource => ({
-  name: 'codetabs',
-  buildUrl: (t: string) => `https://proxy.invalido/?u=${encodeURIComponent(t)}`,
+const fixedSource = (name: PageSource['name'], tier: PageSource['tier'], html: string): PageSource => ({
+  name,
+  tier,
+  buildUrl: (t: string) => `https://proxy.invalido/${name}?u=${encodeURIComponent(t)}`,
   readBody: async () => html,
 });
 
 describe('importCifraClubPage', () => {
-  it('devolve o texto da cifra com tom, capotraste e fonte, sem avisos', async () => {
+  it('pelo Markdown do Jina: texto da cifra com tom, capotraste e fonte, sem avisos', async () => {
     const fetchFn = vi.fn<typeof fetch>(async () => new Response('x'));
-    const out = await importCifraClubPage(URL_OK, { fetch: fetchFn, sources: [onlySource(PAGE)] });
+    const out = await importCifraClubPage(URL_OK, { fetch: fetchFn, sources: [fixedSource('jina', 'primary', JINA_MARKDOWN)] });
     expect(out.url).toBe(URL_OK);
-    expect(out.source).toBe('codetabs');
-    expect(out.tone).toBe('Dm');
+    expect(out.source).toBe('jina');
     expect(out.text).toContain('Tom: Dm\nCapotraste: 4ª casa');
+    expect(out.text).toContain('[Intro] Dm  Gm7');
     expect(out.warnings).toEqual([]);
+  });
+  it('pelo HTML de uma fallback: mesmo formato de saída', async () => {
+    const fetchFn = vi.fn<typeof fetch>(async () => new Response('x'));
+    const out = await importCifraClubPage(URL_OK, { fetch: fetchFn, sources: [fixedSource('jina', 'primary', 'sem cifra'), fixedSource('codetabs', 'fallback', PAGE)] });
+    expect(out.source).toBe('codetabs');
+    expect(out.text).toContain('Tom: Dm\nCapotraste: 4ª casa');
   });
 });
 ```
 
 - [ ] Rodar e ver a falha.
-- [ ] **Código:** `fetchCifraClubFields(url, deps)` e `formatCifraClub({ tone, capo, body })`, devolvendo `{ ...formatted, url, source }`. Sem gravação, sem UI.
+- [ ] **Código:** `fetchCifraClubFields(url, deps)` e `formatCifraClub({ tone, capo, body })`, devolvendo `{ ...formatted, url, source }`. Sem gravação, sem UI. O corpo do Markdown é texto puro: `formatCifraClub` o passa por `htmlToText`, que não mexe em texto sem tags.
 - [ ] Testes verdes. Commit: `feat(212): import cifraclub page into formatted text`.
 
 ### Tarefa 9: documentação (`backend-dev`)
 
-Grupo: depois das Tarefas 5 e 8.
+Grupo F. Depois das Tarefas 5 e 8.
 
 Arquivos: `docs/sistema.md`.
 
-Estado de partida: **300 linhas em `origin/main`**, o alvo do arquivo ("até cerca de 300"). F17.
+Estado de partida: **300 linhas em `origin/main`**, o alvo do arquivo (F17).
 
-- [ ] Antes de escrever, escolher no próprio `docs/sistema.md` uma ou mais seções com texto redundante ou desatualizado, e enxugar **pelo menos o mesmo número de linhas** que a Tarefa 9 acrescenta. Isso fica no mesmo PR.
-- [ ] Se não houver corte limpo, aceitar o excesso e escrever a justificativa no corpo do PR (tamanho, motivo, e que o arquivo volta ao alvo na próxima entrega que o mexer).
-- [ ] Acrescentar em "Functions e jobs": `searchCifraClub` (papel: quem tem ministério, pelo guard; faz: busca candidatos no Gemini, sem gravar; secret `GEMINI_API_KEY`).
-- [ ] Em "Limites conhecidos e pendências": a extração roda no navegador, por quatro proxies de terceiros (fontes instáveis, podem falhar a qualquer momento, não verificados); a busca depende do Gemini API no plano gratuito (cota compartilhada); R8, termos de uso e `robots.txt` do Cifra Club, não verificados.
+- [ ] Antes de escrever, escolher no próprio `docs/sistema.md` seções com texto redundante ou desatualizado, e enxugar **pelo menos o mesmo número de linhas** que a Tarefa 9 acrescenta. Mesmo PR.
+- [ ] Se não houver corte limpo, aceitar o excesso e justificar no corpo do PR.
+- [ ] Em "Functions e jobs": `searchCifraClub` (papel: quem tem ministério, pelo guard; faz: busca candidatos no Gemini, sem gravar; secret `GEMINI_API_KEY`).
+- [ ] Em "Limites conhecidos e pendências": a extração roda no navegador, pelo Jina Reader (serviço gratuito de terceiros, sem contrato, único caminho que funciona hoje) e por proxies de fallback (hoje falham); a busca depende do Gemini API no plano gratuito (cota compartilhada); R8, termos de uso e `robots.txt` do Cifra Club, não verificados.
 - [ ] Commit: `docs(212): document cifraclub search and browser extraction`.
 
 ## 6. Ordem, paralelismo e gates
 
 ### 6.1 Grupos
 
-| Grupo | Tarefas | Quem | Depende de | Arquivos | Pode começar? |
-| --- | --- | --- | --- | --- | --- |
-| 0 | G0 (pessoa), G1 (spike) | pessoa / `backend-dev` | nada | nenhum no repo | sim, em paralelo entre si |
-| A1 | T1 (`packages/chords`) → T2 (`parseCandidates`) | `backend-dev` | nada (T2 depende de T1) | `packages/chords/*`, `parseCandidates*` | **sim, sem esperar G0** |
-| A2 | T6 (`pageSources`) | `frontend-dev` | nada | `apps/web/src/cifraclub/pageSources*` | **sim, sem esperar G0**; a lista final confere com G1 antes do commit |
-| B1 | T3 (`gemini.ts`) → T4 (`search.ts`) → T5 (`index.ts`) | `backend-dev` | **G0** (T3), T1, T2; T5 também **G2** para merge | `gemini*`, `search*`, `index.ts` | **não antes de G0** |
-| B2 | T7 (`fetchPage`) → T8 (`importCifraClub`) | `frontend-dev` | **G1** (lista final de fontes), T1, T6 | `apps/web/src/cifraclub/*` | **não antes de G1** |
-| F | T9 (`docs/sistema.md`) | `backend-dev` | T5 e T8 | `docs/sistema.md` | por último |
+| Grupo | Tarefas | Quem | Depende de | Pode começar? |
+| --- | --- | --- | --- | --- |
+| 0 | G4 (pessoa, estrutura do Jina), G5 (agente, CORS), G0 (pessoa, Gemini) | pessoa / agente | nada | **sim, agora**; G1 já está feito |
+| A | T1 (feita), T2 (feita), **T1b (Markdown)**, **T6 (pageSources)** | `backend-dev` / `frontend-dev` | T1b depende de T1 | **sim, agora, sem esperar G0 nem G4** |
+| B1 | T3 (gemini, depende de **G0**) → T4 (search) → T5 (callable, depende de **G2** para merge) | `backend-dev` | G0, T1, T2 | **não antes de G0** |
+| B2 | **T7 (fetchPage)**, depois T8 (importCifraClub, depende de **G5** para merge) | `frontend-dev` | T1b, T6 | **sim, agora** (G1 feito); G4 e G5 antes do merge |
+| F | T9 (docs) | `backend-dev` | T5, T8 | por último |
 
-Conflito de arquivo: `packages/chords/src/index.ts` é tocado só na T1. `backend-dev` (chords, functions) e `frontend-dev` (`apps/web`) não compartilham arquivo. `apps/web` não recebe tela nem rota.
+Resumo: **Grupo A (T1b e T6) e T7 começam já.** T3→T4→T5 esperam G0. G4 e G5 não bloqueiam a implementação; bloqueiam o merge de T8 e a conferência de T1b com o formato real.
 
-Resumo: **Grupo A (T1→T2, T6) começa já.** T7 e T8 esperam G1. T3→T4→T5 esperam G0.
+Conflito de arquivo: `packages/chords/src/index.ts` é tocado pela Tarefa 1b (reexports). `backend-dev` (chords, functions) e `frontend-dev` (`apps/web`) não compartilham arquivo. `apps/web` não recebe tela nem rota.
 
 ### 6.2 Fixtures e direitos autorais
 
-- Todas as fixtures são **sintéticas**: nomes inventados e acordes de exemplo. Nada copiado de cifra real.
+- Todas as fixtures são **sintéticas**: nomes inventados e acordes de exemplo, incluindo o Markdown do leitor. Nada copiado de cifra real.
 - Capotraste de exemplo: `4ª casa` (sem ocorrência em `origin/main`; `1ª casa` já existe em `cifraclubCapo.test.ts`, F5).
-- Antes de cada commit de teste, rodar `git grep -n -i -F "<trecho>" origin/main -- packages apps e2e` para cada frase nova. Se aparecer em outro lugar, trocar a frase. (Caso já tratado: "Música 0" existe como rótulo em `SortableItems.test.tsx`; a fixture usa "Faixa N".)
-- Pendência 1 da Análise da #205 (letra real em `cifraclubLines.test.ts`): não é corrigida aqui; esta entrega não a agrava.
-- Nenhum HTML de página real é salvo no repositório, nem na spike (G1). Nenhuma resposta real do Gemini é salva no repositório: a de G0 vira exemplo sintético.
+- Antes de cada commit de teste, rodar `git grep -n -i -F "<trecho>" origin/main -- packages apps e2e` para cada frase nova. Se aparecer em outro lugar, trocar a frase. (Caso já tratado: "Música 0" é rótulo em `SortableItems.test.tsx`; as fixtures usam "Faixa N" ou nomes inventados.)
+- Pendência 1 da Análise da #205 (letra real em `cifraclubLines.test.ts`): não é corrigida aqui.
+- **G4 não pode trazer letra.** A pessoa devolve a estrutura da resposta do Jina, com as letras trocadas por `xxxx`. Nenhuma resposta real do Jina ou do Gemini é salva no repositório.
 
 ### 6.3 Gates
 
-- **G0 (pessoa): endpoint, modelo, forma e JSON bruto do Gemini.** A pessoa roda **uma** chamada real com a própria chave, do terminal dela, sem colar a chave no chat. Templates (troque `<MODELO>` e exporte `GEMINI_API_KEY` no terminal):
+- **G0 (pessoa): endpoint, modelo, forma e JSON bruto do Gemini.** Bloqueia **só a Tarefa 3** e o que depende dela. A pessoa roda **uma** chamada real com a própria chave, do terminal dela, sem colar a chave no chat:
 
   ```bash
   # Forma A: generateContent (como no protótipo)
@@ -1036,29 +1115,39 @@ Resumo: **Grupo A (T1→T2, T6) começa já.** T7 e T8 esperam G1. T3→T4→T5 
     -d '{"model":"<MODELO>","input":"Pesquise no Google a música Canção Inventada e liste 2 páginas do cifraclub.com.br. Formato: ITEM | Nome | Artista | URL","tools":[{"type":"google_search"}]}'
   ```
 
-  **O que a pessoa devolve:** (a) a forma que funcionou, A ou B; (b) o `<MODELO>` que funcionou; (c) o **JSON bruto completo da resposta**, sem a chave (e sem outros dados pessoais). O JSON bruto é o que desenha `readGeminiText`. Se nenhum modelo funcionar, parar: a Tarefa 3 não começa.
+  **O que a pessoa devolve:** (a) a forma que funcionou, A ou B; (b) o `<MODELO>`; (c) o **JSON bruto completo da resposta**, sem a chave. Candidatos a `<MODELO>`, a confirmar: `gemini-3-flash-preview`, `gemini-3.5-flash-lite`, `gemini-helium`. Se nenhum funcionar, a Tarefa 3 não começa.
 
-  Candidatos a `<MODELO>`, a confirmar (não verificados na página bruta): `gemini-3-flash-preview` (protótipo, preview), `gemini-3.5-flash-lite` e `gemini-helium` (citados como recomendados pela documentação lida).
+- **G1 (feito):** resultado em §1. Jina é a única fonte que funcionou; os proxies HTML falharam.
 
-- **G1 (agente): proxies.** Resultado da Tarefa 0. Se nenhuma das quatro fontes devolve a cifra, parar a #212 e voltar à pessoa. Se só algumas passam, a lista de `PAGE_SOURCES` muda junto com os testes da Tarefa 6 e 7 (F16). G1 **não** depende de G0.
-- **G2 (pessoa): secret existe antes do merge direto em `main`.** Ver §7 (P3 e P4). Sem ele, a PR com a Tarefa 5 não é mergeada, porque o release falharia. Único merge desta entrega (§3.2).
-- **G3 (pessoa): verificação de R8 antes do release.** Não bloqueia a implementação. A pessoa verifica os termos de uso e o `robots.txt` do Cifra Club e registra o resultado na Análise da #212 antes do release (decisão 6).
+- **G4 (pessoa): estrutura da resposta do Jina para a URL de teste** `https://www.cifraclub.com.br/legiao-urbana/eduardo-e-monica/`. A pessoa roda, do terminal dela:
+
+  ```bash
+  curl -sS "https://r.jina.ai/https://www.cifraclub.com.br/legiao-urbana/eduardo-e-monica/" | head -n 60
+  ```
+
+  **O que a pessoa devolve:** as primeiras 60 linhas da resposta, **com cada letra trocada por `xxxx`** (acordes, colchetes, `Tom:`, `Capotraste:`, linhas em branco, cercas de código e o rodapé ficam como estão). Pergunta que G4 responde: (a) o cabeçalho do Jina (`Title:`, `URL Source:`, `Markdown Content:`) tem esse formato? (b) `Tom:` e `Capotraste:` aparecem como texto, em negrito, em lista ou em outra forma? (c) os acordes vêm em cerca de código (` ``` `), em recuo de 4 espaços, ou em texto puro? (d) os colchetes de seção vêm escapados (`\[Intro\]`)? (e) qual linha marca o rodapé? Se a resposta diferir do exemplo de §5 (Tarefa 1b), o extrator e as fixtures mudam, com teste novo, antes do merge. G4 **não** bloqueia a implementação da Tarefa 1b.
+
+- **G5 (agente): CORS a partir do navegador.** Spike local, fora do repositório, com o Playwright que já existe em `e2e/` (Chromium local). Uma página local abre no navegador e faz `fetch` para `https://r.jina.ai/<URL de teste>` e, para cada fallback, para o alvo dela. Registra: se a leitura da resposta é permitida (cabeçalho `Access-Control-Allow-Origin`), e se o `fetch` chega ao corpo. No máximo 2 requisições por fonte. Se o Jina bloquear a leitura pelo navegador, parar a Tarefa 8 e voltar à pessoa: sem isso, nenhuma extração funciona no app. Antes do merge da Tarefa 8.
+
+- **G2 (pessoa): secret existe antes do merge direto em `main`.** Ver §7 (P3 e P4). Sem ele, a PR com a Tarefa 5 não é mergeada.
+
+- **G3 (pessoa): verificação de R8 antes do release.** Não bloqueia a implementação. A pessoa verifica os termos de uso e o `robots.txt` do Cifra Club e registra o resultado na Análise da #212.
 
 ## 7. Passos manuais da pessoa (gatilho 4)
 
-Todos manuais. O agente não cria chave, não mexe em console e não roda `secrets:set`.
+Todos manuais. O agente não cria chave, não mexe em console e não roda `secrets:set`. O Jina **não** exige chave (G1), então não há passo manual para ele.
 
-- **P1. Criar a chave do Gemini, no plano gratuito.** Pelo Google AI Studio (aistudio.google.com, "Get API key"), escolhendo o projeto do Firebase de produção (o `FIREBASE_PROJECT_ID` do GitHub, **não** o projeto do Cloud Shell da captura, `cifras-louvor-5dd50`, que pode ser outro). Plano **gratuito**, como decidido. Lembrar: cota gratuita é compartilhada por todo o ministério, e cota esgotada derruba a busca para todos (R-G6). Os termos do plano gratuito permitem que o Google use os dados das requisições para melhorar produtos (R-G5); o prompt é só o nome da música.
-- **P2. Ativar a API e restringir a chave.** Ativar "Generative Language API" no projeto. Restringir a chave só a essa API. **Sem restrição de IP**: a Cloud Function tem IP variável, e a chave ficaria bloqueada.
+- **P1. Criar a chave do Gemini, no plano gratuito.** Pelo Google AI Studio (aistudio.google.com, "Get API key"), escolhendo o projeto do Firebase de produção (o `FIREBASE_PROJECT_ID` do GitHub, **não** o projeto do Cloud Shell da captura, `cifras-louvor-5dd50`, que pode ser outro). Plano **gratuito**, como decidido. Cota gratuita compartilhada por todo o ministério; cota esgotada derruba a busca para todos (R-G6). Pelos termos do plano gratuito, o Google pode usar os dados para melhorar produtos (R-G5); o prompt é só o nome da música.
+- **P2. Ativar a API e restringir a chave.** Ativar "Generative Language API" no projeto. Restringir a chave só a essa API. **Sem restrição de IP**: a Cloud Function tem IP variável.
 - **P3. Guardar o secret.** No terminal da pessoa, na raiz do repositório, com a sessão do Firebase já logada:
 
   ```bash
   npx firebase functions:secrets:set GEMINI_API_KEY --project <FIREBASE_PROJECT_ID>
   ```
 
-  O CLI pede o valor; a chave não vai para o chat nem para arquivo versionado. Se o CLI pedir para ativar a API do Secret Manager, aceitar (passo manual). Hipótese a confirmar: o CLI concede ao service account da função o acesso ao secret; se não conceder, é mais um passo de IAM da pessoa.
+  O CLI pede o valor; a chave não vai para o chat nem para arquivo versionado. Se o CLI pedir para ativar a API do Secret Manager, aceitar. Hipótese a confirmar: o CLI concede ao service account da função o acesso ao secret; se não conceder, é mais um passo de IAM da pessoa.
 - **P4. Conferir antes do merge.** Confirmar que o secret existe no projeto, pelo subcomando de metadados do CLI instalado (sem imprimir o valor). Só então a PR da Tarefa 5 pode ser mergeada.
-- **P5. Emulador local (opcional, para o smoke do desenvolvedor).** Criar `apps/functions/.secret.local` com `GEMINI_API_KEY=...`. Já está no `.gitignore` (`.secret.local`), mas conferir antes de criar.
+- **P5. Emulador local (opcional).** Criar `apps/functions/.secret.local` com `GEMINI_API_KEY=...`. Já está no `.gitignore` (`.secret.local`), mas conferir antes de criar.
 
 Por que a ordem importa: o `deploy.yml` roda `firebase deploy --only functions` com `--force` e não passa nenhum secret. Se o secret não existir, o deploy falha, o release vira incidente e a checagem nem roda.
 
@@ -1070,35 +1159,46 @@ Por que a ordem importa: o `deploy.yml` roda `firebase deploy --only functions` 
 - [ ] Nenhuma trava mexida: `git diff --stat origin/main -- firebase.json .github AGENTS.md CLAUDE.md .claude` vazio.
 - [ ] Nenhum arquivo com letra real ou frase de outro teste (§6.2).
 - [ ] Nenhuma chave no código: `git grep -n -i "AIza\|x-goog-api-key: [A-Za-z0-9]"` sem resultado com valor real.
-- [ ] G0, G1, G2 registrados na Análise da #212 antes do PR. G3 registrado antes do release.
-- [ ] PR direto para `main` (§3.2) com o corpo em pt-BR: `Parte de #205`, `Resolve #212`, o que muda (busca por Gemini em Cloud Function, extração no navegador por proxies, sem gravação, sem tela), o que a pessoa deve conferir (P1 a P4 feitos; G3 registrado), e o aviso de cota compartilhada.
+- [ ] **Verificação das tarefas já feitas (`e5f56d8`):** conferir que `parseGeminiCandidates` cumpre §4.3 (regex da URL, host normalizado, `|` das pontas, dedupe pelo caminho) e que `cifraclubPage.ts` cumpre §4.2. Se não cumprir, correção em commit próprio.
+- [ ] G4 conferido: o extrator de Markdown e a fixture batem com a estrutura real (ou o ajuste está feito e testado).
+- [ ] G5 registrado: CORS do Jina a partir do navegador.
+- [ ] G0, G2 registrados na Análise da #212 antes do PR. G3 registrado antes do release.
+- [ ] PR direto para `main` (§3.2) com o corpo em pt-BR: `Parte de #205`, `Resolve #212`, o que muda (busca por Gemini em Cloud Function; extração no navegador pelo Jina, com proxies de fallback; sem gravação; sem tela), o que a pessoa deve conferir (P1 a P4 feitos; G3 registrado), e os avisos: cota compartilhada do Gemini, dependência do Jina, e R8.
 
 ## 9. Decisões registradas (sem perguntas em aberto)
 
-Todas as perguntas da rodada anterior foram respondidas pela pessoa. Ficam registradas aqui, sem reabrir:
+Todas as decisões desta rodada estão registradas. Não há pergunta em aberto para a pessoa neste plano; G0, G2, G3, G4 e G5 são passos de execução, não de decisão.
 
 | # | Tema | Decisão | Consequência no plano |
 | --- | --- | --- | --- |
-| 6 | R8 (termos de uso e `robots.txt`) | **Aceito por agora.** A verificação dos termos e do `robots.txt` é passo antes do release, registrado na Análise da #212. | §3.5 (R8), G3 |
-| 4 | Jina Reader na cadeia | **Fora da cadeia.** Devolve Markdown, sem os campos de cifra. | §4.7 (quatro fontes), Tarefas 6 a 8, G1 |
+| 1 | Chromium | Descartado. Gemini para a busca, leitor e proxies para a página. | §0, §1 |
+| 2 | Chave do Gemini | Secret do Firebase, só no servidor. Extração no navegador, sem chave. | §3.3, §7 |
+| 3 | Guard da busca | `requireCatalogContributor` | §4.6 |
+| 4 | Jina Reader | **Volta para a cadeia, como fonte primária** (reverte a correção anterior). Usa o extrator de Markdown. | §4.7, Tarefas 1b e 7, G4 |
 | 5 | Plano do Gemini API | **Gratuito**, não o pago recomendado. Cota compartilhada. | §3.1, P1, R-G5, R-G6 |
+| 6 | R8 | **Aceito por agora.** Verificação de termos e `robots.txt` antes do release (G3). | §3.5, G3 |
+| 7 | Ordem da extração | Jina sozinho e primeiro; fallbacks HTML em corrida só se ele falhar. | §2, §4.8, Tarefa 7 |
 
 ## 10. Registro das mudanças
 
 | Item | Situação |
 | --- | --- |
-| `browser.ts`, `@sparticuz/chromium`, `puppeteer-core`, Gen 2, 2 GiB | Descartados (primeira rodada de Chromium) |
-| Sonda (`cifraclubProbe`), `PROBE_KEY_SHA256`, Gates A e B antigos | Descartados |
+| `browser.ts`, `@sparticuz/chromium`, `puppeteer-core`, Gen 2, 2 GiB | Descartados |
+| Sonda (`cifraclubProbe`), `PROBE_KEY_SHA256`, gates antigos de Chromium | Descartados |
 | R2, R3, R4 (riscos do Chromium) | Descartados |
-| Jina Reader | Fora da cadeia (decisão 4) |
-| Plano pago do Gemini | Não usado: plano gratuito (decisão 5) |
+| Jina Reader | **Volta** como fonte primária (decisão 4). Na correção anterior estava fora da cadeia; "nunca vence a corrida" não vale mais |
+| Quatro proxies HTML | Ficam como fallback no código, sem custo extra. R-P1 e R-P4 **confirmados** pelo G1 (500/521, 403) |
+| Extração por HTML (`cifraclubPage.ts`) | Mantida (Tarefa 1, `e5f56d8`). Agora é um de dois extratores |
+| Extrator de Markdown | **Novo** (Tarefa 1b): `cifraclubMarkdown.ts`, reusa `classifyLine`. Desenhado sobre um exemplo sintético até G4 |
+| Combinador de formatos | **Novo** (Tarefa 1b): `cifraclubSource.ts`, tenta HTML e depois Markdown na mesma resposta |
+| Ordem da extração | Sequencial para o Jina, depois corrida das fallbacks (decisão 7) |
+| R-P5 (formato do Jina) | Novo: validado pelo G4 |
+| R-P6 (CORS a partir do navegador) | Novo: validado pelo G5 |
+| R-P3 (dependência de um serviço gratuito) | Novo: consequência do G1 |
+| R1 (bloqueio do Cifra Club) | Ampliado: não é só IP de datacenter; o site recusa requisição que não parece de navegador (G1) |
+| `CifraClubError`, `parseGeminiCandidates` | Feitos (`e5f56d8`); verificação na §8 |
+| `readGeminiText` | Depende de G0 e do JSON bruto (forma A ou B) |
+| Gemini no plano pago | Não usado: plano gratuito (decisão 5) |
 | R8 como pergunta bloqueante | Aceito por agora, verificação antes do release (decisão 6) |
-| `CifraClubError` | Mantido, movido para `packages/chords` |
-| `cifraclubPage.ts` | Mantido, com fixtures e testes próprios |
-| `search.ts` com regex de HTML renderizado | Substituído por `parseCandidates.ts` (texto do Gemini, formato de tabela, host normalizado) |
-| `readGeminiText` | Desenhado só para a forma A no plano anterior; agora depende de G0 e do JSON bruto (F8) |
-| `htmlToText` reexportado | Removido: nenhuma tarefa precisa dele (F7) |
-| Dono: só `backend-dev` | `backend-dev` (chords, functions) e `frontend-dev` (`apps/web`) |
-| Gatilho 4: só o `curl` manual | Chave, API, secret e ordem do deploy (§7) |
-| Base e PR | Direto para `main`, sem estágio `develop`, por decisão registrada na Análise da #205 (§3.2) |
-| `docs/sistema.md` | Enxugar pelo menos o mesmo número de linhas acrescentadas, ou justificar o excesso no PR (F17) |
+| Base e PR | Direto para `main`, sem estágio `develop` (§3.2) |
+| `docs/sistema.md` | Enxugar pelo menos o mesmo número de linhas acrescentadas, ou justificar no PR |
