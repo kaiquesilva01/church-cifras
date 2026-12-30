@@ -30,10 +30,12 @@ export function AgendaPage({ api, ministryId, createdBy, isAdmin }: AgendaPagePr
     // A aba Minha Escala não lê nada nesta entrega (#197 traz a lista e a presença).
     if (minhaEscala) return;
     let active = true;
-    setLoadError(false);
     api.listSchedules(ministryId).then(
       (list) => {
-        if (active) setSchedules(list);
+        if (active) {
+          setLoadError(false);
+          setSchedules(list);
+        }
       },
       () => {
         if (active) setLoadError(true);
