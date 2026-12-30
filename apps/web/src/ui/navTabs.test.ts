@@ -54,4 +54,8 @@ describe('activeNavTab', () => {
     ]);
     expect(visibleNavTabs(false).map((t) => t.id)).toEqual(['musicas', 'busca', 'pad', 'mais']);
   });
+
+  it('a tela Minha indisponibilidade fica sem barra inferior', () => {
+    expect(activeNavTab('/agenda/indisponibilidade', '', true)).toBeNull();
+  });
 });
