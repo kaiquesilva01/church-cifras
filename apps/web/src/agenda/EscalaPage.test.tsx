@@ -314,6 +314,23 @@ describe('EscalaPage, ajustes do admin', () => {
     expect(screen.queryByRole('button', { name: 'Desfazer' })).toBeNull();
   });
 
+  it('desfazer durante outra gravação não fecha o aviso nem grava', async () => {
+    const removeAssignment = vi
+      .fn<AgendaApi['removeAssignment']>()
+      .mockResolvedValueOnce(undefined)
+      .mockReturnValue(new Promise<never>(() => {}));
+    const api = renderPage({ removeAssignment });
+    await heading();
+    await ready();
+    fireEvent.click(button('Remover Ana de Vocal'));
+    const undo = await screen.findByRole('button', { name: 'Desfazer' });
+    fireEvent.click(button('Remover Bia de Vocal, indisponível nessa data'));
+    fireEvent.click(undo);
+    expect(undo).toBeInTheDocument();
+    expect(undo).toHaveFocus();
+    expect(api.addAssignment).not.toHaveBeenCalled();
+  });
+
   it('com + Adicionar desabilitado, desfazer leva o foco ao título', async () => {
     renderPage({ listUnavailabilityOn: vi.fn(async () => Promise.reject(new Error())) });
     const h1 = await heading();

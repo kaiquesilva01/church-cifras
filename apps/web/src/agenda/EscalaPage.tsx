@@ -437,6 +437,8 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
           }
           actionLabel="Desfazer"
           onAction={() => {
+            // Com outra gravação em curso, o toque não pode fechar o aviso sem desfazer.
+            if (savingRef.current) return;
             const { pair, name, role } = undo;
             setUndo(null);
             focusAdd(role.id);
