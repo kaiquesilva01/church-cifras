@@ -608,6 +608,7 @@ describe('assignments', () => {
     const scheduleRef = doc(firestore, `${H}/schedules/s2`);
     const assignmentRef = doc(firestore, `${H}/schedules/s2/assignments/${MEMBER}_guitarra`);
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     batch.set(scheduleRef as any, {
       title: 'Culto batizado',
       date: '2099-12-25',
@@ -616,6 +617,7 @@ describe('assignments', () => {
       createdAt: serverTimestamp(),
     });
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     batch.set(assignmentRef as any, {
       memberId: MEMBER,
       roleId: 'guitarra',
