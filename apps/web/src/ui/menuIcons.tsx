@@ -35,9 +35,8 @@ export function MenuIcon({ children }: { children: ReactNode }) {
   );
 }
 
-// Path do ícone settings do Feather Icons (MIT), de Cole Bemis — adaptado ao strokeWidth do projeto.
-const GEAR_PATH =
-  'M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z';
+// Path do ícone tag do Feather Icons (MIT), de Cole Bemis — adaptado ao strokeWidth do projeto.
+const TAG_PATH = 'M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z';
 
 /** Lixeira de 18 px, traço 2: ícone de remover (linhas de Funções e de Minha indisponibilidade). */
 export function TrashIcon() {
@@ -61,8 +60,8 @@ export function TrashIcon() {
   );
 }
 
-/** Engrenagem de 20 px, traço 1,9: ícone do botão de cabeçalho (ScreenHeader.actions). */
-export function GearIcon() {
+/** Etiqueta de 20 px, traço 1,9: ícone do botão de cabeçalho (ScreenHeader.actions), Funções da escala. */
+export function TagIcon() {
   return (
     <svg
       width="20"
@@ -75,13 +74,13 @@ export function GearIcon() {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <circle cx="12" cy="12" r="3" />
-      <path d={GEAR_PATH} />
+      <path d={TAG_PATH} />
+      <line x1="7" y1="7" x2="7.01" y2="7" />
     </svg>
   );
 }
 
-/** Calendário com um X: atalho "Minha indisponibilidade" no cabeçalho da Agenda. 20 px, traço 1,9. */
+/** Calendário com um X vermelho: atalho "Minha indisponibilidade" no cabeçalho da Escala. 20 px, traço 1,9. */
 export function UnavailableIcon() {
   return (
     <svg
@@ -99,8 +98,8 @@ export function UnavailableIcon() {
       <line x1="16" y1="2" x2="16" y2="6" />
       <line x1="8" y1="2" x2="8" y2="6" />
       <line x1="3" y1="10" x2="21" y2="10" />
-      <line x1="9.5" y1="13.5" x2="14.5" y2="18.5" />
-      <line x1="14.5" y1="13.5" x2="9.5" y2="18.5" />
+      <line className="unavailable-icon-x" x1="9.5" y1="13.5" x2="14.5" y2="18.5" />
+      <line className="unavailable-icon-x" x1="14.5" y1="13.5" x2="9.5" y2="18.5" />
     </svg>
   );
 }
