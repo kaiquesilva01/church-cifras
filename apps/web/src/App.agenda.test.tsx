@@ -51,11 +51,11 @@ function setup(scenario: Scenario, initialPath = '/agenda') {
 }
 
 describe('/agenda route', () => {
-  it('membro vê a Agenda com a aba ativa na barra inferior', async () => {
+  it('membro vê a Escala com a aba ativa na barra inferior', async () => {
     setup({ ministry: { role: 'member' } });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Agenda' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Escala' })).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Principal' });
-    expect(within(nav).getByRole('link', { name: 'Agenda' })).toHaveAttribute(
+    expect(within(nav).getByRole('link', { name: 'Escala' })).toHaveAttribute(
       'aria-current',
       'page',
     );
@@ -63,7 +63,7 @@ describe('/agenda route', () => {
 
   it('membro não vê + Nova escala', async () => {
     setup({ ministry: { role: 'member' } });
-    await screen.findByRole('heading', { level: 1, name: 'Agenda' });
+    await screen.findByRole('heading', { level: 1, name: 'Escala' });
     expect(screen.queryByRole('button', { name: '＋ Nova escala' })).toBeNull();
   });
 

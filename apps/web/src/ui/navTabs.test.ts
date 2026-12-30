@@ -47,7 +47,7 @@ describe('activeNavTab', () => {
     expect(NAV_TABS.map((t) => t.label)).toEqual([
       'Músicas',
       'Repertório',
-      'Agenda',
+      'Escala',
       'Banda',
       'Mais',
     ]);

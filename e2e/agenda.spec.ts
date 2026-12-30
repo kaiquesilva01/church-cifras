@@ -23,10 +23,10 @@ test('admin cria uma escala; membro vê a lista, a aba Minha Escala e nenhum bot
 
   await signInAs(page, 'admin');
   await page.goto('/agenda');
-  await expect(page.getByRole('heading', { name: 'Agenda', exact: true })).toBeVisible();
-  // Barra inferior escopada: "Agenda" também é o nome da aba interna da própria tela.
+  await expect(page.getByRole('heading', { name: 'Escala', exact: true })).toBeVisible();
+  // Barra inferior escopada: "Agenda" é o nome da aba interna da própria tela (não muda).
   const barra = page.getByRole('navigation', { name: 'Principal' });
-  await expect(barra.getByRole('link', { name: 'Agenda' })).toHaveAttribute('aria-current', 'page');
+  await expect(barra.getByRole('link', { name: 'Escala' })).toHaveAttribute('aria-current', 'page');
 
   await page.getByRole('button', { name: '＋ Nova escala' }).click();
   await page.getByLabel('Título').fill(titulo);

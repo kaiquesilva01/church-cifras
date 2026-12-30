@@ -403,16 +403,16 @@ describe('tabela de rotas por papel (C7)', () => {
     expect(screen.queryByRole('heading', { name: 'Escolha seu ministério' })).toBeNull();
     if (path === '/') expect(homeMarker()).toBeInTheDocument();
     if (path === '/agenda')
-      expect(screen.getByRole('heading', { level: 1, name: 'Agenda' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 1, name: 'Escala' })).toBeInTheDocument();
     if (path === '/mais')
       expect(screen.getByRole('heading', { level: 1, name: 'Mais' })).toBeInTheDocument();
   });
 
   it('/agenda: admin da app sem ministério é redirecionado para a Início', async () => {
-    // AgendaRoute sem ministério faz <Navigate to="/">: prova-se pela Início, não pelo heading da Agenda.
+    // AgendaRoute sem ministério faz <Navigate to="/">: prova-se pela Início, não pelo heading da Escala.
     await setup('/agenda', 'appAdmin');
     expect(homeMarker()).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { level: 1, name: 'Agenda' })).toBeNull();
+    expect(screen.queryByRole('heading', { level: 1, name: 'Escala' })).toBeNull();
   });
 
   it('/gestao: admin da app abre a Gestão; membro cai na Início', async () => {
