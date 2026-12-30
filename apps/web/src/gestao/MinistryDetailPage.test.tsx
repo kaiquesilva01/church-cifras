@@ -59,8 +59,9 @@ describe('MinistryDetailPage (tela 45)', () => {
   it('reusa PeoplePage do ministério, em visão de admin da app, sem "(você)"', async () => {
     const api = renderPage();
     expect(await screen.findByRole('heading', { name: 'Pedidos pendentes' })).toBeInTheDocument();
-    expect(api.listMembers).toHaveBeenCalledWith('hajaluz');
+    // As listas são lidas num efeito, depois do título: espera a pessoa antes de conferir a chamada.
     expect(await screen.findByText('Lucas Andrade')).toBeInTheDocument();
+    expect(api.listMembers).toHaveBeenCalledWith('hajaluz');
     expect(screen.queryByText('(você)')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Papel de Lucas Andrade:/ })).not.toHaveAttribute(
       'aria-disabled',

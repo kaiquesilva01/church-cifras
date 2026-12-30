@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   deleteDoc,
-  getDoc,
+  getDocFromServer,
   getDocs,
   getDocsFromServer,
   setDoc,
@@ -26,7 +26,7 @@ vi.mock('firebase/firestore', () => ({
   ),
   query: vi.fn((ref: unknown, ...constraints: unknown[]) => ({ ref, constraints })),
   where: vi.fn((field: string, op: string, value: unknown) => ({ field, op, value })),
-  getDoc: vi.fn(),
+  getDocFromServer: vi.fn(),
   getDocs: vi.fn(),
   getDocsFromServer: vi.fn(),
   setDoc: vi.fn(async () => undefined),
@@ -293,25 +293,32 @@ describe('createAgendaApi', () => {
   const S1 = 'ministries/hajaluz/schedules/s1';
 
   it('getSchedule lê a escala; documento inexistente vira null', async () => {
-    vi.mocked(getDoc).mockResolvedValueOnce({
+    vi.mocked(getDocFromServer).mockResolvedValueOnce({
       id: 's1',
       exists: () => true,
       data: () => schedule,
     } as never);
     expect(await api().getSchedule('hajaluz', 's1')).toMatchObject({ id: 's1', ...schedule });
-    expect(getDoc).toHaveBeenCalledWith({ path: S1 });
-    vi.mocked(getDoc).mockResolvedValueOnce({ exists: () => false } as never);
+    expect(getDocFromServer).toHaveBeenCalledWith({ path: S1 });
+    vi.mocked(getDocFromServer).mockResolvedValueOnce({ exists: () => false } as never);
     expect(await api().getSchedule('hajaluz', 's1')).toBeNull();
   });
 
   it('listAssignments devolve pessoa e função de cada atribuição', async () => {
-    vi.mocked(getDocs).mockResolvedValueOnce(
+    vi.mocked(getDocsFromServer).mockResolvedValueOnce(
       snap([{ id: 'ana_vocal', data: { memberId: 'ana', roleId: 'vocal', status: 'pending' } }]),
     );
     expect(await api().listAssignments('hajaluz', 's1')).toEqual([
       { memberId: 'ana', roleId: 'vocal' },
     ]);
-    expect(getDocs).toHaveBeenCalledWith({ path: `${S1}/assignments` });
+    expect(getDocsFromServer).toHaveBeenCalledWith({ path: `${S1}/assignments` });
+  });
+
+  it('na tela da escala, funções e membros também vêm do servidor: sem conexão, dá erro', async () => {
+    vi.mocked(getDocsFromServer).mockRejectedValueOnce(new Error('rede'));
+    await expect(api().listRoles('hajaluz', 'server')).rejects.toThrow('rede');
+    vi.mocked(getDocsFromServer).mockRejectedValueOnce(new Error('rede'));
+    await expect(api().listMembers('hajaluz', 'server')).rejects.toThrow('rede');
   });
 
   it('addAssignment grava pendente, com as cópias da escala que a Rule confere', async () => {

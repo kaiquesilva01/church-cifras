@@ -69,8 +69,8 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
     Promise.all([
       api.getSchedule(ministryId, scheduleId),
       api.listAssignments(ministryId, scheduleId),
-      api.listRoles(ministryId),
-      api.listMembers(ministryId),
+      api.listRoles(ministryId, 'server'),
+      api.listMembers(ministryId, 'server'),
     ]).then(
       ([schedule, pairs, roles, members]) => {
         if (!active) return;
@@ -166,11 +166,22 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
         .map((g) => ({ ...g, rows: g.rows.filter((row) => row.member !== null) }))
         .filter((g) => g.rows.length > 0);
   const isEmpty = groups.every((g) => g.rows.length === 0);
-  const mine = pairs.filter((p) => p.memberId === userId);
-  const myRoles = roles.filter((r) => mine.some((p) => p.roleId === r.id)).map((r) => r.name);
+  const myRoles = roles
+    .filter((r) => pairs.some((p) => p.memberId === userId && p.roleId === r.id))
+    .map((r) => r.name);
+  const failedIn = (role: Role | null) =>
+    failure !== null &&
+    (role ? failure.roleId === role.id : !roles.some((r) => r.id === failure.roleId));
 
   const setPairs = (change: (prev: AssignmentPair[]) => AssignmentPair[]) =>
     setData((prev) => prev && { ...prev, pairs: change(prev.pairs) });
+
+  /** Foco em + Adicionar da função; no título, se o botão sumiu ou está desabilitado. */
+  function focusAdd(roleId: string) {
+    const add = addButtons.current.get(roleId);
+    if (add && !add.disabled) add.focus();
+    else titleRef.current?.focus();
+  }
 
   /** Uma gravação por vez. Na falha, avisa na função e recarrega: outro admin pode ter mudado a escala. */
   async function save(roleId: string, write: () => Promise<void>): Promise<boolean> {
@@ -195,15 +206,16 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
     }
   }
 
-  async function add(pair: AssignmentPair, message: string) {
+  async function add(pair: AssignmentPair, message: string): Promise<boolean> {
     const ok = await save(pair.roleId, () => api.addAssignment(ministryId, schedule, userId, pair));
-    if (!ok) return;
+    if (!ok) return false;
+    setUndo(null);
     setPairs((prev) => [...prev.filter((p) => !samePair(p, pair)), pair]);
     setAnnounce(message);
+    return true;
   }
 
   async function remove({ pair, member }: TeamRow, role: Role | null) {
-    setUndo(null);
     const ok = await save(pair.roleId, () => api.removeAssignment(ministryId, scheduleId, pair));
     if (!ok) return;
     setPairs((prev) => prev.filter((p) => !samePair(p, pair)));
@@ -211,6 +223,7 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
       setUndo({ pair, name: memberLabel(member), role });
     } else {
       // Órfã não volta (a Rule exige a pessoa e a função): sem Desfazer, o foco vai ao título.
+      setUndo(null);
       setAnnounce('Removido da escala.');
       titleRef.current?.focus();
     }
@@ -245,20 +258,22 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
         {announce}
       </p>
 
-      {mine.length > 0 && (
+      {myRoles.length > 0 && (
         <section aria-labelledby={`${base}-mine`} className="escala-participacao">
           <h2 id={`${base}-mine`} className="escala-participacao-titulo">
             Sua participação
           </h2>
-          <p>
-            {myRoles.length > 0
-              ? `Você está nesta escala: ${joinNames(myRoles)}.`
-              : 'Você está nesta escala.'}
-          </p>
+          <p>{`Você está nesta escala: ${joinNames(myRoles)}.`}</p>
         </section>
       )}
 
       <h2 className="section-eyebrow">Equipe</h2>
+      {/* A função em que se mexia pode ter sido excluída por outro admin: o aviso não some com ela. */}
+      {failure && !groups.some((g) => failedIn(g.role)) && (
+        <p role="alert" className="error-box">
+          {failure.text}
+        </p>
+      )}
       {awayError && (
         <div role="alert" className="error-box">
           <p>Não foi possível ver quem está indisponível.</p>
@@ -299,9 +314,6 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
       <div className="escala-funcoes">
         {groups.map(({ role, rows }) => {
           const groupId = `${base}-${role?.id ?? 'excluida'}`;
-          const failed =
-            failure !== null &&
-            (role ? failure.roleId === role.id : !roles.some((r) => r.id === failure.roleId));
           return (
             <div key={groupId} role="group" aria-labelledby={groupId} className="escala-funcao">
               <h3 id={groupId} className="escala-funcao-nome">
@@ -350,7 +362,7 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
                   })}
                 </ul>
               )}
-              {failed && (
+              {failure && failedIn(role) && (
                 <p role="alert" className="error-box">
                   {failure.text}
                 </p>
@@ -404,7 +416,6 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
             const { role } = picker;
             const person = members.find((m) => m.uid === memberId);
             setPicker(null);
-            setUndo(null);
             if (person) {
               void add(
                 { memberId, roleId: role.id },
@@ -415,7 +426,7 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
           onClose={() => setPicker(null)}
         />
       )}
-      {undo && (
+      {undo && !pairs.some((p) => samePair(p, undo.pair)) && (
         <UndoToast
           key={assignmentId(undo.pair)}
           autoFocus
@@ -428,13 +439,15 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
           onAction={() => {
             const { pair, name, role } = undo;
             setUndo(null);
-            addButtons.current.get(role.id)?.focus();
-            void add(pair, `${name} voltou para ${role.name}.`);
+            focusAdd(role.id);
+            void add(pair, `${name} voltou para ${role.name}.`).then((ok) => {
+              if (!ok) setUndo({ pair, name, role });
+            });
           }}
           onExpire={() => {
             // Se o foco ainda está no aviso, ele não pode sumir junto.
             if (document.activeElement?.closest('.undo-toast')) {
-              addButtons.current.get(undo.role.id)?.focus();
+              focusAdd(undo.role.id);
             }
             setUndo(null);
           }}

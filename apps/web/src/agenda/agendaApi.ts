@@ -2,7 +2,7 @@ import {
   collection,
   deleteDoc,
   doc,
-  getDoc,
+  getDocFromServer,
   getDocs,
   getDocsFromServer,
   query,
@@ -28,8 +28,9 @@ export interface MemberEntry {
 }
 
 export interface AgendaApi {
-  listRoles(ministryId: string): Promise<Role[]>;
-  listMembers(ministryId: string): Promise<MemberEntry[]>;
+  /** Com `'server'`, falta de conexão vira erro em vez de lista vazia ou antiga do cache. */
+  listRoles(ministryId: string, source?: 'server'): Promise<Role[]>;
+  listMembers(ministryId: string, source?: 'server'): Promise<MemberEntry[]>;
   createRole(
     ministryId: string,
     input: { id: string; name: string; createdBy: string },
@@ -47,7 +48,7 @@ export interface AgendaApi {
   ): Promise<void>;
   deleteUnavailability(ministryId: string, id: string): Promise<void>;
   listSchedules(ministryId: string): Promise<Schedule[]>;
-  /** `null` quando a escala não existe (ou já foi excluída). */
+  /** Do servidor, como `listAssignments`. `null` quando a escala não existe (ou já foi excluída). */
   getSchedule(ministryId: string, scheduleId: string): Promise<Schedule | null>;
   listAssignments(ministryId: string, scheduleId: string): Promise<AssignmentPair[]>;
   addAssignment(
@@ -137,15 +138,17 @@ export function createAgendaApi({ db }: Pick<FirebaseServices, 'db'>): AgendaApi
     doc(db, 'ministries', ministryId, 'schedules', scheduleId, 'assignments', assignmentId(pair));
 
   return {
-    async listRoles(ministryId) {
-      const snap = await getDocs(collection(db, 'ministries', ministryId, 'roles'));
+    async listRoles(ministryId, source) {
+      const read = source === 'server' ? getDocsFromServer : getDocs;
+      const snap = await read(collection(db, 'ministries', ministryId, 'roles'));
       return snap.docs
         .map((d) => toRole(d.id, d.data()))
         .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
     },
 
-    async listMembers(ministryId) {
-      const snap = await getDocs(collection(db, 'ministries', ministryId, 'members'));
+    async listMembers(ministryId, source) {
+      const read = source === 'server' ? getDocsFromServer : getDocs;
+      const snap = await read(collection(db, 'ministries', ministryId, 'members'));
       return snap.docs
         .map((d) => {
           const data = d.data();
@@ -229,12 +232,13 @@ export function createAgendaApi({ db }: Pick<FirebaseServices, 'db'>): AgendaApi
     },
 
     async getSchedule(ministryId, scheduleId) {
-      const snap = await getDoc(scheduleDoc(ministryId, scheduleId));
+      const snap = await getDocFromServer(scheduleDoc(ministryId, scheduleId));
       return snap.exists() ? toSchedule(snap.id, snap.data()) : null;
     },
 
     async listAssignments(ministryId, scheduleId) {
-      const snap = await getDocs(assignmentsOf(ministryId, scheduleId));
+      // Do servidor: sem conexão, o cache diria que não há ninguém na escala em vez de dar erro.
+      const snap = await getDocsFromServer(assignmentsOf(ministryId, scheduleId));
       return snap.docs.map((d) => {
         const data = d.data();
         return { memberId: text(data.memberId) ?? '', roleId: text(data.roleId) ?? '' };

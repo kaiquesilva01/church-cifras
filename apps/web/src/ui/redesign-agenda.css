@@ -8,9 +8,15 @@
   padding: 0 4px;
   border: 0;
   background: none;
+  font: inherit;
   color: var(--color-accent-text);
   font-weight: 700;
   cursor: pointer;
+}
+
+.funcao-add:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 
 .funcao-list {

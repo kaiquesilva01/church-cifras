@@ -141,6 +141,24 @@ describe('EscalaPage, para qualquer membro', () => {
     expect(screen.getByText('A equipe aparece aqui quando for montada.')).toBeInTheDocument();
   });
 
+  it('a única função da pessoa foi excluída: não diz que ela está na escala', async () => {
+    renderPage(
+      { listAssignments: vi.fn(async () => [pair('ana', 'teclado')]) },
+      { isAdmin: false },
+    );
+    await heading();
+    expect(screen.getByText('Ninguém na escala ainda.')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Sua participação' })).toBeNull();
+  });
+
+  it('sem conexão para ler a equipe: dá erro, não diz que está vazia', async () => {
+    const api = renderPage({ listAssignments: vi.fn(async () => Promise.reject(new Error())) });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar');
+    expect(screen.queryByText('Ninguém na escala ainda.')).toBeNull();
+    expect(api.listRoles).toHaveBeenCalledWith('hajaluz', 'server');
+    expect(api.listMembers).toHaveBeenCalledWith('hajaluz', 'server');
+  });
+
   it('enquanto carrega, mostra o esqueleto e não diz que está vazia', () => {
     renderPage({ listAssignments: vi.fn(() => new Promise<never>(() => {})) });
     expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
@@ -265,6 +283,45 @@ describe('EscalaPage, ajustes do admin', () => {
     expect(
       await screen.findByRole('heading', { name: 'Escala não encontrada' }),
     ).toBeInTheDocument();
+  });
+
+  it('falha porque a função foi excluída por outro admin: o aviso aparece mesmo sem o grupo', async () => {
+    const listRoles = vi
+      .fn<AgendaApi['listRoles']>()
+      .mockResolvedValueOnce([role('guitarra', 'Guitarra'), role('vocal', 'Vocal')])
+      .mockResolvedValue([role('vocal', 'Vocal')]);
+    renderPage({ listRoles, addAssignment: vi.fn(async () => Promise.reject(new Error())) });
+    await heading();
+    await add('Caio', 'Guitarra');
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Guitarra' })).toBeNull());
+    expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível salvar.');
+  });
+
+  it('desfazer que falha continua disponível', async () => {
+    const api = renderPage();
+    await heading();
+    await ready();
+    fireEvent.click(button('Remover Ana de Vocal'));
+    await waitFor(() => expect(button('Desfazer')).toHaveFocus());
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    fireEvent.click(button('Desfazer'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sem conexão.');
+    expect(button('Desfazer')).toBeInTheDocument();
+    onLine.mockReturnValue(true);
+    fireEvent.click(button('Desfazer'));
+    await waitFor(() => expect(names('Vocal')).toEqual(['Ana (você)', 'Bia']));
+    expect(api.addAssignment).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Desfazer' })).toBeNull();
+  });
+
+  it('com + Adicionar desabilitado, desfazer leva o foco ao título', async () => {
+    renderPage({ listUnavailabilityOn: vi.fn(async () => Promise.reject(new Error())) });
+    const h1 = await heading();
+    fireEvent.click(button('Remover Ana de Vocal'));
+    await waitFor(() => expect(button('Desfazer')).toHaveFocus());
+    fireEvent.click(button('Desfazer'));
+    await waitFor(() => expect(names('Vocal')).toEqual(['Ana (você)', 'Bia']));
+    expect(h1).toHaveFocus();
   });
 
   it('sem conexão: avisa e não tenta gravar', async () => {
