@@ -8,56 +8,110 @@ import {
   signInWithPopup,
   test,
 } from './fixtures/app';
+import { assignmentsOf, deleteRole, seedRole } from './fixtures/emulator';
 import { lettersTag } from './fixtures/names';
 
+const DOMINGO = '2026-12-27';
+
 // Um único teste, em ordem: o E2E compartilha o emulador (workers: 1).
-test('admin cria uma escala; membro vê a lista, a aba Minha Escala e nenhum botão de criar', async ({
+test('admin cria a escala em dois passos, com aviso de indisponível; membro só vê a lista', async ({
   page,
   browser,
 }, testInfo) => {
+  // Duas pessoas e duas telas cada: não cabe no limite padrão em máquina lenta.
+  test.slow();
   const musico = await registerVisitor('musico');
   await promoteToMember(browser, testInfo, musico);
-  // Título único por execução: mobile e desktop compartilham o emulador e as escalas
+  // Título e função únicos por execução: mobile e desktop compartilham o emulador e as escalas
   // criadas não são apagadas entre execuções (sem cascata, decisão do módulo).
-  const titulo = `Culto de domingo ${lettersTag()}`;
+  const tag = lettersTag();
+  const titulo = `Culto de domingo ${tag}`;
+  const funcao = `Vocal ${tag}`;
+  const roleId = `vocal-${tag.toLowerCase()}`;
+  await seedRole(roleId, funcao);
 
-  await signInAs(page, 'admin');
-  await page.goto('/agenda');
-  await expect(page.getByRole('heading', { name: 'Escala', exact: true })).toBeVisible();
-  // Barra inferior escopada: "Agenda" é o nome da aba interna da própria tela (não muda).
-  const barra = page.getByRole('navigation', { name: 'Principal' });
-  await expect(barra.getByRole('link', { name: 'Escala' })).toHaveAttribute('aria-current', 'page');
-
-  await page.getByRole('button', { name: '＋ Nova escala' }).click();
-  await page.getByLabel('Título').fill(titulo);
-  await page.getByLabel('Data').fill('2026-12-27');
-  await page.getByLabel('Horário').fill('19:30');
-  await page.getByRole('button', { name: 'Criar escala' }).click();
-  const card = page.locator('.agenda-card').filter({ hasText: titulo });
-  await expect(card.getByText(titulo, { exact: true })).toBeVisible();
-  await expect(card.getByText('Domingo · 19:30')).toBeVisible();
-  await expect(card.getByText('Sem repertório')).toBeVisible();
-  await shot(page, testInfo, 'agenda-1-criada');
-
-  // Aba Minha Escala: estado fixo nesta entrega
-  await page.getByRole('link', { name: 'Minha Escala' }).click();
-  await expect(page.getByText('Nenhuma escala ainda.')).toBeVisible();
-
-  // Membro: sessão própria (o admin continua logado na sua), vê a escala e não vê o botão de criar
   const membro = await openSession(browser, testInfo);
   try {
+    // Membro: registra que não pode no domingo
     await signInWithPopup(membro.page, musico);
+    await membro.page.goto('/agenda/indisponibilidade');
+    await membro.page.getByRole('button', { name: '+ Nova indisponibilidade' }).click();
+    await membro.page.getByLabel('Data').fill(DOMINGO);
+    await membro.page.getByLabel('Motivo (opcional)').fill('Viagem');
+    await membro.page.getByRole('button', { name: 'Registrar' }).click();
+    await expect(membro.page.getByText('dom · 27/12/2026')).toBeVisible();
+    await expect(
+      membro.page.getByRole('region', { name: 'Indisponibilidade da equipe' }),
+    ).toHaveCount(0);
+
+    await signInAs(page, 'admin');
+    await page.goto('/agenda');
+    await expect(page.getByRole('heading', { name: 'Escala', exact: true })).toBeVisible();
+    // Barra inferior escopada: "Agenda" é o nome da aba interna da própria tela (não muda).
+    const barra = page.getByRole('navigation', { name: 'Principal' });
+    await expect(barra.getByRole('link', { name: 'Escala' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+
+    // Passo 1: os dados
+    await page.getByRole('button', { name: '＋ Nova escala' }).click();
+    await page.getByLabel('Título').fill(titulo);
+    await page.getByLabel('Data').fill(DOMINGO);
+    await page.getByLabel('Horário').fill('19:30');
+    await shot(page, testInfo, 'agenda-1-passo-1');
+    await page.getByRole('button', { name: 'Continuar' }).click();
+
+    // Passo 2: quem vai servir
+    await expect(page.getByRole('dialog', { name: 'Quem vai servir' })).toBeVisible();
+    await page.getByRole('button', { name: `Adicionar em ${funcao}` }).click();
+    const seletor = page.getByRole('dialog', { name: `Escalar em ${funcao}` });
+    await seletor.getByLabel('Buscar pessoa…').fill(musico.name);
+    const pessoa = seletor.getByRole('button', { name: new RegExp(`^${musico.name}`) });
+    await expect(pessoa).toContainText('Indisponível nessa data');
+    await expect(pessoa).toContainText('Viagem');
+    await shot(page, testInfo, 'agenda-2-seletor');
+    await pessoa.click();
+
+    // O aviso não impede criar (decisão 3-A)
+    await expect(page.getByRole('alert')).toContainText(`${musico.name} (Viagem)`);
+    await shot(page, testInfo, 'agenda-3-passo-2-aviso');
+    await page.getByRole('button', { name: 'Criar escala' }).click();
+
+    const card = page.locator('.agenda-card').filter({ hasText: titulo });
+    await expect(card.getByText(titulo, { exact: true })).toBeVisible();
+    await expect(card.getByText('Domingo · 19:30')).toBeVisible();
+    await expect(card.getByText('Sem repertório')).toBeVisible();
+    expect(await assignmentsOf(titulo)).toEqual([{ roleId, date: DOMINGO, status: 'pending' }]);
+    await shot(page, testInfo, 'agenda-4-criada');
+
+    // Aba Minha Escala: estado fixo nesta entrega
+    await page.getByRole('link', { name: 'Minha Escala' }).click();
+    await expect(page.getByText('Nenhuma escala ainda.')).toBeVisible();
+
+    // Indisponibilidade: o admin vê a da equipe, sem poder remover
+    await page.goto('/agenda/indisponibilidade');
+    const equipe = page.getByRole('region', { name: 'Indisponibilidade da equipe' });
+    const linha = equipe.getByRole('listitem').filter({ hasText: musico.name });
+    await expect(linha).toContainText('dom · 27/12/2026');
+    await expect(linha).toContainText('Viagem');
+    await expect(equipe.getByRole('button')).toHaveCount(0);
+    await shot(page, testInfo, 'agenda-5-equipe');
+
+    // Membro: vê a escala e não vê o botão de criar
     await membro.page.goto('/agenda');
     await expect(
-      membro.page.locator('.agenda-card').filter({ hasText: titulo }).getByText(titulo, {
-        exact: true,
-      }),
+      membro.page
+        .locator('.agenda-card')
+        .filter({ hasText: titulo })
+        .getByText(titulo, { exact: true }),
     ).toBeVisible();
     await expect(membro.page.getByRole('button', { name: '＋ Nova escala' })).toHaveCount(0);
     await expect(membro.page.getByRole('link', { name: 'Minha indisponibilidade' })).toBeVisible();
     await expect(membro.page.getByRole('link', { name: 'Funções da escala' })).toHaveCount(0);
-    await shot(membro.page, testInfo, 'agenda-2-membro');
+    await shot(membro.page, testInfo, 'agenda-6-membro');
   } finally {
+    await deleteRole(roleId);
     await membro.context.close();
   }
 });

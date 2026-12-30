@@ -1,17 +1,19 @@
 import {
-  addDoc,
   collection,
   deleteDoc,
   doc,
   getDocs,
+  getDocsFromServer,
   query,
   serverTimestamp,
   setDoc,
   updateDoc,
   where,
+  writeBatch,
   type DocumentData,
 } from 'firebase/firestore';
 import type { FirebaseServices } from '../lib/firebase';
+import { assignmentId, splitAssignments, type AssignmentPair } from './assignments';
 import { compareSchedules } from './schedules';
 import type { Role, Schedule, Unavailability } from './types';
 
@@ -34,15 +36,21 @@ export interface AgendaApi {
   deleteRole(ministryId: string, roleId: string): Promise<void>;
   setMemberRoles(ministryId: string, uid: string, roles: string[]): Promise<void>;
   listUnavailability(ministryId: string, memberId: string): Promise<Unavailability[]>;
+  /** A de todos os membros (visão do admin). */
+  listAllUnavailability(ministryId: string): Promise<Unavailability[]>;
+  /** A de todos os membros numa data (ao montar a escala). */
+  listUnavailabilityOn(ministryId: string, date: string): Promise<Unavailability[]>;
   createUnavailability(
     ministryId: string,
     input: { id: string; memberId: string; date: string; reason?: string },
   ): Promise<void>;
   deleteUnavailability(ministryId: string, id: string): Promise<void>;
   listSchedules(ministryId: string): Promise<Schedule[]>;
-  createSchedule(
+  /** Cria a escala com quem vai servir. Se o servidor recusa uma parte, desfaz o que gravou e repassa o erro. */
+  createScheduleWithAssignments(
     ministryId: string,
-    input: { title: string; date: string; time: string; createdBy: string },
+    schedule: { title: string; date: string; time: string; createdBy: string },
+    assignments: readonly AssignmentPair[],
   ): Promise<void>;
 }
 
@@ -143,6 +151,24 @@ export function createAgendaApi({ db }: Pick<FirebaseServices, 'db'>): AgendaApi
         .sort((a, b) => a.date.localeCompare(b.date));
     },
 
+    async listAllUnavailability(ministryId) {
+      const snap = await getDocs(collection(db, 'ministries', ministryId, 'unavailability'));
+      return snap.docs
+        .map((d) => toUnavailability(d.id, d.data()))
+        .sort((a, b) => a.date.localeCompare(b.date));
+    },
+
+    async listUnavailabilityOn(ministryId, date) {
+      // Do servidor: sem conexão, o cache esconderia uma indisponibilidade recente em vez de dar erro.
+      const snap = await getDocsFromServer(
+        query(
+          collection(db, 'ministries', ministryId, 'unavailability'),
+          where('date', '==', date),
+        ),
+      );
+      return snap.docs.map((d) => toUnavailability(d.id, d.data()));
+    },
+
     async createUnavailability(ministryId, input) {
       // createdBy é o próprio memberId: a Rule exige createdBy == memberId == request.auth.uid.
       await setDoc(doc(db, 'ministries', ministryId, 'unavailability', input.id), {
@@ -164,15 +190,53 @@ export function createAgendaApi({ db }: Pick<FirebaseServices, 'db'>): AgendaApi
       return snap.docs.map((d) => toSchedule(d.id, d.data())).sort(compareSchedules);
     },
 
-    async createSchedule(ministryId, input) {
+    async createScheduleWithAssignments(ministryId, schedule, assignments) {
       // Id automático (D3): a Rule não restringe o id do documento.
-      await addDoc(collection(db, 'ministries', ministryId, 'schedules'), {
-        title: input.title,
-        date: input.date,
-        time: input.time,
-        createdBy: input.createdBy,
-        createdAt: serverTimestamp(),
-      });
+      const scheduleRef = doc(collection(db, 'ministries', ministryId, 'schedules'));
+      const assignmentRef = (pair: AssignmentPair) =>
+        doc(
+          db,
+          'ministries',
+          ministryId,
+          'schedules',
+          scheduleRef.id,
+          'assignments',
+          assignmentId(pair),
+        );
+      const { title, date, time, createdBy } = schedule;
+      const [first = [], ...rest] = splitAssignments(assignments);
+
+      const commit = (pairs: readonly AssignmentPair[], withSchedule: boolean) => {
+        const batch = writeBatch(db);
+        if (withSchedule) {
+          batch.set(scheduleRef, { title, date, time, createdBy, createdAt: serverTimestamp() });
+        }
+        for (const pair of pairs) {
+          batch.set(assignmentRef(pair), {
+            memberId: pair.memberId,
+            roleId: pair.roleId,
+            ministryId,
+            scheduleId: scheduleRef.id,
+            date,
+            status: 'pending',
+            createdBy,
+            createdAt: serverTimestamp(),
+          });
+        }
+        return batch.commit();
+      };
+
+      await commit(first, true);
+      try {
+        for (const pairs of rest) await commit(pairs, false);
+      } catch (error) {
+        // Apaga todas, não só as confirmadas: um lote pode ter gravado sem a resposta chegar.
+        const undo = writeBatch(db);
+        for (const pair of [first, ...rest].flat()) undo.delete(assignmentRef(pair));
+        undo.delete(scheduleRef);
+        await undo.commit().catch(() => undefined);
+        throw error;
+      }
     },
   };
 }
