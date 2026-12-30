@@ -32,3 +32,5 @@ export { classifyBody, classifyLine } from './cifraclubLines';
 export type { ClassifiedLine, LineKind } from './cifraclubLines';
 export { collapseRepeats } from './cifraclubCollapse';
 export type { CollapseResult, StropheCollapse } from './cifraclubCollapse';
+export { capoSemitones, removeCapo, shapeKeyFromTone } from './cifraclubCapo';
+export type { RemoveCapoInput, RemoveCapoResult } from './cifraclubCapo';
