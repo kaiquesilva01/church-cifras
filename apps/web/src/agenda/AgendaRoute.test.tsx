@@ -41,6 +41,6 @@ describe('AgendaRoute', () => {
     renderAt({ ...authStateFor(null), ministryPending: true });
     expect(screen.getByRole('status')).toHaveTextContent('Carregando…');
     expect(screen.queryByText('Início')).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Agenda' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Escala' })).not.toBeInTheDocument();
   });
 });
