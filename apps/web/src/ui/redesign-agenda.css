@@ -206,3 +206,8 @@
   border-radius: 999px;
   color: var(--color-text);
 }
+
+/* Só o X do calendário de indisponibilidade fica em vermelho; o resto segue a cor do texto. */
+.unavailable-icon-x {
+  stroke: var(--color-error);
+}
