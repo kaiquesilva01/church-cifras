@@ -17,6 +17,7 @@ import type { MinistriesApi } from './ministries/ministriesApi';
 import type { FirebaseServices } from './lib/firebase';
 import { MinistryScope, RepertoryScope } from './setlists/MinistryScope';
 import { PessoasRoute } from './people/PessoasRoute';
+import { AgendaRoute } from './agenda/AgendaRoute';
 import { FuncoesRoute } from './agenda/FuncoesRoute';
 import { IndisponibilidadeRoute } from './agenda/IndisponibilidadeRoute';
 import type { StatsApi } from './stats/statsApi';
@@ -105,6 +106,7 @@ function AppRoutes({
             <Route path="/busca" element={<BuscaPage />} />
             <Route path="/pad" element={<PadPage />} />
             <Route path="/mais" element={<MaisPage api={ministriesApi} />} />
+            <Route path="/agenda" element={<AgendaRoute services={services} />} />
             <Route
               path="/agenda/indisponibilidade"
               element={<IndisponibilidadeRoute services={services} />}
