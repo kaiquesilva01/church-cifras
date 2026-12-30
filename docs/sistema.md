@@ -24,6 +24,7 @@ Rotas em `apps/web/src/App.tsx`. Tudo fora de `/login` exige login e liberação
 | `/estatisticas` | Estatísticas do ministério | admin do ministério | Só o ranking do ministério |
 | `/importar` | Importar em lote | admin do ministério ou da app | Vários PDFs de uma vez (pensada para computador) |
 | `/agenda/funcoes` | Funções da Agenda | admin do ministério | Cadastra e exclui funções e marca as funções de cada membro. Sem entrada visível até a tela Agenda (#194) |
+| `/agenda/indisponibilidade` | Minha indisponibilidade | qualquer membro | Lista, registra e remove as próprias datas em que a pessoa não pode se apresentar (motivo opcional, até 120 caracteres). Sem entrada visível até a tela Agenda (#194) |
 | `/gestao`, `/gestao/ministerios`, `/gestao/ministerios/:id`, `/gestao/admins`, `/gestao/estatisticas` | Gestão | admin da app | Ministérios (criar; editar nome e cidade), admins da app, Estatísticas da app (cards e filtro por ministério) |
 | qualquer rota | Entrada (pasta `apps/web/src/ministries/entry`) | logado sem ministério e sem ser admin da app | Escolher o ministério, confirmar o pedido, "Pedido enviado" (cancelar) ou "Pedido recusado" (escolher de novo); Sair. Aprovado, o app abre sem sair e entrar; a URL não muda |
 
@@ -82,7 +83,7 @@ Três papéis. O do ministério fica em `ministries/{mid}/members/{uid}.role` (`
 | Papel | Pode |
 | --- | --- |
 | Sem ministério (e não admin da app) | Só a entrada: escolher ministério e pedir entrada |
-| Membro do ministério | Ver repertórios do ministério, cifras, busca, pad e compartilhar; criar, editar e duplicar repertórios do ministério; apagar e mudar a data só dos que não estão realizados; Mudar tom; receber avisos do ministério |
+| Membro do ministério | Ver repertórios do ministério, cifras, busca, pad e compartilhar; criar, editar e duplicar repertórios do ministério; apagar e mudar a data só dos que não estão realizados; Mudar tom; receber avisos do ministério; registrar e remover a própria indisponibilidade |
 | Admin do ministério | + apagar e mudar a data de repertório realizado; subir cifra (feita à mão), importar em lote, substituir tom gerado; Pessoas do ministério (pedidos, admins, remoção); ranking do ministério |
 | Admin da app | + apagar tom ou música, corrigir título e cantor; criar e editar ministérios; promover admin da app; Gestão e estatísticas gerais. Vê o catálogo mesmo sem ministério; repertórios só dos ministérios de que é membro, e edita onde é membro ou admin |
 
@@ -176,8 +177,7 @@ Regra dos lembretes do ensaio:
 
 ### Deploy e produção (`docs/deploy.md`)
 
-- Produção `louvor-hajaluz` (`https://louvor-hajaluz.web.app`). O deploy a cada push em `main` publica Hosting, Functions, Rules e índices; o Hosting só sai pelo workflow. Site de teste `louvor-hajaluz-teste` (faixa "TESTE · #N"), com Rules e Functions de produção, publicado só pelo workflow "Site de teste" a partir da `main`.
-- Plano Blaze; `apps/functions/.npmrc` (`legacy-peer-deps=true`) é obrigatório; `ADMIN_EMAILS` e `VITE_FIREBASE_*` são variáveis do GitHub; o bucket precisa de CORS (`cors.json`).
+- Produção `louvor-hajaluz` (`https://louvor-hajaluz.web.app`). O deploy a cada push em `main` publica Hosting, Functions, Rules e índices; o Hosting só sai pelo workflow. Site de teste `louvor-hajaluz-teste` (faixa "TESTE · #N"), com Rules e Functions de produção, publicado só pelo workflow "Site de teste" a partir da `main`. Plano Blaze; `apps/functions/.npmrc` (`legacy-peer-deps=true`) é obrigatório; `ADMIN_EMAILS` e `VITE_FIREBASE_*` são variáveis do GitHub; o bucket precisa de CORS (`cors.json`).
 
 ## Storage, pad e PWA
 
@@ -250,8 +250,7 @@ Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 ### Limites aceitos
 
 - Adicionar música (#182): no celular (iPhone e Android), com lista longa e teclado aberto, os últimos itens podem exigir rolar a tela ou fechar o teclado.
-- Avisos (#99): sem horário de silêncio na v1; com o modo foco do aparelho ligado, o aviso fica silenciado; a descoberta é só pela aba Mais.
-- Avisos (#99): Desativar apaga o registro local antes da resposta do servidor. Se o app fecha nesses até 5 s com rede ruim, o aparelho pode seguir recebendo avisos; recuperação: Ativar e depois Desativar, ou bloquear as notificações do site. Corridas muito estreitas entre Ativar, Desativar, a revalidação ao abrir e o teste (sub-segundo, em rede lenta) podem deixar servidor e aparelho fora de sincronia; a próxima revalidação ou a poda da #98 corrige.
+- Avisos (#99): sem horário de silêncio na v1; com o modo foco do aparelho ligado, o aviso fica silenciado; a descoberta é só pela aba Mais. Desativar apaga o registro local antes da resposta do servidor. Se o app fecha nesses até 5 s com rede ruim, o aparelho pode seguir recebendo avisos; recuperação: Ativar e depois Desativar, ou bloquear as notificações do site. Corridas muito estreitas entre Ativar, Desativar, a revalidação ao abrir e o teste (sub-segundo, em rede lenta) podem deixar servidor e aparelho fora de sincronia; a próxima revalidação ou a poda da #98 corrige.
 - Avisos (#99): "Tentar de novo" recarrega a linha e volta a "Ativar" (o pedido de permissão no Safari exige novo toque): um toque a mais depois de falha. "Enviar aviso de teste" vale para todos os aparelhos da conta; com outro aparelho ativo, este pode mostrar "enviado" mesmo tendo sido podado. O registro local não guarda a conta. Se a sessão acaba sem Sair e outra pessoa entra no mesmo aparelho, a linha mostra "Ativados" para ela e a conta anterior segue recebendo neste aparelho até a revalidação (7 dias) ou um toque em Desativar.
 - Edições do repertório vão ao servidor uma de cada vez; com rede muito ruim, as seguintes esperam a anterior terminar.
 - Troca de tom por sobreposição: o texto antigo dos acordes continua no conteúdo do PDF gerado, sob a camada desenhada (copiar texto traz o acorde velho). A abordagem de reescrever o conteúdo (`RewriteWriter`) segue só em esqueleto.
@@ -275,8 +274,9 @@ Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 - Lembretes do ensaio: até 1 min de atraso (cron). Se a função ficar parada por mais de 10 min, o aviso da véspera ou do dia daquela janela se perde. Falha de envio depois da marca perde o aviso (sem reenvio); com `config/push.enabled === false`, nada sai. Sem horário de silêncio na v1 (decisão da #85). A → B → A não reenvia o horário já avisado, mas pode enviar um tipo ainda não enviado para A; o "mudou" chega no próximo aviso devido.
 - Ranking do ministério lê `setlistUsage`, preenchido pelo job das 04:00: pode ficar com até cerca de um dia de atraso.
 - Escala (#191): as Rules não conferem a normalização de acento do `roleId` nem cada item de `members.roles` (o Firestore não itera lista). O cliente grava só ids de função existentes; a lista tem no máximo 30 itens.
-- Funções (#192): o id da função só tem ASCII; letras sem decomposição (ß, ø) viram `-`.
-- Funções (#192): excluir uma função não apaga as atribuições dela (cascata na entrega 5a+) e não a tira de `members.roles`; ela segue marcada nos membros até ser desmarcada (D2).
+- Indisponibilidade (#193): a Rule de leitura de `unavailability` (`isMemberOf`) deixa qualquer membro do ministério ler, pelo SDK direto, a indisponibilidade dos outros; a tela só mostra a própria. Correção na issue #207 (follow-up já aberto; decisão da pessoa: resolver à parte, não nesta entrega).
+- Indisponibilidade (#193): datas passadas podem ser registradas; a mensagem "já registrada" também cobre outra negação do servidor, como a perda de vínculo.
+- Funções (#192): o id só tem ASCII (letras sem decomposição, como ß e ø, viram `-`); excluir uma função não apaga as atribuições dela (cascata na entrega 5a+) nem a tira de `members.roles`, então ela segue marcada até ser desmarcada (D2).
 - Apagar uma escala (schedule) não apaga suas atribuições (assignments) automaticamente: a exclusão em cascata é lógica do cliente, feita só nas entregas futuras #195/#198, não nesta.
 
 ### Pendências abertas
