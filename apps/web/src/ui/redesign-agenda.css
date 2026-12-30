@@ -119,3 +119,17 @@
     transition: none;
   }
 }
+
+/* Indisponibilidade do membro (issue 193): linha de duas linhas, data e motivo. */
+.indisp-row-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 8px 0;
+}
+
+.indisp-reason {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
