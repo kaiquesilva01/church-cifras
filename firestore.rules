@@ -269,7 +269,8 @@ service cloud.firestore {
       allow write: if false;
 
       match /members/{uid} {
-        allow read: if signedIn() && (request.auth.uid == uid || isMinistryAdmin(mid) || isAppAdminClaim());
+        // Membro lê os colegas (nomes da equipe na escala). O documento vai inteiro: as Rules não filtram campos.
+        allow read: if signedIn() && (request.auth.uid == uid || isMemberOf(mid) || isAppAdminClaim());
         // Admin do ministério grava só `roles` (funções exercidas, até 30). Create e delete seguem fechados.
         allow update: if isMinistryAdmin(mid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roles'])

@@ -677,4 +677,26 @@ describe('assignments', () => {
     batch.delete(doc(firestore, `${H}/schedules/s1`));
     await assertSucceeds(batch.commit());
   });
+
+  it('com a escala apagada, ninguém cria atribuição nela', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await deleteDoc(doc(ctx.firestore(), aPath(MEMBER, 'guitarra')));
+    });
+    // Controle: a mesma escrita passa enquanto a escala existe.
+    await assertSucceeds(setDoc(doc(db(ADMIN), aPath(MEMBER, 'guitarra')), aBody()));
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await deleteDoc(doc(ctx.firestore(), aPath(MEMBER, 'guitarra')));
+      await deleteDoc(doc(ctx.firestore(), `${H}/schedules/s1`));
+    });
+    await assertFails(setDoc(doc(db(ADMIN), aPath(MEMBER, 'guitarra')), aBody()));
+  });
+
+  it('admin apaga atribuição que sobrou de uma escala já apagada; membro não', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), aPath(MEMBER, 'guitarra')), { memberId: MEMBER });
+      await deleteDoc(doc(ctx.firestore(), `${H}/schedules/s1`));
+    });
+    await assertFails(deleteDoc(doc(db(MEMBER), aPath(MEMBER, 'guitarra'))));
+    await assertSucceeds(deleteDoc(doc(db(ADMIN), aPath(MEMBER, 'guitarra'))));
+  });
 });

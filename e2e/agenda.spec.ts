@@ -8,13 +8,13 @@ import {
   signInWithPopup,
   test,
 } from './fixtures/app';
-import { assignmentsOf, deleteRole, seedRole } from './fixtures/emulator';
+import { assignmentsOf, deleteRole, seedRole, TEAM } from './fixtures/emulator';
 import { lettersTag } from './fixtures/names';
 
 const DOMINGO = '2026-12-27';
 
 // Um único teste, em ordem: o E2E compartilha o emulador (workers: 1).
-test('admin cria a escala em dois passos, com aviso de indisponível; membro só vê a lista', async ({
+test('admin cria, abre, ajusta e exclui a escala; membro abre e só vê a equipe', async ({
   page,
   browser,
 }, testInfo) => {
@@ -22,8 +22,8 @@ test('admin cria a escala em dois passos, com aviso de indisponível; membro só
   test.slow();
   const musico = await registerVisitor('musico');
   await promoteToMember(browser, testInfo, musico);
-  // Título e função únicos por execução: mobile e desktop compartilham o emulador e as escalas
-  // criadas não são apagadas entre execuções (sem cascata, decisão do módulo).
+  // Título e função únicos por execução: mobile e desktop compartilham o emulador e uma
+  // execução que falha no meio deixa a escala para trás.
   const tag = lettersTag();
   const titulo = `Culto de domingo ${tag}`;
   const funcao = `Vocal ${tag}`;
@@ -82,12 +82,64 @@ test('admin cria a escala em dois passos, com aviso de indisponível; membro só
     await expect(card.getByText(titulo, { exact: true })).toBeVisible();
     await expect(card.getByText('Domingo · 19:30')).toBeVisible();
     await expect(card.getByText('Sem repertório')).toBeVisible();
-    expect(await assignmentsOf(titulo)).toEqual([{ roleId, date: DOMINGO, status: 'pending' }]);
     await shot(page, testInfo, 'agenda-4-criada');
+
+    // Abrir: o cartão leva à equipe
+    await card.getByRole('link', { name: titulo }).click();
+    await expect(page.getByRole('heading', { level: 1, name: titulo })).toBeVisible();
+    const scheduleId = new URL(page.url()).pathname.split('/').pop()!;
+    expect(await assignmentsOf(scheduleId)).toEqual([{ roleId, date: DOMINGO, status: 'pending' }]);
+    const vocal = page.getByRole('group', { name: funcao });
+    await expect(vocal.getByRole('listitem')).toHaveText([new RegExp(`${musico.name}.*Viagem`)]);
+
+    // Membro: abre a mesma escala, vê os nomes da equipe e nada para mudar
+    await membro.page.goto('/agenda');
+    await expect(membro.page.getByRole('button', { name: '＋ Nova escala' })).toHaveCount(0);
+    await expect(membro.page.getByRole('link', { name: 'Minha indisponibilidade' })).toBeVisible();
+    await expect(membro.page.getByRole('link', { name: 'Funções da escala' })).toHaveCount(0);
+    await membro.page.getByRole('link', { name: titulo }).click();
+    await expect(
+      membro.page.getByRole('region', { name: 'Sua participação' }).getByText(funcao),
+    ).toBeVisible();
+    await expect(membro.page.getByRole('group', { name: funcao })).toContainText(musico.name);
+    await expect(membro.page.getByText('Indisponível nessa data')).toHaveCount(0);
+    await expect(membro.page.getByRole('main').getByRole('button')).toHaveCount(0);
+    await shot(membro.page, testInfo, 'agenda-5-membro');
+
+    // Ajustar: adicionar, remover e desfazer
+    await page.getByRole('button', { name: `Adicionar em ${funcao}` }).click();
+    await page
+      .getByRole('dialog', { name: `Escalar em ${funcao}` })
+      .getByRole('button', { name: new RegExp(`^${TEAM.admin.name}`) })
+      .click();
+    await expect(vocal.getByRole('listitem')).toHaveCount(2);
+    await shot(page, testInfo, 'agenda-6-equipe-admin');
+    await page.getByRole('button', { name: new RegExp(`^Remover ${musico.name} de`) }).click();
+    await expect(vocal.getByRole('listitem')).toHaveCount(1);
+    await shot(page, testInfo, 'agenda-7-desfazer');
+    await page.getByRole('button', { name: 'Desfazer' }).click();
+    await expect(vocal.getByRole('listitem')).toHaveCount(2);
+
+    // O membro vê o colega pelo nome (Rule de leitura de members)
+    await membro.page.reload();
+    await expect(membro.page.getByRole('group', { name: funcao })).toContainText(TEAM.admin.name);
+
+    // Excluir: leva a equipe junto
+    await page.getByRole('button', { name: 'Excluir escala' }).click();
+    const confirmar = page.getByRole('dialog', { name: 'Excluir escala' });
+    await expect(confirmar).toContainText(titulo);
+    await shot(page, testInfo, 'agenda-8-excluir');
+    await confirmar.getByRole('button', { name: 'Excluir', exact: true }).click();
+    await expect(page.getByText('Escala excluída.')).toBeVisible();
+    await expect(card).toHaveCount(0);
+    expect(await assignmentsOf(scheduleId)).toEqual([]);
+    await membro.page.reload();
+    await expect(membro.page.getByRole('heading', { name: 'Escala não encontrada' })).toBeVisible();
+    await shot(membro.page, testInfo, 'agenda-9-nao-encontrada');
 
     // Aba Minha Escala: estado fixo nesta entrega
     await page.getByRole('link', { name: 'Minha Escala' }).click();
-    await expect(page.getByText('Nenhuma escala ainda.')).toBeVisible();
+    await expect(page.getByText('Em breve: suas escalas aqui')).toBeVisible();
 
     // Indisponibilidade: o admin vê a da equipe, sem poder remover
     await page.goto('/agenda/indisponibilidade');
@@ -96,20 +148,7 @@ test('admin cria a escala em dois passos, com aviso de indisponível; membro só
     await expect(linha).toContainText('dom · 27/12/2026');
     await expect(linha).toContainText('Viagem');
     await expect(equipe.getByRole('button')).toHaveCount(0);
-    await shot(page, testInfo, 'agenda-5-equipe');
-
-    // Membro: vê a escala e não vê o botão de criar
-    await membro.page.goto('/agenda');
-    await expect(
-      membro.page
-        .locator('.agenda-card')
-        .filter({ hasText: titulo })
-        .getByText(titulo, { exact: true }),
-    ).toBeVisible();
-    await expect(membro.page.getByRole('button', { name: '＋ Nova escala' })).toHaveCount(0);
-    await expect(membro.page.getByRole('link', { name: 'Minha indisponibilidade' })).toBeVisible();
-    await expect(membro.page.getByRole('link', { name: 'Funções da escala' })).toHaveCount(0);
-    await shot(membro.page, testInfo, 'agenda-6-membro');
+    await shot(page, testInfo, 'agenda-10-indisponibilidade');
   } finally {
     await deleteRole(roleId);
     await membro.context.close();

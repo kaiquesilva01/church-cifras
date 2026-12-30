@@ -30,6 +30,16 @@ function fakeAgendaApi() {
     deleteUnavailability: async () => {},
     listSchedules: async () => [],
     createScheduleWithAssignments: async () => {},
+    getSchedule: async () => ({
+      id: 's1',
+      title: 'Culto de domingo',
+      date: '2026-12-27',
+      time: '19:30',
+      createdAt: null,
+      createdBy: 'uid-admin',
+    }),
+    listAssignments: async () => [],
+    listUnavailabilityOn: async () => [],
   };
 }
 
@@ -75,7 +85,21 @@ describe('/agenda route', () => {
   it('a aba Minha Escala aparece com o estado fixo', async () => {
     setup({ ministry: { role: 'member' } });
     fireEvent.click(await screen.findByRole('link', { name: 'Minha Escala' }));
-    expect(await screen.findByText('Nenhuma escala ainda.')).toBeInTheDocument();
+    expect(await screen.findByText('Em breve: suas escalas aqui')).toBeInTheDocument();
+  });
+
+  it('membro abre uma escala pelo endereço, sem barra inferior e sem ações de admin', async () => {
+    setup({ ministry: { role: 'member' } }, '/agenda/s1');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Culto de domingo' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Principal' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Excluir escala' })).toBeNull();
+  });
+
+  it('admin abre a mesma escala com a ação de excluir', async () => {
+    setup({ ministry: { role: 'admin' } }, '/agenda/s1');
+    expect(await screen.findByRole('button', { name: 'Excluir escala' })).toBeInTheDocument();
   });
 
   it('Funções volta para a Escala', async () => {
