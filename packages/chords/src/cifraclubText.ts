@@ -12,6 +12,10 @@ const NAMED_ENTITIES = new Map<string, string>([
   ['nbsp', ' '],
 ]);
 const HTML_TAG = /<\/?[a-z][^>]*>/i;
+// Tags que já geram quebra de linha: \n cru colado nelas é formatação do HTML, não conteúdo.
+const BREAK_TAG = '<\\/?(?:div|p|li|h[1-6]|br)\\b[^>]*>';
+const BREAK_BEFORE_NL = new RegExp(`(${BREAK_TAG})[\\r\\n]+`, 'gi');
+const BREAK_AFTER_NL = new RegExp(`[\\r\\n]+(?=${BREAK_TAG})`, 'gi');
 
 function decodeEntity(match: string, body: string): string {
   if (body.startsWith('#')) {
@@ -23,12 +27,15 @@ function decodeEntity(match: string, body: string): string {
 }
 
 // Texto puro passa direto (só sem ZW/nbsp). Se há tag, converte para texto de cifra:
-// </div>, </p>, <br> viram quebra de linha; \n cru entre tags é ignorado; demais tags saem.
+// </div>, </p>, <br> viram quebra de linha; \n cru colado a essas tags é ignorado;
+// \n cru no meio de texto vira espaço (senão cola as palavras); demais tags saem.
 export function htmlToText(input: string): string {
   let text = input;
   if (HTML_TAG.test(text)) {
     text = text
-      .replace(/[\r\n]+/g, '')
+      .replace(BREAK_BEFORE_NL, '$1')
+      .replace(BREAK_AFTER_NL, '')
+      .replace(/[\r\n]+/g, ' ')
       .replace(/<br\s*\/?>/gi, '\n')
       .replace(/<\/(div|p|li|h[1-6])\s*>/gi, '\n')
       .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')

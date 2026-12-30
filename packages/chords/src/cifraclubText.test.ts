@@ -26,6 +26,14 @@ describe('htmlToText', () => {
     expect(htmlToText('<div>a</div>\n<div>b</div>')).toBe('a\nb\n');
   });
 
+  it('\\n cru entre texto inline vira espaço (não cola palavras)', () => {
+    expect(htmlToText('<b>G</b>\n<b>C9</b>')).toBe('G C9');
+  });
+
+  it('\\n cru dentro de texto vira espaço (não cola palavras)', () => {
+    expect(htmlToText('texto\nlinha <b>x</b>')).toBe('texto linha x');
+  });
+
   it('<br> vira quebra de linha', () => {
     expect(htmlToText('<b>G</b><br><b>C9</b>')).toBe('G\nC9');
   });

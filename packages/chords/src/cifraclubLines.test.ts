@@ -78,6 +78,12 @@ describe('classifyBody', () => {
     expect(e!.ambiguous).toBe(true);
   });
 
+  it('(A) é tratado como A: vira chords ambíguo com letra embaixo', () => {
+    const [a] = classifyBody(['(A)', '  Oi']);
+    expect(a!.kind).toBe('chords');
+    expect(a!.ambiguous).toBe(true);
+  });
+
   it('dois acordes na mesma linha não são ambíguos', () => {
     const [line] = classifyBody(['A                    E', '  Oi']);
     expect(line!.kind).toBe('chords');
