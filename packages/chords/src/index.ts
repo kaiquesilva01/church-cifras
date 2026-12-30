@@ -42,3 +42,11 @@ export { extractCifraFromMarkdown } from './cifraclubMarkdown';
 export type { MarkdownCifraFields } from './cifraclubMarkdown';
 export { extractCifraFromResponse } from './cifraclubSource';
 export { isJinaTargetError } from './cifraclubJina';
+export {
+  cifraClubSearchTarget,
+  MAX_CANDIDATES,
+  MAX_QUERY_LENGTH,
+  normalizeQuery,
+  parseCifraClubSearch,
+} from './cifraclubSearch';
+export type { CifraClubCandidate } from './cifraclubSearch';
