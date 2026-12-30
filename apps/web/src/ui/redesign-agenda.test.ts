@@ -82,6 +82,21 @@ describe('redesign-agenda.css (issue 192)', () => {
     expect(body('.escala-aviso')).toMatch(/color:\s*var\(--color-warn\)/);
   });
 
+  it('o cartão da escala é clicável por inteiro e mostra o foco', () => {
+    expect(body('.agenda-card')).toMatch(/position:\s*relative/);
+    expect(css).toMatch(/\.agenda-card:has\(\.agenda-card-link:focus-visible\)/);
+  });
+
+  it('excluir escala usa a cor de erro; participação usa os tokens de destaque', () => {
+    expect(body('.escala-excluir')).toMatch(/color:\s*var\(--color-error\)/);
+    expect(body('.escala-participacao')).toMatch(/background:\s*var\(--color-accent-soft\)/);
+  });
+
+  it('link com cara de botão fica centralizado e sem sublinhado', () => {
+    expect(body('.escala-link-btn')).toMatch(/justify-content:\s*center/);
+    expect(body('.escala-link-btn')).toMatch(/text-decoration:\s*none/);
+  });
+
   it('o main.tsx importa a folha', () => {
     expect(main).toContain("'./ui/redesign-agenda.css'");
   });

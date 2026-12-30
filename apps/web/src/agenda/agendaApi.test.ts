@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   deleteDoc,
+  getDoc,
   getDocs,
   getDocsFromServer,
   setDoc,
@@ -25,6 +26,7 @@ vi.mock('firebase/firestore', () => ({
   ),
   query: vi.fn((ref: unknown, ...constraints: unknown[]) => ({ ref, constraints })),
   where: vi.fn((field: string, op: string, value: unknown) => ({ field, op, value })),
+  getDoc: vi.fn(),
   getDocs: vi.fn(),
   getDocsFromServer: vi.fn(),
   setDoc: vi.fn(async () => undefined),
@@ -286,5 +288,96 @@ describe('createAgendaApi', () => {
     expect(items.map((i) => i.date)).toEqual(['2026-12-21', '2027-01-10']);
     expect(items[0]).toMatchObject({ id: 'ana_2026-12-21', reason: 'Viagem', memberId: 'ana' });
     expect(items[1]).not.toHaveProperty('reason');
+  });
+
+  const S1 = 'ministries/hajaluz/schedules/s1';
+
+  it('getSchedule lê a escala; documento inexistente vira null', async () => {
+    vi.mocked(getDoc).mockResolvedValueOnce({
+      id: 's1',
+      exists: () => true,
+      data: () => schedule,
+    } as never);
+    expect(await api().getSchedule('hajaluz', 's1')).toMatchObject({ id: 's1', ...schedule });
+    expect(getDoc).toHaveBeenCalledWith({ path: S1 });
+    vi.mocked(getDoc).mockResolvedValueOnce({ exists: () => false } as never);
+    expect(await api().getSchedule('hajaluz', 's1')).toBeNull();
+  });
+
+  it('listAssignments devolve pessoa e função de cada atribuição', async () => {
+    vi.mocked(getDocs).mockResolvedValueOnce(
+      snap([{ id: 'ana_vocal', data: { memberId: 'ana', roleId: 'vocal', status: 'pending' } }]),
+    );
+    expect(await api().listAssignments('hajaluz', 's1')).toEqual([
+      { memberId: 'ana', roleId: 'vocal' },
+    ]);
+    expect(getDocs).toHaveBeenCalledWith({ path: `${S1}/assignments` });
+  });
+
+  it('addAssignment grava pendente, com as cópias da escala que a Rule confere', async () => {
+    await api().addAssignment('hajaluz', { id: 's1', date: '2026-12-27' }, 'uid-admin', {
+      memberId: 'ana',
+      roleId: 'vocal',
+    });
+    expect(setDoc).toHaveBeenCalledWith(
+      { path: `${S1}/assignments/ana_vocal` },
+      {
+        memberId: 'ana',
+        roleId: 'vocal',
+        ministryId: 'hajaluz',
+        scheduleId: 's1',
+        date: '2026-12-27',
+        status: 'pending',
+        createdBy: 'uid-admin',
+        createdAt: 'SERVER_TS',
+      },
+    );
+  });
+
+  it('removeAssignment apaga só aquele par', async () => {
+    await api().removeAssignment('hajaluz', 's1', { memberId: 'ana', roleId: 'vocal' });
+    expect(deleteDoc).toHaveBeenCalledTimes(1);
+    expect(deleteDoc).toHaveBeenCalledWith({ path: `${S1}/assignments/ana_vocal` });
+  });
+
+  const refs = (...ids: string[]) =>
+    ({ docs: ids.map((id) => ({ ref: { path: `${S1}/assignments/${id}` } })) }) as never;
+
+  it('deleteSchedule lê a equipe do servidor e apaga tudo num lote só', async () => {
+    vi.mocked(getDocsFromServer)
+      .mockResolvedValueOnce(refs('ana_vocal', 'bia_vocal'))
+      .mockResolvedValueOnce(refs());
+    await api().deleteSchedule('hajaluz', 's1');
+    expect(batches).toHaveLength(1);
+    expect(batches[0]!.delete.mock.calls.map(([ref]) => ref.path)).toEqual([
+      S1,
+      `${S1}/assignments/ana_vocal`,
+      `${S1}/assignments/bia_vocal`,
+    ]);
+    expect(getDocs).not.toHaveBeenCalled();
+  });
+
+  it('deleteSchedule apaga também quem outro admin escalou durante a exclusão', async () => {
+    vi.mocked(getDocsFromServer)
+      .mockResolvedValueOnce(refs('ana_vocal'))
+      .mockResolvedValueOnce(refs('caio_vocal'));
+    await api().deleteSchedule('hajaluz', 's1');
+    expect(batches).toHaveLength(2);
+    expect(batches[1]!.delete.mock.calls.map(([ref]) => ref.path)).toEqual([
+      `${S1}/assignments/caio_vocal`,
+    ]);
+  });
+
+  it('deleteSchedule: com a escala já apagada, a falha da segunda leitura não vira erro', async () => {
+    vi.mocked(getDocsFromServer)
+      .mockResolvedValueOnce(refs())
+      .mockRejectedValueOnce(new Error('rede'));
+    await expect(api().deleteSchedule('hajaluz', 's1')).resolves.toBeUndefined();
+  });
+
+  it('deleteSchedule: sem ler a equipe, não apaga nada', async () => {
+    vi.mocked(getDocsFromServer).mockRejectedValueOnce(new Error('rede'));
+    await expect(api().deleteSchedule('hajaluz', 's1')).rejects.toThrow('rede');
+    expect(batches).toHaveLength(0);
   });
 });
