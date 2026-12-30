@@ -29,9 +29,10 @@ test('admin cria uma escala; membro vê a lista, a aba Minha Escala e nenhum bot
   await page.getByLabel('Data').fill('2026-12-27');
   await page.getByLabel('Horário').fill('19:30');
   await page.getByRole('button', { name: 'Criar escala' }).click();
-  await expect(page.getByText('Culto de domingo', { exact: true })).toBeVisible();
-  await expect(page.getByText('Domingo · 19:30')).toBeVisible();
-  await expect(page.getByText('Sem repertório')).toBeVisible();
+  const lista = page.locator('.agenda-list');
+  await expect(lista.getByText('Culto de domingo', { exact: true })).toBeVisible();
+  await expect(lista.getByText('Domingo · 19:30')).toBeVisible();
+  await expect(lista.getByText('Sem repertório').first()).toBeVisible();
   await shot(page, testInfo, 'agenda-1-criada');
 
   // Aba Minha Escala: estado fixo nesta entrega
@@ -43,7 +44,9 @@ test('admin cria uma escala; membro vê a lista, a aba Minha Escala e nenhum bot
   try {
     await signInWithPopup(membro.page, musico);
     await membro.page.goto('/agenda');
-    await expect(membro.page.getByText('Culto de domingo', { exact: true })).toBeVisible();
+    await expect(
+      membro.page.locator('.agenda-list').getByText('Culto de domingo', { exact: true }),
+    ).toBeVisible();
     await expect(membro.page.getByRole('button', { name: '＋ Nova escala' })).toHaveCount(0);
     await expect(membro.page.getByRole('link', { name: 'Minha indisponibilidade' })).toBeVisible();
     await expect(membro.page.getByRole('link', { name: 'Funções da escala' })).toHaveCount(0);
