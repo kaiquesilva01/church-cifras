@@ -3,7 +3,7 @@ import type { ArtistSummary, SongSummary } from './types';
 
 const HARPA_SINGER = 'harpa';
 
-/** Músicas do cantor "Harpa" ficam só na seção Harpa, fora de Músicas, Cantores e Busca. */
+/** Músicas do cantor "Harpa" ficam só na seção Harpa, fora de Músicas e Cantores. */
 export function isHarpa(song: SongSummary): boolean {
   return normalizeText(song.artistName.trim()) === HARPA_SINGER;
 }
@@ -34,7 +34,7 @@ export function filterSongs(songs: SongSummary[], query: string): SongSummary[] 
   );
 }
 
-/** Músicas e Harpa filtradas pela mesma busca e ordenadas por título (como na Busca). */
+/** Músicas e Harpa filtradas pela mesma busca e ordenadas por título (como na Início). */
 export function searchSongSections(
   songs: SongSummary[],
   query: string,

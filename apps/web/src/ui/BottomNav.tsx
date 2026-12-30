@@ -19,10 +19,13 @@ const ICONS: Record<NavTab, ReactNode> = {
       <polyline points="2 12 12 17 22 12" />
     </>
   ),
-  busca: (
+  agenda: (
     <>
-      <circle cx="11" cy="11" r="8" />
-      <line x1="21" y1="21" x2="16.65" y2="16.65" />
+      {/* Calendário do Feather Icons (MIT), de Cole Bemis, adaptado ao traço da barra. */}
+      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+      <line x1="16" y1="2" x2="16" y2="6" />
+      <line x1="8" y1="2" x2="8" y2="6" />
+      <line x1="3" y1="10" x2="21" y2="10" />
     </>
   ),
   pad: (

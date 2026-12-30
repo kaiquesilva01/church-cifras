@@ -41,4 +41,31 @@ describe('firestore.indexes.json', () => {
       });
     });
   });
+
+  describe('agenda: índices compostos', () => {
+    const indexes: unknown[] = config.indexes ?? [];
+
+    it('consulta de grupo de assignments por memberId + ministryId, ordenada por date', () => {
+      expect(indexes).toContainEqual({
+        collectionGroup: 'assignments',
+        queryScope: 'COLLECTION_GROUP',
+        fields: [
+          { fieldPath: 'memberId', order: 'ASCENDING' },
+          { fieldPath: 'ministryId', order: 'ASCENDING' },
+          { fieldPath: 'date', order: 'ASCENDING' },
+        ],
+      });
+    });
+
+    it('consulta de unavailability por memberId, ordenada por date', () => {
+      expect(indexes).toContainEqual({
+        collectionGroup: 'unavailability',
+        queryScope: 'COLLECTION',
+        fields: [
+          { fieldPath: 'memberId', order: 'ASCENDING' },
+          { fieldPath: 'date', order: 'ASCENDING' },
+        ],
+      });
+    });
+  });
 });

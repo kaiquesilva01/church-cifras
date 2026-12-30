@@ -1,8 +1,6 @@
 # Mapa do sistema — Church Cifras
 
-Cada PR de entrega atualiza este arquivo; o `code-reviewer` cobra quando faltar.
-
-Resumo do que o app faz hoje, para os agentes de negócio lerem antes de refinar uma issue. Quando um spec e o código divergem, vale o código e a divergência vai em "Limites conhecidos e pendências". Detalhes: specs em `docs/superpowers/specs/`, [design-system.md](design-system.md), [deploy.md](deploy.md). Fontes: os specs, `design-system.md`, `deploy.md`, `firestore.rules`, `storage.rules`, `firebase.json`, `.github/workflows/deploy.yml` e `site-teste.yml`, `apps/functions/src/index.ts`, `apps/web/src/App.tsx` e `apps/web/src/setlists/dates.ts`.
+Resumo do que o app faz hoje, para os agentes de negócio lerem antes de refinar uma issue. Cada PR de entrega atualiza este arquivo; o `code-reviewer` cobra quando faltar. Quando um spec e o código divergem, vale o código e a divergência vai em "Limites conhecidos e pendências". Detalhes: specs em `docs/superpowers/specs/`, [design-system.md](design-system.md), [deploy.md](deploy.md). Fontes: os specs, `design-system.md`, `deploy.md`, `firestore.rules`, `storage.rules`, `firebase.json`, `.github/workflows/deploy.yml` e `site-teste.yml`, `apps/functions/src/index.ts`, `apps/web/src/App.tsx` e `apps/web/src/setlists/dates.ts`.
 
 **Em uma frase:** site de cifras (PDFs com acordes) do ministério de louvor de uma igreja: busca, abre a cifra no celular, troca o tom sobrepondo acordes novos no PDF, monta repertórios de culto e toca um pad ambiente no tom da música. Todo acesso exige login Google e liberação de um admin (quem não foi liberado vê só a tela de acesso); não há link público.
 
@@ -16,7 +14,8 @@ Rotas em `apps/web/src/App.tsx`. Tudo fora de `/login` exige login e liberação
 | --- | --- | --- | --- |
 | `/login` | Login | qualquer um | Entrar com Google. Abrir um link sem estar logado leva ao login e, depois, volta ao destino |
 | `/` | Início | membro e admin do ministério | Cartão "Próximo culto"; abas Músicas, Harpa, Cantores e Repertórios; busca; "＋ Nova cifra" só admin (do ministério ou da app); "＋ Novo repertório" para membro e admin do ministério; convites da aba Músicas (ver PWA) |
-| `/busca`, `/pad` | Busca; Banda | membro e admin | Busca com filtros Tudo, Músicas, Cantores, Harpa e seção "Na letra"; Banda com as abas Pad (grade de 12 tons, volume e parar) e Metrônomo (BPM manual 40 a 240, roda, Tap, compasso, acentos, subdivisões, timbres, presets só no aparelho e volume com mudo) |
+| `/agenda` | Agenda | membro e admin (criar escala só admin) | Lista de escalas (dia, título, dia da semana e horário; "Sem repertório" até a #198). "＋ Nova escala" só admin (título, data e horário obrigatórios). Aba Minha Escala com estado vazio fixo até a #197. Cabeçalho: Funções (admin) e Minha indisponibilidade (todos) |
+| `/pad` | Banda | membro e admin | Banda com as abas Pad (grade de 12 tons, volume e parar) e Metrônomo (BPM manual 40 a 240, roda, Tap, compasso, acentos, subdivisões, timbres, presets só no aparelho e volume com mudo) |
 | `/mais` | Mais | conforme o papel | Perfil e papel no ministério; Pessoas do ministério e Estatísticas do ministério (admin do ministério); Importar (admin do ministério; admin da app que não é admin do ministério, no card Aplicativo); Avisos (membro e admin); Gestão (admin da app); Sair |
 | `/cantores/:artistId` | Cantor | membro e admin | Músicas do cantor, com filtro próprio |
 | `/musicas/:songId` | Visualizador | membro e admin | Cifra em PDF, atalhos dos tons salvos, barra de ações, Mudar tom |
@@ -25,17 +24,19 @@ Rotas em `apps/web/src/App.tsx`. Tudo fora de `/login` exige login e liberação
 | `/pessoas` | Pessoas do ministério | admin do ministério | Pedidos pendentes (aprovar ou recusar), membros (tornar admin ou membro; remover com confirmação); contador de pedidos |
 | `/estatisticas` | Estatísticas do ministério | admin do ministério | Só o ranking do ministério |
 | `/importar` | Importar em lote | admin do ministério ou da app | Vários PDFs de uma vez (pensada para computador) |
+| `/agenda/funcoes` | Funções da Agenda | admin do ministério | Cadastra e exclui funções e marca as funções de cada membro. Entrada pelo cabeçalho da Agenda (#194) |
+| `/agenda/indisponibilidade` | Minha indisponibilidade | qualquer membro | Lista, registra e remove as próprias datas em que a pessoa não pode se apresentar (motivo opcional, até 120 caracteres). Entrada pelo cabeçalho da Agenda (#194) |
 | `/gestao`, `/gestao/ministerios`, `/gestao/ministerios/:id`, `/gestao/admins`, `/gestao/estatisticas` | Gestão | admin da app | Ministérios (criar; editar nome e cidade), admins da app, Estatísticas da app (cards e filtro por ministério) |
 | qualquer rota | Entrada (pasta `apps/web/src/ministries/entry`) | logado sem ministério e sem ser admin da app | Escolher o ministério, confirmar o pedido, "Pedido enviado" (cancelar) ou "Pedido recusado" (escolher de novo); Sair. Aprovado, o app abre sem sair e entrar; a URL não muda |
 
-Barra inferior (Músicas, Repertório, Busca, Banda, Mais) só nas 5 telas raiz; as de detalhe e formulários são tela cheia com `‹ Voltar`. Botão sol/lua escolhe tema claro/escuro (lembrado no aparelho; sem escolha, segue o sistema).
+Barra inferior (Músicas, Repertório, Agenda, Banda, Mais) só nas 5 telas raiz; as de detalhe e formulários são tela cheia com `‹ Voltar`. Botão sol/lua escolhe tema claro/escuro (lembrado no aparelho; sem escolha, segue o sistema).
 
 ### Início e busca
 
 - Músicas: filtra por título ou cantor, em memória, sem acento nem maiúscula. A lista leve de `songs` é carregada uma vez, com cache persistente do Firestore.
-- Harpa: músicas cujo cantor é "Harpa" (hinos). Ficam só na seção Harpa, fora de Músicas, Cantores e Busca.
+- Harpa: músicas cujo cantor é "Harpa" (hinos). Ficam só na seção Harpa, fora de Músicas e Cantores.
 - Cantores: lista A–Z com contagem; filtra só por cantor; tocar abre a tela do cantor.
-- Busca por letra: com 3 ou mais caracteres, a seção "Na letra" mostra músicas em que todas as palavras aparecem na letra, com trecho destacado. Vale em Tudo, Músicas e Harpa (Busca) e nas abas Músicas e Harpa da Início; não vale em Cantores, na aba Repertórios nem no seletor de músicas do repertório. Letras baixam em segundo plano; enquanto carregam, "Na letra" mostra esqueletos; se falharem, a seção some.
+- Busca por letra: com 3 ou mais caracteres, a seção "Na letra" mostra músicas em que todas as palavras aparecem na letra, com trecho destacado. Vale nas abas Músicas e Harpa da Início; não vale em Cantores, na aba Repertórios nem no seletor de músicas do repertório. Letras baixam em segundo plano; enquanto carregam, "Na letra" mostra esqueletos; se falharem, a seção some.
 - A letra é extraída do PDF no navegador, no upload; só o primeiro envio de uma música nova a grava.
 
 ### Visualizador (cifra)
@@ -74,9 +75,7 @@ Barra inferior (Músicas, Repertório, Busca, Banda, Mais) só nas 5 telas raiz;
 
 ### Padrões de UI que valem para toda tela
 
-- Mobile-first (390 px; testar 360 px), alvos de toque de 44 px, só tokens de cor, dois temas, Paper atualizado no mesmo PR (ver `docs/design-system.md`).
-- Estados obrigatórios: carregando, vazio, erro (quem não tem ministério vê só a entrada). Controles que o papel não pode usar não aparecem.
-- Texto de UI em pt-BR.
+- Mobile-first (390 px; testar 360 px), alvos de 44 px, só tokens de cor, dois temas, Paper no mesmo PR (ver `docs/design-system.md`). Estados obrigatórios: carregando, vazio, erro (quem não tem ministério vê só a entrada). Controles que o papel não pode usar não aparecem.
 
 ## Papéis e permissões
 
@@ -85,14 +84,13 @@ Três papéis. O do ministério fica em `ministries/{mid}/members/{uid}.role` (`
 | Papel | Pode |
 | --- | --- |
 | Sem ministério (e não admin da app) | Só a entrada: escolher ministério e pedir entrada |
-| Membro do ministério | Ver repertórios do ministério, cifras, busca, pad e compartilhar; criar, editar e duplicar repertórios do ministério; apagar e mudar a data só dos que não estão realizados; Mudar tom; receber avisos do ministério |
+| Membro do ministério | Ver repertórios do ministério, cifras, busca, pad, Agenda e compartilhar; criar, editar e duplicar repertórios do ministério; apagar e mudar a data só dos que não estão realizados; Mudar tom; receber avisos do ministério; registrar e remover a própria indisponibilidade |
 | Admin do ministério | + apagar e mudar a data de repertório realizado; subir cifra (feita à mão), importar em lote, substituir tom gerado; Pessoas do ministério (pedidos, admins, remoção); ranking do ministério |
 | Admin da app | + apagar tom ou música, corrigir título e cantor; criar e editar ministérios; promover admin da app; Gestão e estatísticas gerais. Vê o catálogo mesmo sem ministério; repertórios só dos ministérios de que é membro, e edita onde é membro ou admin |
 
 - Primeiro admin da app: e-mails em `ADMIN_EMAILS`, só no primeiro login e com e-mail verificado. Depois, admins da app são promovidos e rebaixados em Gestão (`setAppAdmin`); papéis de ministério mudam em Pessoas do ministério. Mudança de papel só vale para escritas depois do refresh do token (o cliente força `refreshToken()` quando o claim diverge, com esperas de 1 a 16 s).
 - Claims `appAdmin`, `hasMinistry` e `canUploadSong`, gravados sempre os três juntos (`apps/functions/src/ministries/claims.ts`; `setCustomUserClaims` troca o objeto inteiro). Não há mais `role`: as Rules não têm fallback. `canUploadSong` vale no tom feito à mão (Rules de `arrangements`); `hasMinistry` e `appAdmin` valem no catálogo, nos ministérios, nos pads e no Storage.
-- Leitura exige vínculo com um ministério ou ser admin da app: logado sem ministério não lê nada. Só o provedor Google fica ativo no Auth (sem e-mail/senha nem anônimo).
-- Segurança vale no backend (Rules e Functions), não só na interface. Pad e compartilhamento são locais ao aparelho e liberados a membro e admin; o pad não sincroniza entre pessoas.
+- Leitura exige vínculo com um ministério ou ser admin da app: logado sem ministério não lê nada. Só o provedor Google fica ativo no Auth (sem e-mail/senha nem anônimo). Segurança vale no backend (Rules e Functions), não só na interface. Pad e compartilhamento são locais ao aparelho e liberados a membro e admin; o pad não sincroniza entre pessoas.
 
 ## Dados
 
@@ -108,7 +106,11 @@ Leitura: membro do ministério (pelo documento do ministério) ou admin da app, 
 | `songLyrics/{songId}` | `text` (1–20.000 caracteres), `createdBy`, `createdAt` | só `create` por membro/admin, com a música existindo na mesma operação |
 | `setlists/{setlistId}` (raiz, legado; removida em #137 pelo `cleanup:legacy`) | campos antigos de repertório (`date`, `label`, `items[]`, `expiresAt`, `rehearsalAt`, `origin`) | nenhuma: as Rules negam tudo; os documentos somem com o script (até lá, ainda existem em produção) |
 | `ministries/{mid}` | `name`, `nameNormalized`, `city`, `createdBy/At` (`hajaluz` é a Haja Luz) | nenhuma; leitura para logado |
-| `ministries/{mid}/members/{uid}` | `uid`, `role` (`member`/`admin` do ministério), campos de exibição | nenhuma; lê o próprio uid, o admin do ministério e o admin da app. Consulta de grupo: a pessoa lista os próprios vínculos filtrando por `uid` |
+| `ministries/{mid}/members/{uid}` | `uid`, `role` (`member`/`admin` do ministério), `roles` (ids de função que a pessoa exerce), campos de exibição | só o campo `roles`, pelo admin do ministério (lista de até 30 ids de função); create e delete seguem fechados; lê o próprio uid, o admin do ministério e o admin da app. Consulta de grupo: a pessoa lista os próprios vínculos filtrando por `uid` |
+| `ministries/{mid}/roles/{roleId}` | `name` (1 a 40), `createdBy`, `createdAt`; `roleId` = nome normalizado (minúsculo, sem acento, `-` no lugar de espaço e pontuação) | create e delete só admin do ministério; sem update (renomear é apagar e criar); membro lê |
+| `ministries/{mid}/unavailability/{memberId}_{date}` | `memberId`, `date`, `reason` (opcional, até 120), `createdBy`, `createdAt` | create e delete só pela própria pessoa (`memberId` = uid); sem update; membro do ministério lê |
+| `ministries/{mid}/schedules/{sid}` | `title` (1 a 80), `date` (imutável), `time` (HH:mm), `createdBy`, `createdAt` | create, update (só título e horário) e delete só admin; membro lê |
+| `ministries/{mid}/schedules/{sid}/assignments/{memberId}_{roleId}` | `memberId`, `roleId`, `ministryId`, `scheduleId`, `date` (cópias da escala, para índice), `status` (`pending`/`confirmed`/`absent`), `statusAt`, `createdBy`, `createdAt` | admin cria (com `pending`) e apaga; `status`/`statusAt` só a própria pessoa, de `pending` para `confirmed` ou `absent`; membro lê a escala; consulta de grupo por `memberId` só devolve as próprias, e só enquanto a pessoa continuar membro do ministério (`ministryId` da cópia) |
 | `ministries/{mid}/requests/{uid}` | `uid`, `status` (`pending`/`rejected`…), campos de exibição | nenhuma; lê como `members`, inclusive a consulta de grupo filtrada pelo próprio `uid` |
 | `ministries/{mid}/setlists/{id}` | repertórios do ministério (mesmas regras de `validSetlist`); é a fonte da interface | create por membro ou admin; update por admin, ou membro se o repertório não está realizado ou a data não muda; delete por admin, ou membro se não realizado; membro lê. |
 | `setlistUsage/{setlistId}` | `date`, `songIds`, `countedAt`, `ministryId` (gravado pela contagem nova; os antigos foram preenchidos pela migração #135) | nenhuma; só Admin SDK (negado por padrão) |
@@ -123,8 +125,7 @@ Leitura: membro do ministério (pelo documento do ministério) ou admin da app, 
 - `setlists.items[].id` é um UUID do item (não da música). As Rules não validam o conteúdo de cada item nem se a música existe; o cliente tolera itens inválidos.
 - `songs`, `arrangements` e `songLyrics` são imutáveis para o cliente; edição e exclusão passam por Functions.
 - `pushDevices`, `avisosEnviados` e `config/*` são fechados ao cliente (deny-all); só Functions leem e gravam.
-- TTL do Firestore em `setlists.expiresAt` (com índice ascendente; por grupo, cobre também `ministries/*/setlists`) e em `avisosEnviados.expiresAt` (sem índice de campo). `setlistUsage` não pode ter TTL.
-- Índices de grupo: `members.uid` (recálculo de claims), `requests.uid` e `requests.status` (pedidos), `setlists.date` (estatísticas) e `setlists.rehearsalAt` (lembretes de ensaio).
+- TTL do Firestore em `setlists.expiresAt` (com índice ascendente; por grupo, cobre também `ministries/*/setlists`) e em `avisosEnviados.expiresAt` (sem índice de campo). `setlistUsage` não pode ter TTL. Índices de grupo: `members.uid` (recálculo de claims), `requests.uid` e `requests.status` (pedidos), `setlists.date` (estatísticas) e `setlists.rehearsalAt` (lembretes de ensaio). Índices compostos novos: `assignments` (`memberId`, `ministryId`, `date`; grupo) para Minha Escala e `unavailability` (`memberId`, `date`) para a lista da pessoa.
 - `expiresAt` (fim do dia da data + 30 dias, fuso `America/Sao_Paulo`) é calculado pelo cliente (`apps/web/src/setlists/dates.ts`); `firestore.rules` só confere que é um timestamp. Nada no servidor impede um valor errado.
 - Contrato de `rehearsalAt` (#100): limpar é `deleteField()` (ou omitir o campo num `setDoc`); `null` é negado. Trocar `date` exige um `rehearsalAt` novo ou `deleteField()` na mesma gravação, pois o antigo é revalidado contra a nova janela. O instante é montado no fuso America/Sao_Paulo, sem horário de verão, não no fuso do aparelho.
 
@@ -177,8 +178,7 @@ Regra dos lembretes do ensaio:
 
 ### Deploy e produção (`docs/deploy.md`)
 
-- Produção `louvor-hajaluz` (`https://louvor-hajaluz.web.app`). O deploy a cada push em `main` publica Hosting, Functions, Rules e índices; o Hosting só sai pelo workflow. Site de teste `louvor-hajaluz-teste` (faixa "TESTE · #N"), com Rules e Functions de produção, publicado só pelo workflow "Site de teste" a partir da `main`.
-- Plano Blaze; `apps/functions/.npmrc` (`legacy-peer-deps=true`) é obrigatório; `ADMIN_EMAILS` e `VITE_FIREBASE_*` são variáveis do GitHub; o bucket precisa de CORS (`cors.json`).
+- Produção `louvor-hajaluz` (`https://louvor-hajaluz.web.app`). O deploy a cada push em `main` publica Hosting, Functions, Rules e índices; o Hosting só sai pelo workflow. Site de teste `louvor-hajaluz-teste` (faixa "TESTE · #N"), com Rules e Functions de produção, publicado só pelo workflow "Site de teste" a partir da `main`. Plano Blaze; `apps/functions/.npmrc` (`legacy-peer-deps=true`) é obrigatório; `ADMIN_EMAILS` e `VITE_FIREBASE_*` são variáveis do GitHub; o bucket precisa de CORS (`cors.json`).
 
 ## Storage, pad e PWA
 
@@ -195,23 +195,20 @@ Regra dos lembretes do ensaio:
 ### Pad ambiente
 
 - Base sustentada no tom da cifra aberta (não é a música em si), que segue o tom salvo exibido, nunca a prévia do Mudar tom. Um só timbre; 12 loops (um por nota) de ~1 MB, em `pads/v1/`. Tom menor toca o relativo maior (Am toca C); bemóis mapeiam para sustenidos.
-- Liga/desliga pelo botão **Pad** da cifra, pela aba Banda ou pelos blocos do repertório. Volume de 0 a 100 % (padrão 60 %), lembrado no aparelho.
-- Sempre com fade: nunca estalo nem corte; começa pelo início do arquivo (crescimento de ~3,5 s). Troca de tom faz transição cruzada; mesmo tom não reinicia.
+- Liga/desliga pelo botão **Pad** da cifra, pela aba Banda ou pelos blocos do repertório. Volume de 0 a 100 % (padrão 60 %), lembrado no aparelho. Sempre com fade: nunca estalo nem corte; começa pelo início do arquivo (crescimento de ~3,5 s). Troca de tom faz transição cruzada; mesmo tom não reinicia.
 - Continua ao navegar entre cifras e telas; para só ao tocar em Pad de novo (ou Parar), ao sair da conta ou fechar o app. Com o pad ou o metrônomo tocando, a aba Banda ganha uma bolinha verde na barra inferior. Mantém a tela acesa (Wake Lock); bloquear a tela à mão pode parar o pad (limite aceito).
 - Carrega sob demanda (nada no login), com pré-carga em segundo plano (tom exibido e, em repertório, os tons dos itens) e cache do PWA (`CacheFirst`, `cifras-pads`). Falha de download mostra "Pad indisponível · tentar de novo" e a cifra segue. Os áudios nunca vão para o git nem para o Hosting.
 
 ### Aba Banda
 
-Duas abas em pílula: **Pad** (como antes; bolinha verde na barra inferior quando toca) e **Metrônomo** (origem "Da cifra · título" ou "Manual"; blocos de acento, roda com o BPM, Tap, andamento e compasso; rodapé com ligar, volume e "···" para as folhas de BPM, compasso, subdivisão, timbre e tátil, presets).
-Aba inicial: a que toca (os dois tocando: Metrônomo); senão, a última usada; na primeira vez, Pad. Continua entre telas; para ao tocar em Parar, ao sair da conta ou fechar o app. Erro: "Tentar de novo".
+Duas abas em pílula: **Pad** (como antes; bolinha verde na barra inferior quando toca) e **Metrônomo** (origem "Da cifra · título" ou "Manual"; blocos de acento, roda com o BPM, Tap, andamento e compasso; rodapé com ligar, volume e "···" para as folhas de BPM, compasso, subdivisão, timbre e tátil, presets). Aba inicial: a que toca (os dois tocando: Metrônomo); senão, a última usada; na primeira vez, Pad. Continua entre telas; para ao tocar em Parar, ao sair da conta ou fechar o app. Erro: "Tentar de novo".
 
 ### PWA e desempenho
 
 - App instalável na tela inicial, com service worker do app shell e aviso "Atualizar" quando há versão nova.
 - Avisos (push, #99): `firebase-messaging-sw.js` é gerado no build com a config do Firebase e escopo `/firebase-cloud-messaging-push-scope` (padrão do SDK), separado do SW de cache (Workbox, `registerType: "prompt"`, sem mudança). Usa os scripts compat do `firebase` na mesma versão, vindos do gstatic. O app revalida o token ao abrir (membro ou admin com avisos ativos): regrava o registro só se o token mudou ou se tem mais de 7 dias. O chunk do SDK de mensagens fica fora do precache. Com o app aberto, o próprio SW também mostra o aviso (o SDK sozinho o esconderia). No iPhone, os avisos só funcionam com o app instalado na tela inicial (iOS 16.4+). O registro deste aparelho fica no `localStorage`, chave `cifras.push.v1` (token e `registeredAt`); Desativar e Sair apagam a chave.
 - Convites na aba Músicas (só membro e admin), com o mesmo cartão (`ConviteCard`). Instalar: no Android/Chromium o `beforeinstallprompt` é guardado já no carregamento e "Adicionar" abre o diálogo (recusar conta como "Agora não"); no iPhone e iPad com Safari, a instrução de Compartilhar; some no app instalado. Ative os avisos: só no app instalado, com o estado "disponível"; "Ativar" usa o mesmo fluxo da aba Mais e, no sucesso, manda um aviso de teste. Os dois nunca aparecem juntos. "Agora não" dispensa por 30 dias, com chaves próprias no `localStorage` (`cifras.installCard.v1` e `cifras.avisosCard.v1`); sem armazenamento, volta a cada carga.
-- PDFs com cache imutável; code splitting por rota; `pdf.js` e `pdf-lib` carregados sob demanda só no visualizador e no upload.
-- Meta: abrir uma cifra já visitada em menos de 1 s no celular; troca de tom na prévia em menos de 100 ms. Sem modo offline completo (só cache do app e dos arquivos já usados).
+- PDFs com cache imutável; code splitting por rota; `pdf.js` e `pdf-lib` carregados sob demanda só no visualizador e no upload. Meta: abrir uma cifra já visitada em menos de 1 s no celular; troca de tom na prévia em menos de 100 ms. Sem modo offline completo (só cache do app e dos arquivos já usados).
 
 ## Não-objetivos decididos
 
@@ -222,8 +219,7 @@ Cada item aponta para o spec e a seção de origem. Para reabrir um deles, o don
 | Editor de cifras no sistema (o PDF continua sendo feito no Google Docs) | [design principal](superpowers/specs/2026-11-13-church-cifras-design.md) §3 |
 | Modo offline completo (só cache do app e dos arquivos) | [design principal](superpowers/specs/2026-11-13-church-cifras-design.md) §3 e [pad](superpowers/specs/2026-11-17-pad-design.md) §3 |
 | OCR/PDF escaneado, PDF fora do padrão, upload de DOCX | [design principal](superpowers/specs/2026-11-13-church-cifras-design.md) §3 |
-| Comentários | [design principal](superpowers/specs/2026-11-13-church-cifras-design.md) §3 |
-| Escala de músicos/líder, comentários | [repertórios](superpowers/specs/2026-11-16-repertorios-design.md) §3 |
+| Comentários | [design principal](superpowers/specs/2026-11-13-church-cifras-design.md) §3; [repertórios](superpowers/specs/2026-11-16-repertorios-design.md) §3 |
 | Anotações por louvor; link público, exportar o repertório em um PDF ou imprimir | [repertórios](superpowers/specs/2026-11-16-repertorios-design.md) §3 |
 | Histórico de versões ou "desfazer" no repertório; gesto de deslizar para trocar de cifra; permissões por repertório | [repertórios](superpowers/specs/2026-11-16-repertorios-design.md) §3 |
 | Tocar a música em si, mixer, equalizador, efeitos, escolha de timbre | [pad](superpowers/specs/2026-11-17-pad-design.md) §3 e §8 |
@@ -239,7 +235,7 @@ Cada item aponta para o spec e a seção de origem. Para reabrir um deles, o don
 | Estatísticas por tom, por pessoa ou por abertura da cifra; gráficos, exportação, filtro de período; histórico anterior ao deploy | [estatísticas](superpowers/specs/2026-11-19-estatisticas-admin-design.md) "Não-objetivos" |
 | Mudança de regra de negócio no redesign (só visual) | [redesign mobile](superpowers/specs/2026-11-18-redesign-mobile-design.md) §1 |
 
-Notificação push estava nesta lista como "Notificação push, escala de músicos/líder, comentários" ([repertórios](superpowers/specs/2026-11-16-repertorios-design.md) §3). Foi reaberta pela [#85](https://github.com/kaiquesilva01/church-cifras/issues/85), em 21/11/2026: a base dos avisos está nas Functions (`registerDevice`, `unregisterDevice`, `sendTestPush`); a tela está na #99. Escala de músicos/líder e comentários continuam fora. Metrônomo e andamento também saíram da lista: reabertos pela [#84](https://github.com/kaiquesilva01/church-cifras/issues/84) em 30/11/2026 (BPM e clique na cifra, #159; a aba Metrônomo completa, #166).
+Notificação push estava nesta lista como "Notificação push, escala de músicos/líder, comentários" ([repertórios](superpowers/specs/2026-11-16-repertorios-design.md) §3). Foi reaberta pela [#85](https://github.com/kaiquesilva01/church-cifras/issues/85), em 21/11/2026: a base dos avisos está nas Functions (`registerDevice`, `unregisterDevice`, `sendTestPush`); a tela está na #99. Escala de músicos/líder foi reaberta pela [#183](https://github.com/kaiquesilva01/church-cifras/issues/183), em 29/12/2026: módulo de Agenda e Escala (indisponibilidade, funções, vínculo com Repertório). Comentários continuam fora. Metrônomo e andamento também saíram da lista: reabertos pela [#84](https://github.com/kaiquesilva01/church-cifras/issues/84) em 30/11/2026 (BPM e clique na cifra, #159; a aba Metrônomo completa, #166).
 
 Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 
@@ -255,10 +251,8 @@ Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 ### Limites aceitos
 
 - Adicionar música (#182): no celular (iPhone e Android), com lista longa e teclado aberto, os últimos itens podem exigir rolar a tela ou fechar o teclado.
-- Avisos (#99): sem horário de silêncio na v1; com o modo foco do aparelho ligado, o aviso fica silenciado; a descoberta é só pela aba Mais.
-- Avisos (#99): Desativar apaga o registro local antes da resposta do servidor. Se o app fecha nesses até 5 s com rede ruim, o aparelho pode seguir recebendo avisos; recuperação: Ativar e depois Desativar, ou bloquear as notificações do site. Corridas muito estreitas entre Ativar, Desativar, a revalidação ao abrir e o teste (sub-segundo, em rede lenta) podem deixar servidor e aparelho fora de sincronia; a próxima revalidação ou a poda da #98 corrige.
-- Avisos (#99): "Tentar de novo" recarrega a linha e volta a "Ativar" (o pedido de permissão no Safari exige novo toque): um toque a mais depois de falha. "Enviar aviso de teste" vale para todos os aparelhos da conta; com outro aparelho ativo, este pode mostrar "enviado" mesmo tendo sido podado.
-- Avisos (#99): o registro local não guarda a conta. Se a sessão acaba sem Sair e outra pessoa entra no mesmo aparelho, a linha mostra "Ativados" para ela e a conta anterior segue recebendo neste aparelho até a revalidação (7 dias) ou um toque em Desativar.
+- Avisos (#99): sem horário de silêncio na v1; com o modo foco do aparelho ligado, o aviso fica silenciado; a descoberta é só pela aba Mais. Desativar apaga o registro local antes da resposta do servidor. Se o app fecha nesses até 5 s com rede ruim, o aparelho pode seguir recebendo avisos; recuperação: Ativar e depois Desativar, ou bloquear as notificações do site. Corridas muito estreitas entre Ativar, Desativar, a revalidação ao abrir e o teste (sub-segundo, em rede lenta) podem deixar servidor e aparelho fora de sincronia; a próxima revalidação ou a poda da #98 corrige.
+- Avisos (#99): "Tentar de novo" recarrega a linha e volta a "Ativar" (o pedido de permissão no Safari exige novo toque): um toque a mais depois de falha. "Enviar aviso de teste" vale para todos os aparelhos da conta; com outro aparelho ativo, este pode mostrar "enviado" mesmo tendo sido podado. O registro local não guarda a conta. Se a sessão acaba sem Sair e outra pessoa entra no mesmo aparelho, a linha mostra "Ativados" para ela e a conta anterior segue recebendo neste aparelho até a revalidação (7 dias) ou um toque em Desativar.
 - Edições do repertório vão ao servidor uma de cada vez; com rede muito ruim, as seguintes esperam a anterior terminar.
 - Troca de tom por sobreposição: o texto antigo dos acordes continua no conteúdo do PDF gerado, sob a camada desenhada (copiar texto traz o acorde velho). A abordagem de reescrever o conteúdo (`RewriteWriter`) segue só em esqueleto.
 - Os PDFs reais do acervo não vão para o git (letras com direitos autorais; repositório público). A CI usa PDFs sintéticos; a amostra real é pequena, então a importação em lote serve de teste em massa.
@@ -280,6 +274,10 @@ Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 - Repertório (#171): Desfazer volta o item logo depois do vizinho anterior; se outra pessoa já removeu esse vizinho, o item volta ao início do repertório.
 - Lembretes do ensaio: até 1 min de atraso (cron). Se a função ficar parada por mais de 10 min, o aviso da véspera ou do dia daquela janela se perde. Falha de envio depois da marca perde o aviso (sem reenvio); com `config/push.enabled === false`, nada sai. Sem horário de silêncio na v1 (decisão da #85). A → B → A não reenvia o horário já avisado, mas pode enviar um tipo ainda não enviado para A; o "mudou" chega no próximo aviso devido.
 - Ranking do ministério lê `setlistUsage`, preenchido pelo job das 04:00: pode ficar com até cerca de um dia de atraso.
+- Escala e funções (#191, #192): as Rules não conferem a normalização de acento do `roleId` nem cada item de `members.roles` (o Firestore não itera lista). O cliente grava só ids de função existentes; a lista tem no máximo 30 itens.
+- Indisponibilidade (#193): a Rule de leitura de `unavailability` (`isMemberOf`) deixa qualquer membro do ministério ler, pelo SDK direto, a indisponibilidade dos outros; a tela só mostra a própria. Correção na issue #207 (follow-up já aberto; decisão da pessoa: resolver à parte, não nesta entrega). Datas passadas podem ser registradas; a mensagem "já registrada" também cobre outra negação do servidor, como a perda de vínculo. O id só tem ASCII (letras sem decomposição, como ß e ø, viram `-`); excluir uma função não apaga as atribuições dela (cascata na entrega 5a+) nem a tira de `members.roles`, então ela segue marcada até ser desmarcada.
+- Apagar uma escala (schedule) não apaga suas atribuições (assignments) automaticamente: a exclusão em cascata é lógica do cliente, feita só nas entregas futuras #195/#198, não nesta.
+- Agenda (#194): a Busca com o filtro Tudo (músicas, cantores e Harpa juntos) saiu; a Início tem Músicas, Cantores, Harpa e "Na letra", e `/busca` antigo cai em `/`. A lista mostra todas as escalas, inclusive as passadas, em ordem crescente (a confirmar com o dono do produto). Escala não se edita nem se apaga pela interface, embora a Rule já permita título, horário e exclusão pelo admin.
 
 ### Pendências abertas
 
@@ -293,7 +291,7 @@ Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 
 ### Divergências entre spec e código (o código vale)
 
-- Cantor "Harpa" / aba Harpa: existe no app (`catalog/search.ts`, `HomePage`, `BuscaPage`) e na busca por letra, e o spec da [busca por letra](superpowers/specs/2026-11-19-busca-por-letra-design.md) descreve o filtro e a aba Harpa; nenhum spec define o critério, que no código é o cantor se chamar "Harpa".
+- Cantor "Harpa" / aba Harpa: existe no app (`catalog/search.ts`, `HomePage`) e na busca por letra, e o spec da [busca por letra](superpowers/specs/2026-11-19-busca-por-letra-design.md) descreve o filtro e a aba Harpa; nenhum spec define o critério, que no código é o cantor se chamar "Harpa".
 - Barra da cifra: o spec de compartilhar PDF fala em `⬇ PDF` + `↗` + `Mudar tom`; o redesign (§2) lista ⬇ (ícone), WhatsApp, **Pad** e **Mudar tom**; só o design system ("Sem download") e o código não têm o botão de download.
 - Aba Banda: o redesign (§2) diz "Sem escolha manual de nota"; o design system e `PadPage.tsx` têm grade de 12 tons em que o toque liga o pad ou troca o tom.
 - Aba Mais: o spec do redesign (§2) deixa Importar em cinza "Em breve"; o código liga Importar (admin) a `/importar`. Pessoas (músicos) saiu da aba; Pessoas do ministério, Estatísticas do ministério e Gestão aparecem conforme o papel (spec do pacote §5.2).

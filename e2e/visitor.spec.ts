@@ -19,7 +19,7 @@ const PRINCIPAL = /^Principal$/;
 // Any App route a visitor could type or follow (#126 criterion 1): none may open for them.
 const appRoutes = (songId: string) => [
   '/',
-  '/busca',
+  '/agenda',
   '/pad',
   '/mais',
   `/musicas/${songId}`,
