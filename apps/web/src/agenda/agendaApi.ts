@@ -1,4 +1,5 @@
 import {
+  addDoc,
   collection,
   deleteDoc,
   doc,
@@ -11,7 +12,8 @@ import {
   type DocumentData,
 } from 'firebase/firestore';
 import type { FirebaseServices } from '../lib/firebase';
-import type { Role, Unavailability } from './types';
+import { compareSchedules } from './schedules';
+import type { Role, Schedule, Unavailability } from './types';
 
 export interface MemberEntry {
   uid: string;
@@ -37,6 +39,11 @@ export interface AgendaApi {
     input: { id: string; memberId: string; date: string; reason?: string },
   ): Promise<void>;
   deleteUnavailability(ministryId: string, id: string): Promise<void>;
+  listSchedules(ministryId: string): Promise<Schedule[]>;
+  createSchedule(
+    ministryId: string,
+    input: { title: string; date: string; time: string; createdBy: string },
+  ): Promise<void>;
 }
 
 const text = (value: unknown): string | null => (typeof value === 'string' ? value : null);
@@ -62,6 +69,17 @@ function toUnavailability(id: string, data: DocumentData): Unavailability {
     memberId: text(data.memberId) ?? '',
     date: text(data.date) ?? '',
     ...(reason !== null ? { reason } : {}),
+    createdAt: dateOf(data.createdAt),
+    createdBy: text(data.createdBy) ?? '',
+  };
+}
+
+function toSchedule(id: string, data: DocumentData): Schedule {
+  return {
+    id,
+    title: text(data.title) ?? '',
+    date: text(data.date) ?? '',
+    time: text(data.time) ?? '',
     createdAt: dateOf(data.createdAt),
     createdBy: text(data.createdBy) ?? '',
   };
@@ -138,6 +156,23 @@ export function createAgendaApi({ db }: Pick<FirebaseServices, 'db'>): AgendaApi
 
     async deleteUnavailability(ministryId, id) {
       await deleteDoc(doc(db, 'ministries', ministryId, 'unavailability', id));
+    },
+
+    async listSchedules(ministryId) {
+      // Sem where nem orderBy: a ordem é do cliente, então não há índice composto a criar.
+      const snap = await getDocs(collection(db, 'ministries', ministryId, 'schedules'));
+      return snap.docs.map((d) => toSchedule(d.id, d.data())).sort(compareSchedules);
+    },
+
+    async createSchedule(ministryId, input) {
+      // Id automático (D3): a Rule não restringe o id do documento.
+      await addDoc(collection(db, 'ministries', ministryId, 'schedules'), {
+        title: input.title,
+        date: input.date,
+        time: input.time,
+        createdBy: input.createdBy,
+        createdAt: serverTimestamp(),
+      });
     },
   };
 }

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { deleteDoc, getDocs, setDoc, updateDoc, where } from 'firebase/firestore';
+import { addDoc, deleteDoc, getDocs, setDoc, updateDoc, where } from 'firebase/firestore';
 import { createAgendaApi } from './agendaApi';
 
 // Caminhos como objetos `{ path }`, para afirmar o caminho exato sem o SDK real.
@@ -8,6 +8,7 @@ vi.mock('firebase/firestore', () => ({
   doc: vi.fn((_db: unknown, ...segments: string[]) => ({ path: segments.join('/') })),
   query: vi.fn((ref: unknown, ...constraints: unknown[]) => ({ ref, constraints })),
   where: vi.fn((field: string, op: string, value: unknown) => ({ field, op, value })),
+  addDoc: vi.fn(async () => ({ id: 'auto-id' })),
   getDocs: vi.fn(),
   setDoc: vi.fn(async () => undefined),
   deleteDoc: vi.fn(async () => undefined),
@@ -25,6 +26,45 @@ beforeEach(() => {
 });
 
 describe('createAgendaApi', () => {
+  it('createSchedule grava título, data, horário, createdBy e createdAt do servidor, em id automático', async () => {
+    await api().createSchedule('hajaluz', {
+      title: 'Culto de domingo',
+      date: '2026-12-27',
+      time: '19:30',
+      createdBy: 'uid-admin',
+    });
+    expect(addDoc).toHaveBeenCalledWith(
+      { path: 'ministries/hajaluz/schedules' },
+      {
+        title: 'Culto de domingo',
+        date: '2026-12-27',
+        time: '19:30',
+        createdBy: 'uid-admin',
+        createdAt: 'SERVER_TS',
+      },
+    );
+  });
+
+  it('listSchedules ordena por data e horário; campos ausentes viram texto vazio', async () => {
+    vi.mocked(getDocs).mockResolvedValueOnce(
+      snap([
+        {
+          id: 's2',
+          data: { title: 'Ensaio', date: '2026-12-24', time: '19:00', createdBy: 'u' },
+        },
+        {
+          id: 's1',
+          data: { title: 'Culto de domingo', date: '2026-12-27', time: '19:30', createdBy: 'u' },
+        },
+        { id: 's3', data: { title: 'Sem hora', date: '2026-12-24', createdBy: 'u' } },
+      ]),
+    );
+    const schedules = await api().listSchedules('hajaluz');
+    expect(schedules.map((s) => s.id)).toEqual(['s3', 's2', 's1']);
+    expect(schedules[0]).toMatchObject({ id: 's3', time: '' });
+    expect(schedules[2]).toMatchObject({ id: 's1', title: 'Culto de domingo', createdAt: null });
+  });
+
   it('createRole grava só as três chaves que as Rules aceitam, com createdAt do servidor', async () => {
     await api().createRole('hajaluz', {
       id: 'backing-vocal',
