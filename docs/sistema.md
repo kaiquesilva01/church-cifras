@@ -14,7 +14,8 @@ Rotas em `apps/web/src/App.tsx`. Tudo fora de `/login` exige login e liberação
 | --- | --- | --- | --- |
 | `/login` | Login | qualquer um | Entrar com Google. Abrir um link sem estar logado leva ao login e, depois, volta ao destino |
 | `/` | Início | membro e admin do ministério | Cartão "Próximo culto"; abas Músicas, Harpa, Cantores e Repertórios; busca; "＋ Nova cifra" só admin (do ministério ou da app); "＋ Novo repertório" para membro e admin do ministério; convites da aba Músicas (ver PWA) |
-| `/busca`, `/pad` | Busca; Banda | membro e admin | Busca com filtros Tudo, Músicas, Cantores, Harpa e seção "Na letra"; Banda com as abas Pad (grade de 12 tons, volume e parar) e Metrônomo (BPM manual 40 a 240, roda, Tap, compasso, acentos, subdivisões, timbres, presets só no aparelho e volume com mudo) |
+| `/agenda` | Agenda | membro e admin (criar escala só admin) | Lista de escalas (dia, título, dia da semana e horário; "Sem repertório" até a #198). "＋ Nova escala" só admin (título, data e horário obrigatórios). Aba Minha Escala com estado vazio fixo até a #197. Cabeçalho: Funções (admin) e Minha indisponibilidade (todos) |
+| `/pad` | Banda | membro e admin | Banda com as abas Pad (grade de 12 tons, volume e parar) e Metrônomo (BPM manual 40 a 240, roda, Tap, compasso, acentos, subdivisões, timbres, presets só no aparelho e volume com mudo) |
 | `/mais` | Mais | conforme o papel | Perfil e papel no ministério; Pessoas do ministério e Estatísticas do ministério (admin do ministério); Importar (admin do ministério; admin da app que não é admin do ministério, no card Aplicativo); Avisos (membro e admin); Gestão (admin da app); Sair |
 | `/cantores/:artistId` | Cantor | membro e admin | Músicas do cantor, com filtro próprio |
 | `/musicas/:songId` | Visualizador | membro e admin | Cifra em PDF, atalhos dos tons salvos, barra de ações, Mudar tom |
@@ -23,19 +24,19 @@ Rotas em `apps/web/src/App.tsx`. Tudo fora de `/login` exige login e liberação
 | `/pessoas` | Pessoas do ministério | admin do ministério | Pedidos pendentes (aprovar ou recusar), membros (tornar admin ou membro; remover com confirmação); contador de pedidos |
 | `/estatisticas` | Estatísticas do ministério | admin do ministério | Só o ranking do ministério |
 | `/importar` | Importar em lote | admin do ministério ou da app | Vários PDFs de uma vez (pensada para computador) |
-| `/agenda/funcoes` | Funções da Agenda | admin do ministério | Cadastra e exclui funções e marca as funções de cada membro. Sem entrada visível até a tela Agenda (#194) |
-| `/agenda/indisponibilidade` | Minha indisponibilidade | qualquer membro | Lista, registra e remove as próprias datas em que a pessoa não pode se apresentar (motivo opcional, até 120 caracteres). Sem entrada visível até a tela Agenda (#194) |
+| `/agenda/funcoes` | Funções da Agenda | admin do ministério | Cadastra e exclui funções e marca as funções de cada membro. Entrada pelo cabeçalho da Agenda (#194) |
+| `/agenda/indisponibilidade` | Minha indisponibilidade | qualquer membro | Lista, registra e remove as próprias datas em que a pessoa não pode se apresentar (motivo opcional, até 120 caracteres). Entrada pelo cabeçalho da Agenda (#194) |
 | `/gestao`, `/gestao/ministerios`, `/gestao/ministerios/:id`, `/gestao/admins`, `/gestao/estatisticas` | Gestão | admin da app | Ministérios (criar; editar nome e cidade), admins da app, Estatísticas da app (cards e filtro por ministério) |
 | qualquer rota | Entrada (pasta `apps/web/src/ministries/entry`) | logado sem ministério e sem ser admin da app | Escolher o ministério, confirmar o pedido, "Pedido enviado" (cancelar) ou "Pedido recusado" (escolher de novo); Sair. Aprovado, o app abre sem sair e entrar; a URL não muda |
 
-Barra inferior (Músicas, Repertório, Busca, Banda, Mais) só nas 5 telas raiz; as de detalhe e formulários são tela cheia com `‹ Voltar`. Botão sol/lua escolhe tema claro/escuro (lembrado no aparelho; sem escolha, segue o sistema).
+Barra inferior (Músicas, Repertório, Agenda, Banda, Mais) só nas 5 telas raiz; as de detalhe e formulários são tela cheia com `‹ Voltar`. Botão sol/lua escolhe tema claro/escuro (lembrado no aparelho; sem escolha, segue o sistema).
 
 ### Início e busca
 
 - Músicas: filtra por título ou cantor, em memória, sem acento nem maiúscula. A lista leve de `songs` é carregada uma vez, com cache persistente do Firestore.
-- Harpa: músicas cujo cantor é "Harpa" (hinos). Ficam só na seção Harpa, fora de Músicas, Cantores e Busca.
+- Harpa: músicas cujo cantor é "Harpa" (hinos). Ficam só na seção Harpa, fora de Músicas e Cantores.
 - Cantores: lista A–Z com contagem; filtra só por cantor; tocar abre a tela do cantor.
-- Busca por letra: com 3 ou mais caracteres, a seção "Na letra" mostra músicas em que todas as palavras aparecem na letra, com trecho destacado. Vale em Tudo, Músicas e Harpa (Busca) e nas abas Músicas e Harpa da Início; não vale em Cantores, na aba Repertórios nem no seletor de músicas do repertório. Letras baixam em segundo plano; enquanto carregam, "Na letra" mostra esqueletos; se falharem, a seção some.
+- Busca por letra: com 3 ou mais caracteres, a seção "Na letra" mostra músicas em que todas as palavras aparecem na letra, com trecho destacado. Vale nas abas Músicas e Harpa da Início; não vale em Cantores, na aba Repertórios nem no seletor de músicas do repertório. Letras baixam em segundo plano; enquanto carregam, "Na letra" mostra esqueletos; se falharem, a seção some.
 - A letra é extraída do PDF no navegador, no upload; só o primeiro envio de uma música nova a grava.
 
 ### Visualizador (cifra)
@@ -83,7 +84,7 @@ Três papéis. O do ministério fica em `ministries/{mid}/members/{uid}.role` (`
 | Papel | Pode |
 | --- | --- |
 | Sem ministério (e não admin da app) | Só a entrada: escolher ministério e pedir entrada |
-| Membro do ministério | Ver repertórios do ministério, cifras, busca, pad e compartilhar; criar, editar e duplicar repertórios do ministério; apagar e mudar a data só dos que não estão realizados; Mudar tom; receber avisos do ministério; registrar e remover a própria indisponibilidade |
+| Membro do ministério | Ver repertórios do ministério, cifras, busca, pad, Agenda e compartilhar; criar, editar e duplicar repertórios do ministério; apagar e mudar a data só dos que não estão realizados; Mudar tom; receber avisos do ministério; registrar e remover a própria indisponibilidade |
 | Admin do ministério | + apagar e mudar a data de repertório realizado; subir cifra (feita à mão), importar em lote, substituir tom gerado; Pessoas do ministério (pedidos, admins, remoção); ranking do ministério |
 | Admin da app | + apagar tom ou música, corrigir título e cantor; criar e editar ministérios; promover admin da app; Gestão e estatísticas gerais. Vê o catálogo mesmo sem ministério; repertórios só dos ministérios de que é membro, e edita onde é membro ou admin |
 
@@ -273,11 +274,10 @@ Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 - Repertório (#171): Desfazer volta o item logo depois do vizinho anterior; se outra pessoa já removeu esse vizinho, o item volta ao início do repertório.
 - Lembretes do ensaio: até 1 min de atraso (cron). Se a função ficar parada por mais de 10 min, o aviso da véspera ou do dia daquela janela se perde. Falha de envio depois da marca perde o aviso (sem reenvio); com `config/push.enabled === false`, nada sai. Sem horário de silêncio na v1 (decisão da #85). A → B → A não reenvia o horário já avisado, mas pode enviar um tipo ainda não enviado para A; o "mudou" chega no próximo aviso devido.
 - Ranking do ministério lê `setlistUsage`, preenchido pelo job das 04:00: pode ficar com até cerca de um dia de atraso.
-- Escala (#191): as Rules não conferem a normalização de acento do `roleId` nem cada item de `members.roles` (o Firestore não itera lista). O cliente grava só ids de função existentes; a lista tem no máximo 30 itens.
-- Indisponibilidade (#193): a Rule de leitura de `unavailability` (`isMemberOf`) deixa qualquer membro do ministério ler, pelo SDK direto, a indisponibilidade dos outros; a tela só mostra a própria. Correção na issue #207 (follow-up já aberto; decisão da pessoa: resolver à parte, não nesta entrega).
-- Indisponibilidade (#193): datas passadas podem ser registradas; a mensagem "já registrada" também cobre outra negação do servidor, como a perda de vínculo.
-- Funções (#192): o id só tem ASCII (letras sem decomposição, como ß e ø, viram `-`); excluir uma função não apaga as atribuições dela (cascata na entrega 5a+) nem a tira de `members.roles`, então ela segue marcada até ser desmarcada (D2).
+- Escala e funções (#191, #192): as Rules não conferem a normalização de acento do `roleId` nem cada item de `members.roles` (o Firestore não itera lista). O cliente grava só ids de função existentes; a lista tem no máximo 30 itens.
+- Indisponibilidade (#193): a Rule de leitura de `unavailability` (`isMemberOf`) deixa qualquer membro do ministério ler, pelo SDK direto, a indisponibilidade dos outros; a tela só mostra a própria. Correção na issue #207 (follow-up já aberto; decisão da pessoa: resolver à parte, não nesta entrega). Datas passadas podem ser registradas; a mensagem "já registrada" também cobre outra negação do servidor, como a perda de vínculo. O id só tem ASCII (letras sem decomposição, como ß e ø, viram `-`); excluir uma função não apaga as atribuições dela (cascata na entrega 5a+) nem a tira de `members.roles`, então ela segue marcada até ser desmarcada.
 - Apagar uma escala (schedule) não apaga suas atribuições (assignments) automaticamente: a exclusão em cascata é lógica do cliente, feita só nas entregas futuras #195/#198, não nesta.
+- Agenda (#194): a Busca com o filtro Tudo (músicas, cantores e Harpa juntos) saiu; a Início tem Músicas, Cantores, Harpa e "Na letra", e `/busca` antigo cai em `/`. A lista mostra todas as escalas, inclusive as passadas, em ordem crescente (a confirmar com o dono do produto). Escala não se edita nem se apaga pela interface, embora a Rule já permita título, horário e exclusão pelo admin.
 
 ### Pendências abertas
 
@@ -291,7 +291,7 @@ Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 
 ### Divergências entre spec e código (o código vale)
 
-- Cantor "Harpa" / aba Harpa: existe no app (`catalog/search.ts`, `HomePage`, `BuscaPage`) e na busca por letra, e o spec da [busca por letra](superpowers/specs/2026-11-19-busca-por-letra-design.md) descreve o filtro e a aba Harpa; nenhum spec define o critério, que no código é o cantor se chamar "Harpa".
+- Cantor "Harpa" / aba Harpa: existe no app (`catalog/search.ts`, `HomePage`) e na busca por letra, e o spec da [busca por letra](superpowers/specs/2026-11-19-busca-por-letra-design.md) descreve o filtro e a aba Harpa; nenhum spec define o critério, que no código é o cantor se chamar "Harpa".
 - Barra da cifra: o spec de compartilhar PDF fala em `⬇ PDF` + `↗` + `Mudar tom`; o redesign (§2) lista ⬇ (ícone), WhatsApp, **Pad** e **Mudar tom**; só o design system ("Sem download") e o código não têm o botão de download.
 - Aba Banda: o redesign (§2) diz "Sem escolha manual de nota"; o design system e `PadPage.tsx` têm grade de 12 tons em que o toque liga o pad ou troca o tom.
 - Aba Mais: o spec do redesign (§2) deixa Importar em cinza "Em breve"; o código liga Importar (admin) a `/importar`. Pessoas (músicos) saiu da aba; Pessoas do ministério, Estatísticas do ministério e Gestão aparecem conforme o papel (spec do pacote §5.2).

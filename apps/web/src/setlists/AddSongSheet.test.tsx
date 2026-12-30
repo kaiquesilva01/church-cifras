@@ -71,7 +71,7 @@ describe('AddSongSheet', () => {
   });
 });
 
-describe('AddSongSheet sections (like Busca)', () => {
+describe('AddSongSheet sections (filtros da folha)', () => {
   const hymn = makeSong({
     id: 'h1',
     title: '15 Hino',
