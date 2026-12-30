@@ -55,6 +55,23 @@ describe('redesign-agenda.css (issue 192)', () => {
     expect(body('.indisp-reason')).toMatch(/var\(--color-muted\)/);
   });
 
+  it('o cartão de escala separa o bloco de data do corpo, com borda inferior em --color-border', () => {
+    expect(body('.agenda-card')).toMatch(/display:\s*flex/);
+    expect(body('.agenda-card')).toMatch(/border-bottom:\s*1px solid var\(--color-border\)/);
+    expect(body('.agenda-card-date')).toMatch(/background:\s*var\(--color-elevated\)/);
+    expect(body('.agenda-card-meta')).toMatch(/var\(--color-muted\)/);
+  });
+
+  it('o atalho de ícone do cabeçalho é um alvo de 44 px', () => {
+    expect(body('.agenda-icon-link')).toMatch(/width:\s*44px/);
+    expect(body('.agenda-icon-link')).toMatch(/height:\s*44px/);
+  });
+
+  it('o CSS da Agenda não usa o prefixo role- (papel de acesso)', () => {
+    expect(code).not.toMatch(/\.agenda-[a-z-]*role/);
+    expect(code).not.toMatch(/\.role-/);
+  });
+
   it('o main.tsx importa a folha', () => {
     expect(main).toContain("'./ui/redesign-agenda.css'");
   });

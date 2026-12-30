@@ -10,7 +10,6 @@ import { fakeCatalogApi } from '../test/fakeCatalogApi';
 import { makeSong } from '../test/fakeCatalogApi';
 import { fakeSetlistApi } from '../test/fakeSetlistApi';
 import { authStateFor } from '../test/authState';
-import { BuscaPage } from './BuscaPage';
 import { HomePage } from './HomePage';
 import { SetlistApiProvider } from '../setlists/SetlistApiContext';
 
@@ -59,7 +58,7 @@ afterEach(() => vi.useRealTimers());
 
 const auth: AuthState = authStateFor('member');
 
-function renderWith(path: string, page: 'home' | 'busca' = 'home') {
+function renderWith(path: string) {
   const setlistApi = fakeSetlistApi();
   const catalogApi = fakeCatalogApi(songs);
   return render(
@@ -68,13 +67,9 @@ function renderWith(path: string, page: 'home' | 'busca' = 'home') {
         <SongsProvider api={catalogApi}>
           <LyricsProvider api={catalogApi}>
             <SetlistsProvider api={setlistApi}>
-              {page === 'home' ? (
-                <SetlistApiProvider api={setlistApi}>
-                  <HomePage />
-                </SetlistApiProvider>
-              ) : (
-                <BuscaPage />
-              )}
+              <SetlistApiProvider api={setlistApi}>
+                <HomePage />
+              </SetlistApiProvider>
             </SetlistsProvider>
           </LyricsProvider>
         </SongsProvider>
@@ -127,45 +122,5 @@ describe('seção Harpa', () => {
     expect(screen.getByText('Nada encontrado para “sonda”.')).toBeInTheDocument();
     fireEvent.change(search, { target: { value: 'esperanca' } });
     expect(screen.getByText('Hino da Esperança')).toBeInTheDocument();
-  });
-
-  it('Busca "Tudo" has a Harpa section with Harpa songs, apart from Músicas and Cantores', () => {
-    renderWith('/busca?q=a', 'busca');
-    const harpa = screen.getByRole('heading', { name: 'Harpa' }).nextElementSibling as HTMLElement;
-    expect(within(harpa).getByText('Hino da Esperança')).toBeInTheDocument();
-    expect(within(harpa).queryByText('Sonda-me')).not.toBeInTheDocument();
-    const musicas = screen.getByRole('heading', { name: 'Músicas' })
-      .nextElementSibling as HTMLElement;
-    expect(within(musicas).getByText('Sonda-me')).toBeInTheDocument();
-    expect(within(musicas).queryByText('Hino da Esperança')).not.toBeInTheDocument();
-    // Harpa is not a singer.
-    const cantores = screen.getByRole('heading', { name: 'Cantores' })
-      .nextElementSibling as HTMLElement;
-    expect(within(cantores).queryByText('Harpa')).not.toBeInTheDocument();
-  });
-
-  it('Busca sorts the Harpa section by hymn number', () => {
-    renderWith('/busca?q=a', 'busca');
-    const harpa = screen.getByRole('heading', { name: 'Harpa' }).nextElementSibling as HTMLElement;
-    const titles = [...harpa.querySelectorAll('.song-title')].map((n) => n.textContent);
-    expect(titles).toEqual([
-      '15 - Conversão',
-      '134 - Trabalhai E Orai',
-      'Cântico Novo',
-      'Hino da Esperança',
-    ]);
-  });
-
-  it('Busca has a Harpa filter that shows only that section', () => {
-    renderWith('/busca?q=a&tipo=harpa', 'busca');
-    expect(screen.getByRole('button', { name: 'Harpa' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('heading', { name: 'Harpa' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Músicas' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Cantores' })).not.toBeInTheDocument();
-  });
-
-  it('Músicas and Cantores filters hide the Harpa section', () => {
-    renderWith('/busca?q=a&tipo=musicas', 'busca');
-    expect(screen.queryByRole('heading', { name: 'Harpa' })).not.toBeInTheDocument();
   });
 });

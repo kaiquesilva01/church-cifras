@@ -5,7 +5,6 @@ import { AuthContext, type AuthState } from '../auth/useAuth';
 import { LyricsProvider } from '../catalog/LyricsProvider';
 import { SongsProvider } from '../catalog/SongsProvider';
 import { ArtistPage } from '../search/ArtistPage';
-import { BuscaPage } from '../search/BuscaPage';
 import { HomePage } from '../search/HomePage';
 import { SetlistApiProvider } from '../setlists/SetlistApiContext';
 import { SetlistsProvider } from '../setlists/SetlistsProvider';
@@ -72,7 +71,7 @@ function Where() {
   return <output data-testid="where">{`${pathname}${search}`}</output>;
 }
 
-/** The whole route tree: list, busca, singer and cifra, with the URL probe. */
+/** The whole route tree: list, singer and cifra, with the URL probe. */
 function renderApp(initialEntries: string[], initialIndex = 0) {
   render(
     <AuthContext.Provider value={auth}>
@@ -90,7 +89,6 @@ function renderApp(initialEntries: string[], initialIndex = 0) {
                     </SetlistApiProvider>
                   }
                 />
-                <Route path="/busca" element={<BuscaPage />} />
                 <Route path="/cantores/:artistId" element={<ArtistPage />} />
                 <Route path="/musicas/:songId" element={<ViewerRoute />} />
               </Routes>
@@ -113,16 +111,6 @@ describe('Voltar da cifra volta ao cenário anterior', () => {
     back();
     expect(where()).toBe('/?q=bencao');
     expect(screen.getByRole('searchbox')).toHaveValue('bencao');
-  });
-
-  it('returns to Busca with its query and filter', async () => {
-    renderApp(['/busca?q=aline&tipo=musicas']);
-    fireEvent.click(screen.getByRole('link', { name: /^Graus Aline/ }));
-    await screen.findByRole('heading', { name: 'Graus' });
-    back();
-    expect(where()).toBe('/busca?q=aline&tipo=musicas');
-    expect(screen.getByRole('searchbox')).toHaveValue('aline');
-    expect(screen.getByRole('button', { name: 'Músicas' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('returns to the Harpa tab with its query', async () => {

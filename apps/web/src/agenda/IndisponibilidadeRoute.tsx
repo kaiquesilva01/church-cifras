@@ -16,6 +16,7 @@ export function IndisponibilidadeRoute({ services }: { services: FirebaseService
       ministryId={ministry.id}
       memberId={user.uid}
       memberName={user.displayName ?? user.email ?? 'Você'}
+      backTo="/agenda"
     />
   );
 }
