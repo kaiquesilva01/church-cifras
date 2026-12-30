@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Navigate } from 'react-router';
-import { isMinistryAdmin } from '../auth/permissions';
+import { isMinistryAdmin, isRouteWaiting } from '../auth/permissions';
 import { useAuth } from '../auth/useAuth';
 import type { FirebaseServices } from '../lib/firebase';
 import { AgendaPage } from './AgendaPage';
@@ -11,8 +11,18 @@ export function AgendaRoute({ services }: { services: FirebaseServices }) {
   const auth = useAuth();
   const { user, ministry } = auth;
   const api = useMemo(() => createAgendaApi(services), [services]);
-  // Sem ministério (ex.: admin da app sem vínculo) não há escala a listar: volta à Início, como as outras rotas.
-  if (!ministry) return <Navigate to="/" replace />;
+  if (!ministry) {
+    // Gate de rota (como RequireRole): com a lista de vínculos ainda carregando, espera e não redireciona.
+    if (isRouteWaiting(auth)) {
+      return (
+        <p role="status" className="status">
+          Carregando…
+        </p>
+      );
+    }
+    // Sem ministério de vez (ex.: admin da app sem vínculo): não há escala a listar, volta à Início.
+    return <Navigate to="/" replace />;
+  }
   return (
     <AgendaPage
       key={ministry.id}
