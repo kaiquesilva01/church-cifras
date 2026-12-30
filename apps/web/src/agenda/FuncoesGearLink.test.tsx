@@ -32,12 +32,13 @@ describe('FuncoesGearLink', () => {
     expect(screen.queryByRole('link', { name: 'Funções da escala' })).toBeNull();
   });
 
-  it('o ícone de engrenagem tem 20 px e traço 1,9', () => {
+  it('o ícone de etiqueta tem 20 px e traço 1,9', () => {
     const { container } = renderLink(authStateFor('admin'));
     const svg = container.querySelector('svg');
     expect(svg).not.toBeNull();
     expect(svg).toHaveAttribute('width', '20');
     expect(svg).toHaveAttribute('height', '20');
     expect(svg).toHaveAttribute('stroke-width', '1.9');
+    expect(svg?.querySelector('circle')).toBeNull();
   });
 });

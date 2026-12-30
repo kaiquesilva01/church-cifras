@@ -67,6 +67,10 @@ describe('redesign-agenda.css (issue 192)', () => {
     expect(body('.agenda-icon-link')).toMatch(/height:\s*44px/);
   });
 
+  it('o X do ícone de indisponibilidade fica em --color-error', () => {
+    expect(body('.unavailable-icon-x')).toMatch(/stroke:\s*var\(--color-error\)/);
+  });
+
   it('o CSS da Agenda não usa o prefixo role- (papel de acesso)', () => {
     expect(code).not.toMatch(/\.agenda-[a-z-]*role/);
     expect(code).not.toMatch(/\.role-/);
