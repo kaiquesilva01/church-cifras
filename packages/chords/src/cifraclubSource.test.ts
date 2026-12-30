@@ -34,6 +34,10 @@ const JINA_ERROR_WITH_HTML_CHORDS = [
 
 describe('extractCifraFromResponse: aviso de erro do Jina', () => {
   it('aviso do Jina vence o HTML com cifra: tudo null', () => {
-    expect(extractCifraFromResponse(JINA_ERROR_WITH_HTML_CHORDS)).toEqual({ tone: null, capo: null, body: null });
+    expect(extractCifraFromResponse(JINA_ERROR_WITH_HTML_CHORDS)).toEqual({
+      tone: null,
+      capo: null,
+      body: null,
+    });
   });
 });

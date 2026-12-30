@@ -1,6 +1,6 @@
 // Payload RSC sintético, na escapagem real (o array `songs` dentro de uma string JS). Nomes inventados.
 export function rscSearchPage(songs: unknown[]): string {
-  const inner = JSON.stringify({ songs });            // {"songs":[...]}
+  const inner = JSON.stringify({ songs }); // {"songs":[...]}
   const escaped = JSON.stringify(inner).slice(1, -1); // {\"songs\":[...]} (corpo de string JS)
   return `<html><body><script>self.__next_f.push([1,"${escaped}"])</script></body></html>`;
 }

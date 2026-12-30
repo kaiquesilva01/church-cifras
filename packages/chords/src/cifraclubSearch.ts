@@ -2,9 +2,9 @@ import { CifraClubError } from './cifraclubErrors';
 import { isCifraClubPageUrl } from './cifraclubPage';
 
 export interface CifraClubCandidate {
-  title: string;  // nome da música; nunca vazio
+  title: string; // nome da música; nunca vazio
   artist: string; // nome do artista; nunca vazio
-  url: string;    // `https://www.cifraclub.com.br/<artist>/<song>/`, sempre passa isCifraClubPageUrl
+  url: string; // `https://www.cifraclub.com.br/<artist>/<song>/`, sempre passa isCifraClubPageUrl
 }
 
 export const MAX_CANDIDATES = 10;

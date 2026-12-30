@@ -39,10 +39,7 @@ function fakeFetch(delays: Partial<Record<PageSourceName, number>> = {}) {
 describe('fetchCifraClubFields', () => {
   it('o Jina vence sozinho com o HTML: não chama as fallbacks', async () => {
     const f = fakeFetch();
-    const sources = [
-      source('jina', 'primary', JINA_HTML),
-      source('codetabs', 'fallback', PAGE),
-    ];
+    const sources = [source('jina', 'primary', JINA_HTML), source('codetabs', 'fallback', PAGE)];
     const out = await fetchCifraClubFields(URL_OK, { fetch: f, sources });
     expect(out).toMatchObject({ source: 'jina', tone: 'Dm', capo: '4ª casa' });
     // Com o HTML do Jina, o body cru é innerHTML: a string de texto puro não aparece aqui.
@@ -93,10 +90,7 @@ describe('fetchCifraClubFields', () => {
     expect((slowCall?.[1] as RequestInit).signal?.aborted).toBe(true);
   });
   it('timeout do Jina cai para as fallbacks', async () => {
-    const sources = [
-      source('jina', 'primary', JINA_HTML),
-      source('codetabs', 'fallback', PAGE),
-    ];
+    const sources = [source('jina', 'primary', JINA_HTML), source('codetabs', 'fallback', PAGE)];
     const f = fakeFetch({ jina: 1000 });
     await expect(
       fetchCifraClubFields(URL_OK, { fetch: f, sources, timeoutMs: 10 }),

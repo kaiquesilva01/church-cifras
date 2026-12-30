@@ -1,13 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { parseCifraClubSearch, normalizeQuery, cifraClubSearchTarget, MAX_CANDIDATES } from './cifraclubSearch';
+import {
+  parseCifraClubSearch,
+  normalizeQuery,
+  cifraClubSearchTarget,
+  MAX_CANDIDATES,
+} from './cifraclubSearch';
 import { CifraClubError } from './cifraclubErrors';
 import { SONG_A, SONG_B, SONG_BAD_SLUG, rscSearchPage } from './__tests__/cifraclubSearchFixtures';
 
 describe('parseCifraClubSearch', () => {
   it('lê o array songs e monta a URL da página com artista/música', () => {
     expect(parseCifraClubSearch(rscSearchPage([SONG_A, SONG_B]))).toEqual([
-      { title: 'Canção Inventada', artist: 'Banda Fictícia', url: 'https://www.cifraclub.com.br/banda-ficticia/cancao-inventada/' },
-      { title: 'Outra Faixa', artist: 'Grupo Imaginário', url: 'https://www.cifraclub.com.br/grupo-imaginario/outra-faixa/' },
+      {
+        title: 'Canção Inventada',
+        artist: 'Banda Fictícia',
+        url: 'https://www.cifraclub.com.br/banda-ficticia/cancao-inventada/',
+      },
+      {
+        title: 'Outra Faixa',
+        artist: 'Grupo Imaginário',
+        url: 'https://www.cifraclub.com.br/grupo-imaginario/outra-faixa/',
+      },
     ]);
   });
   it('descarta o item com slug fora do padrão e segue com os outros', () => {
@@ -15,7 +28,9 @@ describe('parseCifraClubSearch', () => {
   });
   it('colchete balanceado dentro de nome não quebra a leitura', () => {
     const tricky = { ...SONG_A, id: 4, name: 'Canção [ao vivo] Inventada', url: 'cancao-ao-vivo' };
-    expect(parseCifraClubSearch(rscSearchPage([tricky]))[0]?.title).toBe('Canção [ao vivo] Inventada');
+    expect(parseCifraClubSearch(rscSearchPage([tricky]))[0]?.title).toBe(
+      'Canção [ao vivo] Inventada',
+    );
   });
   it('aspa ímpar dentro do nome não derruba a leitura (contraexemplo da versão anterior)', () => {
     const odd = { ...SONG_A, id: 5, name: 'Ela disse "oi [ao vivo]', url: 'ela-disse-oi' };
@@ -46,7 +61,11 @@ describe('parseCifraClubSearch', () => {
     expect(parseCifraClubSearch(rscSearchPage([SONG_A, SONG_A, SONG_B]))).toHaveLength(2);
   });
   it('limite de MAX_CANDIDATES: mais itens distintos que o máximo são cortados', () => {
-    const many = Array.from({ length: MAX_CANDIDATES + 5 }, (_, i) => ({ ...SONG_A, id: 100 + i, url: `m-${i}` }));
+    const many = Array.from({ length: MAX_CANDIDATES + 5 }, (_, i) => ({
+      ...SONG_A,
+      id: 100 + i,
+      url: `m-${i}`,
+    }));
     expect(parseCifraClubSearch(rscSearchPage(many))).toHaveLength(MAX_CANDIDATES);
   });
 });
