@@ -78,12 +78,12 @@ describe('/agenda route', () => {
     expect(await screen.findByText('Nenhuma escala ainda.')).toBeInTheDocument();
   });
 
-  it('Funções volta para a Agenda', async () => {
+  it('Funções volta para a Escala', async () => {
     setup({ ministry: { role: 'admin' } }, '/agenda/funcoes');
     expect(await screen.findByRole('link', { name: /Voltar/ })).toHaveAttribute('href', '/agenda');
   });
 
-  it('Minha indisponibilidade volta para a Agenda', async () => {
+  it('Minha indisponibilidade volta para a Escala', async () => {
     setup({ ministry: { role: 'member' } }, '/agenda/indisponibilidade');
     expect(await screen.findByRole('link', { name: /Voltar/ })).toHaveAttribute('href', '/agenda');
   });

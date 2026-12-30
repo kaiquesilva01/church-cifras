@@ -83,7 +83,7 @@ export function FuncoesPage({ api, ministryId, createdBy, backTo = '/' }: Funcoe
       <Link to={backTo} className="back">
         ‹ Voltar
       </Link>
-      <p className="section-eyebrow">Agenda</p>
+      <p className="section-eyebrow">Escala</p>
       <h1 className="mn-section-title">Funções</h1>
 
       {loadError ? (
