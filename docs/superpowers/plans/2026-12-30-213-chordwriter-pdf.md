@@ -1,0 +1,367 @@
+# Writer texto→PDF (`TextWriter`): plano de implementação (#213)
+
+> **For agentic workers:** execute tarefa a tarefa, na ordem dos grupos (§6). Cada tarefa começa pelo teste (TDD), com o teste vermelho antes do código. Passos com checkbox (`- [ ]`) para acompanhamento. **Nenhum passo deste plano faz deploy, mexe em Rules/Functions ou liga o writer a alguma tela.** Agentes não commitam: o orquestrador commita por tarefa, depois da conferência.
+
+**Goal:** entregar uma função pura de texto → PDF: recebe uma cifra já estruturada (título, tom, capotraste e as linhas classificadas que `formatCifraClub`/`collapseRepeats` devolvem) e gera um PDF A4 paginado, em fonte monoespaçada, com acordes alinhados por coluna. Esta entrega **não grava nada**, **não tem schema** (#214) e **não tem UI** (#215).
+
+**Architecture:** tudo em `packages/overlay` (dono: `backend-dev`; não há UI). Três módulos novos, um de layout puro (sem PDF, testável sem fonte), um de desenho (`pdf-lib`) e a fonte de símbolos. O charset compartilhado ganha só as aspas. A fonte de símbolos é um arquivo novo, só para `♭` e `♯`.
+
+**Tech Stack:** TypeScript `strict` (`noUncheckedIndexedAccess`), Vitest 5, `pdf-lib` 1.17.1, `@pdf-lib/fontkit` 1.1.1, `subset-font` 2.9.0 (script de geração). Nenhuma dependência nova no `package.json`; só uma fonte binária nova com licença OFL.
+
+**Issue:** #213, "Parte de #205". **Base e PR:** `origin/main` (`b72c112`), PR direto para `main`, sem `develop` (exceção registrada na Análise da #205 e usada nas #209-#212; não reabrir). **Donos:** `backend-dev` (todo o `packages/overlay`). `frontend-dev` não participa: sem tela.
+
+**Nota de nome:** a issue chama a entrega de `ChordWriter`. No código ela se chama **`TextWriter`** (§3, D1). O nome `ChordWriter` continua sendo da interface de overlay, em `packages/overlay/src/overlayWriter.ts`.
+
+---
+
+## 0. Decisões técnicas (registradas, sem pergunta pendente)
+
+Gatilhos: só um é candidato genuíno, e está em §2. As decisões abaixo são de agentes, com motivo.
+
+| # | Decisão | Motivo |
+| --- | --- | --- |
+| D1 | Nome **`TextWriter`** / `createTextWriter`, com interface própria. **Não** implementa a `ChordWriter` existente. | A interface atual é `write(pdfBytes, plan: TransposePlan): Promise<Uint8Array>`: exige um PDF de entrada e um plano sobre posições de um PDF existente. Este caso não tem PDF de entrada nem plano. Forçar a assinatura exigiria parâmetros falsos. Reusar o nome geraria confusão: `ChordWriter` é overlay, `TextWriter` é gerado do zero. A #214 (`writer: 'text'`) e a #205 devem usar `TextWriter`. |
+| D2 | A entrada é **`ClassifiedLine[]`** (de `@cifras/chords`), não string. | `formatCifraClub(...).lines` e `collapseRepeats(...).lines` já trazem o tipo de cada linha (`blank`, `section`, `chords`, `label`, `lyric`). Reclassificar a partir do texto duplicaria a lógica de #209 e poderia divergir dela. |
+| D3 | Tom e capotraste vêm como **campos separados** (`tone`, `capo`), não lidos do texto. | `CifraClubText` já devolve `tone` e `capo` separados. A #214 vai guardar os dois. |
+| D4 | **A4 retrato**, margens de 2 cm (56,7 pt), **só fonte monoespaçada** (Cifras Mono Regular/Bold). Nada de medir texto proporcional. | Acordes precisam cair sobre a sílaba certa (anti-objetivo da §3 do spec). Liberation Mono tem avanço de 0,6001 em para todos os caracteres usados (medido: `A`, espaço, `ç`, aspas, `♯`). Posição = coluna × célula, sem `fontkit.layout`. |
+| D5 | **Tamanho automático** do corpo, um só para o documento: o maior entre 11, 10, 9 e 8 pt em que a linha mais longa cabe na margem. | 73 colunas em 11 pt; cifras de 74-80 colunas caem para 10 pt em vez de quebrar a linha. Um tamanho por documento evita páginas com tamanhos diferentes. |
+| D6 | **Linha mais longa que 100 colunas (8 pt)** não é quebrada: sai pela margem e gera aviso `line-too-long`. | Quebrar a linha de acordes separaria acorde e sílaba (anti-objetivo). É caso raro; o aviso aparece na #215 para a pessoa corrigir. |
+| D7 | **Paginação gulosa por unidades**: unidade = (acordes + letra) juntos; seção (`[Refrão]`) junto com a unidade seguinte; linha em branco nunca no topo de página; quebra de página dentro de uma seção é permitida. | A regra de não quebrar acorde da letra e de não deixar seção órfã no fim da página vem do uso no culto. Quebra greedy é suficiente: sem otimização global. |
+| D8 | **Cabeçalho só na página 1** (título em negrito 14 pt, `Tom:` e `Capotraste:`). **Rodapé em todas as páginas**: `título · p. N/M` em 8 pt. | Título na primeira página economiza espaço; o rodapé deixa a folha identificável se ela se separar do conjunto. |
+| D9 | **Aspas tipográficas** (`“ ” ‘ ’ „ ‚`, U+201C/D, U+2018/9, U+201E, U+201A) entram no **`SUBSET_CHARSET` compartilhado**. | Verificado: presentes nas **8** fontes-fonte. Entram nas 8 versões reduzidas sem binário novo. O teste de cobertura dos 8 continua válido. |
+| D10 | **`♭` (U+266D) e `♯` (U+266F)** saem de uma **fonte de símbolos nova** (`CifrasSymbols-Regular.ttf`), não do charset compartilhado. | `♭` não existe em nenhuma das 8 fontes-fonte. `♯` existe só nas duas Liberation; Roboto e RobotoMono não têm. Pôr `♯` no charset compartilhado quebraria o teste de cobertura de Roboto/RobotoMono. Uma fonte só para os dois símbolos dá um mecanismo único. A fonte é escolhida na Tarefa A0, com verificação de cobertura. |
+| D11 | **Fonte de símbolos só Regular**; os acordes em negrito que tenham `♭`/`♯` usam o mesmo arquivo. | Símbolo de tom sai de forma parecida em negrito e regular; não justifica uma segunda fonte. Evita `FontId` novo. |
+| D12 | **Não se acrescenta `FontId` nem se altera `FONT_FILES`.** O writer recebe **dois carregadores**: `loadFont: FontBytesLoader` (Cifras Mono) e `loadSymbolFont: () => Promise<Uint8Array>`. | `FONT_FILES` é iterado por `glyphs.test.ts`, `fonts.test.ts` e `measure.ts`; um `FontId` novo exigiria um caso de teste novo para chord overlay sem motivo. |
+| D13 | **Embutir fontes completas** (`embedFont(..., { subset: false })`), como `overlayWriter.ts`. | O subsetter do `@pdf-lib/fontkit` emite contornos quebrados em alguns glifos (comentário em `overlayWriter.ts`). Os arquivos já são reduzidos pelo `subset-fonts.mjs` (~30-40 KB); embutir inteiro custa pouco. Igual à regra de PDFs gerados (`sistema.md`, linha 193). |
+| D14 | `subset-fonts.mjs` passa a ter **charset por arquivo**. | O script hoje aplica `SUBSET_CHARSET` a todo `source/*.ttf`. Um original novo sairia sem `♭`, e o teste de cobertura passaria a valer só para os 8 antigos. |
+| D15 | **Agentes não commitam.** Cada tarefa volta como texto; o orquestrador grava e commita. | Dois `backend-dev` em paralelo na mesma worktree com commits próprios colidiriam no índice. |
+| D16 | Fora do escopo desta entrega: a **gramática de acordes** (`CHORD_PATTERN` em `packages/chords/src/chord.ts`) continua sem `♭`/`♯`. | Mudar `packages/chords` é outra entrega. Consequência e pendência em §7. |
+
+---
+
+## 1. Contexto verificado (lido no código, não só no resumo)
+
+**Charset atual** (`packages/overlay/scripts/charset.mjs`): ASCII imprimível de chord, Latin-1 (`U+00A0`-`U+00FF`) e `–—…`. O teste `test/subsetFonts.test.ts` repete o charset esperado à mão (`expectedCharset`) e exige cobertura em todos os 8 arquivos.
+
+**Cobertura das fontes-fonte** (`packages/overlay/fonts/source/`, medida com `fontTools`):
+
+| Caractere | Liberation Mono/Sans (×4) | Roboto (×2) | RobotoMono (×2) |
+| --- | --- | --- | --- |
+| `“ ” ‘ ’ „ ‚` (U+201C/D, U+2018/9, U+201E, U+201A) | presente | presente | presente |
+| `♯` (U+266F) | presente | **ausente** | **ausente** |
+| `♭` (U+266D) | **ausente** | **ausente** | **ausente** |
+
+Avanço monoespaçado: Liberation Mono avança 0,6001 em para `A`, espaço, `ç`, `“` e `♯`. RobotoMono também em 0,6001 nos caracteres que testei (sem `♯`).
+
+**Formato de entrada** (`packages/chords/src/cifraclub.ts`): `formatCifraClub({tone, capo, body})` devolve `{ text, tone, key, capo, lines, warnings }`. `lines` é `ClassifiedLine[]` do corpo, sem cabeçalho, com seções já separadas por linhas em branco. `collapseRepeats(lines)` (`cifraclubCollapse.ts`) devolve `lines` com o marcador `(Nx)` como `label`. Tipos de linha (`cifraclubLines.ts`): `blank | section | chords | label | lyric`.
+
+**Gramática** (`packages/chords/src/chord.ts`, linhas 12-13): `CHORD_PATTERN` aceita `#` e `b` ASCII. Um token com `♯` (ex.: `F♯m`) não casa, e `classifyToken` o trata como `word`, então a linha vira `lyric`. Verificado pela leitura da regex; **não rodei o teste**.
+
+**Escrita atual** (`packages/overlay/src/overlayWriter.ts`): `createOverlayWriter(loadFont)` retorna `ChordWriter` (`write(pdfBytes, plan)`). Embute com `subset: false`. Exportado por `packages/overlay/src/index.ts` junto com `createRewriteWriter`.
+
+**Geração de fontes** (`packages/overlay/scripts/subset-fonts.mjs`): lê **todo** `fonts/source/*.ttf`, aplica `SUBSET_CHARSET` a todos, renomeia Liberation (`RENAMES`, por reserva de nome OFL), reescreve a tabela `name` (IDs 0 e 7-14 do original) e grava em `fonts/`. Saída **commitada** (o README diz "outputs are committed"). Comando: `npm run fonts:subset -w @cifras/overlay`.
+
+**Ambiente:** `node_modules` não existe na worktree. Antes de qualquer teste: `npm ci`. `.nvmrc` pede Node 22 (a máquina tem v24.21).
+
+---
+
+## 2. Gatilhos (§5.1 do roteiro)
+
+| # | Gatilho | Resultado |
+| --- | --- | --- |
+| 1 | Dado novo sobre pessoas | Não. Cifra é texto de música. |
+| 2 | Muda o que um papel vê ou faz | Não. Sem tela, sem rota, sem Rules. |
+| 3 | Custo Firebase/GCP | Não. Puro navegador/biblioteca. |
+| 4 | Passo manual da pessoa | Não. A fonte é baixada e verificada pelo agente (A0). |
+| 5 | **Contraria não-objetivo de spec** | **Candidato genuíno. Ver abaixo.** |
+| 6 | Dado de produção sem volta | Não. |
+| 7 | Altera travas (`.claude/`, `.github/workflows/`, `firebase.json`, `cors.json`, `AGENTS.md`, `CLAUDE.md`) | Não. `packages/overlay` não é trava. |
+
+**Gatilho 5 (candidato).** O spec `docs/superpowers/specs/2026-11-13-church-cifras-design.md` §3 lista como não-objetivo: "Editor de cifras no sistema (o PDF continua sendo feito no Google Docs)". `docs/sistema.md` (linha 48) diz: "Transposição parte sempre de um PDF feito à mão, nunca de um gerado". A #205, pedido da pessoa, quer cifra **editável** em texto e PDF **gerado** pelo app, sem salvar o PDF. Essa mudança não aparece na Análise da #205 nem nos specs. Não decidi sozinho.
+
+**Pergunta a levar à pessoa (1 de até 3):**
+> A exportação de cifra como texto → PDF gerado pelo app (#205, #213) substitui o não-objetivo do spec §3 ("o PDF continua sendo feito no Google Docs") e a regra do `sistema.md` ("transposição parte sempre de PDF feito à mão")? (a) Sim: atualizamos os dois documentos na #215. (b) Não: a #205 para e revisamos o escopo. *Recomendação dos agentes: (a), porque é o que a #205 pede.*
+
+**Efeito:** a implementação (Grupo A e Grupo B) **espera a resposta** antes da Tarefa A1. A pesquisa de fonte (A0) não grava nada no repositório e pode rodar antes.
+
+---
+
+## 3. Interfaces TypeScript exatas
+
+### 3.1 `packages/overlay/src/textLayout.ts` (nova, pura, sem `pdf-lib`)
+
+```ts
+import type { ClassifiedLine } from '@cifras/chords';
+
+/** Entrada do writer. `lines` vem de `formatCifraClub(...).lines` ou `collapseRepeats(...).lines`. */
+export interface TextCifra {
+  /** Título da música. Vazio omite o título e gera aviso `missing-title`. */
+  title: string;
+  /** Tom como está no cabeçalho (`Bb (com forma de G)`). null omite a linha `Tom:`. */
+  tone: string | null;
+  /** Capotraste como está no cabeçalho (`3ª casa`). null omite a linha `Capotraste:`. */
+  capo: string | null;
+  lines: ClassifiedLine[];
+}
+
+export type TextWarning =
+  | { kind: 'unsupported-char'; codePoint: number; line: number }
+  | { kind: 'line-too-long'; line: number; columns: number }
+  | { kind: 'missing-title' }
+  | { kind: 'empty-body' };
+
+/** Uma linha já pronta para desenhar. `height` em pt; a posição vertical é do writer. */
+export interface TextRow {
+  role: 'title' | 'meta' | 'section' | 'chords' | 'lyric' | 'label' | 'blank';
+  /** Texto final: tabs expandidas, caracteres sem glifo trocados por `?`. Sem espaço à direita. */
+  text: string;
+  size: number;
+  bold: boolean;
+  height: number;
+}
+
+export interface TextLayout {
+  /** Tamanho escolhido para o corpo (11, 10, 9 ou 8). */
+  bodySize: number;
+  /** Linhas de cada página, na ordem. Sempre pelo menos uma página. */
+  pages: TextRow[][];
+  warnings: TextWarning[];
+}
+
+export interface TextLayoutOptions {
+  /** Largura de uma célula em em (0,6001 para Liberation Mono). */
+  cellEm: number;
+  /** Diz se o caractere tem glifo no conjunto monoespaçado ou no de símbolos (null = não tem). */
+  coverage: (codePoint: number) => 'mono' | 'symbol' | null;
+}
+
+export const PAGE = { width: 595.28, height: 841.89 } as const;
+export const MARGIN = 56.7;          // 2 cm
+export const FIT_SIZES = [11, 10, 9, 8] as const;
+export const MAX_COLUMNS_AT_MIN = 100; // a 8 pt, 481,88 / (0,6 × 8) = 100,4 colunas
+export const LINE_FACTOR = 1.3;       // altura de linha = tamanho × 1,3
+export const TAB_STOP = 4;
+
+export function layoutTextCifra(cifra: TextCifra, options: TextLayoutOptions): TextLayout;
+```
+
+Regras de `layoutTextCifra` (cada uma tem teste em B1):
+- Expande tab para a próxima parada de `TAB_STOP`. Não gera aviso.
+- Caractere com `coverage(cp) === null` vira `?` e gera `unsupported-char` com a linha (base 1).
+- `bodySize`: maior tamanho de `FIT_SIZES` em que `maxColumns × cellEm × size ≤ largura útil`, onde `largura útil = PAGE.width − 2·MARGIN`. Se nem 8 pt cabe, `bodySize = 8` e o aviso `line-too-long` vale para cada linha acima de `MAX_COLUMNS_AT_MIN`.
+- Cabeçalho (página 1 só): `title` (bold, 14 pt, altura 14×1,3), `Tom: …` e `Capotraste: …` (regular, 10 pt), depois uma linha em branco (altura do corpo).
+- Unidades: `chords` seguido de `lyric` = uma unidade de duas linhas; `section` + unidade seguinte = uma unidade; qualquer outra linha = unidade de uma linha; `blank` = unidade de uma linha.
+- Paginação gulosa: página nova quando a unidade não cabe. `blank` nunca é a primeira linha de uma página.
+- Altura do corpo = `bodySize × LINE_FACTOR`. Altura de `title` = 14 × 1,3.
+- Sem linhas de corpo: `pages` tem uma página só com o cabeçalho, e aviso `empty-body`.
+
+### 3.2 `packages/overlay/src/textWriter.ts` (nova, `pdf-lib` + `fontkit`)
+
+```ts
+import type { FontBytesLoader } from './fonts';
+import type { TextCifra, TextWarning } from './textLayout';
+
+export interface TextWriterLoaders {
+  /** Carrega `mono-regular` e `mono-bold` (Cifras Mono, via `FontId`). */
+  loadFont: FontBytesLoader;
+  /** Carrega `fonts/CifrasSymbols-Regular.ttf` (`♭` e `♯`). */
+  loadSymbolFont: () => Promise<Uint8Array>;
+}
+
+export interface TextWriteResult {
+  pdf: Uint8Array;
+  warnings: TextWarning[];
+}
+
+export interface TextWriter {
+  write(cifra: TextCifra): Promise<TextWriteResult>;
+}
+
+/** Writer de cifra-texto → PDF do zero (D1). Não é `ChordWriter`. */
+export function createTextWriter(loaders: TextWriterLoaders): TextWriter;
+```
+
+Regras do desenho (testadas em B3):
+- Para cada linha, a letra é desenhada em **runs**: caracteres com cobertura `mono` juntos, num único `drawText` na coluna inicial; cada caractere `symbol` sozinho, na sua coluna (`x = MARGIN + col × cellEm × size`). Sem medição.
+- Rodapé em todas as páginas: `${title} · p. ${n}/${total}`, centralizado, 8 pt, mono regular, à `MARGIN` da base.
+- Cor preta (`rgb(0,0,0)`), fundo branco implícito.
+
+### 3.3 `packages/overlay/src/index.ts` (só exportações)
+
+```ts
+export { createTextWriter } from './textWriter';
+export type { TextWriter, TextWriteResult, TextWriterLoaders } from './textWriter';
+export { layoutTextCifra } from './textLayout';
+export type { TextCifra, TextLayout, TextRow, TextWarning, TextLayoutOptions } from './textLayout';
+```
+
+Nada além disso sai no índice. `./light` (que é só tipos e `ops`) não muda.
+
+### 3.4 `packages/overlay/package.json` (exports)
+
+Acrescenta uma linha: `"./fonts/CifrasSymbols-Regular.ttf": "./fonts/CifrasSymbols-Regular.ttf"`.
+
+---
+
+## 4. Mapa de arquivos e paralelismo
+
+Dois grupos sem nenhum arquivo em comum. O Grupo A é fonte e charset. O Grupo B é layout e writer. A única dependência é a **B3** (testes que usam fontes reais), que só roda depois de **A3**.
+
+| Grupo | Arquivos (exclusivos do grupo) | Dono |
+| --- | --- | --- |
+| **A** (fontes) | `packages/overlay/scripts/charset.mjs`, `packages/overlay/scripts/subset-fonts.mjs`, `packages/overlay/fonts/*.ttf` (regerados), `packages/overlay/fonts/source/CifrasSymbols*.ttf` (novo original, se A0 escolher), `packages/overlay/fonts/README.md`, `packages/overlay/fonts/LICENSES/<licença-nova>.txt` (novo), `packages/overlay/package.json` (só `exports`), `packages/overlay/test/subsetFonts.test.ts`, `packages/overlay/test/symbolFont.test.ts` (novo) | `backend-dev` A |
+| **B** (writer) | `packages/overlay/src/textLayout.ts` (novo), `packages/overlay/src/textWriter.ts` (novo), `packages/overlay/src/index.ts`, `packages/overlay/test/textLayout.test.ts` (novo), `packages/overlay/test/textWriter.test.ts` (novo) | `backend-dev` B |
+
+Sem sobreposição: `package.json` é tocado só pelo A; `index.ts` só pelo B; `helpers.ts` não muda.
+
+**Arquivos que não mudam** (conferência do `code-reviewer`): `src/overlayWriter.ts`, `src/rewriteWriter.ts`, `src/fonts.ts`, `src/measure.ts`, `src/ops.ts`, `test/writer.test.ts`, `test/glyphs.test.ts`, `test/chordAlphabet.test.ts`, `apps/web/**`, `packages/chords/**`.
+
+---
+
+## 5. Tarefas (TDD: teste antes do código)
+
+Comandos de verificação de cada tarefa: `npm test -w @cifras/overlay`, `npm run typecheck -w @cifras/overlay`, `npm run lint` e `npm run format:check` (a #212 quebrou no CI por formatação que ninguém tinha rodado).
+
+### Preparo (antes de A0 e B1)
+
+- [ ] `npm ci` na worktree. Se os testes falharem por versão de Node, usar Node 22 (`.nvmrc`).
+- [ ] Confirmar `npm test -w @cifras/overlay` verde antes de qualquer mudança (linha de base).
+
+### Grupo A: fonte de símbolos e aspas
+
+#### Tarefa A0: escolher a fonte de símbolos (pesquisa, sem arquivo no repo)
+
+**Arquivos:** nenhum no repo. Resultado vai para a `fonts/README.md` na A3.
+
+- [ ] Candidato primário: **Noto Sans Symbols 2** (SIL OFL 1.1). Candidato alternativo: outra fonte OFL ou de licença permissiva equivalente, que tenha `♭` (U+266D) e `♯` (U+266F).
+- [ ] Baixar do repositório oficial, em uma pasta nova e vazia **fora do repo**. Calcular SHA-256.
+- [ ] Verificar com `fontTools` (`python -I`): `cmap` tem `0x266D` e `0x266F`; `fsType` permite embutir; campo de nome reservado (name ID 0 e 13): se houver RFN declarado, a versão reduzida é renomeada (como as Liberation, em `RENAMES`).
+- [ ] Registrar nesta tarefa: fonte, versão, URL de origem, SHA-256 do original, licença e se há RFN.
+- **Parada:** se nenhuma fonte livre tiver `♭`, o agente para e devolve o relatório com os candidatos verificados. Não embute fonte sem licença.
+
+#### Tarefa A1: testes vermelhos (charset e fonte de símbolos)
+
+**Arquivos:** `packages/overlay/test/subsetFonts.test.ts` (alterar), `packages/overlay/test/symbolFont.test.ts` (novo).
+
+- [ ] Em `subsetFonts.test.ts`, `expectedCharset` ganha as aspas, no fim e antes de `–—…`: `“”‘’„‚`. Teste `uses the agreed charset` passa a exigir o novo valor.
+- [ ] Novo `symbolFont.test.ts`:
+  - `it('ships the symbol font')`: `fonts/CifrasSymbols-Regular.ttf` existe.
+  - `it('covers ♭ and ♯')`: `glyphForCodePoint` de `0x266D` e `0x266F` com `id !== 0` e contorno não vazio.
+  - `it('keeps the license name records')`: name IDs 0 e 13 iguais ao original em `fonts/source/`.
+  - `it('keeps TrueType outlines and is smaller than the source')`: tamanho < original/3.
+  - `it('does not use a reserved font name')`: família sem o nome reservado (se RFN, `Cifras Symbols`).
+- [ ] Rodar: **esperado vermelho** (arquivo e aspas ainda não existem). Anotar a saída.
+
+#### Tarefa A2: charset, geração por arquivo e regeneração (verde)
+
+**Arquivos:** `packages/overlay/scripts/charset.mjs`, `packages/overlay/scripts/subset-fonts.mjs`, `packages/overlay/fonts/source/CifrasSymbols-Regular.ttf` (copiar o original escolhido na A0), `packages/overlay/fonts/*.ttf` (regerados).
+
+- [ ] `charset.mjs`: `SUBSET_CHARSET` ganha `“”‘’„‚` (antes de `–—…`). Comentário atualizado. Não entra `♭`/`♯`.
+- [ ] `subset-fonts.mjs`: tabela `CHARSETS` por nome de arquivo. Padrão: `SUBSET_CHARSET` (D14). `CifrasSymbols-Regular.ttf`: `SYMBOL_CHARSET = '♭♯'` (ou o conjunto que a A0 confirmar). Ler o nome de saída pela mesma regra de `RENAMES`.
+- [ ] Rodar `npm run fonts:subset -w @cifras/overlay`. Conferir que os 8 `.ttf` antigos mudaram só nas aspas e que o novo existe em `fonts/`.
+- [ ] Rodar `npm test -w @cifras/overlay`: **esperado verde** para `subsetFonts.test.ts` e `symbolFont.test.ts`. Rodar também `glyphs.test.ts` e `writer.test.ts` (não podem quebrar).
+
+#### Tarefa A3: documentação e exportações de fonte
+
+**Arquivos:** `packages/overlay/fonts/README.md`, `packages/overlay/fonts/LICENSES/<licença>.txt` (novo, texto integral da licença), `packages/overlay/package.json`.
+
+- [ ] `README.md`: charset atualizado (aspas); seção nova para `CifrasSymbols-Regular.ttf` (origem, versão, licença, SHA-256 do original e da reduzida, caracteres `♭`/`♯`, motivo de existir); tabela de hashes regerada pelo script; remover a frase "um acorde com ♭/♯ não tem glyph" e substituir pela regra nova.
+- [ ] `package.json`: acrescentar `./fonts/CifrasSymbols-Regular.ttf` em `exports`.
+- [ ] `npm test -w @cifras/overlay` verde; `npm run format:check`.
+
+### Grupo B: layout e writer
+
+#### Tarefa B1: testes vermelhos do layout (sem fonte real)
+
+**Arquivos:** `packages/overlay/test/textLayout.test.ts` (novo). Usa `cellEm: 0.6001` e um `coverage` fake (`cp` ASCII/Latin-1 → `'mono'`; `♭`/`♯` → `'symbol'`; resto → `null`). Não lê arquivo de fonte.
+
+- [ ] `escolhe 11 pt quando a linha mais longa tem até 73 colunas`.
+- [ ] `escolhe 10 pt para 80 colunas` (80 × 0,6001 × 10 = 480,1 ≤ 481,88; a 11 pt não cabe).
+- [ ] `cai para 8 pt e avisa line-too-long acima de 100 colunas`.
+- [ ] `expande tab para a próxima parada de 4 colunas`.
+- [ ] `troca caractere sem cobertura por ? e avisa unsupported-char com a linha`.
+- [ ] `mantém ♭ e ♯ no texto (cobertura symbol) sem aviso`.
+- [ ] `cabeçalho só na página 1: título em negrito 14 pt, Tom:, Capotraste:, linha em branco`.
+- [ ] `omite Tom: e Capotraste: quando são null`; `omite o título e avisa missing-title quando vazio`.
+- [ ] `acordes e letra da mesma unidade não se separam em quebra de página`.
+- [ ] `seção fica com a unidade seguinte; nunca é a última linha de uma página`.
+- [ ] `linha em branco nunca abre página`.
+- [ ] `cifra sem linhas de corpo: uma página, aviso empty-body`.
+- [ ] `é determinístico: mesma entrada, mesma saída`.
+- [ ] Rodar: **esperado vermelho** (`textLayout.ts` não existe). Anotar a saída.
+
+#### Tarefa B2: implementação do layout (verde)
+
+**Arquivos:** `packages/overlay/src/textLayout.ts` (novo).
+
+- [ ] Implementar `layoutTextCifra` e as constantes da §3.1, seguindo as regras da §3.1 (ver a lista).
+- [ ] `npm test -w @cifras/overlay -- textLayout` verde; typecheck verde.
+
+#### Tarefa B3: testes vermelhos do writer (com fontes reais)
+
+**Dependência:** **A3 concluída** (usa `CifrasSymbols-Regular.ttf` e as aspas do charset).
+
+**Arquivos:** `packages/overlay/test/textWriter.test.ts` (novo). Usa `loadFontFromDisk` e `readTextLines` de `@cifras/pdf` (como `writer.test.ts`).
+
+- [ ] `gera um PDF que o pdf-lib reabre, com o número de páginas do layout`.
+- [ ] `coloca o acorde na coluna certa: x = MARGIN + col × 0,6001 × tamanho` (conferir com `readTextLines`).
+- [ ] `desenha ♭ e ♯ pela fonte de símbolos (nome CifrasSymbols no PDF) e o texto extraído traz os dois`.
+- [ ] `rodapé em todas as páginas: "título · p. N/M"`.
+- [ ] `caractere sem glifo vira ? no PDF e volta em warnings`.
+- [ ] `fonte embutida é inteira (subset: false)`: nome da fonte no PDF sem prefixo de subset.
+- [ ] Rodar: **esperado vermelho**. Anotar a saída.
+
+#### Tarefa B4: implementação do writer (verde)
+
+**Arquivos:** `packages/overlay/src/textWriter.ts` (novo), `packages/overlay/src/index.ts`.
+
+- [ ] `createTextWriter`: carrega as duas fontes; `coverage(cp)` retorna `'mono'` se Cifras Mono Regular tem o glifo (`glyphForCodePoint(cp).id !== 0`), senão `'symbol'` se a fonte de símbolos tem, senão `null`. Usa o `cellEm` medido da própria Cifras Mono (`advanceWidth / unitsPerEm` de `A`).
+- [ ] Chama `layoutTextCifra`, desenha página a página conforme §3.2, grava com `doc.save()`.
+- [ ] Exportações em `index.ts` (§3.3).
+- [ ] `npm test -w @cifras/overlay` verde; typecheck; lint; format.
+
+#### Tarefa B5: conferência final do pacote
+
+- [ ] `npm test`, `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run build` na raiz: tudo verde.
+- [ ] `git diff --stat` da branch: só os arquivos das §4 (grupos A e B). Nenhum arquivo de `apps/`, `packages/chords/`, `.claude/` ou `AGENTS.md`.
+- [ ] Opcional (QA, Haiku low): gerar um PDF sintético de duas páginas em pasta fora do repo e conferir visualmente acordes, aspas, `♭`/`♯` e rodapé.
+
+---
+
+## 6. Ordem, paralelismo e gates
+
+1. **Preparo** (sequencial).
+2. **Pergunta do gatilho 5** à pessoa. Enquanto não responde, não se implementa A1 nem B1. A pesquisa A0 pode rodar antes (só leitura e verificação, sem gravar no repo).
+3. **Grupo A (A1 → A2 → A3)** e **Grupo B até B2** (B1 → B2) em paralelo: dois `backend-dev`, cada um na sua lista de arquivos (§4).
+4. **B3** depois de A3 (testes com fontes reais).
+5. **B4** depois de B3 vermelho.
+6. **B5** conferência final.
+7. **Por tarefa:** `code-reviewer` (Haiku high) confere cada tarefa antes do commit do orquestrador (roteiro, etapa 4). Ao fim: revisão final (Sonnet high) e QA (Haiku low, opcional em B5).
+
+Gate de entrada no release: tudo verde em B5; sem pendência crítica ou importante do `code-reviewer`.
+
+---
+
+## 7. Riscos e pendências (registrados, não resolvidos aqui)
+
+- **Gramática não aceita `♭`/`♯` (D16).** `F♯m` vira `lyric` no `classifyLine` (#209). O writer desenha a linha como letra, mas sem o negrito e sem o alinhamento de acorde. Correção = mudar `CHORD_PATTERN` em `packages/chords`: outra entrega, a decidir antes da #215.
+- **Evidência de `♭`/`♯` no Cifra Club não verificada.** A issue afirma que aparecem; no repo não há nenhuma ocorrência em fixtures nem código. Vale conferir com uma página real antes da #215, porque decide se D16 importa.
+- **Overflow acima de 100 colunas** (D6): a linha sai pela margem, com aviso. A #215 precisa mostrar o aviso.
+- **Spec §3 e `sistema.md`**: se a pessoa responder (a) no gatilho 5, os dois documentos são atualizados na #215, não aqui (a #213 não muda o que o app faz).
+- **Fonte de símbolos (A0)**: se nenhuma fonte livre tiver `♭`, a Tarefa A0 para e a #213 volta à pessoa com as opções (`b` e `#` no lugar de `♭`/`♯`, ou remover o caso).
+- **Tamanho do PDF**: fontes completas reduzidas (~30-40 KB) por documento; medir o PDF gerado na B5 e reportar.
+
+---
+
+## 8. Passos manuais da pessoa
+
+Nenhum nesta entrega. Os passos da #215 (tela) são outros.
+
+---
+
+## 9. Git e PR
+
+- **Branch:** `feat/213-chordwriter-pdf` (worktree atual, a partir de `origin/main`, `b72c112`).
+- **Commits:** um por tarefa conferida, com Conventional Commits em inglês (ex.: `feat(overlay): add text layout for cifra PDF (#213)`), autor `Thiago Ogando <108489917+thiagoogando@users.noreply.github.com>`, rodapé `Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>`.
+- **PR:** `gh pr create --base main --draft`, corpo pt-BR com `Resolve #213` e `Parte de #205`, descrição das decisões D1-D16 e da pergunta do gatilho 5. Sem estágio `develop`.
+- **Não dar push neste plano.** O push e o PR são da etapa 4 do roteiro, depois da resposta à pergunta.
