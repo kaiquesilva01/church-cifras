@@ -395,18 +395,24 @@ describe('tabela de rotas por papel (C7)', () => {
   it.each([
     ['/', 'member'],
     ['/', 'appAdmin'],
-    ['/busca', 'member'],
+    ['/agenda', 'member'],
     ['/mais', 'member'],
-    ['/busca', 'appAdmin'],
     ['/mais', 'appAdmin'],
   ] as const)('%s renderiza para %s (sem tela de acesso)', async (path, role) => {
     await setup(path, role);
     expect(screen.queryByRole('heading', { name: 'Escolha seu ministério' })).toBeNull();
     if (path === '/') expect(homeMarker()).toBeInTheDocument();
-    if (path === '/busca')
-      expect(screen.getByRole('heading', { level: 1, name: 'Busca' })).toBeInTheDocument();
+    if (path === '/agenda')
+      expect(screen.getByRole('heading', { level: 1, name: 'Escala' })).toBeInTheDocument();
     if (path === '/mais')
       expect(screen.getByRole('heading', { level: 1, name: 'Mais' })).toBeInTheDocument();
+  });
+
+  it('/agenda: admin da app sem ministério é redirecionado para a Início', async () => {
+    // AgendaRoute sem ministério faz <Navigate to="/">: prova-se pela Início, não pelo heading da Escala.
+    await setup('/agenda', 'appAdmin');
+    expect(homeMarker()).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1, name: 'Escala' })).toBeNull();
   });
 
   it('/gestao: admin da app abre a Gestão; membro cai na Início', async () => {
@@ -542,7 +548,7 @@ describe('tabela de rotas por papel (C7)', () => {
 describe('visitante sem acesso (#126)', () => {
   it.each([
     '/',
-    '/busca',
+    '/agenda',
     '/pad',
     '/mais',
     '/musicas/s1',

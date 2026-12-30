@@ -1,5 +1,5 @@
 /*
- * Redesign (phase 10): screen headers, bottom bar, Mais, Busca and Banda (Pad). Loaded after styles.css
+ * Redesign (phase 10): screen headers, bottom bar, Mais, Início and Banda (Pad). Loaded after styles.css
  * (see main.tsx) so it can refine the base rules. Colors come only from the theme tokens.
  */
 
@@ -129,7 +129,7 @@
 }
 
 /*
- * Busca and Home: the field and the filters/tabs stay at the top while the results scroll under
+ * Início (Home): the field and the filters/tabs stay at the top while the results scroll under
  * them. The extra bottom padding keeps the first card from being cut right against the block.
  */
 .search-sticky {

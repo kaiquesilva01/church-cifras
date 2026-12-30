@@ -45,7 +45,7 @@ describe('BottomNav', () => {
     expect([...links].map((a) => a.getAttribute('href'))).toEqual([
       '/',
       '/?aba=repertorios',
-      '/busca',
+      '/agenda',
       '/pad',
       '/mais',
     ]);

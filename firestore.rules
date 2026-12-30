@@ -44,6 +44,59 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/ministries/$(mid)/members/$(request.auth.uid)).data.role == 'admin';
     }
 
+    // Id de função: nome normalizado (ver Global Constraints). Acento não é conferido aqui.
+    function validRoleId(roleId) {
+      return roleId.matches('[a-z0-9-]{1,60}');
+    }
+
+    // Função (Agenda): nome de 1 a 40 caracteres, criada pelo próprio admin autenticado.
+    function validRole(data) {
+      return data.keys().hasOnly(['name', 'createdBy', 'createdAt'])
+        && data.keys().hasAll(['name', 'createdBy', 'createdAt'])
+        && data.name is string
+        && data.name.size() >= 1 && data.name.size() <= 40
+        && data.createdBy == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
+    // Indisponibilidade: a pessoa registra a própria (id = memberId_date). createdBy é o uid de quem criou e é igual a memberId.
+    function validUnavailability(data, unavailabilityId) {
+      return data.keys().hasOnly(['memberId', 'date', 'reason', 'createdBy', 'createdAt'])
+        && data.keys().hasAll(['memberId', 'date', 'createdBy', 'createdAt'])
+        && data.memberId is string
+        && data.date is string && validDate(data.date)
+        && unavailabilityId == data.memberId + '_' + data.date
+        && data.createdBy == data.memberId
+        && data.createdBy == request.auth.uid
+        && (!data.keys().hasAny(['reason']) || (data.reason is string && data.reason.size() <= 120))
+        && data.createdAt == request.time;
+    }
+
+    function validSchedule(data) {
+      return data.keys().hasOnly(['title', 'date', 'time', 'createdBy', 'createdAt'])
+        && data.keys().hasAll(['title', 'date', 'time', 'createdBy', 'createdAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.date is string && validDate(data.date)
+        && data.time is string && data.time.matches('([01][0-9]|2[0-3]):[0-5][0-9]');
+    }
+
+    // Atribuição: id = memberId_roleId; cópias (ministryId, scheduleId, date) batem com o caminho e com a escala.
+    function validAssignment(data, assignmentId, mid, sid) {
+      let schedule = get(/databases/$(database)/documents/ministries/$(mid)/schedules/$(sid));
+      return data.keys().hasOnly(['memberId', 'roleId', 'ministryId', 'scheduleId', 'date', 'status', 'statusAt', 'createdBy', 'createdAt'])
+        && data.keys().hasAll(['memberId', 'roleId', 'ministryId', 'scheduleId', 'date', 'status', 'createdBy', 'createdAt'])
+        && data.memberId is string
+        && data.roleId is string && validRoleId(data.roleId)
+        && assignmentId == data.memberId + '_' + data.roleId
+        && data.ministryId == mid
+        && data.scheduleId == sid
+        && data.date == schedule.data.date
+        && data.status in ['pending', 'confirmed', 'absent']
+        && (!data.keys().hasAny(['statusAt']) || data.statusAt is timestamp)
+        && exists(/databases/$(database)/documents/ministries/$(mid)/members/$(data.memberId))
+        && exists(/databases/$(database)/documents/ministries/$(mid)/roles/$(data.roleId));
+    }
+
     // Mantenha igual a KEY_OPTIONS (packages/chords/src/keys.ts): maiores e depois menores.
     function keyNames() {
       return [
@@ -216,7 +269,73 @@ service cloud.firestore {
 
       match /members/{uid} {
         allow read: if signedIn() && (request.auth.uid == uid || isMinistryAdmin(mid) || isAppAdminClaim());
-        allow write: if false;
+        // Admin do ministério grava só `roles` (funções exercidas, até 30). Create e delete seguem fechados.
+        allow update: if isMinistryAdmin(mid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roles'])
+          && request.resource.data.roles is list
+          && request.resource.data.roles.size() <= 30;
+        allow create, delete: if false;
+      }
+
+      match /roles/{roleId} {
+        allow read: if isMemberOf(mid);
+        // Criar e apagar só do admin. Sem update: renomear é apagar e criar, e duplicata falha.
+        allow create: if isMinistryAdmin(mid) && validRoleId(roleId) && validRole(request.resource.data);
+        allow update: if false;
+        allow delete: if isMinistryAdmin(mid);
+      }
+
+      match /unavailability/{unavailabilityId} {
+        allow read: if isMemberOf(mid);
+        // Só a própria pessoa registra e remove a própria indisponibilidade. Sem update.
+        allow create: if isMemberOf(mid)
+          && request.resource.data.memberId == request.auth.uid
+          && validUnavailability(request.resource.data, unavailabilityId);
+        allow update: if false;
+        allow delete: if isMemberOf(mid) && resource.data.memberId == request.auth.uid;
+      }
+
+      match /schedules/{sid} {
+        allow read: if isMemberOf(mid);
+        allow create: if isMinistryAdmin(mid)
+          && validSchedule(request.resource.data)
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time;
+        // Data é imutável: as atribuições guardam a cópia. Título e horário podem mudar.
+        allow update: if isMinistryAdmin(mid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'time'])
+          && validSchedule(request.resource.data)
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if isMinistryAdmin(mid);
+
+        match /assignments/{assignmentId} {
+          allow read: if isMemberOf(mid);
+          // Admin cria com status pending e não altera status/statusAt.
+          allow create: if isMinistryAdmin(mid)
+            && validAssignment(request.resource.data, assignmentId, mid, sid)
+            && request.resource.data.status == 'pending'
+            && !request.resource.data.keys().hasAny(['statusAt'])
+            && request.resource.data.createdBy == request.auth.uid
+            && request.resource.data.createdAt == request.time;
+          // memberId/roleId são fixos pelo id do doc, ministryId/scheduleId pelo caminho e date
+          // pela escala (validAssignment), e createdBy/createdAt não mudam aqui: hoje esta regra
+          // só deixa passar uma reescrita idêntica. Fica pronta para um campo mutável futuro
+          // (ex.: trocar a função sem apagar e recriar) sem precisar reabrir a decisão.
+          allow update: if isMinistryAdmin(mid)
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'statusAt'])
+            && request.resource.data.createdBy == resource.data.createdBy
+            && request.resource.data.createdAt == resource.data.createdAt
+            && validAssignment(request.resource.data, assignmentId, mid, sid);
+          // RSVP: só a própria pessoa, só de pending para confirmed ou absent, só status e statusAt.
+          allow update: if isMemberOf(mid)
+            && resource.data.memberId == request.auth.uid
+            && resource.data.status == 'pending'
+            && request.resource.data.status in ['confirmed', 'absent']
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'statusAt'])
+            && request.resource.data.statusAt == request.time;
+          allow delete: if isMinistryAdmin(mid);
+        }
       }
 
       match /requests/{uid} {
@@ -252,6 +371,13 @@ service cloud.firestore {
 
     match /{path=**}/requests/{requestUid} {
       allow read: if isAppAdminClaim() || (signedIn() && resource.data.uid == request.auth.uid);
+    }
+
+    // Consulta de grupo "Minha Escala": a pessoa lê só as próprias atribuições (memberId == uid)
+    // e só dos ministérios dos quais ainda é membro (ministryId desnormalizado no documento).
+    // Sem esta regra, collectionGroup('assignments') é negada: a regra de caminho direto não cobre a consulta em grupo.
+    match /{path=**}/assignments/{assignmentId} {
+      allow read: if signedIn() && resource.data.memberId == request.auth.uid && isMemberOf(resource.data.ministryId);
     }
 
     // setlistUsage é acessado só pelo Admin SDK (Cloud Functions): sem regra, fica negado por padrão.

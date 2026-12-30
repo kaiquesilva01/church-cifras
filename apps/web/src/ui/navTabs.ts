@@ -1,4 +1,4 @@
-export type NavTab = 'musicas' | 'repertorio' | 'busca' | 'pad' | 'mais';
+export type NavTab = 'musicas' | 'repertorio' | 'agenda' | 'pad' | 'mais';
 
 export interface NavTabItem {
   id: NavTab;
@@ -9,7 +9,7 @@ export interface NavTabItem {
 export const NAV_TABS: readonly NavTabItem[] = [
   { id: 'musicas', label: 'Músicas', to: '/' },
   { id: 'repertorio', label: 'Repertório', to: '/?aba=repertorios' },
-  { id: 'busca', label: 'Busca', to: '/busca' },
+  { id: 'agenda', label: 'Escala', to: '/agenda' },
   { id: 'pad', label: 'Banda', to: '/pad' },
   { id: 'mais', label: 'Mais', to: '/mais' },
 ];
@@ -21,9 +21,10 @@ export function visibleNavTabs(showRepertorio: boolean): readonly NavTabItem[] {
 
 /**
  * Which tab is selected on this location, or null when the bottom bar is hidden. The bar only
- * shows on the five root screens; the cifra, a setlist, the forms and the singer page are
- * full-screen details with their own back link. With Repertório hidden, `?aba=repertorios`
- * falls back to Músicas, the same as the home screen.
+ * shows on the five root screens; the cifra, a setlist, the forms, the singer page and the
+ * Agenda's own detail screens (/agenda/funcoes, /agenda/indisponibilidade) are full-screen
+ * details with their own back link. The Agenda match is exact: `/agenda/...` has no bar.
+ * With Repertório hidden, `?aba=repertorios` falls back to Músicas, the same as the home screen.
  */
 export function activeNavTab(
   pathname: string,
@@ -34,7 +35,7 @@ export function activeNavTab(
     const repertorios = new URLSearchParams(search).get('aba') === 'repertorios';
     return repertorios && showRepertorio ? 'repertorio' : 'musicas';
   }
-  if (pathname === '/busca') return 'busca';
+  if (pathname === '/agenda') return 'agenda';
   if (pathname === '/pad') return 'pad';
   if (pathname === '/mais') return 'mais';
   return null;
