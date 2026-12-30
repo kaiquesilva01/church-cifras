@@ -12,17 +12,19 @@ export interface IndisponibilidadePageProps {
   memberId: string;
   memberName: string;
   backTo?: string;
+  isAdmin?: boolean;
 }
 
 const REMOVE_FALLBACK = 'Não foi possível remover. Tente de novo.';
 
-/** Tela Minha indisponibilidade: as datas em que a própria pessoa não pode se apresentar. */
+/** Tela Minha indisponibilidade: as datas em que a própria pessoa não pode se apresentar. Admin vê todas. */
 export function IndisponibilidadePage({
   api,
   ministryId,
   memberId,
   memberName,
   backTo = '/',
+  isAdmin = false,
 }: IndisponibilidadePageProps) {
   const [items, setItems] = useState<Unavailability[] | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -34,8 +36,10 @@ export function IndisponibilidadePage({
 
   useEffect(() => {
     let active = true;
-    api
-      .listUnavailability(ministryId, memberId)
+    const loadList = isAdmin
+      ? api.listAllUnavailability(ministryId)
+      : api.listUnavailability(ministryId, memberId);
+    loadList
       .then((list) => {
         if (active) setItems(list);
       })
@@ -45,7 +49,7 @@ export function IndisponibilidadePage({
     return () => {
       active = false;
     };
-  }, [api, ministryId, memberId, attempt]);
+  }, [api, ministryId, memberId, attempt, isAdmin]);
 
   function retry() {
     setLoadError(false);

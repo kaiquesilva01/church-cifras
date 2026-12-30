@@ -11,9 +11,10 @@ import {
   where,
   type DocumentData,
 } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
 import type { FirebaseServices } from '../lib/firebase';
 import { compareSchedules } from './schedules';
-import type { Role, Schedule, Unavailability } from './types';
+import type { Assignment, Role, Schedule, Unavailability } from './types';
 
 export interface MemberEntry {
   uid: string;
@@ -34,6 +35,7 @@ export interface AgendaApi {
   deleteRole(ministryId: string, roleId: string): Promise<void>;
   setMemberRoles(ministryId: string, uid: string, roles: string[]): Promise<void>;
   listUnavailability(ministryId: string, memberId: string): Promise<Unavailability[]>;
+  listAllUnavailability(ministryId: string): Promise<Unavailability[]>;
   createUnavailability(
     ministryId: string,
     input: { id: string; memberId: string; date: string; reason?: string },
@@ -44,6 +46,15 @@ export interface AgendaApi {
     ministryId: string,
     input: { title: string; date: string; time: string; createdBy: string },
   ): Promise<void>;
+  createScheduleWithAssignments(
+    ministryId: string,
+    schedule: { title: string; date: string; time: string; createdBy: string },
+    assignments: Assignment[],
+  ): Promise<{ scheduleId: string }>;
+  getMembersUnavailableByDate(
+    ministryId: string,
+    date: string,
+  ): Promise<Map<string, string>>;
 }
 
 const text = (value: unknown): string | null => (typeof value === 'string' ? value : null);
@@ -86,20 +97,22 @@ function toSchedule(id: string, data: DocumentData): Schedule {
 }
 
 /** Leituras e escritas pelo SDK; as Rules fazem a checagem (sem Cloud Function). */
-export function createAgendaApi({ db }: Pick<FirebaseServices, 'db'>): AgendaApi {
+export function createAgendaApi(
+  services: Pick<FirebaseServices, 'db' | 'loadFunctions'>,
+): AgendaApi {
   const roleDoc = (ministryId: string, roleId: string) =>
-    doc(db, 'ministries', ministryId, 'roles', roleId);
+    doc(services.db, 'ministries', ministryId, 'roles', roleId);
 
   return {
     async listRoles(ministryId) {
-      const snap = await getDocs(collection(db, 'ministries', ministryId, 'roles'));
+      const snap = await getDocs(collection(services.db, 'ministries', ministryId, 'roles'));
       return snap.docs
         .map((d) => toRole(d.id, d.data()))
         .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
     },
 
     async listMembers(ministryId) {
-      const snap = await getDocs(collection(db, 'ministries', ministryId, 'members'));
+      const snap = await getDocs(collection(services.db, 'ministries', ministryId, 'members'));
       return snap.docs
         .map((d) => {
           const data = d.data();
@@ -129,12 +142,12 @@ export function createAgendaApi({ db }: Pick<FirebaseServices, 'db'>): AgendaApi
     },
 
     async setMemberRoles(ministryId, uid, roles) {
-      await updateDoc(doc(db, 'ministries', ministryId, 'members', uid), { roles });
+      await updateDoc(doc(services.db, 'ministries', ministryId, 'members', uid), { roles });
     },
 
     async listUnavailability(ministryId, memberId) {
       const q = query(
-        collection(db, 'ministries', ministryId, 'unavailability'),
+        collection(services.db, 'ministries', ministryId, 'unavailability'),
         where('memberId', '==', memberId),
       );
       const snap = await getDocs(q);
@@ -143,9 +156,16 @@ export function createAgendaApi({ db }: Pick<FirebaseServices, 'db'>): AgendaApi
         .sort((a, b) => a.date.localeCompare(b.date));
     },
 
+    async listAllUnavailability(ministryId) {
+      const snap = await getDocs(collection(services.db, 'ministries', ministryId, 'unavailability'));
+      return snap.docs
+        .map((d) => toUnavailability(d.id, d.data()))
+        .sort((a, b) => a.date.localeCompare(b.date));
+    },
+
     async createUnavailability(ministryId, input) {
       // createdBy é o próprio memberId: a Rule exige createdBy == memberId == request.auth.uid.
-      await setDoc(doc(db, 'ministries', ministryId, 'unavailability', input.id), {
+      await setDoc(doc(services.db, 'ministries', ministryId, 'unavailability', input.id), {
         memberId: input.memberId,
         date: input.date,
         createdBy: input.memberId,
@@ -155,24 +175,52 @@ export function createAgendaApi({ db }: Pick<FirebaseServices, 'db'>): AgendaApi
     },
 
     async deleteUnavailability(ministryId, id) {
-      await deleteDoc(doc(db, 'ministries', ministryId, 'unavailability', id));
+      await deleteDoc(doc(services.db, 'ministries', ministryId, 'unavailability', id));
     },
 
     async listSchedules(ministryId) {
       // Sem where nem orderBy: a ordem é do cliente, então não há índice composto a criar.
-      const snap = await getDocs(collection(db, 'ministries', ministryId, 'schedules'));
+      const snap = await getDocs(collection(services.db, 'ministries', ministryId, 'schedules'));
       return snap.docs.map((d) => toSchedule(d.id, d.data())).sort(compareSchedules);
     },
 
     async createSchedule(ministryId, input) {
       // Id automático (D3): a Rule não restringe o id do documento.
-      await addDoc(collection(db, 'ministries', ministryId, 'schedules'), {
+      await addDoc(collection(services.db, 'ministries', ministryId, 'schedules'), {
         title: input.title,
         date: input.date,
         time: input.time,
         createdBy: input.createdBy,
         createdAt: serverTimestamp(),
       });
+    },
+
+    async createScheduleWithAssignments(ministryId, schedule, assignments) {
+      const functions = await services.loadFunctions();
+      const callable = httpsCallable<
+        {
+          ministryId: string;
+          schedule: { title: string; date: string; time: string; createdBy: string };
+          assignments: Assignment[];
+        },
+        { scheduleId: string }
+      >(functions, 'createScheduleWithAssignments');
+      const result = await callable({ ministryId, schedule, assignments });
+      return result.data;
+    },
+
+    async getMembersUnavailableByDate(ministryId, date) {
+      const q = query(
+        collection(services.db, 'ministries', ministryId, 'unavailability'),
+        where('date', '==', date),
+      );
+      const snap = await getDocs(q);
+      const result = new Map<string, string>();
+      snap.forEach((d) => {
+        const data = d.data();
+        result.set(text(data.memberId) ?? '', text(data.reason) ?? '');
+      });
+      return result;
     },
   };
 }

@@ -28,6 +28,10 @@ function fakeApi(overrides: Partial<AgendaApi> = {}): AgendaApi {
   return {
     listSchedules: vi.fn(async () => []),
     createSchedule: vi.fn(async () => undefined),
+    listRoles: vi.fn(async () => []),
+    listMembers: vi.fn(async () => []),
+    createScheduleWithAssignments: vi.fn(async () => ({ scheduleId: 'sid-123' })),
+    getMembersUnavailableByDate: vi.fn(async () => new Map()),
     ...overrides,
   } as unknown as AgendaApi;
 }
@@ -111,8 +115,8 @@ describe('AgendaPage', () => {
 
   it('depois de criar, a folha fecha e a lista é lida de novo', async () => {
     const listSchedules = vi.fn(async () => [] as Schedule[]);
-    const createSchedule = vi.fn(async () => undefined);
-    renderPage(fakeApi({ listSchedules, createSchedule }), { role: 'admin' });
+    const createScheduleWithAssignments = vi.fn(async () => ({ scheduleId: 'sid-123' }));
+    renderPage(fakeApi({ listSchedules, createScheduleWithAssignments }), { role: 'admin' });
     fireEvent.click(await screen.findByRole('button', { name: '＋ Nova escala' }));
     const dialog = screen.getByRole('dialog', { name: 'Nova escala' });
     fireEvent.change(within(dialog).getByLabelText('Título'), {
@@ -120,10 +124,17 @@ describe('AgendaPage', () => {
     });
     fireEvent.change(within(dialog).getByLabelText('Data'), { target: { value: '2026-12-27' } });
     fireEvent.change(within(dialog).getByLabelText('Horário'), { target: { value: '19:30' } });
+    // Clicar "Próximo" para ir ao passo 2
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Próximo' }));
+    // Aguardar o passo 2 carregarse
+    await waitFor(() => {
+      expect(within(dialog).getByRole('button', { name: 'Criar escala' })).toBeInTheDocument();
+    });
+    // Clicar "Criar escala" no passo 2
     fireEvent.click(within(dialog).getByRole('button', { name: 'Criar escala' }));
     await waitFor(() => expect(listSchedules).toHaveBeenCalledTimes(2));
     expect(screen.queryByRole('dialog', { name: 'Nova escala' })).toBeNull();
-    expect(createSchedule).toHaveBeenCalledTimes(1);
+    expect(createScheduleWithAssignments).toHaveBeenCalledTimes(1);
   });
 
   it('a aba Minha Escala mostra o estado fixo e não lê as escalas', () => {

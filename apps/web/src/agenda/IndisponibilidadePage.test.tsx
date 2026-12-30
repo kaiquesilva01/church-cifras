@@ -15,16 +15,23 @@ const item = (date: string, reason?: string): Unavailability => ({
 });
 
 /** Api falsa; cada método pode ser sobrescrito pelo teste. */
-function renderPage(overrides: Partial<AgendaApi> = {}) {
+function renderPage(overrides: Partial<AgendaApi> = {}, isAdmin = false) {
   const api = {
     listUnavailability: vi.fn(async () => [] as Unavailability[]),
+    listAllUnavailability: vi.fn(async () => [] as Unavailability[]),
     createUnavailability: vi.fn(async () => undefined),
     deleteUnavailability: vi.fn(async () => undefined),
     ...overrides,
   } as unknown as AgendaApi;
   render(
     <MemoryRouter>
-      <IndisponibilidadePage api={api} ministryId="hajaluz" memberId="ana" memberName="Ana" />
+      <IndisponibilidadePage
+        api={api}
+        ministryId="hajaluz"
+        memberId="ana"
+        memberName="Ana"
+        isAdmin={isAdmin}
+      />
     </MemoryRouter>,
   );
   return { api };
@@ -105,6 +112,21 @@ describe('IndisponibilidadePage', () => {
       'Não foi possível remover. Tente de novo.',
     );
     expect(screen.getByText('seg · 21/12/2026')).toBeInTheDocument();
+  });
+
+  it('admin: usa listAllUnavailability ao invés de listUnavailability', async () => {
+    const { api } = renderPage(
+      {
+        listAllUnavailability: vi.fn(async () => [
+          item('2026-12-21', 'Viagem'),
+          item('2027-01-10'),
+        ]),
+      },
+      true, // isAdmin = true
+    );
+    await screen.findByText('seg · 21/12/2026');
+    expect(api.listAllUnavailability).toHaveBeenCalledWith('hajaluz');
+    expect(api.listUnavailability).not.toHaveBeenCalled();
   });
 
   it('+ Nova indisponibilidade abre a folha com Músico travado', async () => {

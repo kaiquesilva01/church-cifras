@@ -17,7 +17,8 @@ vi.mock('firebase/firestore', () => ({
 }));
 
 const db = {} as never;
-const api = () => createAgendaApi({ db });
+const loadFunctions = vi.fn() as never;
+const api = () => createAgendaApi({ db, loadFunctions });
 const snap = (docs: Array<{ id: string; data: Record<string, unknown> }>) =>
   ({ docs: docs.map((d) => ({ id: d.id, data: () => d.data })) }) as never;
 

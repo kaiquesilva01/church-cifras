@@ -5,7 +5,7 @@ import { dayEyebrow } from '../ui/screenDate';
 import type { AgendaApi } from './agendaApi';
 import { FuncoesGearLink } from './FuncoesGearLink';
 import { IndisponibilidadeLink } from './IndisponibilidadeLink';
-import { NovaEscalaSheet } from './NovaEscalaSheet';
+import { ScheduleAssignmentSheet } from './ScheduleAssignmentSheet';
 import { ScheduleList } from './ScheduleList';
 import type { Schedule } from './types';
 
@@ -128,7 +128,7 @@ export function AgendaPage({ api, ministryId, createdBy, isAdmin }: AgendaPagePr
       )}
 
       {creating && (
-        <NovaEscalaSheet
+        <ScheduleAssignmentSheet
           api={api}
           ministryId={ministryId}
           createdBy={createdBy}

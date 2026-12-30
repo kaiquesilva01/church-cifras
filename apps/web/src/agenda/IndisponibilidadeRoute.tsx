@@ -17,6 +17,7 @@ export function IndisponibilidadeRoute({ services }: { services: FirebaseService
       memberId={user.uid}
       memberName={user.displayName ?? user.email ?? 'Você'}
       backTo="/agenda"
+      isAdmin={ministry.role === 'admin'}
     />
   );
 }
