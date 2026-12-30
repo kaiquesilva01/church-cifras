@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { PAGE_SOURCES, type PageSourceName } from './pageSources';
+import { JINA_SOURCE, PAGE_SOURCES, type PageSourceName } from './pageSources';
 
 const TARGET = 'https://www.cifraclub.com.br/banda-inventada/musica-inventada/';
 const byName = (name: PageSourceName) => PAGE_SOURCES.find((s) => s.name === name)!;
 
 describe('PAGE_SOURCES', () => {
-  it('tem as cinco fontes; o Jina é a única primária', () => {
+  it('tem as cinco fontes; o Jina é a única primária e vem primeiro', () => {
     expect(PAGE_SOURCES.map((s) => s.name)).toEqual([
       'jina',
       'allorigins-raw',
@@ -13,7 +13,14 @@ describe('PAGE_SOURCES', () => {
       'codetabs',
       'corsproxy',
     ]);
+    expect(PAGE_SOURCES[0]).toBe(JINA_SOURCE);
     expect(PAGE_SOURCES.filter((s) => s.tier === 'primary').map((s) => s.name)).toEqual(['jina']);
+  });
+  it('o Jina pede o modo HTML por header; nenhuma fallback tem headers', () => {
+    expect(JINA_SOURCE.headers).toEqual({ 'X-Return-Format': 'html' });
+    for (const s of PAGE_SOURCES.filter((s) => s.name !== 'jina')) {
+      expect(s.headers, s.name).toBeUndefined();
+    }
   });
   it('cada buildUrl monta a URL da fonte, com o alvo escapado onde o proxy usa query string', () => {
     expect(byName('jina').buildUrl(TARGET)).toBe(`https://r.jina.ai/${TARGET}`);

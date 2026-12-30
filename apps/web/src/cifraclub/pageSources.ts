@@ -5,6 +5,8 @@ export interface PageSource {
   readonly name: PageSourceName;
   /** `primary` é tentada sozinha e primeiro; `fallback` só depois, em corrida. */
   readonly tier: 'primary' | 'fallback';
+  /** Cabeçalhos extras da requisição. Só o Jina usa: `X-Return-Format: html`. */
+  readonly headers?: Readonly<Record<string, string>>;
   /** URL da fonte para a página-alvo (já validada). */
   buildUrl(target: string): string;
   /** Lê o corpo como texto. `allorigins-get` devolve JSON com `contents`; lança se não vier string. */
@@ -13,13 +15,16 @@ export interface PageSource {
 
 const readText = (res: Response) => res.text();
 
-export const PAGE_SOURCES: readonly PageSource[] = [
-  {
-    name: 'jina',
-    tier: 'primary',
-    buildUrl: (target) => `https://r.jina.ai/${target}`,
-    readBody: readText,
-  },
+/** Jina em modo HTML: fonte principal da busca e da extração. */
+export const JINA_SOURCE: PageSource = {
+  name: 'jina',
+  tier: 'primary',
+  headers: { 'X-Return-Format': 'html' },
+  buildUrl: (target) => `https://r.jina.ai/${target}`,
+  readBody: readText,
+};
+
+const FALLBACK_SOURCES: readonly PageSource[] = [
   {
     name: 'allorigins-raw',
     tier: 'fallback',
@@ -50,3 +55,6 @@ export const PAGE_SOURCES: readonly PageSource[] = [
     readBody: readText,
   },
 ];
+
+/** `[JINA_SOURCE, ...fallbacks]`. */
+export const PAGE_SOURCES: readonly PageSource[] = [JINA_SOURCE, ...FALLBACK_SOURCES];
