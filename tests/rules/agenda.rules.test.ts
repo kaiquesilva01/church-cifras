@@ -608,7 +608,7 @@ describe('assignments', () => {
     const scheduleRef = doc(firestore, `${H}/schedules/s2`);
     const assignmentRef = doc(firestore, `${H}/schedules/s2/assignments/${MEMBER}_guitarra`);
 
-    batch.set(scheduleRef, {
+    batch.set(scheduleRef as any, {
       title: 'Culto batizado',
       date: '2099-12-25',
       time: '18:00',
@@ -616,7 +616,7 @@ describe('assignments', () => {
       createdAt: serverTimestamp(),
     });
 
-    batch.set(assignmentRef, {
+    batch.set(assignmentRef as any, {
       memberId: MEMBER,
       roleId: 'guitarra',
       ministryId: 'hajaluz',
