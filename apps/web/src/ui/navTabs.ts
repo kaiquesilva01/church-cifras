@@ -9,7 +9,7 @@ export interface NavTabItem {
 export const NAV_TABS: readonly NavTabItem[] = [
   { id: 'musicas', label: 'Músicas', to: '/' },
   { id: 'repertorio', label: 'Repertório', to: '/?aba=repertorios' },
-  { id: 'agenda', label: 'Agenda', to: '/agenda' },
+  { id: 'agenda', label: 'Escala', to: '/agenda' },
   { id: 'pad', label: 'Banda', to: '/pad' },
   { id: 'mais', label: 'Mais', to: '/mais' },
 ];

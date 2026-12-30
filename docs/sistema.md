@@ -14,7 +14,7 @@ Rotas em `apps/web/src/App.tsx`. Tudo fora de `/login` exige login e liberação
 | --- | --- | --- | --- |
 | `/login` | Login | qualquer um | Entrar com Google. Abrir um link sem estar logado leva ao login e, depois, volta ao destino |
 | `/` | Início | membro e admin do ministério | Cartão "Próximo culto"; abas Músicas, Harpa, Cantores e Repertórios; busca; "＋ Nova cifra" só admin (do ministério ou da app); "＋ Novo repertório" para membro e admin do ministério; convites da aba Músicas (ver PWA) |
-| `/agenda` | Agenda | membro e admin (criar escala só admin) | Lista de escalas (dia, título, dia da semana e horário; "Sem repertório" até a #198). "＋ Nova escala" só admin (título, data e horário obrigatórios). Aba Minha Escala com estado vazio fixo até a #197. Cabeçalho: Funções (admin) e Minha indisponibilidade (todos) |
+| `/agenda` | Escala | membro e admin (criar escala só admin) | Lista de escalas (dia, título, dia da semana e horário; "Sem repertório" até a #198). "＋ Nova escala" só admin (título, data e horário obrigatórios). Aba Minha Escala com estado vazio fixo até a #197. Cabeçalho: Funções (admin) e Minha indisponibilidade (todos) |
 | `/pad` | Banda | membro e admin | Banda com as abas Pad (grade de 12 tons, volume e parar) e Metrônomo (BPM manual 40 a 240, roda, Tap, compasso, acentos, subdivisões, timbres, presets só no aparelho e volume com mudo) |
 | `/mais` | Mais | conforme o papel | Perfil e papel no ministério; Pessoas do ministério e Estatísticas do ministério (admin do ministério); Importar (admin do ministério; admin da app que não é admin do ministério, no card Aplicativo); Avisos (membro e admin); Gestão (admin da app); Sair |
 | `/cantores/:artistId` | Cantor | membro e admin | Músicas do cantor, com filtro próprio |
@@ -24,12 +24,12 @@ Rotas em `apps/web/src/App.tsx`. Tudo fora de `/login` exige login e liberação
 | `/pessoas` | Pessoas do ministério | admin do ministério | Pedidos pendentes (aprovar ou recusar), membros (tornar admin ou membro; remover com confirmação); contador de pedidos |
 | `/estatisticas` | Estatísticas do ministério | admin do ministério | Só o ranking do ministério |
 | `/importar` | Importar em lote | admin do ministério ou da app | Vários PDFs de uma vez (pensada para computador) |
-| `/agenda/funcoes` | Funções da Agenda | admin do ministério | Cadastra e exclui funções e marca as funções de cada membro. Entrada pelo cabeçalho da Agenda (#194) |
-| `/agenda/indisponibilidade` | Minha indisponibilidade | qualquer membro | Lista, registra e remove as próprias datas em que a pessoa não pode se apresentar (motivo opcional, até 120 caracteres). Entrada pelo cabeçalho da Agenda (#194) |
+| `/agenda/funcoes` | Funções da Escala | admin do ministério | Cadastra e exclui funções e marca as funções de cada membro. Entrada pelo cabeçalho da Escala (#194) |
+| `/agenda/indisponibilidade` | Minha indisponibilidade | qualquer membro | Lista, registra e remove as próprias datas em que a pessoa não pode se apresentar (motivo opcional, até 120 caracteres). Entrada pelo cabeçalho da Escala (#194) |
 | `/gestao`, `/gestao/ministerios`, `/gestao/ministerios/:id`, `/gestao/admins`, `/gestao/estatisticas` | Gestão | admin da app | Ministérios (criar; editar nome e cidade), admins da app, Estatísticas da app (cards e filtro por ministério) |
 | qualquer rota | Entrada (pasta `apps/web/src/ministries/entry`) | logado sem ministério e sem ser admin da app | Escolher o ministério, confirmar o pedido, "Pedido enviado" (cancelar) ou "Pedido recusado" (escolher de novo); Sair. Aprovado, o app abre sem sair e entrar; a URL não muda |
 
-Barra inferior (Músicas, Repertório, Agenda, Banda, Mais) só nas 5 telas raiz; as de detalhe e formulários são tela cheia com `‹ Voltar`. Botão sol/lua escolhe tema claro/escuro (lembrado no aparelho; sem escolha, segue o sistema).
+Barra inferior (Músicas, Repertório, Escala, Banda, Mais) só nas 5 telas raiz; as de detalhe e formulários são tela cheia com `‹ Voltar`. Botão sol/lua escolhe tema claro/escuro (lembrado no aparelho; sem escolha, segue o sistema).
 
 ### Início e busca
 
@@ -84,7 +84,7 @@ Três papéis. O do ministério fica em `ministries/{mid}/members/{uid}.role` (`
 | Papel | Pode |
 | --- | --- |
 | Sem ministério (e não admin da app) | Só a entrada: escolher ministério e pedir entrada |
-| Membro do ministério | Ver repertórios do ministério, cifras, busca, pad, Agenda e compartilhar; criar, editar e duplicar repertórios do ministério; apagar e mudar a data só dos que não estão realizados; Mudar tom; receber avisos do ministério; registrar e remover a própria indisponibilidade |
+| Membro do ministério | Ver repertórios do ministério, cifras, busca, pad, Escala e compartilhar; criar, editar e duplicar repertórios do ministério; apagar e mudar a data só dos que não estão realizados; Mudar tom; receber avisos do ministério; registrar e remover a própria indisponibilidade |
 | Admin do ministério | + apagar e mudar a data de repertório realizado; subir cifra (feita à mão), importar em lote, substituir tom gerado; Pessoas do ministério (pedidos, admins, remoção); ranking do ministério |
 | Admin da app | + apagar tom ou música, corrigir título e cantor; criar e editar ministérios; promover admin da app; Gestão e estatísticas gerais. Vê o catálogo mesmo sem ministério; repertórios só dos ministérios de que é membro, e edita onde é membro ou admin |
 

@@ -52,7 +52,7 @@ export function AgendaPage({ api, ministryId, createdBy, isAdmin }: AgendaPagePr
     <section>
       <ScreenHeader
         eyebrow={dayEyebrow(now)}
-        title="Agenda"
+        title="Escala"
         actions={
           <>
             <FuncoesGearLink />

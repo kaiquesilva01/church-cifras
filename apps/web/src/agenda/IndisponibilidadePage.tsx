@@ -77,7 +77,7 @@ export function IndisponibilidadePage({
       <Link to={backTo} className="back">
         ‹ Voltar
       </Link>
-      <p className="section-eyebrow">Agenda</p>
+      <p className="section-eyebrow">Escala</p>
       <h1 className="mn-section-title">Minha indisponibilidade</h1>
 
       {loadError ? (
