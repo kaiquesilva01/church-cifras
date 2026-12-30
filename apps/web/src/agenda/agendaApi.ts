@@ -3,13 +3,15 @@ import {
   deleteDoc,
   doc,
   getDocs,
+  query,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
   type DocumentData,
 } from 'firebase/firestore';
 import type { FirebaseServices } from '../lib/firebase';
-import type { Role } from './types';
+import type { Role, Unavailability } from './types';
 
 export interface MemberEntry {
   uid: string;
@@ -29,6 +31,12 @@ export interface AgendaApi {
   ): Promise<void>;
   deleteRole(ministryId: string, roleId: string): Promise<void>;
   setMemberRoles(ministryId: string, uid: string, roles: string[]): Promise<void>;
+  listUnavailability(ministryId: string, memberId: string): Promise<Unavailability[]>;
+  createUnavailability(
+    ministryId: string,
+    input: { id: string; memberId: string; date: string; reason?: string },
+  ): Promise<void>;
+  deleteUnavailability(ministryId: string, id: string): Promise<void>;
 }
 
 const text = (value: unknown): string | null => (typeof value === 'string' ? value : null);
@@ -42,6 +50,18 @@ function toRole(id: string, data: DocumentData): Role {
   return {
     id,
     name: text(data.name) ?? '',
+    createdAt: dateOf(data.createdAt),
+    createdBy: text(data.createdBy) ?? '',
+  };
+}
+
+function toUnavailability(id: string, data: DocumentData): Unavailability {
+  const reason = text(data.reason);
+  return {
+    id,
+    memberId: text(data.memberId) ?? '',
+    date: text(data.date) ?? '',
+    ...(reason !== null ? { reason } : {}),
     createdAt: dateOf(data.createdAt),
     createdBy: text(data.createdBy) ?? '',
   };
@@ -92,6 +112,32 @@ export function createAgendaApi({ db }: Pick<FirebaseServices, 'db'>): AgendaApi
 
     async setMemberRoles(ministryId, uid, roles) {
       await updateDoc(doc(db, 'ministries', ministryId, 'members', uid), { roles });
+    },
+
+    async listUnavailability(ministryId, memberId) {
+      const q = query(
+        collection(db, 'ministries', ministryId, 'unavailability'),
+        where('memberId', '==', memberId),
+      );
+      const snap = await getDocs(q);
+      return snap.docs
+        .map((d) => toUnavailability(d.id, d.data()))
+        .sort((a, b) => a.date.localeCompare(b.date));
+    },
+
+    async createUnavailability(ministryId, input) {
+      // createdBy é o próprio memberId: a Rule exige createdBy == memberId == request.auth.uid.
+      await setDoc(doc(db, 'ministries', ministryId, 'unavailability', input.id), {
+        memberId: input.memberId,
+        date: input.date,
+        createdBy: input.memberId,
+        createdAt: serverTimestamp(),
+        ...(input.reason ? { reason: input.reason } : {}),
+      });
+    },
+
+    async deleteUnavailability(ministryId, id) {
+      await deleteDoc(doc(db, 'ministries', ministryId, 'unavailability', id));
     },
   };
 }
