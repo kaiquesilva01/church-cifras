@@ -126,8 +126,8 @@ export function NewMinistrySheet({
           </div>
           {!editing && (
             <p className="field-help">
-              O ministério nasce vazio. O líder pede para entrar, você aprova e toca em Tornar
-              admin.
+              O ministério nasce sem membros e com as funções da escala prontas. O líder pede para
+              entrar, você aprova e toca em Tornar admin.
             </p>
           )}
           {serverError && (
