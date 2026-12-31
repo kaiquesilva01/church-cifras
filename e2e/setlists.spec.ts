@@ -106,7 +106,7 @@ const fitsWidth = (page: Page) =>
 
 /**
  * The 360 px check inside the dialog. The fixed sheet never changes the document's scrollWidth,
- * so measure the sheet itself: no sideways scroll, and Dia, Hora and ✕ inside its box.
+ * so measure the sheet itself: no sideways scroll, and Dia, Hora and Limpar inside its box.
  */
 async function expectDialogFits(page: Page, name: string) {
   const dialog = page.getByRole('dialog', { name });
@@ -249,7 +249,11 @@ test('admin builds a setlist: add, reorder, change key, order survives a reload'
   await shot(page, testInfo, 'setlists-1-tab-empty');
   await page.getByRole('button', { name: '＋ Novo repertório' }).click();
   await page.getByLabel('Rótulo').fill('Domingo');
-  await page.getByRole('button', { name: 'Salvar' }).click();
+  await saveButton(page).click();
+  await expect(page.getByText('Informe o dia e a hora do ensaio.')).toBeVisible();
+  await shot(page, testInfo, 'setlists-1b-novo-sem-ensaio');
+  await hourField(page).fill('18:30');
+  await saveButton(page).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Domingo');
   await expect(page.getByText('Nenhum louvor ainda')).toBeVisible();
   await expect(page.getByText('Toque em Adicionar para montar o repertório')).toBeVisible();
@@ -681,7 +685,7 @@ test.describe('rehearsal time (390 px)', () => {
       .click();
     await page.getByRole('button', { name: '＋ Novo repertório' }).click();
     await expect(page.getByRole('dialog', { name: 'Novo repertório' })).toBeVisible();
-    await expect(page.getByText('Hora do ensaio (opcional)')).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Ensaio (obrigatório)' })).toBeVisible();
     await expect(
       page.getByText('Quem ativou os avisos é lembrado na véspera, no dia e 1 hora antes.'),
     ).toBeVisible();
@@ -706,7 +710,7 @@ test.describe('rehearsal time (390 px)', () => {
   });
 });
 
-test('editar: limpar com ✕ e salvar apaga a hora, mesmo depois de recarregar', async ({
+test('editar: Limpar e salvar apaga a hora, mesmo depois de recarregar', async ({
   page,
 }, testInfo) => {
   const id = await seedSetlist(addDays(todayInSaoPaulo(), 1), 'Culto', [], {
@@ -835,6 +839,7 @@ test('membro cria repertório pela Início', async ({ page, browser }, testInfo)
   await page.goto('/?aba=repertorios');
   await page.getByRole('button', { name: '＋ Novo repertório' }).click();
   await page.getByLabel('Rótulo', { exact: true }).fill(`Membro ${tag}`);
+  await hourField(page).fill('18:30');
   await saveButton(page).click();
   await expect(page).toHaveURL(/\/repertorios\/[^/?#]+$/);
   await expect(page.getByRole('heading', { level: 1 })).toContainText(`Membro ${tag}`);
@@ -877,7 +882,7 @@ test('membro não vê Apagar em repertório realizado; vê em agendado; a data d
 test.describe('rehearsal time (360 px)', () => {
   test.use({ viewport: { width: 360, height: 800 } });
 
-  test('360 px: sem rolagem horizontal e ✕ com 44 px', async ({ page }, testInfo) => {
+  test('360 px: sem rolagem horizontal e Limpar com 44 px', async ({ page }, testInfo) => {
     const today = todayInSaoPaulo();
     const id = await seedSetlist(addDays(today, 1), 'Culto', [], {
       rehearsalAt: brasilia(today, '18:30'),
@@ -896,26 +901,20 @@ test.describe('rehearsal time (360 px)', () => {
     expect(await fitsWidth(page)).toBe(true);
     await shot(page, testInfo, 'rehearsal-8-card-360');
 
-    // The ✕ only exists with a value: create a setlist, fill the hour, measure the clear button.
-    await page
-      .getByRole('navigation', { name: 'Principal' })
-      .getByRole('link', { name: 'Repertório' })
-      .click();
-    await page.getByRole('button', { name: '＋ Novo repertório' }).click();
-    await expect(page.getByRole('dialog', { name: 'Novo repertório' })).toBeVisible();
-    await page.getByLabel('Data', { exact: true }).fill(addDays(today, 1));
-    await hourField(page).fill('18:30');
+    // "Limpar" only exists when editing, with a value: the seeded setlist has a rehearsal.
+    await page.goto(`/repertorios/${id}`);
+    await openEditDialog(page);
     const clear = page.getByRole('button', { name: 'Limpar dia e hora do ensaio' });
     await expect(clear).toBeVisible();
     const box = (await clear.boundingBox())!;
     expect(box.width).toBeGreaterThanOrEqual(43);
     expect(box.height).toBeGreaterThanOrEqual(43);
-    await expectDialogFits(page, 'Novo repertório');
+    await expectDialogFits(page, 'Editar repertório');
 
-    // Window-error state. An autofilled Dia follows the Data, so the error needs a Dia typed by hand.
+    // Window-error state.
     await rehearsalField(page).fill(addDays(today, 10));
     await expect(page.getByText(WINDOW_MSG)).toBeVisible();
-    await expectDialogFits(page, 'Novo repertório');
+    await expectDialogFits(page, 'Editar repertório');
     await shot(page, testInfo, 'rehearsal-9-dialog-360');
   });
 

@@ -407,6 +407,7 @@ test('repertório e escala: liga, cria um pelo outro e exclui junto', async ({ p
     await expect(form.getByLabel('Escala')).toContainText(outra);
     await expect(form.getByLabel('Rótulo')).toHaveValue(novo);
     await expect(form.getByLabel('Data')).toHaveValue(addDays(DOMINGO, 1));
+    await form.getByLabel('Hora', { exact: true }).fill('18:30');
     await shot(page, testInfo, 'agenda-18-repertorio-com-escala');
     await form.getByRole('button', { name: 'Salvar' }).click();
     await expect(page.getByRole('heading', { level: 1, name: novo })).toBeVisible();

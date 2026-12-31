@@ -31,6 +31,9 @@ const save = () => screen.getByRole('button', { name: 'Salvar' });
 const hourInput = () => screen.getByLabelText('Hora', { exact: true });
 const dayInput = () => screen.getByLabelText('Dia', { exact: true });
 const clearButton = () => screen.queryByRole('button', { name: 'Limpar dia e hora do ensaio' });
+const fillRehearsal = () => fireEvent.change(hourInput(), { target: { value: '18:30' } });
+/** Edição sem ensaio: nela o ensaio continua opcional. */
+const EDIT = { mode: 'edit', initial: { date: '2026-11-19', label: 'Quinta' } } as const;
 const RULE_PARTIAL = 'Para ter ensaio, preencha o dia e a hora; ou limpe os dois.';
 const RULE_WINDOW = 'O ensaio precisa ser entre 7 dias antes do culto e o próprio dia do culto.';
 
@@ -103,11 +106,12 @@ describe('SetlistFormDialog', () => {
   it('calls onSave with trimmed values', () => {
     const { onSave } = setup();
     fireEvent.change(labelInput(), { target: { value: '  Culto jovem ' } });
+    fillRehearsal();
     fireEvent.click(save());
     expect(onSave).toHaveBeenCalledWith({
       date: '2026-11-19',
       label: 'Culto jovem',
-      rehearsalAt: null,
+      rehearsalAt: new Date('2026-11-19T21:30:00Z'),
     });
   });
 
@@ -116,6 +120,26 @@ describe('SetlistFormDialog', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Falhou.');
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(onCancel).toHaveBeenCalled();
+  });
+
+  it('fecha pelo × e pelo Esc', () => {
+    const { onCancel } = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onCancel).toHaveBeenCalledTimes(2);
+  });
+
+  it('o toque fora da folha não fecha: perderia o que já foi preenchido', () => {
+    const { onCancel } = setup();
+    fireEvent.click(document.querySelector('.sheet-scrim') as HTMLElement);
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
+  it('gravando, × e Esc não fecham', () => {
+    const { onCancel } = setup({ busy: true });
+    expect(screen.getByRole('button', { name: 'Fechar' })).toBeDisabled();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onCancel).not.toHaveBeenCalled();
   });
 
   it('titles follow the mode', () => {
@@ -137,7 +161,7 @@ describe('SetlistFormDialog', () => {
     });
 
     it('dia sem hora bloqueia com a regra de par', () => {
-      setup();
+      setup(EDIT);
       fireEvent.change(hourInput(), { target: { value: '18:30' } });
       fireEvent.change(dayInput(), { target: { value: '' } });
       expect(screen.getByText(RULE_PARTIAL)).toBeInTheDocument();
@@ -169,8 +193,8 @@ describe('SetlistFormDialog', () => {
       expect(screen.getByText(RULE_WINDOW)).toBeInTheDocument();
     });
 
-    it('✕ limpa dia e hora e grava rehearsalAt null', () => {
-      const { onSave } = setup();
+    it('Limpar apaga dia e hora e grava rehearsalAt null', () => {
+      const { onSave } = setup(EDIT);
       expect(clearButton()).toBeNull();
       fireEvent.change(hourInput(), { target: { value: '18:30' } });
       fireEvent.click(clearButton() as HTMLElement);
@@ -189,7 +213,7 @@ describe('SetlistFormDialog', () => {
     });
 
     it('anuncia a regra de par com role status e aria-live polite, sem alert', () => {
-      setup();
+      setup(EDIT);
       fireEvent.change(hourInput(), { target: { value: '18:30' } });
       fireEvent.change(dayInput(), { target: { value: '' } });
       const msg = screen.getByRole('status');
@@ -199,7 +223,7 @@ describe('SetlistFormDialog', () => {
     });
 
     it('escolher só o dia já mostra a regra de par como status, não como alert', () => {
-      setup();
+      setup(EDIT);
       fireEvent.change(dayInput(), { target: { value: '2026-11-18' } });
       expect(screen.getByRole('status')).toHaveTextContent(RULE_PARTIAL);
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -220,7 +244,7 @@ describe('SetlistFormDialog', () => {
     });
 
     it('aria-describedby de Dia e Hora aponta para a ajuda e para o aviso exibido', () => {
-      setup();
+      setup(EDIT);
       expect(dayInput()).toHaveAttribute('aria-describedby', 'setlist-rehearsal-help');
       fireEvent.change(dayInput(), { target: { value: '2026-11-18' } });
       expect(dayInput()).toHaveAttribute(
@@ -261,8 +285,8 @@ describe('SetlistFormDialog', () => {
       expect(dayInput()).toHaveValue('2026-11-15');
     });
 
-    it('✕ devolve o foco ao campo Dia', () => {
-      setup();
+    it('Limpar devolve o foco ao campo Dia', () => {
+      setup(EDIT);
       fireEvent.change(hourInput(), { target: { value: '18:30' } });
       fireEvent.click(clearButton() as HTMLElement);
       expect(document.activeElement).toBe(dayInput());
@@ -295,6 +319,68 @@ describe('SetlistFormDialog', () => {
       });
       expect(dayInput()).toHaveValue('2026-11-22');
       expect(hourInput()).toHaveValue('18:30');
+    });
+
+    describe('obrigatório ao criar', () => {
+      it('Salvar sem ensaio avisa, leva o foco ao Dia e não grava', () => {
+        const { onSave } = setup();
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        fireEvent.click(save());
+        expect(onSave).not.toHaveBeenCalled();
+        expect(screen.getByRole('alert')).toHaveTextContent('Informe o dia e a hora do ensaio.');
+        expect(dayInput()).toHaveFocus();
+        expect(dayInput()).toBeInvalid();
+        expect(hourInput()).toBeInvalid();
+        fillRehearsal();
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        fireEvent.click(save());
+        expect(onSave).toHaveBeenCalledTimes(1);
+      });
+
+      it('só com o dia, pede a hora e leva o foco a ela', () => {
+        const { onSave } = setup();
+        fireEvent.change(dayInput(), { target: { value: '2026-11-18' } });
+        expect(screen.getByRole('status').textContent).toBe('');
+        fireEvent.click(save());
+        expect(screen.getByRole('alert')).toHaveTextContent('Informe a hora do ensaio.');
+        expect(hourInput()).toHaveFocus();
+        expect(dayInput()).not.toHaveAttribute('aria-invalid');
+        expect(onSave).not.toHaveBeenCalled();
+      });
+
+      it('vale também ao duplicar', () => {
+        const { onSave } = setup({ mode: 'duplicate' });
+        fireEvent.click(save());
+        expect(onSave).not.toHaveBeenCalled();
+        expect(screen.getByRole('alert')).toBeInTheDocument();
+      });
+
+      it('não oferece limpar', () => {
+        setup();
+        fillRehearsal();
+        expect(clearButton()).toBeNull();
+      });
+    });
+
+    it('editar um repertório gravado sem ensaio continua possível', () => {
+      const { onSave } = setup(EDIT);
+      fireEvent.click(save());
+      expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ rehearsalAt: null }));
+    });
+
+    it('com dia e hora, confirma o ensaio e os lembretes', () => {
+      setup();
+      fillRehearsal();
+      expect(
+        screen.getByText('Ensaio qui · 19/11 às 18h30, com lembretes para quem ativou os avisos.'),
+      ).toBeInTheDocument();
+    });
+
+    it('ensaio que já passou não promete lembretes', () => {
+      setup();
+      fillRehearsal();
+      fireEvent.change(dayInput(), { target: { value: '2026-11-15' } });
+      expect(screen.getByText('Ensaio dom · 15/11 às 18h30.')).toBeInTheDocument();
     });
 
     it('duplicar começa sem ensaio', () => {
@@ -427,11 +513,12 @@ describe('SetlistFormDialog, escala', () => {
     expect(dateInput()).toHaveValue('2026-11-22');
     expect(dateInput()).toHaveAttribute('readonly');
     expect(labelInput()).toHaveValue('Culto de domingo');
+    fillRehearsal();
     fireEvent.click(save());
     expect(onSave).toHaveBeenCalledWith({
       date: '2026-11-22',
       label: 'Culto de domingo',
-      rehearsalAt: null,
+      rehearsalAt: new Date('2026-11-22T21:30:00Z'),
       scheduleId: 's1',
     });
   });
@@ -441,6 +528,7 @@ describe('SetlistFormDialog, escala', () => {
     await pick('s1');
     fireEvent.change(select(), { target: { value: '' } });
     expect(dateInput()).not.toHaveAttribute('readonly');
+    fillRehearsal();
     fireEvent.click(save());
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ scheduleId: null }));
   });
@@ -507,6 +595,24 @@ describe('SetlistFormDialog, escala', () => {
     expect(await screen.findByRole('option', { name: /Culto de domingo/ })).toBeInTheDocument();
   });
 
+  it('com escala escolhida, + Nova escala fica desabilitado', async () => {
+    setupWithAgenda({}, { isAdmin: true });
+    await pick('s1');
+    const novaEscala = screen.getByRole('button', { name: '+ Nova escala' });
+    expect(novaEscala).toBeDisabled();
+    fireEvent.change(select(), { target: { value: '' } });
+    expect(novaEscala).toBeEnabled();
+  });
+
+  it('Esc na Nova escala volta ao repertório, sem fechar os dois', async () => {
+    const onCancel = vi.fn();
+    setupWithAgenda({ onCancel }, { isAdmin: true });
+    fireEvent.click(screen.getByRole('button', { name: '+ Nova escala' }));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(await screen.findByRole('dialog', { name: 'Novo repertório' })).toBeInTheDocument();
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
   it('membro não vê + Nova escala', async () => {
     setupWithAgenda();
     await screen.findByRole('option', { name: /Culto de domingo/ });
@@ -540,6 +646,7 @@ describe('SetlistFormDialog, escala', () => {
     expect(await screen.findByRole('option', { name: /4 dez.*Vigília/ })).toBeInTheDocument();
     expect(labelInput()).toHaveValue('Santa ceia');
     expect(dateInput()).toHaveValue('2026-11-27');
+    fillRehearsal();
     fireEvent.click(save());
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({ scheduleId: 's9', label: 'Santa ceia', date: '2026-11-27' }),

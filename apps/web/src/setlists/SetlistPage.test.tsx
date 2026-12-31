@@ -392,6 +392,7 @@ describe('SetlistPage menu', () => {
     mount(api);
     openMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicar' }));
+    fireEvent.change(screen.getByLabelText('Hora'), { target: { value: '18:30' } });
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await waitFor(() => expect(api.createSetlist).toHaveBeenCalled());
     const input = (api.createSetlist as ReturnType<typeof vi.fn>).mock.calls[0]![0] as {
@@ -606,7 +607,7 @@ describe('SetlistPage ensaio', () => {
     );
   });
 
-  it('duplicates without the rehearsal and without an origin', async () => {
+  it('duplicates asking for a new rehearsal, without an origin', async () => {
     const api = withItems([a], {
       date: '2026-11-22',
       rehearsalAt: new Date('2026-11-22T21:30:00Z'),
@@ -614,10 +615,17 @@ describe('SetlistPage ensaio', () => {
     mount(api);
     openMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicar' }));
+    // A hora do original não é copiada: a cópia pede a sua.
+    expect(screen.getByLabelText('Hora')).toHaveValue('');
+    fireEvent.change(screen.getByLabelText('Hora'), { target: { value: '18:30' } });
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await waitFor(() => expect(api.createSetlist).toHaveBeenCalledTimes(1));
     const input = vi.mocked(api.createSetlist).mock.calls[0]![0];
-    expect(input).toMatchObject({ date: '2026-11-19', label: 'Quinta', rehearsalAt: null });
+    expect(input).toMatchObject({
+      date: '2026-11-19',
+      label: 'Quinta',
+      rehearsalAt: new Date('2026-11-19T21:30:00Z'),
+    });
     expect(input).not.toHaveProperty('origin');
     expect(input.items).toHaveLength(1);
   });
