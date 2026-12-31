@@ -1,6 +1,4 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from 'react';
-import { shiftDate, todayLocal } from '../setlists/dates';
-import { weekdayIndex } from '../ui/screenDate';
 import { useFocusTrap } from '../viewer/useFocusTrap';
 import type { AgendaApi } from './agendaApi';
 import type { AssignmentPair } from './assignments';
@@ -11,7 +9,7 @@ import { lastTeam } from './lastTeam';
 import { MemberPickerDialog } from './MemberPickerDialog';
 import { NovaFuncaoSheet } from './NovaFuncaoSheet';
 import { OccurrenceList } from './OccurrenceList';
-import { QuickPicks, type QuickPick } from './QuickPicks';
+import { QuickPicks } from './QuickPicks';
 import {
   createReplicated,
   datesSummary,
@@ -63,21 +61,7 @@ const OFFLINE = 'Sem conexão. Conecte-se à internet para criar a escala.';
 const REPEAT_FALLBACK = 'Não foi possível buscar a última equipe. Tente de novo.';
 const ignoreEscape = () => undefined;
 
-const TITLE_PICKS = ['Culto de Quinta', 'Domingo Manhã', 'Domingo Noite', 'Santa Ceia'].map(
-  (title): QuickPick => ({ label: title, value: title }),
-);
-const TIME_PICKS = ['09:00', '19:30', '20:00'].map((time): QuickPick => ({
-  label: time,
-  value: time,
-}));
-
-/** Hoje e o próximo domingo (num domingo, o da semana que vem). */
-function datePicks(today: string): QuickPick[] {
-  return [
-    { label: 'Hoje', value: today },
-    { label: 'Domingo', value: shiftDate(today, 7 - weekdayIndex(today)) },
-  ];
-}
+const TITLE_PICKS = ['Culto de Quinta', 'Domingo Manhã', 'Domingo Noite', 'Santa Ceia'];
 
 const people = (n: number) => `${n} ${n === 1 ? 'pessoa' : 'pessoas'}`;
 
@@ -102,7 +86,6 @@ export function NovaEscalaSheet({
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(initialDate);
   const [time, setTime] = useState('');
-  const [dayPicks] = useState(() => datePicks(todayLocal(new Date())));
   const [replicate, setReplicate] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
@@ -454,12 +437,6 @@ export function NovaEscalaSheet({
                       {errors.date}
                     </p>
                   )}
-                  <QuickPicks
-                    label="Atalhos de dia"
-                    picks={dayPicks}
-                    value={date}
-                    onPick={(value) => change('date', value)}
-                  />
                 </div>
                 <div className="field">
                   <label htmlFor={`${base}-time`}>Horário</label>
@@ -478,12 +455,6 @@ export function NovaEscalaSheet({
                       {errors.time}
                     </p>
                   )}
-                  <QuickPicks
-                    label="Atalhos de hora"
-                    picks={TIME_PICKS}
-                    value={time}
-                    onPick={(value) => change('time', value)}
-                  />
                 </div>
               </div>
               {later.length > 0 && (

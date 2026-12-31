@@ -116,35 +116,14 @@ describe('NovaEscalaSheet, passo 1', () => {
     expect(api.createScheduleWithAssignments).not.toHaveBeenCalled();
   });
 
-  it('sugestões e atalhos preenchem os campos e ficam marcados', () => {
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-31T15:00:00Z') });
-    try {
-      renderSheet();
-    } finally {
-      vi.useRealTimers();
-    }
+  it('sugestões só no Título: preenchem o campo e ficam marcadas', () => {
+    renderSheet();
     press('Santa Ceia');
-    press('Domingo');
-    press('19:30');
     expect(screen.getByLabelText('Título')).toHaveValue('Santa Ceia');
-    expect(screen.getByLabelText('Data')).toHaveValue('2027-01-03');
-    expect(screen.getByLabelText('Horário')).toHaveValue('19:30');
     expect(button('Santa Ceia')).toHaveAttribute('aria-pressed', 'true');
     expect(button('Culto de Quinta')).toHaveAttribute('aria-pressed', 'false');
-    press('Hoje');
-    expect(screen.getByLabelText('Data')).toHaveValue('2026-12-31');
-    expect(button('Domingo')).toHaveAttribute('aria-pressed', 'false');
-  });
-
-  it('num domingo, Domingo é o da semana que vem', () => {
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-03T15:00:00Z') });
-    try {
-      renderSheet();
-    } finally {
-      vi.useRealTimers();
-    }
-    press('Domingo');
-    expect(screen.getByLabelText('Data')).toHaveValue('2027-01-10');
+    expect(screen.queryByRole('button', { name: 'Hoje' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '19:30' })).toBeNull();
   });
 
   it('preencher um campo tira só o erro dele', () => {

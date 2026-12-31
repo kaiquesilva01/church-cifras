@@ -9,8 +9,8 @@
 | Cores do app, não as do modelo | tokens, com tema claro e escuro | orquestrador |
 | Uma mensagem de erro por campo, e não uma só no fim | já é assim e diz o que falta; o vermelho no campo vem do modelo | orquestrador |
 | "Replicar no mês" fica | o que o modelo não mostra continua como está | pessoa (#236) |
-| "Domingo" é o próximo; num domingo, o da semana que vem | nele, "Hoje" já cobre | orquestrador |
+| Sugestões só no Título, sem atalhos de data e horário | evitar poluição na tela | a pessoa, 31/12 |
 
 - [x] `agenda/QuickPicks.tsx`, `agenda/NovaEscalaSheet.tsx`, `ui/redesign-agenda.css` e testes.
-- [x] E2E: erros, atalho, e Data e Horário dentro da folha.
+- [x] E2E: erros, e Data e Horário dentro da folha.
 - [x] `docs/design-system.md`.

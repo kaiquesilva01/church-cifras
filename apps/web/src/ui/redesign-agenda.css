@@ -1043,7 +1043,7 @@
 .passo-atalhos {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 6px;
+  gap: 10px 6px;
   margin-top: 10px;
 }
 

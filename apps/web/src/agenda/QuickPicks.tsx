@@ -1,8 +1,3 @@
-export interface QuickPick {
-  label: string;
-  value: string;
-}
-
 /** Atalhos de um toque embaixo de um campo. O que bate com o valor do campo fica marcado. */
 export function QuickPicks({
   label,
@@ -12,7 +7,7 @@ export function QuickPicks({
 }: {
   /** Nome do grupo para o leitor de tela. */
   label: string;
-  picks: readonly QuickPick[];
+  picks: readonly string[];
   value: string;
   onPick: (value: string) => void;
 }) {
@@ -20,13 +15,13 @@ export function QuickPicks({
     <div role="group" aria-label={label} className="passo-atalhos">
       {picks.map((pick) => (
         <button
-          key={pick.value}
+          key={pick}
           type="button"
           className="passo-atalho"
-          aria-pressed={pick.value === value}
-          onClick={() => onPick(pick.value)}
+          aria-pressed={pick === value}
+          onClick={() => onPick(pick)}
         >
-          {pick.label}
+          {pick}
         </button>
       ))}
     </div>
