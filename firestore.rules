@@ -210,7 +210,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'date', 'label', 'items', 'expiresAt',
           'createdBy', 'createdAt', 'updatedBy', 'updatedAt',
-          'rehearsalAt', 'origin'
+          'rehearsalAt', 'origin', 'scheduleId'
         ])
         && data.keys().hasAll([
           'date', 'label', 'items', 'expiresAt',
@@ -227,6 +227,20 @@ service cloud.firestore {
         && data.updatedAt == request.time
         && (!data.keys().hasAny(['rehearsalAt']) || validRehearsal(data))
         && (!data.keys().hasAny(['origin']) || data.origin in ['producao', 'teste']);
+    }
+
+    // Escala do repertório (opcional): existe no mesmo ministério e é do mesmo dia.
+    // `getAfter`: a escala pode nascer no mesmo lote.
+    function validSetlistSchedule(data, mid) {
+      return !data.keys().hasAny(['scheduleId'])
+        || (data.scheduleId is string
+          && validId(data.scheduleId)
+          && getAfter(/databases/$(database)/documents/ministries/$(mid)/schedules/$(data.scheduleId)).data.date == data.date);
+    }
+
+    // Só confere quando o vínculo ou a data mudam: com a escala excluída, o repertório segue editável.
+    function keepsSetlistSchedule(before, after) {
+      return !after.diff(before).affectedKeys().hasAny(['scheduleId', 'date']);
     }
 
     // Ensaio: de 00:00 de (date - 7 dias) até 00:00 do dia seguinte ao culto (exclusivo), em Brasília (UTC-3, sem horário de verão).
@@ -362,6 +376,7 @@ service cloud.firestore {
         // Apagar, ou mudar a data ou o expiresAt, de repertório realizado é só do admin.
         allow create: if isMemberOf(mid)
           && validSetlist(request.resource.data, setlistId)
+          && validSetlistSchedule(request.resource.data, mid)
           && request.resource.data.createdBy == request.auth.uid
           && request.resource.data.createdAt == request.time;
         allow update: if (isMinistryAdmin(mid)
@@ -369,6 +384,8 @@ service cloud.firestore {
               || (request.resource.data.date == resource.data.date
                   && request.resource.data.expiresAt == resource.data.expiresAt))))
           && validSetlist(request.resource.data, setlistId)
+          && (keepsSetlistSchedule(resource.data, request.resource.data)
+            || validSetlistSchedule(request.resource.data, mid))
           && request.resource.data.createdBy == resource.data.createdBy
           && request.resource.data.createdAt == resource.data.createdAt;
         allow delete: if isMinistryAdmin(mid) || (isMemberOf(mid) && !isRealizado(resource.data));
