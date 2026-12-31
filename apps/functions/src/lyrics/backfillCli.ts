@@ -16,7 +16,7 @@ import {
 } from './backfill';
 import { resolveProjectId } from '../cli/projectId';
 import { describeTarget } from './backfillTarget';
-import { pickHandmadePath } from './handmadePath';
+import { pickHandmadeSource } from './handmadePath';
 
 type Bucket = ReturnType<ReturnType<typeof getStorage>['bucket']>;
 
@@ -55,12 +55,12 @@ function realDeps(db: Firestore, bucket: Bucket): BackfillDeps {
   return {
     listSongIds: async () => (await db.collection('songs').get()).docs.map((d) => d.id),
     hasLyrics: async (songId) => (await db.doc(`songLyrics/${songId}`).get()).exists,
-    handmadeStoragePath: async (songId) => {
+    handmadeSource: async (songId) => {
       const snap = await db
         .collection(`songs/${songId}/arrangements`)
         .where('source', '==', 'handmade')
         .get();
-      return pickHandmadePath(snap.docs.map((d) => d.data().storagePath));
+      return pickHandmadeSource(snap.docs.map((d) => d.data()));
     },
     readPdf: async (storagePath) => {
       const [data] = await bucket.file(storagePath).download();
@@ -94,6 +94,9 @@ function printReport(report: BackfillReport, dryRun: boolean): void {
   console.log(`já existentes: ${report.existing}`);
   console.log(
     `sem PDF de arranjo feito à mão (${report.noPdf.length}): ${report.noPdf.join(', ') || '-'}`,
+  );
+  console.log(
+    `só texto, sem PDF (${report.textOnly.length}): ${report.textOnly.join(', ') || '-'}`,
   );
   console.log(`sem texto extraível (${report.noText.length}): ${report.noText.join(', ') || '-'}`);
   console.log(`falhas (${report.failed.length}):`);

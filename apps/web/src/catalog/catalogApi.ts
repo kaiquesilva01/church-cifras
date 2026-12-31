@@ -21,10 +21,13 @@ import {
 import type { FirebaseServices } from '../lib/firebase';
 import { MAX_LYRICS_CHARS } from './lyricsLimits';
 import type {
+  ArrangementRef,
   ArrangementSummary,
   NewArrangementInput,
   NewGeneratedArrangementInput,
   NewSongInput,
+  NewSongWithTextInput,
+  NewTextArrangementInput,
   SongSummary,
   UploadPlan,
 } from './types';
@@ -42,10 +45,8 @@ export interface CatalogApi {
     onError: (e: unknown) => void,
   ): () => void;
   findSong(titleNormalized: string, artistId: string): Promise<SongSummary | null>;
-  getArrangement(
-    songId: string,
-    key: KeyName,
-  ): Promise<{ source: 'handmade' | 'generated'; storagePath: string } | null>;
+  /** Lê um tom: PDF (`storagePath`) ou texto (`writer: 'text'`, sem caminho). */
+  getArrangement(songId: string, key: KeyName): Promise<ArrangementRef | null>;
   /** Reserva o id de uma música nova (o arquivo precisa dele antes do batch). */
   newSongId(): string;
   uploadPdf(songId: string, key: KeyName, file: Blob): Promise<string>;
@@ -53,6 +54,10 @@ export interface CatalogApi {
   deleteFile(path: string): Promise<void>;
   createSongWithArrangement(input: NewSongInput): Promise<string>;
   addArrangement(songId: string, input: NewArrangementInput): Promise<void>;
+  /** Grava música nova com arranjo de texto e, se houver, a letra (mesma batch). */
+  createSongWithTextArrangement(input: NewSongWithTextInput): Promise<string>;
+  /** Grava arranjo de texto em música existente; grava `songLyrics` só se ainda não existir. */
+  addTextArrangement(songId: string, input: NewTextArrangementInput): Promise<void>;
   replaceArrangement(
     songId: string,
     key: KeyName,
@@ -91,17 +96,37 @@ export function toSongSummary(id: string, data: Record<string, unknown>): SongSu
   };
 }
 
-function toArrangement(data: Record<string, unknown>): ArrangementSummary | null {
-  const { source, key, storagePath } = data;
+/**
+ * Leitura única de um documento de arranjo (`toArrangement` e `getArrangement`).
+ * `writer` do documento vale se for conhecido; sem `writer`, documento antigo com
+ * `storagePath` vira `upload`. Sem caminho e sem texto, o documento é descartado.
+ */
+export function readArrangement(data: Record<string, unknown>): ArrangementSummary | null {
+  const { source, key, writer: rawWriter } = data;
   if (source !== 'generated' && source !== 'handmade') return null;
-  if (typeof key !== 'string' || typeof storagePath !== 'string' || !storagePath) return null;
-  return {
-    key,
+  if (typeof key !== 'string') return null;
+  const base = {
+    key: key as KeyName,
     source,
-    storagePath,
-    derivedFromKey: typeof data.derivedFromKey === 'string' ? data.derivedFromKey : null,
+    derivedFromKey:
+      typeof data.derivedFromKey === 'string' ? (data.derivedFromKey as KeyName) : null,
     collisions: typeof data.collisions === 'number' ? data.collisions : 0,
-  };
+  } as const;
+
+  const storagePath = data.storagePath;
+  const hasPath = typeof storagePath === 'string' && storagePath !== '';
+  const writer = rawWriter === undefined ? (hasPath ? 'upload' : undefined) : rawWriter;
+
+  if (writer === 'text') {
+    const text = data.text;
+    // Texto é sempre feito à mão (D1): gerado com writer text não existe, e as Rules negam.
+    if (source !== 'handmade' || typeof text !== 'string' || text === '') return null;
+    return { ...base, source, writer, text };
+  }
+  if ((writer === 'upload' || writer === 'overlay') && hasPath) {
+    return { ...base, writer, storagePath };
+  }
+  return null;
 }
 
 function newFileId(): string {
@@ -136,6 +161,18 @@ export function createCatalogApi({
     return ref(storage, path);
   };
 
+  const textArrangementData = (input: NewTextArrangementInput, createdBy: string) => ({
+    key: input.key,
+    source: 'handmade',
+    derivedFromKey: null,
+    writer: 'text',
+    text: input.text,
+    chordCount: input.chordCount,
+    collisions: 0,
+    createdBy,
+    createdAt: serverTimestamp(),
+  });
+
   const uid = (): string => {
     const id = auth.currentUser?.uid;
     if (!id) throw new Error('Usuário não autenticado');
@@ -167,7 +204,7 @@ export function createCatalogApi({
         (snap) =>
           cb(
             snap.docs
-              .map((d) => toArrangement(d.data()))
+              .map((d) => readArrangement(d.data()))
               .filter((a): a is ArrangementSummary => a !== null)
               .sort((a, b) => compareKeys(a.key, b.key)),
           ),
@@ -201,10 +238,7 @@ export function createCatalogApi({
     getArrangement: async (songId, key) => {
       const snap = await getDoc(doc(db, 'songs', songId, 'arrangements', keySlug(key)));
       if (!snap.exists()) return null;
-      const source: unknown = snap.data().source;
-      if (source !== 'generated' && source !== 'handmade') return null;
-      const storagePath = snap.data().storagePath;
-      return typeof storagePath === 'string' && storagePath ? { source, storagePath } : null;
+      return readArrangement(snap.data());
     },
     newSongId: () => doc(collection(db, 'songs')).id,
     uploadPdf: async (songId, key, file) => {
@@ -248,6 +282,54 @@ export function createCatalogApi({
       }
       await batch.commit();
       return songRef.id;
+    },
+    createSongWithTextArrangement: async (input) => {
+      const createdBy = uid();
+      const songRef = doc(db, 'songs', input.songId);
+      const batch = writeBatch(db);
+      batch.set(songRef, {
+        title: input.title,
+        titleNormalized: normalizeText(input.title),
+        artistId: artistIdFromName(input.artistName),
+        artistName: input.artistName,
+        keys: [],
+        handmadeKeys: [],
+        createdBy,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      batch.set(
+        doc(songRef, 'arrangements', keySlug(input.key)),
+        textArrangementData(input, createdBy),
+      );
+      if (input.lyrics.trim() !== '') {
+        batch.set(doc(db, 'songLyrics', input.songId), {
+          text: input.lyrics,
+          createdBy,
+          createdAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+      return songRef.id;
+    },
+    addTextArrangement: async (songId, input) => {
+      const createdBy = uid();
+      // songLyrics é create-only: só grava a letra se a música ainda não tem uma (vinda de PDF, por exemplo).
+      const lyricsMissing =
+        input.lyrics.trim() !== '' && !(await getDoc(doc(db, 'songLyrics', songId))).exists();
+      const batch = writeBatch(db);
+      batch.set(
+        doc(db, 'songs', songId, 'arrangements', keySlug(input.key)),
+        textArrangementData(input, createdBy),
+      );
+      if (lyricsMissing) {
+        batch.set(doc(db, 'songLyrics', songId), {
+          text: input.lyrics,
+          createdBy,
+          createdAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
     },
     addArrangement: async (songId, input) => {
       const batch = writeBatch(db);

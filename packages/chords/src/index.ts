@@ -28,6 +28,8 @@ export type { MetadataSuggestion } from './metadata';
 export { BPM_MAX, BPM_MIN, isValidBpm } from './bpm';
 export { formatCifraClub } from './cifraclub';
 export type { CifraClubInput, CifraClubText, CifraClubWarning } from './cifraclub';
+export { cifraTextStats } from './cifraText';
+export type { CifraTextStats } from './cifraText';
 export { classifyBody, classifyLine } from './cifraclubLines';
 export type { ClassifiedLine, LineKind } from './cifraclubLines';
 export { collapseRepeats } from './cifraclubCollapse';

@@ -13,11 +13,21 @@ const outDir = resolve(root, 'fonts');
 // The SIL OFL reserves the name "Liberation" (and Arimo/Tinos/Cousine): a modified version
 // (a subset is one) must not use it. Roboto is Apache-2.0 and Roboto Mono declares no reserved
 // name, so those keep their names.
+// Every modified font is renamed, not only the reserved ones: the shipped name is part of the PDF
+// contract (the text extracted from a PDF shows the font name).
 const RENAMES = {
   'LiberationMono-Bold.ttf': { family: 'Cifras Mono', style: 'Bold' },
   'LiberationMono-Regular.ttf': { family: 'Cifras Mono', style: 'Regular' },
   'LiberationSans-Bold.ttf': { family: 'Cifras Sans', style: 'Bold' },
   'LiberationSans-Regular.ttf': { family: 'Cifras Sans', style: 'Regular' },
+  'CifrasSymbols-Regular.ttf': { family: 'Cifras Symbols', style: 'Regular' },
+};
+
+// Charset per source file (keyed by file name). Files not listed get SUBSET_CHARSET.
+// The symbol font only carries the two accidentals that no Cifras font has.
+const SYMBOL_CHARSET = '♭♯';
+const CHARSETS = {
+  'CifrasSymbols-Regular.ttf': SYMBOL_CHARSET,
 };
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -126,7 +136,23 @@ function rebuildNames(subset, source, rename) {
     header,
     ...records.map((r) => r.data),
   ]);
+  const fvar = tables.find((t) => t.tag === 'fvar');
+  if (fvar) fvar.data = withoutNamedInstances(fvar.data);
   return assemble(tables);
+}
+
+// Named instances of a variable font point at name IDs 256+. Those names exist only in the
+// Macintosh records of the original (the Windows records copied above do not have them), so
+// the reduced font would carry dangling references. The reduced font is used only at its
+// default instance, so the instance list is dropped: keep the header and axis records and set
+// instanceCount to 0 (fvar layout: header, axes array, instances array).
+function withoutNamedInstances(fvar) {
+  const axesOffset = fvar.readUInt16BE(4);
+  const axisCount = fvar.readUInt16BE(8);
+  const axisSize = fvar.readUInt16BE(10);
+  const out = Buffer.from(fvar.subarray(0, axesOffset + axisCount * axisSize));
+  out.writeUInt16BE(0, 12); // instanceCount
+  return out;
 }
 
 function assemble(tables) {
@@ -168,7 +194,8 @@ for (const file of readdirSync(sourceDir)
   .filter((f) => f.endsWith('.ttf'))
   .sort()) {
   const source = readFileSync(resolve(sourceDir, file));
-  let subset = Buffer.from(await subsetFont(source, SUBSET_CHARSET, { targetFormat: 'truetype' }));
+  const charset = CHARSETS[file] ?? SUBSET_CHARSET;
+  let subset = Buffer.from(await subsetFont(source, charset, { targetFormat: 'truetype' }));
   subset = rebuildNames(subset, source, RENAMES[file]);
   writeFileSync(resolve(outDir, file), subset);
   report.push({

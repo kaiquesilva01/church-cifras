@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, renderHook, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { CatalogApi } from '../catalog/catalogApi';
 import type { ArrangementSummary } from '../catalog/types';
@@ -16,7 +16,14 @@ function Probe({ api, songId }: { api: CatalogApi; songId: string | null }) {
 const summary = (
   key: ArrangementSummary['key'],
   source: ArrangementSummary['source'],
-): ArrangementSummary => ({ key, source, storagePath: 'p', derivedFromKey: null, collisions: 0 });
+): ArrangementSummary => ({
+  key,
+  source,
+  writer: source === 'generated' ? 'overlay' : 'upload',
+  storagePath: 'p',
+  derivedFromKey: null,
+  collisions: 0,
+});
 
 describe('useSongArrangements', () => {
   it('useSongArrangements does not subscribe without song', () => {
@@ -49,5 +56,37 @@ describe('useSongArrangements', () => {
     expect(screen.getByText(/^error:/)).toBeInTheDocument();
     unmount();
     expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps text arrangements in the list, with writer text and no storage path', () => {
+    let onData: (a: ArrangementSummary[]) => void = () => undefined;
+    const api = {
+      subscribeArrangements: vi.fn((_id: string, cb: typeof onData) => {
+        onData = cb;
+        return () => undefined;
+      }),
+    } as unknown as CatalogApi;
+    const { result } = renderHook(() => useSongArrangements(api, 's1'));
+    act(() =>
+      onData([
+        {
+          key: 'D',
+          source: 'handmade',
+          writer: 'text',
+          text: 'D  G\nLetra',
+          derivedFromKey: null,
+          collisions: 0,
+        },
+      ]),
+    );
+    const [view] = result.current.arrangements;
+    expect(view).toMatchObject({
+      key: 'D',
+      slug: 'D',
+      source: 'handmade',
+      writer: 'text',
+      text: 'D  G\nLetra',
+    });
+    expect(view).not.toHaveProperty('storagePath');
   });
 });

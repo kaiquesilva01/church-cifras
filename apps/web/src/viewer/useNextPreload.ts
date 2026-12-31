@@ -34,7 +34,9 @@ export function useNextPreload({
     let cancelled = false;
     void (async () => {
       const arrangement = await api.getArrangement(songId, key);
-      if (cancelled || !arrangement || docCache.peek(arrangement.storagePath)) return;
+      // Texto não tem PDF: nada a baixar.
+      if (cancelled || !arrangement || arrangement.writer === 'text') return;
+      if (docCache.peek(arrangement.storagePath)) return;
       const bytes = await api.getPdfBytes(arrangement.storagePath);
       const doc = await openPdf(bytes.slice());
       if (!alive.current) return void doc.destroy?.();
