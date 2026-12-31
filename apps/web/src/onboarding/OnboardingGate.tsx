@@ -10,7 +10,8 @@ const OnboardingFlow = lazy(() =>
 /** Espera máxima pela leitura da conta. Passou disso, o app abre e o onboarding fica para depois. */
 export const READ_TIMEOUT_MS = 4000;
 
-type Status = { kind: 'checking' } | { kind: 'open'; step: OnboardingStep } | { kind: 'closed' };
+type Status =
+  { kind: 'checking' } | { kind: 'open'; step: OnboardingStep; done: boolean } | { kind: 'closed' };
 
 /** O onboarding falhou ao carregar ou quebrou: abre o app, nunca prende a pessoa. */
 class OpenAppOnError extends Component<
@@ -82,7 +83,7 @@ function AccountGate({
     };
     const timer = setTimeout(() => settle({ kind: 'closed' }), READ_TIMEOUT_MS);
     store.read(uid).then(
-      ({ step, done }) => settle(done ? { kind: 'closed' } : { kind: 'open', step }),
+      ({ step, done }) => settle(done ? { kind: 'closed' } : { kind: 'open', step, done }),
       (error: unknown) => {
         console.warn('Falha ao ler o onboarding', error);
         settle({ kind: 'closed' });
@@ -95,7 +96,8 @@ function AccountGate({
   }, [checking, hasMinistry, store, uid]);
 
   // O último passo já conta como concluído: sair dele por um link encerra o onboarding.
-  if (status.kind === 'open' && status.step === 'next' && !atHome) setStatus({ kind: 'closed' });
+  if (status.kind === 'open' && (status.done || status.step === 'next') && !atHome)
+    setStatus({ kind: 'closed' });
 
   // Os atalhos do admin abrem outras telas; ao voltar à Início, o passo continua de onde estava.
   if (status.kind === 'closed' || !atHome) return children;
@@ -109,8 +111,10 @@ function AccountGate({
           ministry={ministry}
           step={status.step}
           onStep={(step) => {
-            store.save(uid, { step, done: step === 'next' });
-            setStatus({ kind: 'open', step });
+            // Voltar do último passo não desfaz a conclusão.
+            const done = status.done || step === 'next';
+            store.save(uid, { step, done });
+            setStatus({ kind: 'open', step, done });
           }}
           onFinish={() => {
             store.save(uid, { step: status.step, done: true });

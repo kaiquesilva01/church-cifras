@@ -277,6 +277,16 @@ describe('OnboardingFlow', () => {
     await title('Prepare o ministério');
   });
 
+  it('voltar do último passo não desfaz a conclusão', async () => {
+    const { store } = setup({ store: fakeStore({ step: 'first', done: false }) });
+    await screen.findByRole('checkbox', { name: 'Vocal' });
+    tap('Agora não');
+    await title('Seu próximo culto');
+    tap('‹ Voltar');
+    await title('O que você faz?');
+    expect(store.save).toHaveBeenLastCalledWith(testUser.uid, { step: 'first', done: true });
+  });
+
   it('sair do último passo por um link encerra o onboarding', async () => {
     const date = '2999-01-03';
     const api = fakeAgenda({
