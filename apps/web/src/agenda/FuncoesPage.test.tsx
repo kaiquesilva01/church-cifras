@@ -101,6 +101,51 @@ describe('FuncoesPage', () => {
     expect(screen.queryByRole('button', { name: 'Guitarra' })).toBeNull();
   });
 
+  it('tocar na função muda a seção e o ícone', async () => {
+    const updateRoleLook = vi.fn(async () => undefined);
+    const listRoles = vi
+      .fn<() => Promise<Role[]>>()
+      .mockResolvedValueOnce([GUITARRA, BACKING])
+      .mockReturnValue(new Promise(() => undefined));
+    const api = fakeApi({ updateRoleLook, listRoles });
+    renderPage(api);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Mudar seção e ícone de Backing Vocal' }),
+    );
+    const sheet = screen.getByRole('dialog', { name: 'Backing Vocal' });
+    expect(within(sheet).getByRole('radio', { name: 'Voz & Liderança' })).toBeChecked();
+    fireEvent.click(within(sheet).getByRole('radio', { name: 'Coral' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(updateRoleLook).toHaveBeenCalledWith('hajaluz', 'backing-vocal', {
+      section: 'voz',
+      icon: 'coral',
+    });
+    await waitFor(() => expect(listRoles).toHaveBeenCalledTimes(2));
+    // A releitura ainda não voltou, e a função já mostra o ícone novo.
+    fireEvent.click(screen.getByRole('button', { name: 'Mudar seção e ícone de Backing Vocal' }));
+    expect(screen.getByRole('radio', { name: 'Coral' })).toBeChecked();
+  });
+
+  it('ao mudar o ícone, Shift+Tab no primeiro item dá a volta dentro da folha', async () => {
+    renderPage(fakeApi());
+    fireEvent.click(await screen.findByRole('button', { name: 'Mudar seção e ícone de Guitarra' }));
+    const close = screen.getByRole('button', { name: 'Fechar' });
+    close.focus();
+    fireEvent.keyDown(close, { key: 'Tab', shiftKey: true });
+    expect(screen.getByRole('button', { name: 'Salvar' })).toHaveFocus();
+  });
+
+  it('erro ao mudar o ícone: avisa e a folha continua aberta', async () => {
+    renderPage(fakeApi({ updateRoleLook: vi.fn(async () => Promise.reject(new Error('rede'))) }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Mudar seção e ícone de Backing Vocal' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível salvar.');
+    expect(screen.getByRole('button', { name: 'Salvar' })).toBeEnabled();
+  });
+
   it('erro ao carregar: alerta e Tentar de novo recarrega', async () => {
     const listRoles = vi
       .fn<() => Promise<Role[]>>()

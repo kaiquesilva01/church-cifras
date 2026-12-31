@@ -64,14 +64,46 @@ describe('NovaFuncaoSheet', () => {
     expect(createRole).toHaveBeenCalledWith('hajaluz', {
       id: 'backing-vocal',
       name: 'Backing Vocal',
+      section: 'voz',
+      icon: 'microfone',
       createdBy: 'uid-admin',
     });
     expect(onCreated).toHaveBeenCalledWith({
       id: 'backing-vocal',
       name: 'Backing Vocal',
+      section: 'voz',
+      icon: 'microfone',
       createdAt: null,
       createdBy: 'uid-admin',
     });
+  });
+
+  it('seção e ícone acompanham o nome até a pessoa escolher', async () => {
+    const { createRole } = renderSheet();
+    const option = (name: string) => screen.getByRole('radio', { name });
+    fireEvent.change(nameInput(), { target: { value: 'Baixo' } });
+    expect(option('Banda')).toBeChecked();
+    expect(option('Baixo')).toBeChecked();
+    fireEvent.click(option('Violão'));
+    fireEvent.change(nameInput(), { target: { value: 'Vocal' } });
+    expect(option('Violão')).toBeChecked();
+    submit();
+    await waitFor(() =>
+      expect(createRole).toHaveBeenCalledWith(
+        'hajaluz',
+        expect.objectContaining({ id: 'vocal', icon: 'violao' }),
+      ),
+    );
+  });
+
+  it('a sugestão preenche o nome; a que já existe não aparece', () => {
+    renderSheet(undefined, new Set(['violao']));
+    const suggestions = screen.getByRole('group', { name: 'Sugestões' });
+    expect(suggestions).not.toHaveTextContent('Violão');
+    fireEvent.click(screen.getByRole('button', { name: /Sonoplastia/ }));
+    expect(nameInput()).toHaveValue('Sonoplastia');
+    expect(nameInput()).toHaveFocus();
+    expect(screen.getByRole('radio', { name: 'Mesa de som' })).toBeChecked();
   });
 
   it('recusa do servidor por permission-denied vira a mesma mensagem de duplicata', async () => {

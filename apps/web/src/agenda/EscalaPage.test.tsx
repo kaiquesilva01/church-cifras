@@ -38,12 +38,24 @@ const biaViaja: Unavailability = {
   createdBy: 'bia',
 };
 
+function RouteState() {
+  return <output data-testid="state">{JSON.stringify(useLocation().state)}</output>;
+}
+
 function Agenda() {
   const state = useLocation().state as { notice?: string } | null;
   return <p>Agenda: {state?.notice}</p>;
 }
 
-function renderPage(overrides: Partial<AgendaApi> = {}, { isAdmin = true, userId = 'ana' } = {}) {
+/** O admin entra já editando, como quem vem de "Continuar editando"; `editing: false` abre lendo. */
+function renderPage(
+  overrides: Partial<AgendaApi> = {},
+  {
+    isAdmin = true,
+    userId = 'ana',
+    editing = isAdmin,
+  }: { isAdmin?: boolean; userId?: string; editing?: boolean } = {},
+) {
   const api = {
     getSchedule: vi.fn(async () => culto),
     listAssignments: vi.fn(async () => [entry('bia', 'vocal'), entry('ana', 'vocal')]),
@@ -58,10 +70,12 @@ function renderPage(overrides: Partial<AgendaApi> = {}, { isAdmin = true, userId
     removeAssignment: vi.fn(async () => undefined),
     deleteSchedule: vi.fn(async () => undefined),
     respondAssignment: vi.fn(async () => undefined),
+    createRole: vi.fn(async () => undefined),
     ...overrides,
   };
   render(
-    <MemoryRouter initialEntries={['/agenda/s1']}>
+    <MemoryRouter initialEntries={[{ pathname: '/agenda/s1', state: { editing } }]}>
+      <RouteState />
       <Routes>
         <Route path="/agenda" element={<Agenda />} />
         <Route
@@ -87,16 +101,32 @@ const group = (name: string) => screen.getByRole('group', { name });
 const names = (groupName: string) =>
   within(group(groupName))
     .queryAllByRole('listitem')
-    .map((li) => li.querySelector('.funcao-row-name')?.textContent);
+    .map((li) => li.querySelector('.equipe-pessoa-nome')?.textContent);
+/** Na leitura: seção, função e pessoa de cada linha. */
+const readRows = (section: string) =>
+  within(screen.getByRole('region', { name: section }))
+    .getAllByRole('listitem')
+    .map((li) => [
+      li.querySelector('.equipe-pessoa-funcao')?.textContent,
+      li.querySelector('.equipe-pessoa-nome')?.textContent,
+    ]);
+/** Sem nada para mudar na tela: só compartilhar. */
+const expectOnlyShare = () =>
+  expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+    'Compartilhar escala',
+  ]);
 const button = (name: string) => screen.getByRole('button', { name });
 /** O admin só adiciona depois que a indisponibilidade da data carrega. */
 const ready = () => waitFor(() => expect(button('Adicionar em Vocal')).toBeEnabled());
 
-async function add(person: string, roleName = 'Vocal') {
+async function add(people: string | string[], roleName = 'Vocal') {
   await ready();
   fireEvent.click(button(`Adicionar em ${roleName}`));
-  const picker = screen.getByRole('dialog', { name: `Escalar em ${roleName}` });
-  fireEvent.click(within(picker).getByRole('button', { name: new RegExp(`^${person}`) }));
+  const picker = within(screen.getByRole('dialog', { name: `Adicionar em ${roleName}` }));
+  for (const person of [people].flat()) {
+    fireEvent.click(picker.getByRole('button', { name: new RegExp(person) }));
+  }
+  fireEvent.click(picker.getByRole('button', { name: 'Concluir' }));
 }
 
 afterEach(() => {
@@ -108,16 +138,21 @@ describe('EscalaPage, para qualquer membro', () => {
     renderPage({}, { isAdmin: false });
     const h1 = await heading();
     await waitFor(() => expect(h1).toHaveFocus());
-    expect(screen.getByText(/^Domingo · 27 Dez.* · 19:30$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Dom, 27 dez/)).toBeInTheDocument();
+    expect(screen.getByText('19:30')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Voltar' })).toHaveAttribute('href', '/agenda');
   });
 
   it('o membro vê a equipe por nome, só das funções com gente, e nada para mudar', async () => {
     const api = renderPage({}, { isAdmin: false });
     await heading();
-    expect(names('Vocal')).toEqual(['Ana (você)', 'Bia']);
-    expect(screen.queryByRole('group', { name: 'Guitarra' })).toBeNull();
-    expect(screen.queryAllByRole('button')).toEqual([]);
+    expect(readRows('Voz & Liderança')).toEqual([
+      ['Vocal', 'Ana (você)'],
+      ['Vocal', 'Bia'],
+    ]);
+    expect(screen.getByText('2 escalados')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Banda' })).toBeNull();
+    expectOnlyShare();
     expect(screen.queryByText(/Indisponível/)).toBeNull();
     expect(api.listUnavailabilityOn).not.toHaveBeenCalled();
   });
@@ -155,7 +190,7 @@ describe('EscalaPage, para qualquer membro', () => {
       { isAdmin: false, userId: 'outra' },
     );
     await heading();
-    const items = within(group('Vocal')).getAllByRole('listitem');
+    const items = [...document.querySelectorAll('.equipe-pessoa')];
     expect(items.map((li) => li.querySelector('.pill')?.textContent)).toEqual([
       'Ausente',
       'Confirmado',
@@ -173,7 +208,7 @@ describe('EscalaPage, para qualquer membro', () => {
     );
     await heading();
     fireEvent.click(button('Confirmar presença em Vocal, Culto de domingo, 27 Dez, 19:30'));
-    expect(screen.queryAllByRole('button')).toEqual([]);
+    expectOnlyShare();
     await waitFor(() => expect(screen.getAllByText('Confirmado')).toHaveLength(2));
     expect(api.respondAssignment).toHaveBeenCalledWith(
       'hajaluz',
@@ -200,7 +235,7 @@ describe('EscalaPage, para qualquer membro', () => {
     await heading();
     fireEvent.click(button('Confirmar presença em Vocal, Culto de domingo, 27 Dez, 19:30'));
     await waitFor(() => expect(screen.getAllByText('Ausente')).toHaveLength(2));
-    expect(screen.queryAllByRole('button')).toEqual([]);
+    expectOnlyShare();
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent(
       'Sua resposta em Vocal não foi salva: já havia outra, “Ausente”.',
@@ -260,7 +295,7 @@ describe('EscalaPage, para qualquer membro', () => {
     );
     await heading();
     expect(screen.getByRole('region', { name: 'Sua participação' })).toHaveTextContent('Pendente');
-    expect(screen.queryAllByRole('button')).toEqual([]);
+    expectOnlyShare();
   });
 
   it('sem participação, sem cartão', async () => {
@@ -336,6 +371,92 @@ describe('EscalaPage, ajustes do admin', () => {
     expect(bia).toHaveTextContent('Viagem');
   });
 
+  it('abre lendo; Editar mostra os ajustes e Concluir volta, com o foco no mesmo botão', async () => {
+    renderPage({}, { editing: false });
+    const h1 = await heading();
+    await waitFor(() => expect(h1).toHaveFocus());
+    expect(screen.queryByRole('group', { name: 'Vocal' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Excluir escala' })).toBeNull();
+    expect(screen.getByText(/para gerenciar integrantes/)).toBeInTheDocument();
+    const toggle = button('Editar');
+    toggle.focus();
+    fireEvent.click(toggle);
+    expect(names('Vocal')).toEqual(['Ana (você)', 'Bia']);
+    expect(button('Excluir escala')).toBeInTheDocument();
+    expect(button('Concluir')).toHaveFocus();
+    fireEvent.click(button('Concluir'));
+    expect(readRows('Voz & Liderança')).toHaveLength(2);
+    expect(button('Editar')).toHaveFocus();
+  });
+
+  it('quem veio de "Continuar editando" e concluiu não reabre editando', async () => {
+    renderPage();
+    await heading();
+    expect(screen.getByTestId('state')).toHaveTextContent('{"editing":true}');
+    fireEvent.click(button('Concluir'));
+    expect(screen.getByTestId('state')).toHaveTextContent('null');
+    expect(button('Editar')).toBeInTheDocument();
+  });
+
+  it('lendo, o admin também vê quem está indisponível, com o motivo', async () => {
+    renderPage({}, { editing: false });
+    await heading();
+    expect(await screen.findByText('Indisponível nessa data')).toBeInTheDocument();
+    expect(screen.getByText('Viagem')).toBeInTheDocument();
+  });
+
+  it('a mesma pessoa em duas funções conta uma vez', async () => {
+    renderPage(
+      { listAssignments: vi.fn(async () => [entry('ana', 'vocal'), entry('ana', 'guitarra')]) },
+      { editing: false },
+    );
+    await heading();
+    expect(screen.getByText('1 escalado')).toBeInTheDocument();
+    expect(readRows('Voz & Liderança')).toEqual([['Vocal', 'Ana (você)']]);
+    expect(readRows('Banda')).toEqual([['Guitarra', 'Ana (você)']]);
+  });
+
+  it('adiciona várias pessoas de uma vez, uma gravação por pessoa', async () => {
+    const api = renderPage({ listAssignments: vi.fn(async () => []) });
+    await heading();
+    await add(['Ana', 'Caio']);
+    await waitFor(() => expect(names('Vocal')).toEqual(['Ana (você)', 'Caio']));
+    expect(api.addAssignment).toHaveBeenCalledTimes(2);
+    expect(screen.getByText('Ana e Caio entraram em Vocal.')).toBeInTheDocument();
+  });
+
+  it('a segunda pessoa falha: avisa e mostra só quem entrou', async () => {
+    // Nem a releitura funciona: quem já entrou não pode sumir da tela.
+    const listAssignments = vi
+      .fn<AgendaApi['listAssignments']>()
+      .mockResolvedValueOnce([])
+      .mockRejectedValue(new Error('rede'));
+    const addAssignment = vi
+      .fn<AgendaApi['addAssignment']>()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValue(new Error('negado'));
+    renderPage({ listAssignments, addAssignment });
+    await heading();
+    await add(['Ana', 'Caio']);
+    expect(await within(group('Vocal')).findByRole('alert')).toHaveTextContent(
+      'Não foi possível salvar.',
+    );
+    await waitFor(() => expect(names('Vocal')).toEqual(['Ana (você)']));
+  });
+
+  it('nova função criada ali mesmo já aparece para escalar', async () => {
+    const api = renderPage();
+    await heading();
+    fireEvent.click(button('+ Nova função'));
+    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Teclado' } });
+    fireEvent.click(button('Criar função'));
+    expect(await screen.findByRole('group', { name: 'Teclado' })).toBeInTheDocument();
+    expect(api.createRole).toHaveBeenCalledWith(
+      'hajaluz',
+      expect.objectContaining({ id: 'teclado', icon: 'teclado' }),
+    );
+  });
+
   it('adiciona na hora, anuncia e devolve o foco a + Adicionar', async () => {
     const api = renderPage();
     await heading();
@@ -351,9 +472,10 @@ describe('EscalaPage, ajustes do admin', () => {
     await heading();
     await ready();
     fireEvent.click(button('Adicionar em Vocal'));
-    const picker = screen.getByRole('dialog', { name: 'Escalar em Vocal' });
-    expect(within(picker).getByRole('button', { name: /^Ana/ })).toBeDisabled();
-    fireEvent.click(within(picker).getByRole('button', { name: /^Bia/ }));
+    const picker = screen.getByRole('dialog', { name: 'Adicionar em Vocal' });
+    expect(within(picker).getByRole('button', { name: /Ana/ })).toBeDisabled();
+    fireEvent.click(within(picker).getByRole('button', { name: /Bia/ }));
+    fireEvent.click(within(picker).getByRole('button', { name: 'Concluir' }));
     await waitFor(() => expect(names('Vocal')).toEqual(['Ana (você)', 'Bia']));
     expect(api.addAssignment).toHaveBeenCalledTimes(1);
   });
@@ -559,11 +681,45 @@ describe('EscalaPage, ajustes do admin', () => {
   });
 
   it('equipe vazia com funções', async () => {
-    renderPage({ listAssignments: vi.fn(async () => []) });
+    renderPage({ listAssignments: vi.fn(async () => []) }, { editing: false });
     expect(await screen.findByText('Ninguém na escala ainda.')).toBeInTheDocument();
-    expect(
-      screen.getByText('Toque em + Adicionar para escolher quem vai servir.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Toque em Editar para escolher quem vai servir.')).toBeInTheDocument();
+  });
+});
+
+describe('EscalaPage, compartilhar', () => {
+  it('mostra o texto pronto e copia; a função sem ninguém não entra', async () => {
+    const writeText = vi.fn(async () => undefined);
+    vi.stubGlobal(
+      'navigator',
+      Object.assign(Object.create(navigator), { clipboard: { writeText } }),
+    );
+    try {
+      renderPage({}, { isAdmin: false });
+      await heading();
+      fireEvent.click(button('Compartilhar escala'));
+      const dialog = screen.getByRole('dialog', { name: 'Compartilhar escala' });
+      expect(dialog).toHaveTextContent('• *Vocal:* Ana, Bia');
+      expect(dialog).not.toHaveTextContent('Guitarra');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Copiar texto' }));
+      expect(
+        await within(dialog).findByRole('button', { name: 'Texto copiado!' }),
+      ).toBeInTheDocument();
+      expect(writeText).toHaveBeenCalledWith(expect.stringContaining('📅 *Culto de domingo*'));
+      // O motivo da indisponibilidade não sai do app.
+      expect(dialog).not.toHaveTextContent('Viagem');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('sem permissão para copiar: diz para copiar à mão', async () => {
+    renderPage({}, { isAdmin: false });
+    await heading();
+    fireEvent.click(button('Compartilhar escala'));
+    // O jsdom não tem área de transferência.
+    fireEvent.click(button('Copiar texto'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Selecione o texto acima e copie.');
   });
 });
 
@@ -578,7 +734,7 @@ describe('EscalaPage, excluir', () => {
     const api = renderPage();
     const dialog = await openConfirm();
     expect(dialog).toHaveTextContent('Culto de domingo');
-    expect(dialog).toHaveTextContent('27 Dez');
+    expect(dialog).toHaveTextContent('27 dez');
     expect(dialog).toHaveTextContent('A equipe desta escala também é removida.');
     expect(dialog).toHaveTextContent('Não dá para desfazer.');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));

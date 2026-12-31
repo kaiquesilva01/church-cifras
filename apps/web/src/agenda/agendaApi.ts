@@ -18,7 +18,15 @@ import type { FirebaseServices } from '../lib/firebase';
 import { assignmentId, splitAssignments, type AssignmentPair } from './assignments';
 import type { MyAssignment, PresenceAnswer, TeamEntry } from './presence';
 import { compareSchedules } from './schedules';
-import type { AssignmentStatus, Role, Schedule, Unavailability } from './types';
+import { isRoleIcon, isRoleSection } from './roleLook';
+import type {
+  AssignmentStatus,
+  Role,
+  RoleIconId,
+  RoleSection,
+  Schedule,
+  Unavailability,
+} from './types';
 
 export interface MemberEntry {
   uid: string;
@@ -29,14 +37,21 @@ export interface MemberEntry {
   roles: string[];
 }
 
+export interface RoleLook {
+  section: RoleSection;
+  icon: RoleIconId;
+}
+
 export interface AgendaApi {
   /** Com `'server'`, falta de conexão vira erro em vez de lista vazia ou antiga do cache. */
   listRoles(ministryId: string, source?: 'server'): Promise<Role[]>;
   listMembers(ministryId: string, source?: 'server'): Promise<MemberEntry[]>;
   createRole(
     ministryId: string,
-    input: { id: string; name: string; createdBy: string },
+    input: { id: string; name: string; createdBy: string } & RoleLook,
   ): Promise<void>;
+  /** Muda só seção e ícone; o nome é fixo. */
+  updateRoleLook(ministryId: string, roleId: string, look: RoleLook): Promise<void>;
   deleteRole(ministryId: string, roleId: string): Promise<void>;
   setMemberRoles(ministryId: string, uid: string, roles: string[]): Promise<void>;
   listUnavailability(ministryId: string, memberId: string): Promise<Unavailability[]>;
@@ -71,12 +86,12 @@ export interface AgendaApi {
   removeAssignment(ministryId: string, scheduleId: string, pair: AssignmentPair): Promise<void>;
   /** Exclui a escala e todas as atribuições dela. */
   deleteSchedule(ministryId: string, scheduleId: string): Promise<void>;
-  /** Cria a escala com quem vai servir. Se o servidor recusa uma parte, desfaz o que gravou e repassa o erro. */
+  /** Cria a escala com quem vai servir. Devolve o id dela. Se o servidor recusa uma parte, desfaz o que gravou e repassa o erro. */
   createScheduleWithAssignments(
     ministryId: string,
     schedule: { title: string; date: string; time: string; createdBy: string },
     assignments: readonly AssignmentPair[],
-  ): Promise<void>;
+  ): Promise<string>;
 }
 
 const text = (value: unknown): string | null => (typeof value === 'string' ? value : null);
@@ -90,6 +105,8 @@ function toRole(id: string, data: DocumentData): Role {
   return {
     id,
     name: text(data.name) ?? '',
+    ...(isRoleSection(data.section) ? { section: data.section } : {}),
+    ...(isRoleIcon(data.icon) ? { icon: data.icon } : {}),
     createdAt: dateOf(data.createdAt),
     createdBy: text(data.createdBy) ?? '',
   };
@@ -188,9 +205,15 @@ export function createAgendaApi({ db }: Pick<FirebaseServices, 'db'>): AgendaApi
     async createRole(ministryId, input) {
       await setDoc(roleDoc(ministryId, input.id), {
         name: input.name,
+        section: input.section,
+        icon: input.icon,
         createdBy: input.createdBy,
         createdAt: serverTimestamp(),
       });
+    },
+
+    async updateRoleLook(ministryId, roleId, { section, icon }) {
+      await updateDoc(roleDoc(ministryId, roleId), { section, icon });
     },
 
     async deleteRole(ministryId, roleId) {
@@ -349,6 +372,7 @@ export function createAgendaApi({ db }: Pick<FirebaseServices, 'db'>): AgendaApi
         await undo.commit().catch(() => undefined);
         throw error;
       }
+      return scheduleRef.id;
     },
   };
 }
