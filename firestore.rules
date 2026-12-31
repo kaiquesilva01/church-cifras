@@ -316,11 +316,15 @@ service cloud.firestore {
         // Dado sensível (data e motivo): só a própria pessoa e o admin do ministério, que monta a escala.
         allow read: if isMinistryAdmin(mid)
           || (isMemberOf(mid) && resource.data.memberId == request.auth.uid);
-        // Só a própria pessoa registra e remove a própria indisponibilidade. Sem update.
+        // Só a própria pessoa registra, muda o motivo e remove. A data faz parte do id: não muda.
         allow create: if isMemberOf(mid)
           && request.resource.data.memberId == request.auth.uid
           && validUnavailability(request.resource.data, unavailabilityId);
-        allow update: if false;
+        allow update: if isMemberOf(mid)
+          && resource.data.memberId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reason'])
+          && (!request.resource.data.keys().hasAny(['reason'])
+            || (request.resource.data.reason is string && request.resource.data.reason.size() <= 120));
         allow delete: if isMemberOf(mid) && resource.data.memberId == request.auth.uid;
       }
 

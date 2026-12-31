@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgendaApi } from './agendaApi';
 import { IndisponibilidadePage } from './IndisponibilidadePage';
 import type { Unavailability } from './types';
@@ -13,13 +13,24 @@ const item = (date: string, reason?: string, memberId = 'ana'): Unavailability =
   createdAt: null,
   createdBy: memberId,
 });
+const schedule = (id: string, date: string) => ({
+  id,
+  title: 'Culto',
+  date,
+  time: '19:00',
+  createdAt: null,
+  createdBy: 'adm',
+});
 
 /** Api falsa; cada método pode ser sobrescrito pelo teste. */
 function renderPage(overrides: Partial<AgendaApi> = {}, isAdmin = false) {
   const api = {
     listUnavailability: vi.fn(async () => [] as Unavailability[]),
-    createUnavailability: vi.fn(async () => undefined),
-    deleteUnavailability: vi.fn(async () => undefined),
+    saveUnavailability: vi.fn(async () => undefined),
+    listRoles: vi.fn(async () => []),
+    listSchedules: vi.fn(async () => []),
+    listMyAssignments: vi.fn(async () => []),
+    listAssignments: vi.fn(async () => []),
     ...overrides,
   } as unknown as AgendaApi;
   render(
@@ -36,162 +47,257 @@ function renderPage(overrides: Partial<AgendaApi> = {}, isAdmin = false) {
   return { api };
 }
 
+const lista = (...items: Unavailability[]) => ({ listUnavailability: vi.fn(async () => items) });
+const press = async (name: string) => fireEvent.click(await screen.findByRole('button', { name }));
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-20T15:00:00Z') });
+});
+afterEach(() => vi.useRealTimers());
+
 describe('IndisponibilidadePage', () => {
   it('mostra esqueleto enquanto carrega', () => {
-    renderPage({
-      listUnavailability: vi.fn(() => new Promise<Unavailability[]>(() => {})),
-    });
+    renderPage({ listUnavailability: vi.fn(() => new Promise<Unavailability[]>(() => {})) });
     expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
   });
 
-  it('sem registros: vazio com o texto da especificação', async () => {
+  it('sem registros: diz que a pessoa está disponível', async () => {
     renderPage();
-    expect(await screen.findByText('Nenhuma indisponibilidade registrada')).toBeInTheDocument();
-    expect(
-      screen.getByText('Registre as datas em que você não pode se apresentar.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Nenhuma data bloqueada')).toBeInTheDocument();
   });
 
-  it('lista em ordem crescente, passadas e futuras, com data e motivo', async () => {
-    renderPage({
-      listUnavailability: vi.fn(async () => [item('2026-12-21', 'Viagem'), item('2027-01-10')]),
-    });
-    await screen.findByText('seg · 21/12/2026');
-    const names = Array.from(document.querySelectorAll('.funcao-row-name')).map(
-      (el) => el.textContent,
+  it('um cartão por período, com data, quando e motivo; passadas no fim', async () => {
+    renderPage(
+      lista(
+        item('2026-12-01'),
+        item('2026-12-21', 'Viagem'),
+        item('2026-12-22', 'Viagem'),
+        item('2027-01-10'),
+      ),
     );
-    expect(names).toEqual(['seg · 21/12/2026', 'dom · 10/01/2027']);
-    const firstRow = document.querySelectorAll('.funcao-row')[0] as HTMLElement;
-    expect(firstRow.textContent).toContain('Viagem');
+    await screen.findByText('21 – 22 dez 2026');
+    const cards = screen.getAllByRole('listitem');
+    expect(cards).toHaveLength(3);
+    expect(cards[0]).toHaveTextContent('Amanhã');
+    expect(cards[0]).toHaveTextContent('Viagem');
+    expect(cards[1]).toHaveTextContent('Dom, 10 jan 2027');
+    expect(cards[2]).toHaveTextContent('Passou');
   });
 
-  it('item sem motivo não mostra segunda linha', async () => {
-    renderPage({ listUnavailability: vi.fn(async () => [item('2027-01-10')]) });
-    await screen.findByText('dom · 10/01/2027');
-    expect(document.querySelector('.indisp-reason')).toBeNull();
+  it('avisa no cartão quando a pessoa está escalada, menos se marcou ausência', async () => {
+    renderPage({
+      ...lista(item('2026-12-21'), item('2026-12-27')),
+      listSchedules: vi.fn(async () => [
+        schedule('s1', '2026-12-21'),
+        schedule('s2', '2026-12-27'),
+      ]),
+      listMyAssignments: vi.fn(async () => [
+        { memberId: 'ana', roleId: 'voz', status: 'pending' as const, scheduleId: 's1' },
+        { memberId: 'ana', roleId: 'voz', status: 'absent' as const, scheduleId: 's2' },
+      ]),
+    });
+    expect(await screen.findAllByText('Você está escalado')).toHaveLength(1);
+    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('Você está escalado');
+  });
+
+  it('falha ao ler as escalas não esconde as datas', async () => {
+    renderPage({
+      ...lista(item('2026-12-21')),
+      listSchedules: vi.fn(() => Promise.reject(new Error('rede'))),
+    });
+    expect(
+      await screen.findByText(/^Não foi possível conferir todas as escalas/),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Seg, 21 dez 2026')).toBeInTheDocument();
   });
 
   it('erro ao carregar: alerta e Tentar de novo recarrega', async () => {
     const listUnavailability = vi
       .fn<AgendaApi['listUnavailability']>()
       .mockRejectedValueOnce(new Error('rede'))
-      .mockResolvedValueOnce([item('2026-12-21', 'Viagem')]);
+      .mockResolvedValueOnce([item('2026-12-21')]);
     renderPage({ listUnavailability });
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Não foi possível carregar. Tente de novo.',
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
-    expect(await screen.findByText('seg · 21/12/2026')).toBeInTheDocument();
-    expect(listUnavailability).toHaveBeenCalledTimes(2);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar.');
+    await press('Tentar de novo');
+    expect(await screen.findByText('Seg, 21 dez 2026')).toBeInTheDocument();
   });
 
-  it('remover apaga direto, sem caixa de confirmação', async () => {
-    const { api } = renderPage({
-      listUnavailability: vi.fn(async () => [item('2026-12-21', 'Viagem')]),
+  it('remover tira o período inteiro e Desfazer registra de novo', async () => {
+    const { api } = renderPage(lista(item('2026-12-21', 'Viagem'), item('2026-12-22', 'Viagem')));
+    await press('Remover indisponibilidade de 21 – 22 dez 2026');
+    const dates = ['2026-12-21', '2026-12-22'];
+    expect(await screen.findByText('Nenhuma data bloqueada')).toBeInTheDocument();
+    expect(api.saveUnavailability).toHaveBeenLastCalledWith('hajaluz', 'ana', { remove: dates });
+    await press('Desfazer');
+    expect(await screen.findByText('21 – 22 dez 2026')).toBeInTheDocument();
+    expect(api.saveUnavailability).toHaveBeenLastCalledWith('hajaluz', 'ana', {
+      add: dates,
+      reason: 'Viagem',
     });
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Remover indisponibilidade de seg · 21/12/2026' }),
-    );
-    await waitFor(() => expect(screen.queryByText('seg · 21/12/2026')).toBeNull());
-    expect(api.deleteUnavailability).toHaveBeenCalledWith('hajaluz', 'ana_2026-12-21');
-    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('erro ao remover: alerta inline abaixo da lista e o item continua', async () => {
+  it('erro ao remover: alerta e o cartão continua', async () => {
     renderPage({
-      listUnavailability: vi.fn(async () => [item('2026-12-21', 'Viagem')]),
-      deleteUnavailability: vi.fn(async () => {
-        throw new Error('rede');
-      }),
+      ...lista(item('2026-12-21')),
+      saveUnavailability: vi.fn(() => Promise.reject(new Error('rede'))),
     });
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Remover indisponibilidade de seg · 21/12/2026' }),
-    );
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Não foi possível remover. Tente de novo.',
-    );
-    expect(screen.getByText('seg · 21/12/2026')).toBeInTheDocument();
+    await press('Remover indisponibilidade de Seg, 21 dez 2026');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível remover.');
+    expect(screen.getByText('Seg, 21 dez 2026')).toBeInTheDocument();
   });
 
-  it('+ Nova indisponibilidade abre a folha com Músico travado', async () => {
-    renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: '+ Nova indisponibilidade' }));
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent('Nova indisponibilidade');
-    expect(screen.getByLabelText('Músico')).toHaveValue('Ana');
+  it('erro ao remover e ao reler: a lista já carregada continua na tela', async () => {
+    const listUnavailability = vi
+      .fn<AgendaApi['listUnavailability']>()
+      .mockResolvedValueOnce([item('2026-12-21')])
+      .mockRejectedValue(new Error('rede'));
+    renderPage({
+      listUnavailability,
+      saveUnavailability: vi.fn(() => Promise.reject(new Error('rede'))),
+    });
+    await press('Remover indisponibilidade de Seg, 21 dez 2026');
+    await waitFor(() => expect(listUnavailability).toHaveBeenCalledTimes(2));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível remover.');
+    expect(screen.getByText('Seg, 21 dez 2026')).toBeInTheDocument();
   });
 
-  it('depois de registrar, a lista é recarregada', async () => {
+  it('erro ao desfazer: avisa que a data não voltou', async () => {
+    const saveUnavailability = vi
+      .fn<AgendaApi['saveUnavailability']>()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('rede'))
+      .mockResolvedValueOnce(undefined);
+    renderPage({ ...lista(item('2026-12-21')), saveUnavailability });
+    await press('Remover indisponibilidade de Seg, 21 dez 2026');
+    await press('Desfazer');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Seg, 21 dez 2026');
+    await press('Tentar de novo');
+    expect(await screen.findByText('Seg, 21 dez 2026')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('registrar: recarrega, anuncia e põe o foco no título', async () => {
     const listUnavailability = vi
       .fn<AgendaApi['listUnavailability']>()
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([item('2026-12-21')]);
-    const { api } = renderPage({ listUnavailability });
-    fireEvent.click(await screen.findByRole('button', { name: '+ Nova indisponibilidade' }));
+    renderPage({ listUnavailability });
+    await press('Nova indisponibilidade');
     fireEvent.change(screen.getByLabelText('Data'), { target: { value: '2026-12-21' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Registrar' }));
-    expect(await screen.findByText('seg · 21/12/2026')).toBeInTheDocument();
-    expect(listUnavailability).toHaveBeenCalledTimes(2);
-    expect(api.createUnavailability).toHaveBeenCalledTimes(1);
+    await press('Registrar');
+    expect(await screen.findByText('Seg, 21 dez 2026')).toBeInTheDocument();
+    expect(screen.getByText('Indisponibilidade registrada.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+  });
+
+  it('editar abre a folha preenchida', async () => {
+    renderPage(lista(item('2026-12-21', 'Viagem')));
+    await press('Editar indisponibilidade de Seg, 21 dez 2026');
+    expect(screen.getByLabelText('Data')).toHaveValue('2026-12-21');
+    expect(screen.getByLabelText('Motivo (opcional)')).toHaveValue('Viagem');
   });
 });
 
 describe('IndisponibilidadePage do admin', () => {
-  const member = (uid: string, displayName: string) => ({
+  const member = (uid: string, displayName: string, roles: string[] = []) => ({
     uid,
     displayName,
     email: null,
     photoURL: null,
-    roles: [],
+    roles,
   });
-  const adminApi = (items: Unavailability[]) => ({
+  const adminApi = (...items: Unavailability[]) => ({
     listAllUnavailability: vi.fn(async () => items),
-    listMembers: vi.fn(async () => [member('ana', 'Ana'), member('bia', 'Bia')]),
+    listMembers: vi.fn(async () => [member('ana', 'Ana'), member('bia', 'Bia', ['voz', 'velha'])]),
+    listRoles: vi.fn(async () => [{ id: 'voz', name: 'Backing', createdAt: null, createdBy: 'x' }]),
   });
   const team = () => screen.findByRole('region', { name: 'Indisponibilidade da equipe' });
 
-  it('mostra de quem é cada data da equipe, com o motivo', async () => {
-    renderPage(adminApi([item('2026-12-21', 'Viagem', 'bia')]), true);
-    const row = within(await team()).getByRole('listitem');
-    expect(row).toHaveTextContent('Bia');
-    expect(row).toHaveTextContent('seg · 21/12/2026');
-    expect(row).toHaveTextContent('Viagem');
-  });
-
-  it('separa as próprias datas das da equipe e só deixa remover as próprias', async () => {
-    renderPage(adminApi([item('2026-12-21', undefined, 'bia'), item('2027-01-10')]), true);
+  it('mostra de quem é cada data, com função e motivo, sem botões', async () => {
+    renderPage(adminApi(item('2026-12-21', 'Viagem', 'bia'), item('2027-01-10')), true);
     const region = await team();
-    expect(within(region).queryByText('dom · 10/01/2027')).toBeNull();
+    const [bia, ana] = within(region).getAllByRole('listitem');
+    expect(bia).toHaveTextContent('Bia');
+    expect(bia).toHaveTextContent('Backing');
+    expect(bia).toHaveTextContent('Seg, 21 dez 2026');
+    expect(bia).toHaveTextContent('Viagem');
+    expect(ana).toHaveTextContent('Você');
     expect(within(region).queryByRole('button')).toBeNull();
     expect(
-      screen.getByRole('button', { name: 'Remover indisponibilidade de dom · 10/01/2027' }),
+      screen.getByRole('button', { name: 'Remover indisponibilidade de Dom, 10 jan 2027' }),
     ).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Remover/ })).toHaveLength(1);
   });
 
-  it('data já registrada por outra pessoa não impede o admin de registrar a própria', async () => {
-    const { api } = renderPage(adminApi([item('2026-12-21', undefined, 'bia')]), true);
-    fireEvent.click(await screen.findByRole('button', { name: '+ Nova indisponibilidade' }));
+  it('marca quem está escalado na data', async () => {
+    const listAssignments = vi.fn(async () => [
+      { memberId: 'bia', roleId: 'voz', status: 'confirmed' as const },
+    ]);
+    renderPage(
+      {
+        ...adminApi(item('2026-12-21', undefined, 'bia')),
+        listSchedules: vi.fn(async () => [
+          schedule('s1', '2026-12-21'),
+          schedule('s2', '2026-12-28'),
+        ]),
+        listAssignments,
+      },
+      true,
+    );
+    expect(await within(await team()).findByText('Está na escala')).toBeInTheDocument();
+    expect(listAssignments).toHaveBeenCalledTimes(1);
+  });
+
+  it('uma equipe que não carrega não apaga o aviso da própria pessoa', async () => {
+    renderPage(
+      {
+        ...adminApi(item('2026-12-21'), item('2026-12-21', undefined, 'bia')),
+        listSchedules: vi.fn(async () => [schedule('s1', '2026-12-21')]),
+        listMyAssignments: vi.fn(async () => [
+          { memberId: 'ana', roleId: 'voz', status: 'pending' as const, scheduleId: 's1' },
+        ]),
+        listAssignments: vi.fn(() => Promise.reject(new Error('rede'))),
+      },
+      true,
+    );
+    expect(await screen.findByText('Você está escalado')).toBeInTheDocument();
+    expect(screen.getByText(/^Não foi possível conferir todas as escalas/)).toBeInTheDocument();
+  });
+
+  it('com muitos registros, busca por pessoa ou motivo sem ligar para acento', async () => {
+    const days = ['21', '23', '25', '27', '29'].map((d) => item(`2026-12-${d}`, undefined, 'bia'));
+    renderPage(adminApi(...days, item('2027-01-10', 'Saúde')), true);
+    const region = await team();
+    fireEvent.change(within(region).getByRole('searchbox'), { target: { value: 'saude' } });
+    expect(within(region).getAllByRole('listitem')).toHaveLength(1);
+    fireEvent.change(within(region).getByRole('searchbox'), { target: { value: 'zzz' } });
+    expect(region).toHaveTextContent('Nada encontrado');
+  });
+
+  it('data de outra pessoa não impede o admin de registrar a própria', async () => {
+    const { api } = renderPage(adminApi(item('2026-12-21', undefined, 'bia')), true);
+    await press('Nova indisponibilidade');
     fireEvent.change(screen.getByLabelText('Data'), { target: { value: '2026-12-21' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Registrar' }));
-    await waitFor(() => expect(api.createUnavailability).toHaveBeenCalledTimes(1));
+    await press('Registrar');
+    await waitFor(() => expect(api.saveUnavailability).toHaveBeenCalledTimes(1));
   });
 
   it('quem saiu do ministério aparece sem nome, sem quebrar a lista', async () => {
-    renderPage(adminApi([item('2026-12-21', undefined, 'saiu')]), true);
+    renderPage(adminApi(item('2026-12-21', undefined, 'saiu')), true);
     expect(within(await team()).getByRole('listitem')).toHaveTextContent(
       'Pessoa fora do ministério',
     );
   });
 
   it('equipe sem registros mostra o vazio', async () => {
-    renderPage(adminApi([]), true);
+    renderPage(adminApi(), true);
     expect(await team()).toHaveTextContent('Ninguém da equipe registrou indisponibilidade.');
   });
 
   it('o membro não vê a seção nem lê a dos outros', async () => {
-    const all = adminApi([]);
+    const all = adminApi();
     renderPage(all);
-    await screen.findByText('Nenhuma indisponibilidade registrada');
+    await screen.findByText('Nenhuma data bloqueada');
     expect(screen.queryByRole('region', { name: 'Indisponibilidade da equipe' })).toBeNull();
     expect(all.listAllUnavailability).not.toHaveBeenCalled();
   });
