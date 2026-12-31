@@ -987,6 +987,81 @@
   font-weight: 700;
 }
 
+/* Replicar no mês: opção no passo 1, datas no passo 2 e na confirmação. */
+.replica-opcao {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.replica-rotulo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  color: var(--color-text);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.replica-rotulo input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.replica-previa {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.replica-previa strong {
+  color: var(--color-text);
+}
+
+.replica-resumo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-elevated);
+}
+
+.replica-resumo h3 {
+  margin: 0;
+}
+
+.replica-datas {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.replica-fora {
+  color: var(--color-warn);
+}
+
+.replica-datas strong {
+  font-weight: 600;
+}
+
+.replica-criadas {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
 /* O Desfazer fica acima do rodapé da folha, sem cobrir Criar; cresce com um título comprido. */
 .passo-equipe .undo-toast {
   height: auto;

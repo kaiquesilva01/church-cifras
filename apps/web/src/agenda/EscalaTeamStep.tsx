@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import type { MemberEntry } from './agendaApi';
 import { assignmentId, type AssignmentPair } from './assignments';
 import { PlusIcon, RoleTile } from './icons';
@@ -23,10 +23,18 @@ export interface EscalaTeamStepProps {
   disabled: boolean;
   onAdd: (role: Role, opener: HTMLElement) => void;
   onRemove: (pair: AssignmentPair) => void;
+  /** Entre o aviso de conflito, que fica sempre no topo, e as funções. */
+  children?: ReactNode;
 }
 
 /** Passo 2 da Nova escala: quem serve em cada função. */
-export function EscalaTeamStep({ team, loadError, onRetry, ...rest }: EscalaTeamStepProps) {
+export function EscalaTeamStep({
+  team,
+  loadError,
+  onRetry,
+  children,
+  ...rest
+}: EscalaTeamStepProps) {
   if (loadError) {
     return (
       <div role="alert" className="error-box">
@@ -49,23 +57,30 @@ export function EscalaTeamStep({ team, loadError, onRetry, ...rest }: EscalaTeam
   }
   if (team.roles.length === 0) {
     return (
-      <div className="empty-card">
-        <p className="empty-card-title">Nenhuma função cadastrada</p>
-        <p className="empty-card-text">
-          Toque em + Nova função para escolher quem vai servir. Você pode criar a escala sem
-          ninguém.
-        </p>
-      </div>
+      <>
+        {children}
+        <div className="empty-card">
+          <p className="empty-card-title">Nenhuma função cadastrada</p>
+          <p className="empty-card-text">
+            Toque em + Nova função para escolher quem vai servir. Você pode criar a escala sem
+            ninguém.
+          </p>
+        </div>
+      </>
     );
   }
-  return <RoleGroups team={team} {...rest} />;
+  return (
+    <RoleGroups team={team} {...rest}>
+      {children}
+    </RoleGroups>
+  );
 }
 
 type RoleGroupsProps = Omit<EscalaTeamStepProps, 'team' | 'loadError' | 'onRetry'> & {
   team: EscalaTeam;
 };
 
-function RoleGroups({ team, selected, disabled, onAdd, onRemove }: RoleGroupsProps) {
+function RoleGroups({ team, selected, disabled, onAdd, onRemove, children }: RoleGroupsProps) {
   const base = useId();
   const warningRef = useRef<HTMLParagraphElement>(null);
   const addButtons = useRef(new Map<string, HTMLButtonElement>());
@@ -108,6 +123,7 @@ function RoleGroups({ team, selected, disabled, onAdd, onRemove }: RoleGroupsPro
           nessa data: {conflictNames}. Você pode criar a escala mesmo assim.
         </p>
       )}
+      {children}
       <div className="equipe-secoes">
         {rolesBySection(team.roles).map(({ section, label, roles }) => (
           <section key={section} aria-labelledby={`${base}-${section}`}>

@@ -4,6 +4,8 @@ import type { AssignmentPair } from './assignments';
 import type { EscalaTeam } from './EscalaTeamStep';
 import { CheckIcon } from './icons';
 import { memberLabel } from './memberLabel';
+import { OccurrenceList } from './OccurrenceList';
+import type { Occurrence } from './replication';
 import { rolesBySection } from './roleLook';
 import { shortDate } from './scheduleDate';
 
@@ -13,6 +15,8 @@ export interface CreatedSchedule {
   date: string;
   time: string;
   pairs: readonly AssignmentPair[];
+  /** As outras datas do mês, quando replicou. */
+  occurrences: readonly Occurrence[];
 }
 
 export interface ScheduleCreatedDialogProps {
@@ -47,7 +51,9 @@ export function ScheduleCreatedDialog({
         <CheckIcon />
       </span>
       <h2 id={titleId} className="dialog-title">
-        Escala criada!
+        {created.occurrences.length > 0
+          ? `${1 + created.occurrences.length} escalas criadas!`
+          : 'Escala criada!'}
       </h2>
       <p className="escala-texto-apoio">
         {created.title} · {shortDate(created.date)} · {created.time}
@@ -64,6 +70,14 @@ export function ScheduleCreatedDialog({
               </li>
             ))}
           </ul>
+        )}
+        {created.occurrences.length > 0 && (
+          <div className="replica-criadas">
+            <p>
+              <strong>Também criada em:</strong>
+            </p>
+            <OccurrenceList occurrences={created.occurrences} members={team.members} />
+          </div>
         )}
       </div>
       <div className="dialog-actions escala-texto-acoes">
