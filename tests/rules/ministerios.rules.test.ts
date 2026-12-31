@@ -120,6 +120,9 @@ const TODOS = Object.keys(CTX) as Ctx[];
 const LEITURAS: Array<[string, Ctx[]]> = [
   ['ministries/hajaluz', TODOS.filter((c) => c !== 'deslogado')],
   ['ministries/hajaluz/members/m2', ['membroHaja', 'adminHaja', 'adminApp']],
+  // Colega de ministério: o membro vê a equipe da escala (#198).
+  ['ministries/hajaluz/members/m1', ['membroHaja', 'adminHaja', 'adminApp']],
+  ['ministries/outro/members/o1', ['membroOutro', 'adminOutro', 'adminApp']],
   ['ministries/hajaluz/requests/r1', ['adminHaja', 'adminApp', 'pedinte']],
   ['ministries/hajaluz/setlists/s1', ['membroHaja', 'adminHaja']],
 ];
@@ -200,8 +203,11 @@ describe('ministerios: escrita', () => {
 });
 
 describe('ministerios: listagem do ministério', () => {
-  const PERMITIDOS = ['adminHaja', 'adminApp'] as Ctx[];
-  for (const colecao of ['members', 'requests']) {
+  const POR_COLECAO: Array<[string, Ctx[]]> = [
+    ['members', ['membroHaja', 'adminHaja', 'adminApp']],
+    ['requests', ['adminHaja', 'adminApp']],
+  ];
+  for (const [colecao, PERMITIDOS] of POR_COLECAO) {
     for (const nome of TODOS) {
       it(`lista ${colecao} do ministério (${nome}) ${PERMITIDOS.includes(nome) ? 'permite' : 'nega'}`, async () => {
         const op = getDocs(collection(CTX[nome](), `ministries/hajaluz/${colecao}`));

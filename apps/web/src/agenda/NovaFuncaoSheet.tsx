@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { useFocusTrap } from '../viewer/useFocusTrap';
-import type { AgendaApi } from './agendaApi';
+import type { AgendaApi, RoleLook } from './agendaApi';
+import { guessLook } from './roleLook';
+import { RoleLookFields } from './RoleLookFields';
 import { checkRoleName, normalizeRoleId, type RoleNameError } from './roles';
 import type { Role } from './types';
 
@@ -22,6 +24,8 @@ const MESSAGES: Record<RoleNameError, string> = {
 };
 export const CREATE_FALLBACK = 'Não foi possível criar a função. Tente de novo.';
 
+const SUGGESTIONS = ['Violão', 'Sonoplastia', 'Projeção', 'Transmissão'];
+
 const isPermissionDenied = (error: unknown) =>
   (error as { code?: unknown } | null)?.code === 'permission-denied';
 
@@ -40,6 +44,8 @@ export function NovaFuncaoSheet({
   const rootRef = useRef<HTMLDivElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState('');
+  /** Só o que a pessoa escolheu; o resto acompanha o nome digitado. */
+  const [chosen, setChosen] = useState<Partial<RoleLook>>({});
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -48,6 +54,9 @@ export function NovaFuncaoSheet({
   useEffect(() => {
     nameRef.current?.focus();
   }, []);
+
+  const look: RoleLook = { ...guessLook(normalizeRoleId(name) ?? ''), ...chosen };
+  const suggestions = SUGGESTIONS.filter((s) => !existingIds.has(normalizeRoleId(s) ?? ''));
 
   function onScrimClick(event: MouseEvent<HTMLDivElement>) {
     if (event.target === event.currentTarget && !busy) onClose();
@@ -68,8 +77,8 @@ export function NovaFuncaoSheet({
     setBusy(true);
     setServerError(null);
     try {
-      await api.createRole(ministryId, { id, name: trimmed, createdBy });
-      onCreated({ id, name: trimmed, createdAt: null, createdBy });
+      await api.createRole(ministryId, { id, name: trimmed, ...look, createdBy });
+      onCreated({ id, name: trimmed, ...look, createdAt: null, createdBy });
     } catch (error) {
       setBusy(false);
       if (isPermissionDenied(error)) {
@@ -103,6 +112,7 @@ export function NovaFuncaoSheet({
               ref={nameRef}
               className="input"
               value={name}
+              placeholder="Ex.: Violão, Sonoplastia, Projeção…"
               onChange={(e) => setName(e.target.value)}
               aria-invalid={fieldError ? true : undefined}
               aria-describedby={fieldError ? errorId : undefined}
@@ -114,6 +124,37 @@ export function NovaFuncaoSheet({
               </p>
             )}
           </div>
+          {suggestions.length > 0 && (
+            <div className="funcao-sugestoes" role="group" aria-label="Sugestões">
+              {suggestions.map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  className="funcao-sugestao"
+                  disabled={busy}
+                  onClick={() => {
+                    setName(suggestion);
+                    setFieldError(null);
+                    nameRef.current?.focus();
+                  }}
+                >
+                  <span aria-hidden="true">+ </span>
+                  {suggestion}
+                </button>
+              ))}
+            </div>
+          )}
+          <RoleLookFields
+            value={look}
+            disabled={busy}
+            onChange={(next) =>
+              setChosen((prev) => ({
+                ...prev,
+                ...(next.section !== look.section ? { section: next.section } : {}),
+                ...(next.icon !== look.icon ? { icon: next.icon } : {}),
+              }))
+            }
+          />
           {serverError && (
             <p role="alert" className="error-box">
               {serverError}

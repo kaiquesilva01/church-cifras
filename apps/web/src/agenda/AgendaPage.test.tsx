@@ -2,11 +2,13 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthContext, type AuthState } from '../auth/useAuth';
+import { todayLocal } from '../setlists/dates';
 import { authStateFor } from '../test/authState';
 import type { AgendaApi } from './agendaApi';
 import { AgendaPage } from './AgendaPage';
 import type { Schedule } from './types';
 
+const VOCAL = { id: 'vocal', name: 'Vocal', createdAt: null, createdBy: 'u' };
 const ensaio: Schedule = {
   id: 's2',
   title: 'Ensaio',
@@ -27,7 +29,12 @@ const culto: Schedule = {
 function fakeApi(overrides: Partial<AgendaApi> = {}): AgendaApi {
   return {
     listSchedules: vi.fn(async () => []),
-    createSchedule: vi.fn(async () => undefined),
+    createScheduleWithAssignments: vi.fn(async () => 's9'),
+    listRoles: vi.fn(async () => []),
+    listMembers: vi.fn(async () => []),
+    listUnavailabilityOn: vi.fn(async () => []),
+    listAssignments: vi.fn(async () => []),
+    listMyAssignments: vi.fn(async () => []),
     ...overrides,
   } as unknown as AgendaApi;
 }
@@ -40,12 +47,7 @@ function renderPage(
   return render(
     <AuthContext.Provider value={auth}>
       <MemoryRouter initialEntries={[path]}>
-        <AgendaPage
-          api={api}
-          ministryId="hajaluz"
-          createdBy="uid-admin"
-          isAdmin={role === 'admin'}
-        />
+        <AgendaPage api={api} ministryId="hajaluz" userId="uid-admin" isAdmin={role === 'admin'} />
       </MemoryRouter>
     </AuthContext.Provider>,
   );
@@ -109,10 +111,10 @@ describe('AgendaPage', () => {
     expect(screen.getByRole('dialog', { name: 'Nova escala' })).toBeInTheDocument();
   });
 
-  it('depois de criar, a folha fecha e a lista é lida de novo', async () => {
+  it('depois de criar, confirma, a lista é lida de novo e Fechar volta a ela', async () => {
     const listSchedules = vi.fn(async () => [] as Schedule[]);
-    const createSchedule = vi.fn(async () => undefined);
-    renderPage(fakeApi({ listSchedules, createSchedule }), { role: 'admin' });
+    const createScheduleWithAssignments = vi.fn(async () => 's9');
+    renderPage(fakeApi({ listSchedules, createScheduleWithAssignments }), { role: 'admin' });
     fireEvent.click(await screen.findByRole('button', { name: '＋ Nova escala' }));
     const dialog = screen.getByRole('dialog', { name: 'Nova escala' });
     fireEvent.change(within(dialog).getByLabelText('Título'), {
@@ -120,19 +122,65 @@ describe('AgendaPage', () => {
     });
     fireEvent.change(within(dialog).getByLabelText('Data'), { target: { value: '2026-12-27' } });
     fireEvent.change(within(dialog).getByLabelText('Horário'), { target: { value: '19:30' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Criar escala' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Continuar' }));
+    await screen.findByText('Nenhuma função cadastrada');
+    fireEvent.click(screen.getByRole('button', { name: 'Criar vazia' }));
+    const created = await screen.findByRole('dialog', { name: 'Escala criada!' });
     await waitFor(() => expect(listSchedules).toHaveBeenCalledTimes(2));
-    expect(screen.queryByRole('dialog', { name: 'Nova escala' })).toBeNull();
-    expect(createSchedule).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(created).getByRole('button', { name: 'Fechar' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(createScheduleWithAssignments).toHaveBeenCalledTimes(1);
   });
 
-  it('a aba Minha Escala mostra o estado fixo e não lê as escalas', () => {
-    const listSchedules = vi.fn(async () => [] as Schedule[]);
-    renderPage(fakeApi({ listSchedules }), { role: 'admin', path: '/agenda?aba=minha-escala' });
-    expect(screen.getByText('Nenhuma escala ainda.')).toBeInTheDocument();
-    expect(screen.getByText('Quando você for escalado, aparece aqui.')).toBeInTheDocument();
-    expect(listSchedules).not.toHaveBeenCalled();
+  it('a aba Minha Escala lê as atribuições da pessoa, não a lista geral', async () => {
+    const api = fakeApi();
+    renderPage(api, { role: 'admin', path: '/agenda?aba=minha-escala' });
+    expect(
+      await screen.findByText('Você não está em nenhuma escala por enquanto.'),
+    ).toBeInTheDocument();
+    expect(api.listMyAssignments).toHaveBeenCalledWith(
+      'hajaluz',
+      'uid-admin',
+      todayLocal(new Date()),
+    );
+    expect(api.listSchedules).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: '＋ Nova escala' })).toBeNull();
+  });
+
+  it('o cartão conta a presença das escalas de hoje em diante; as passadas não são lidas', async () => {
+    const listAssignments = vi.fn<AgendaApi['listAssignments']>(async () => [
+      { memberId: 'ana', roleId: 'vocal', status: 'confirmed' },
+      { memberId: 'bia', roleId: 'vocal', status: 'pending' },
+      // Função excluída: ninguém a vê para responder.
+      { memberId: 'bia', roleId: 'excluida', status: 'pending' },
+    ]);
+    const passada = { ...ensaio, date: '2020-01-05' };
+    const futura = { ...culto, date: '2099-12-27' };
+    renderPage(
+      fakeApi({
+        listSchedules: vi.fn(async () => [passada, futura]),
+        listRoles: vi.fn(async () => [VOCAL]),
+        listAssignments,
+      }),
+    );
+    const counts = await screen.findByRole('list', { name: 'Presença' });
+    expect(
+      within(counts)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['1 confirmado', '1 pendente']);
+    expect(listAssignments).toHaveBeenCalledTimes(1);
+    expect(listAssignments).toHaveBeenCalledWith('hajaluz', 's1');
+  });
+
+  it('se a contagem falha, a lista continua e só o cartão fica sem ela', async () => {
+    const listAssignments = vi.fn(async () => Promise.reject(new Error('rede')));
+    const futura = { ...culto, date: '2099-12-27' };
+    renderPage(fakeApi({ listSchedules: vi.fn(async () => [futura]), listAssignments }));
+    expect(await screen.findByText('Culto de domingo')).toBeInTheDocument();
+    await waitFor(() => expect(listAssignments).toHaveBeenCalled());
+    expect(screen.queryByRole('list', { name: 'Presença' })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('o atalho de indisponibilidade aparece para membro; a engrenagem só para admin', async () => {
@@ -164,5 +212,21 @@ describe('AgendaPage', () => {
       'aria-current',
       'page',
     );
+  });
+
+  it('depois de excluir uma escala, mostra o aviso com foco', async () => {
+    render(
+      <AuthContext.Provider value={authStateFor('admin')}>
+        <MemoryRouter
+          initialEntries={[{ pathname: '/agenda', state: { notice: 'Escala excluída.' } }]}
+        >
+          <AgendaPage api={fakeApi()} ministryId="hajaluz" userId="uid-admin" isAdmin />
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    );
+    const notice = screen.getByText('Escala excluída.');
+    expect(notice).toHaveFocus();
+    await screen.findByText('Nenhuma escala ainda.');
+    expect(notice).toBeInTheDocument();
   });
 });

@@ -26,6 +26,7 @@ function fakeAgendaApi() {
     deleteRole: async () => {},
     setMemberRoles: async () => {},
     listUnavailability: async () => [],
+    listAllUnavailability: async () => [],
     createUnavailability: async () => {},
     deleteUnavailability: async () => {},
   };

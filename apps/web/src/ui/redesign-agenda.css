@@ -8,9 +8,15 @@
   padding: 0 4px;
   border: 0;
   background: none;
-  color: var(--color-accent);
+  font: inherit;
+  color: var(--color-accent-text);
   font-weight: 700;
   cursor: pointer;
+}
+
+.funcao-add:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 
 .funcao-list {
@@ -143,6 +149,7 @@
 }
 
 .agenda-card {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -210,4 +217,1153 @@
 /* Só o X do calendário de indisponibilidade fica em vermelho; o resto segue a cor do texto. */
 .unavailable-icon-x {
   stroke: var(--color-error);
+}
+
+/* Quem vai servir (issue 195): passo 2 da Nova escala e seletor de pessoa. Prefixo escala-*. */
+.escala-funcoes {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.escala-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.escala-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--color-elevated);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.escala-chip--conflito {
+  border-color: var(--color-error);
+  background: var(--color-error-soft);
+}
+
+.escala-chip-nome {
+  font-size: 0.875rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.escala-chip-marca {
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.escala-aviso {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+  overflow-wrap: anywhere;
+}
+
+.indisp-equipe {
+  margin-top: 24px;
+}
+
+/* Escala aberta (issue 198): cartão clicável, participação, remover e excluir. */
+.agenda-card-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.agenda-card-link:focus-visible {
+  outline: none;
+}
+
+.agenda-card:has(.agenda-card-link:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+
+.agenda-card-chevron {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--color-muted);
+}
+
+.agenda-card-chevron svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+.escala-participacao {
+  padding: 14px;
+  border: 1px solid var(--color-accent-border);
+  border-radius: 18px;
+  background: var(--color-accent-soft);
+}
+
+.escala-participacao p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Presença (issue 197): função, selo e resposta, em Minha Escala e em Sua participação. */
+.minha-escala-item {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.minha-escala-item .agenda-card {
+  border-bottom: 0;
+}
+
+.presenca {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px;
+}
+
+.escala-participacao .presenca {
+  padding: 4px 0;
+}
+
+.presenca-linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.presenca-funcao {
+  min-width: 0;
+  color: var(--color-text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.presenca-selo {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  border-radius: 999px;
+}
+
+.presenca-salvando,
+.presenca-ajuda {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.presenca-ajuda {
+  margin: 12px 4px 0;
+}
+
+.presenca-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.presenca-acoes .btn {
+  flex: 1 1 auto;
+  min-height: 46px;
+  padding: 0 12px;
+  white-space: nowrap;
+  border-radius: 999px;
+}
+
+.escala-selos,
+.agenda-card-presenca {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.agenda-card-presenca {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.escala-participacao-titulo {
+  margin: 0 0 4px;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+/* O Desfazer com a nota da presença tem duas linhas: cresce e deixa de ser pílula. */
+.undo-toast:has(.escala-desfazer-nota) {
+  height: auto;
+  min-height: 48px;
+  padding-block: 10px;
+  border-radius: 18px;
+}
+
+.escala-desfazer-nota {
+  display: block;
+  color: var(--color-muted);
+}
+
+.escala-remover,
+.escala-saiu {
+  color: var(--color-muted);
+}
+
+.escala-excluir {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 32px;
+  border-color: var(--color-error);
+  border-radius: 999px;
+  color: var(--color-error);
+}
+
+/* Link com cara de botão: o .btn sozinho não centraliza nem tira o sublinhado do <a>. */
+.escala-link-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+/* Redesenho da escala (issue 236). Voz em âmbar, banda em azul; prefixos equipe-*, passo-*, seletor-*. */
+.escala-topo-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Pílula de 36 px com alvo de toque de 44 px. */
+.escala-topo-btn::after {
+  content: '';
+  position: absolute;
+  inset: -5px 0;
+}
+
+.escala-topo-btn--icone {
+  width: 36px;
+  padding: 0;
+}
+
+.escala-topo-btn--icone::after {
+  inset: -5px;
+}
+
+.escala-topo-btn--concluir {
+  border-color: transparent;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.escala-quando {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding-top: 6px;
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.escala-quando > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.equipe-secoes {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.equipe-secao-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 22px;
+}
+
+.equipe-secoes .equipe-secao-topo {
+  margin-bottom: 8px;
+}
+
+.equipe-secao-total {
+  padding-right: 4px;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.equipe-contagem {
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.equipe-funcoes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.equipe-funcao {
+  position: relative;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  background: var(--color-surface);
+}
+
+/* No escuro a folha já é --color-surface: o cartão dentro dela sobe um tom. No claro a borda basta,
+   e o âmbar do + Adicionar precisa do fundo branco para ter contraste. */
+:root[data-theme='dark'] .passo-lista .equipe-funcao {
+  background: var(--color-elevated);
+}
+
+.equipe-funcao-topo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 6px 14px;
+}
+
+.equipe-funcao-nome {
+  min-width: 0;
+  margin: 0;
+  color: var(--color-text);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.equipe-funcao-total {
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.equipe-icone {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  height: 32px;
+  border-radius: 10px;
+}
+
+.equipe-icone--voz,
+.equipe-avatar--voz {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+.equipe-icone--banda,
+.equipe-avatar--banda {
+  background: var(--color-info-soft);
+  color: var(--color-info);
+}
+
+.equipe-add {
+  flex-shrink: 0;
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.equipe-add:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Função vazia: o cartão inteiro abre o seletor. */
+.equipe-add--cartao::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+}
+
+.equipe-add--cartao:focus-visible {
+  outline: none;
+}
+
+.equipe-add--cartao:focus-visible::after {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.equipe-add--mais {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  margin-right: -6px;
+}
+
+.equipe-add--mais svg {
+  box-sizing: content-box;
+  padding: 7px;
+  border-radius: 50%;
+  background: var(--color-accent-soft);
+}
+
+/* Pílula de 34 px com alvo de toque de 44 px. */
+.equipe-add--destaque {
+  position: relative;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--color-accent-soft);
+}
+
+.equipe-add--destaque::after {
+  content: '';
+  position: absolute;
+  inset: -5px 0;
+}
+
+.equipe-funcao .escala-chips {
+  padding: 0 14px 12px;
+}
+
+.equipe-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.equipe-funcao-topo + .equipe-lista {
+  border-top: 1px solid var(--color-border);
+}
+
+.equipe-pessoa {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+}
+
+.equipe-pessoa + .equipe-pessoa {
+  border-top: 1px solid var(--color-border);
+}
+
+.equipe-pessoa .funcao-trash {
+  flex-shrink: 0;
+  margin: 0 -10px 0 auto;
+}
+
+.equipe-pessoa-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.equipe-pessoa-funcao {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.equipe-pessoa-nome {
+  color: var(--color-text);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.equipe-pessoa-nome.escala-saiu {
+  color: var(--color-muted);
+}
+
+.equipe-pessoa .escala-selos {
+  margin-top: 2px;
+}
+
+.equipe-pessoa-icone {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--color-muted);
+}
+
+.equipe-pessoa-icone svg,
+.equipe-icone svg {
+  display: block;
+}
+
+.equipe-vazia {
+  margin: 0;
+  padding: 0 14px 14px;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
+.equipe-funcao [role='alert'] {
+  margin: 0 14px 14px;
+}
+
+.equipe-dica {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.equipe-nova-funcao {
+  width: 100%;
+  min-height: 46px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: 18px;
+  background: none;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.equipe-secoes .escala-excluir {
+  margin-top: 12px;
+}
+
+.equipe-avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 50%;
+  font-weight: 700;
+}
+
+/* Sem seção (seletor): neutro. */
+.equipe-avatar:not(.equipe-avatar--voz, .equipe-avatar--banda) {
+  background: var(--color-elevated);
+  color: var(--color-muted);
+}
+
+.equipe-avatar--lg {
+  width: 40px;
+  height: 40px;
+  font-size: 0.8125rem;
+}
+
+.equipe-avatar--md {
+  width: 32px;
+  height: 32px;
+  font-size: 0.75rem;
+}
+
+.equipe-avatar--sm {
+  width: 22px;
+  height: 22px;
+  font-size: 0.5625rem;
+}
+
+.equipe-avatar.equipe-avatar--marcado {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+/* Nova escala: cabeçalho e rodapé fixos, a lista rola no meio. */
+.passo-equipe {
+  gap: 0;
+  padding: 12px 0 0;
+  overflow: hidden;
+}
+
+/* Só a lista encolhe: sem isto, a alça achata quando a equipe é grande. */
+.passo-equipe > :not(.passo-lista),
+.seletor > :not(.seletor-lista) {
+  flex-shrink: 0;
+}
+
+.passo-equipe .passo-topo {
+  padding: 8px 20px 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.passo-topo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.passo-linha {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.passo-linha .dialog-close {
+  margin-block: -11px;
+  margin-left: auto;
+}
+
+.passo-barras {
+  display: flex;
+  gap: 4px;
+}
+
+.passo-barra {
+  width: 20px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--color-track);
+}
+
+.passo-barra--feita {
+  background: var(--color-accent);
+}
+
+.passo-titulo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.passo-contexto {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding-left: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-elevated);
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
+.passo-contexto > svg {
+  flex-shrink: 0;
+}
+
+.passo-contexto-texto {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.passo-editar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: var(--color-accent-text);
+  cursor: pointer;
+}
+
+.passo-progresso {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.passo-trilho {
+  flex: 1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-track);
+}
+
+.passo-trilho > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--color-accent);
+  transition: width 200ms ease;
+}
+
+.passo-repetir {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.passo-repetir:disabled,
+.passo-editar:disabled,
+.equipe-nova-funcao:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.passo-nota {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
+.passo-lista {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding: 16px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.passo-lista > * {
+  flex-shrink: 0;
+}
+
+.passo-rodape {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 20px calc(20px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--color-border);
+}
+
+.passo-rodape [role='alert'] {
+  margin: 0;
+}
+
+.passo-resumo {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.btn.passo-criar-vazia {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font-weight: 700;
+}
+
+/* Replicar no mês: opção no passo 1, datas no passo 2 e na confirmação. */
+.replica-opcao {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.replica-rotulo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  color: var(--color-text);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.replica-rotulo input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.replica-previa {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.replica-previa strong {
+  color: var(--color-text);
+}
+
+.replica-resumo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-elevated);
+}
+
+.replica-resumo h3 {
+  margin: 0;
+}
+
+.replica-datas {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.replica-fora {
+  color: var(--color-warn);
+}
+
+.replica-datas strong {
+  font-weight: 600;
+}
+
+.replica-criadas {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+/* O Desfazer fica acima do rodapé da folha, sem cobrir Criar; cresce com um título comprido. */
+.passo-equipe .undo-toast {
+  height: auto;
+  min-height: 48px;
+  padding-block: 6px;
+  border-radius: 24px;
+  bottom: calc(132px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Celular deitado: não sobra altura para partes fixas; a folha inteira rola. */
+@media (max-height: 560px) {
+  .passo-equipe {
+    overflow-y: auto;
+  }
+
+  .passo-lista {
+    flex: none;
+    overflow: visible;
+  }
+}
+
+/* Seletor de integrantes: altura fixa, para a busca não pular quando a lista encurta. */
+.seletor {
+  gap: 12px;
+  height: 82vh;
+  height: 82dvh;
+  padding: 12px 0 0;
+  overflow: hidden;
+}
+
+.seletor-topo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 20px;
+}
+
+.seletor-topo > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.seletor-topo p {
+  padding: 0;
+}
+
+.seletor-topo h2 {
+  overflow-wrap: anywhere;
+}
+
+.seletor .search-field {
+  margin: 0 20px;
+}
+
+.seletor-lista {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.seletor-lista ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.seletor-pessoa {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 8px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.seletor-pessoa[aria-pressed='true']:not(:disabled) {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+}
+
+.seletor-pessoa:disabled {
+  cursor: default;
+}
+
+.seletor-texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.seletor-nome {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.seletor-funcoes {
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.seletor-selos {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  max-width: 45%;
+}
+
+/* "Em Guitarra, Violão" pode ser comprido: quebra em vez de empurrar o nome. */
+.seletor-selos .pill {
+  border-radius: 12px;
+  text-align: right;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.seletor-rodape {
+  padding: 12px 20px calc(20px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--color-border);
+}
+
+.seletor-rodape .btn {
+  width: 100%;
+  min-height: 46px;
+  border-radius: 999px;
+}
+
+/* Seção e ícone da função. */
+.funcao-opcoes {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.funcao-opcoes legend {
+  padding: 0 0 8px;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.funcao-icone-nome {
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.funcao-secoes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.funcao-icones {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+  gap: 8px;
+}
+
+.funcao-opcao {
+  position: relative;
+  cursor: pointer;
+}
+
+.funcao-opcao > span {
+  display: grid;
+  place-items: center;
+  min-height: 46px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 12px;
+  color: var(--color-text);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.funcao-opcao input:checked + span {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+.funcao-opcao input:focus-visible + span {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.funcao-sugestoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.funcao-sugestao {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.funcao-editar {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.funcao-editar-texto {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.funcao-secao {
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
+/* Compartilhar escala e Escala criada. */
+.escala-texto-apoio {
+  margin: 4px 0 12px;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.escala-texto {
+  max-height: 40vh;
+  margin: 0 0 16px;
+  padding: 14px;
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-elevated);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* No diálogo de criada o conteúdo é HTML, não texto pronto. */
+.escala-texto:not(pre) {
+  white-space: normal;
+}
+
+.escala-texto p,
+.escala-texto ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.escala-texto-acoes > .btn {
+  flex: 1 1 auto;
+  min-height: 46px;
+  white-space: nowrap;
+  border-radius: 999px;
+}
+
+.escala-criada-icone {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .passo-trilho > span {
+    transition: none;
+  }
 }

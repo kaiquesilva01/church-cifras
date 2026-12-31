@@ -391,6 +391,73 @@ export async function clearSetlists(ministryId: string = HAJALUZ): Promise<void>
   } while (pageToken);
 }
 
+/** Função da Escala com id próprio. Quem semeia apaga no fim (deleteRole): a lista é compartilhada. */
+export async function seedRole(id: string, name: string): Promise<void> {
+  await ensureHajaluz();
+  await commitWrites(
+    [
+      {
+        update: {
+          name: `${DOC_ROOT}/ministries/${HAJALUZ}/roles/${id}`,
+          fields: { name: str(name), createdBy: str('e2e-seed'), createdAt: ts(new Date()) },
+        },
+      },
+    ],
+    `seed role ${id}`,
+  );
+}
+
+export async function deleteRole(id: string): Promise<void> {
+  await ok(
+    await fetch(`${DOCS}/ministries/${HAJALUZ}/roles/${id}`, { method: 'DELETE', headers: OWNER }),
+    `delete role ${id}`,
+  );
+}
+
+type FirestoreDoc = { name: string; fields: Record<string, { stringValue?: string }> };
+
+/** Apaga as escalas com esse título, e a equipe delas. */
+export async function deleteSchedulesTitled(title: string): Promise<void> {
+  const list = async (path: string) => {
+    const response = await ok(
+      await fetch(`${DOCS}/${path}?pageSize=300`, { headers: OWNER }),
+      `list ${path}`,
+    );
+    const { documents = [] } = (await response.json()) as {
+      documents?: (FirestoreDoc & { name: string })[];
+    };
+    return documents.map(({ name, fields }) => ({
+      path: `${path}/${name.split('/').pop()}`,
+      fields,
+    }));
+  };
+  const remove = async (path: string) =>
+    ok(await fetch(`${DOCS}/${path}`, { method: 'DELETE', headers: OWNER }), `delete ${path}`);
+  for (const schedule of await list(`ministries/${HAJALUZ}/schedules`)) {
+    if (schedule.fields.title?.stringValue !== title) continue;
+    for (const { path } of await list(`${schedule.path}/assignments`)) await remove(path);
+    await remove(schedule.path);
+  }
+}
+
+/** Atribuições gravadas de uma escala, direto do emulador (também de uma escala já excluída). */
+export async function assignmentsOf(
+  scheduleId: string,
+): Promise<Array<{ roleId?: string; date?: string; status?: string }>> {
+  const response = await ok(
+    await fetch(`${DOCS}/ministries/${HAJALUZ}/schedules/${scheduleId}/assignments?pageSize=300`, {
+      headers: OWNER,
+    }),
+    `list assignments of ${scheduleId}`,
+  );
+  const { documents = [] } = (await response.json()) as { documents?: FirestoreDoc[] };
+  return documents.map(({ fields }) => ({
+    roleId: fields.roleId?.stringValue,
+    date: fields.date?.stringValue,
+    status: fields.status?.stringValue,
+  }));
+}
+
 /** Mono 16-bit PCM WAV of a quiet sine, generated in code (no audio files in the repo). */
 function syntheticWav(seconds = 2, sampleRate = 8000, frequency = 220): Uint8Array<ArrayBuffer> {
   const samples = seconds * sampleRate;

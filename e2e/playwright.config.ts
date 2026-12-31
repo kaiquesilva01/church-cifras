@@ -7,6 +7,8 @@ const BASE_URL = `http://localhost:${PORT}`;
 // Storage 9199, Functions 5001) and then this suite. The site is built against them (`--mode docker`
 // loads apps/web/.env.docker, VITE_USE_EMULATORS=true) and served by `vite preview`, the same build
 // that ships the service worker.
+// Each project gets its own emulator run: seeding slows down as one run piles up data, and the second
+// project used to take more than twice as long as the first (CI cut the job at its time limit).
 export default defineConfig({
   testDir: '.',
   testMatch: '*.spec.ts',

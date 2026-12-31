@@ -18,8 +18,9 @@ import {
   Timestamp,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
-import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, it, expect } from 'vitest';
 
 let env: RulesTestEnvironment;
 
@@ -182,13 +183,58 @@ describe('roles', () => {
     );
   });
 
-  it('nega recriar função já existente (sem update)', async () => {
+  it('nega recriar função já existente', async () => {
     await assertFails(
       setDoc(doc(db(ADMIN), `${H}/roles/guitarra`), { ...novo(), name: 'Guitarra 2' }),
     );
+    // Com o mesmo nome também: senão a segunda criação trocaria a seção e o ícone sem avisar.
+    await assertFails(
+      setDoc(doc(db(ADMIN), `${H}/roles/guitarra`), {
+        ...novo(),
+        name: 'Guitarra',
+        icon: 'violao',
+      }),
+    );
   });
 
-  it('nega update de função mesmo para admin (renomear = excluir e criar)', async () => {
+  it('admin cria função com seção e ícone', async () => {
+    await assertSucceeds(
+      setDoc(doc(db(ADMIN), `${H}/roles/saxofonista`), {
+        ...novo(),
+        section: 'banda',
+        icon: 'sopro',
+      }),
+    );
+  });
+
+  it.each([
+    ['seção desconhecida', { section: 'palco' }],
+    ['ícone desconhecido', { icon: 'https://exemplo/x.svg' }],
+    ['ícone que não é texto', { icon: 7 }],
+  ])('nega %s, ao criar e ao mudar', async (_nome, look) => {
+    await assertFails(setDoc(doc(db(ADMIN), `${H}/roles/saxofonista`), { ...novo(), ...look }));
+    await assertFails(updateDoc(doc(db(ADMIN), `${H}/roles/guitarra`), look));
+  });
+
+  it('admin muda seção e ícone de função criada antes dos campos', async () => {
+    await assertSucceeds(
+      updateDoc(doc(db(ADMIN), `${H}/roles/guitarra`), { section: 'banda', icon: 'violao' }),
+    );
+  });
+
+  it('nega mudar o nome junto com o ícone', async () => {
+    await assertFails(
+      updateDoc(doc(db(ADMIN), `${H}/roles/guitarra`), { icon: 'violao', name: 'Violão' }),
+    );
+  });
+
+  it('nega membro e pessoa de outro ministério mudando o ícone', async () => {
+    for (const uid of [MEMBER, OUTSIDER]) {
+      await assertFails(updateDoc(doc(db(uid), `${H}/roles/guitarra`), { icon: 'violao' }));
+    }
+  });
+
+  it('nega mudar o nome da função mesmo para admin (renomear = excluir e criar)', async () => {
     await assertFails(updateDoc(doc(db(ADMIN), `${H}/roles/guitarra`), { name: 'Violão' }));
   });
 
@@ -453,6 +499,17 @@ describe('assignments', () => {
       }),
     );
   });
+  it('admin escalado responde a própria presença', async () => {
+    await assertSucceeds(
+      setDoc(doc(db(ADMIN), aPath(ADMIN, 'guitarra')), aBody({ memberId: ADMIN })),
+    );
+    await assertSucceeds(
+      updateDoc(doc(db(ADMIN), aPath(ADMIN, 'guitarra')), {
+        status: 'confirmed',
+        statusAt: serverTimestamp(),
+      }),
+    );
+  });
   it('membro responde pending → absent', async () => {
     await assertSucceeds(
       updateDoc(doc(db(MEMBER), aPath(MEMBER, 'guitarra')), {
@@ -553,6 +610,19 @@ describe('assignments', () => {
       ),
     );
   });
+  it('consulta de grupo "Minha Escala" a partir de uma data, como a tela faz', async () => {
+    const mine = (date: string) =>
+      getDocs(
+        query(
+          collectionGroup(db(MEMBER), 'assignments'),
+          where('memberId', '==', MEMBER),
+          where('ministryId', '==', 'hajaluz'),
+          where('date', '>=', date),
+        ),
+      );
+    expect((await assertSucceeds(mine('2000-01-01'))).size).toBeGreaterThan(0);
+    expect((await assertSucceeds(mine('9999-01-01'))).size).toBe(0);
+  });
   it('nega consulta de grupo sem filtrar pelo próprio memberId', async () => {
     await assertFails(getDocs(collectionGroup(db(MEMBER), 'assignments')));
   });
@@ -599,5 +669,103 @@ describe('assignments', () => {
         ),
       ),
     );
+  });
+
+  /** Escala nova e atribuições no mesmo lote, como o cliente grava. */
+  const commitScheduleWith = (pairs: Array<[memberId: string, roleId: string]>, date?: string) => {
+    const firestore = db(ADMIN);
+    const batch = writeBatch(firestore);
+    batch.set(doc(firestore, `${H}/schedules/s2`), {
+      title: 'Culto de Natal',
+      date: '2099-12-25',
+      time: '18:00',
+      createdBy: ADMIN,
+      createdAt: serverTimestamp(),
+    });
+    for (const [memberId, roleId] of pairs) {
+      batch.set(
+        doc(firestore, aPath(memberId, roleId, 's2')),
+        aBody({ memberId, roleId, scheduleId: 's2', date: date ?? '2099-12-25' }),
+      );
+    }
+    return batch.commit();
+  };
+
+  /** `members` pessoas (p0, p1…) e `roles` funções (f0, f1…) cadastradas no ministério. */
+  const seedTeam = (members: number, roles: number) =>
+    env.withSecurityRulesDisabled(async (ctx) => {
+      const d = ctx.firestore();
+      for (let i = 0; i < members; i++) {
+        await setDoc(doc(d, `${H}/members/p${i}`), { uid: `p${i}`, role: 'member', roles: [] });
+      }
+      for (let i = 0; i < roles; i++) {
+        await setDoc(doc(d, `${H}/roles/f${i}`), {
+          name: `F${i}`,
+          createdBy: ADMIN,
+          createdAt: Timestamp.now(),
+        });
+      }
+    });
+
+  it('admin cria a escala e a atribuição no mesmo lote', async () => {
+    await assertSucceeds(commitScheduleWith([[MEMBER, 'guitarra']]));
+  });
+
+  it('nega o lote inteiro se a data da atribuição difere da escala nova', async () => {
+    await assertFails(commitScheduleWith([[MEMBER, 'guitarra']], '2099-12-26'));
+  });
+
+  // O Firestore aceita até 20 documentos distintos consultados pelas Rules por lote. O cliente divide
+  // em lotes de até 15 pessoas e funções distintas (ASSIGNMENT_LOOKUPS_MAX, em apps/web).
+  it('aceita o lote no limite do cliente: 8 pessoas em 7 funções', async () => {
+    await seedTeam(8, 7);
+    await assertSucceeds(
+      commitScheduleWith(Array.from({ length: 8 }, (_, i) => [`p${i}`, `f${i % 7}`])),
+    );
+  });
+
+  it('aceita o lote com todas as combinações de 8 pessoas em 7 funções (56 atribuições)', async () => {
+    await seedTeam(8, 7);
+    await assertSucceeds(
+      commitScheduleWith(Array.from({ length: 56 }, (_, i) => [`p${i % 8}`, `f${i % 7}`])),
+    );
+  });
+
+  it('nega a equipe grande num lote só: 12 pessoas em 8 funções', async () => {
+    await seedTeam(12, 8);
+    await assertFails(
+      commitScheduleWith(Array.from({ length: 12 }, (_, i) => [`p${i}`, `f${i % 8}`])),
+    );
+  });
+
+  it('admin apaga a escala e as atribuições no mesmo lote (desfazer do cliente)', async () => {
+    const firestore = db(ADMIN);
+    const batch = writeBatch(firestore);
+    batch.delete(doc(firestore, aPath(MEMBER, 'guitarra')));
+    batch.delete(doc(firestore, aPath(MEMBER, 'nunca-gravada')));
+    batch.delete(doc(firestore, `${H}/schedules/s1`));
+    await assertSucceeds(batch.commit());
+  });
+
+  it('com a escala apagada, ninguém cria atribuição nela', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await deleteDoc(doc(ctx.firestore(), aPath(MEMBER, 'guitarra')));
+    });
+    // Controle: a mesma escrita passa enquanto a escala existe.
+    await assertSucceeds(setDoc(doc(db(ADMIN), aPath(MEMBER, 'guitarra')), aBody()));
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await deleteDoc(doc(ctx.firestore(), aPath(MEMBER, 'guitarra')));
+      await deleteDoc(doc(ctx.firestore(), `${H}/schedules/s1`));
+    });
+    await assertFails(setDoc(doc(db(ADMIN), aPath(MEMBER, 'guitarra')), aBody()));
+  });
+
+  it('admin apaga atribuição que sobrou de uma escala já apagada; membro não', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), aPath(MEMBER, 'guitarra')), { memberId: MEMBER });
+      await deleteDoc(doc(ctx.firestore(), `${H}/schedules/s1`));
+    });
+    await assertFails(deleteDoc(doc(db(MEMBER), aPath(MEMBER, 'guitarra'))));
+    await assertSucceeds(deleteDoc(doc(db(ADMIN), aPath(MEMBER, 'guitarra'))));
   });
 });

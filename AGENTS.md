@@ -47,7 +47,8 @@ O orquestrador abre o PR e faz o merge, com as travas. O hook de Stop `.claude/h
 - **Quem espera o "ok" da pessoa:** a entrega que altera `apps/web/src/viewer/`, `apps/web/src/setlists/` ou `apps/web/src/pad/`. O hook exige `teste-celular-ok` nesses PRs. O `product-owner` pode acrescentar outros casos, com o motivo na Análise.
 - **O resto vai direto para produção.** Se algo depende do aparelho (push, áudio, compartilhamento), o roteiro de teste vai na mensagem final.
 - **Site de teste fixo:** `https://louvor-hajaluz-teste.web.app`, com o mesmo login e os dados de produção. Só a interface muda: Rules e Functions são as de produção. A faixa "TESTE · #N" aparece no topo quando o build recebe `VITE_TEST_BANNER`.
-- **Fila:** a vez é a etiqueta `no-site-teste`, que só um PR aberto pode ter. Se outro PR a tem, a entrega espera ("na fila do site de teste, depois da #N").
+- **Atualização automática (pedido da pessoa, 30/12/2026):** todo push de uma entrega que muda `apps/web/` ou `packages/` dispara o site de teste, no primeiro push e em cada correção, sem a pessoa pedir. A publicação não segura a entrega nem pega a etiqueta `no-site-teste`. Única exceção: outro PR tem a etiqueta, porque a pessoa está testando aquela entrega; dispare quando ele a soltar. Mudança só de docs, testes, harness, Rules ou Functions não publica.
+- **Fila do teste no celular:** a vez é a etiqueta `no-site-teste`, que só um PR aberto pode ter. Se outro PR a tem, a entrega espera ("na fila do site de teste, depois da #N").
 - **Disparo:** sempre a partir da `main`, com `gh workflow run site-teste.yml --ref main -f branch=<branch> -f issue=<n>`. Se o workflow ainda não está na `main` ou o site não está configurado, é passo manual da pessoa (`docs/deploy.md`).
 - **A espera é antes do merge na develop.** Se fosse depois, outro release levaria a entrega sem o teste.
 
