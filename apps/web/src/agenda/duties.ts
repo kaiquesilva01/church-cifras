@@ -6,6 +6,8 @@ export interface Duties {
   schedules: Schedule[];
   /** `memberId_date` de quem está escalado e não marcou ausência. */
   busy: ReadonlySet<string>;
+  /** Alguma equipe não carregou: pode faltar gente em `busy`. */
+  partial: boolean;
 }
 
 /** `teamDates`: datas em que o admin precisa saber quem da equipe está escalado. */
@@ -22,7 +24,7 @@ export async function loadDuties(
   ]);
   const schedules = all.filter((s) => s.date >= today);
   const dateOf = new Map(schedules.map((s) => [s.id, s.date]));
-  const teams = await Promise.all(
+  const teams = await Promise.allSettled(
     schedules
       .filter((s) => teamDates.has(s.date))
       .map(async (s) =>
@@ -30,9 +32,12 @@ export async function loadDuties(
       ),
   );
   const busy = new Set<string>();
-  for (const { memberId: who, scheduleId, status } of [...mine, ...teams.flat()]) {
+  for (const { memberId: who, scheduleId, status } of [
+    ...mine,
+    ...teams.flatMap((t) => (t.status === 'fulfilled' ? t.value : [])),
+  ]) {
     const date = dateOf.get(scheduleId);
     if (date !== undefined && status !== 'absent') busy.add(`${who}_${date}`);
   }
-  return { schedules, busy };
+  return { schedules, busy, partial: teams.some((t) => t.status === 'rejected') };
 }

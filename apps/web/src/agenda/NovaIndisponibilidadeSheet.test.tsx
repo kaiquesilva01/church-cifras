@@ -150,14 +150,18 @@ describe('NovaIndisponibilidadeSheet', () => {
 
   it('avisa se há escala no dia e, com mais força, se a pessoa está nela', () => {
     const schedules = [schedule('2027-01-03')];
-    renderSheet({ duties: { schedules, busy: new Set() } });
+    renderSheet({ duties: { schedules, busy: new Set(), partial: false } });
     fill('Data', '2027-01-03');
     expect(screen.getByRole('status')).toHaveTextContent('Há escala nesse dia: Culto.');
   });
 
   it('avisa quem está escalado no dia', () => {
     renderSheet({
-      duties: { schedules: [schedule('2027-01-03')], busy: new Set(['ana_2027-01-03']) },
+      duties: {
+        schedules: [schedule('2027-01-03')],
+        busy: new Set(['ana_2027-01-03']),
+        partial: false,
+      },
     });
     fill('Data', '2027-01-03');
     expect(screen.getByRole('status')).toHaveTextContent(
@@ -185,6 +189,19 @@ describe('NovaIndisponibilidadeSheet', () => {
       'Não foi possível registrar. Tente de novo.',
     );
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('editar recusado: pede para conferir a lista e avisa a tela, sem culpar a data', async () => {
+    const onFailed = vi.fn();
+    renderSheet({
+      editing: { memberId: 'ana', dates: ['2027-01-01'] },
+      save: vi.fn(() => Promise.reject({ code: 'permission-denied' })),
+      onFailed,
+    });
+    fill('Data', '2027-01-02');
+    press('Salvar');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível salvar.');
+    expect(onFailed).toHaveBeenCalledTimes(1);
   });
 
   it('sem conexão: avisa em vez de esperar para sempre', () => {

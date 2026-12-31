@@ -106,7 +106,7 @@ describe('IndisponibilidadePage', () => {
       listSchedules: vi.fn(() => Promise.reject(new Error('rede'))),
     });
     expect(
-      await screen.findByText('Não foi possível conferir as escalas destas datas.'),
+      await screen.findByText(/^Não foi possível conferir todas as escalas/),
     ).toBeInTheDocument();
     expect(screen.getByText('Seg, 21 dez 2026')).toBeInTheDocument();
   });
@@ -150,11 +150,15 @@ describe('IndisponibilidadePage', () => {
     const saveUnavailability = vi
       .fn<AgendaApi['saveUnavailability']>()
       .mockResolvedValueOnce(undefined)
-      .mockRejectedValueOnce(new Error('rede'));
+      .mockRejectedValueOnce(new Error('rede'))
+      .mockResolvedValueOnce(undefined);
     renderPage({ ...lista(item('2026-12-21')), saveUnavailability });
     await press('Remover indisponibilidade de Seg, 21 dez 2026');
     await press('Desfazer');
-    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível desfazer.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Seg, 21 dez 2026');
+    await press('Tentar de novo');
+    expect(await screen.findByText('Seg, 21 dez 2026')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('registrar: recarrega, anuncia e põe o foco no título', async () => {
@@ -227,6 +231,22 @@ describe('IndisponibilidadePage do admin', () => {
     );
     expect(await within(await team()).findByText('Está na escala')).toBeInTheDocument();
     expect(listAssignments).toHaveBeenCalledTimes(1);
+  });
+
+  it('uma equipe que não carrega não apaga o aviso da própria pessoa', async () => {
+    renderPage(
+      {
+        ...adminApi(item('2026-12-21'), item('2026-12-21', undefined, 'bia')),
+        listSchedules: vi.fn(async () => [schedule('s1', '2026-12-21')]),
+        listMyAssignments: vi.fn(async () => [
+          { memberId: 'ana', roleId: 'voz', status: 'pending' as const, scheduleId: 's1' },
+        ]),
+        listAssignments: vi.fn(() => Promise.reject(new Error('rede'))),
+      },
+      true,
+    );
+    expect(await screen.findByText('Você está escalado')).toBeInTheDocument();
+    expect(screen.getByText(/^Não foi possível conferir todas as escalas/)).toBeInTheDocument();
   });
 
   it('com muitos registros, busca por pessoa ou motivo sem ligar para acento', async () => {

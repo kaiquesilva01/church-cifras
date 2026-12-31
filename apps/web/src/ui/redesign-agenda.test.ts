@@ -55,6 +55,11 @@ describe('redesign-agenda.css (issue 192)', () => {
     expect(body('.indisp-selos .indisp-motivo')).toMatch(/white-space:\s*normal/);
   });
 
+  it('o motivo na escala e no seletor é discreto e quebra linha', () => {
+    expect(body('.indisp-reason')).toMatch(/var\(--color-muted\)/);
+    expect(body('.indisp-reason')).toMatch(/overflow-wrap:\s*anywhere/);
+  });
+
   it('o cartão de escala separa o bloco de data do corpo, com borda inferior em --color-border', () => {
     expect(body('.agenda-card')).toMatch(/display:\s*flex/);
     expect(body('.agenda-card')).toMatch(/border-bottom:\s*1px solid var\(--color-border\)/);

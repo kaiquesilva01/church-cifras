@@ -388,6 +388,11 @@ describe('unavailability', () => {
     await assertFails(updateDoc(ref, { reason: 'x', createdAt: serverTimestamp() }));
     await assertFails(updateDoc(ref, { extra: true }));
   });
+  it('membro comum não muda o motivo do admin', async () => {
+    const id = path(`${ADMIN}_2099-12-31`);
+    await assertSucceeds(setDoc(doc(db(ADMIN), id), body({ memberId: ADMIN, createdBy: ADMIN })));
+    await assertFails(updateDoc(doc(db(MEMBER), id), { reason: 'x' }));
+  });
   it('ninguém muda o motivo de outra pessoa, nem o admin', async () => {
     const id = path(`${MEMBER}_2099-12-31`);
     await assertSucceeds(setDoc(doc(db(MEMBER), id), body()));

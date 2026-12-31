@@ -39,7 +39,6 @@ interface Loaded {
 }
 
 const REMOVE_FALLBACK = 'Não foi possível remover. Tente de novo.';
-const UNDO_FALLBACK = 'Não foi possível desfazer. Registre a data de novo.';
 const OFFLINE = 'Sem conexão. Conecte-se à internet e tente de novo.';
 /** Com poucos registros, a busca só ocuparia espaço. */
 const SEARCH_FROM = 6;
@@ -67,6 +66,7 @@ export function IndisponibilidadePage({
   } | null>(null);
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [undoFailed, setUndoFailed] = useState<UnavailabilityPeriod | null>(null);
   const [removed, setRemoved] = useState<UnavailabilityPeriod | null>(null);
   const [saved, setSaved] = useState<{ dates: string[]; text: string } | null>(null);
   const [today] = useState(() => todayLocal(new Date()));
@@ -82,13 +82,15 @@ export function IndisponibilidadePage({
     ])
       .then(([items, members, roles]) => {
         if (active) setData({ items, members, roles });
-        const teamDates = new Set(isAdmin ? items.map((i) => i.date) : []);
+        const teamDates = new Set(
+          isAdmin ? items.filter((i) => i.memberId !== memberId).map((i) => i.date) : [],
+        );
         // As escalas só completam a tela: uma falha aqui vira um aviso, não esconde as datas.
         loadDuties(api, ministryId, memberId, today, teamDates).then(
           (next) => {
             if (!active) return;
             setDuties(next);
-            setDutiesError(false);
+            setDutiesError(next.partial);
           },
           () => {
             if (active) setDutiesError(true);
@@ -138,6 +140,8 @@ export function IndisponibilidadePage({
       setRemoved(period);
     } catch {
       setError(REMOVE_FALLBACK);
+      // O registro pode ter mudado em outro aparelho: a lista volta ao que vale.
+      reload();
     } finally {
       setRemoving(false);
     }
@@ -145,6 +149,7 @@ export function IndisponibilidadePage({
 
   async function undo(period: UnavailabilityPeriod) {
     setRemoved(null);
+    setUndoFailed(null);
     titleRef.current?.focus();
     const { dates, reason } = period;
     try {
@@ -162,7 +167,7 @@ export function IndisponibilidadePage({
         })),
       ]);
     } catch {
-      setError(UNDO_FALLBACK);
+      setUndoFailed(period);
     }
   }
 
@@ -202,6 +207,14 @@ export function IndisponibilidadePage({
                 {error}
               </p>
             )}
+            {undoFailed && (
+              <div role="alert" className="error-box">
+                <p>Não foi possível desfazer: {periodLabel(undoFailed)} continua sem registro.</p>
+                <button type="button" className="btn" onClick={() => void undo(undoFailed)}>
+                  Tentar de novo
+                </button>
+              </div>
+            )}
             {mine.length === 0 ? (
               <div className="empty-card indisp-vazio">
                 <span className="indisp-vazio-icone">
@@ -228,9 +241,6 @@ export function IndisponibilidadePage({
                 ))}
               </ul>
             )}
-            {dutiesError && (
-              <p className="indisp-nota">Não foi possível conferir as escalas destas datas.</p>
-            )}
           </section>
 
           {isAdmin && (
@@ -242,6 +252,12 @@ export function IndisponibilidadePage({
               today={today}
               isBusy={isBusy}
             />
+          )}
+
+          {dutiesError && (
+            <p className="indisp-nota">
+              Não foi possível conferir todas as escalas: pode faltar o aviso de quem está escalado.
+            </p>
           )}
 
           <div className="indisp-rodape">
@@ -285,6 +301,7 @@ export function IndisponibilidadePage({
           duties={duties}
           returnTo={sheet.opener}
           onClose={() => setSheet(null)}
+          onFailed={reload}
           onSaved={(dates) => {
             setSaved({
               dates,
@@ -414,7 +431,7 @@ function TeamUnavailability({
         <h2 className="section-eyebrow">Equipe</h2>
         <span className="equipe-secao-total">{rows.length}</span>
       </div>
-      {rows.length >= SEARCH_FROM && (
+      {(rows.length >= SEARCH_FROM || search !== '') && (
         <div className="search-field">
           <input
             type="search"

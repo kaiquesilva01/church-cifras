@@ -5,6 +5,9 @@ import type { Unavailability } from './types';
 /** Mesmo limite da Rule `data.reason.size() <= 120`. */
 export const UNAVAILABILITY_REASON_MAX = 120;
 
+/** Maior período de uma vez, ao registrar e em cada cartão. */
+export const PERIOD_MAX_DAYS = 31;
+
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Id do documento: `memberId_date`, o mesmo que a Rule confere. */
@@ -24,7 +27,7 @@ export function checkReason(reason: string): 'too-long' | null {
   return Array.from(reason.trim()).length > UNAVAILABILITY_REASON_MAX ? 'too-long' : null;
 }
 
-/** Dias seguidos da mesma pessoa com o mesmo motivo: um cartão só na tela. */
+/** Dias seguidos da mesma pessoa com o mesmo motivo, até `PERIOD_MAX_DAYS`: um cartão na tela. */
 export interface UnavailabilityPeriod {
   memberId: string;
   /** Em ordem, sem buraco; um dia só tem um item. */
@@ -44,6 +47,7 @@ export function groupPeriods(items: readonly Unavailability[]): UnavailabilityPe
       last &&
       last.memberId === memberId &&
       last.reason === reason &&
+      last.dates.length < PERIOD_MAX_DAYS &&
       shiftDate(endOf(last), 1) === date
     ) {
       last.dates.push(date);
@@ -69,9 +73,6 @@ export function sortPeriods(
     return past(a) ? -order : order;
   });
 }
-
-/** Maior período de uma vez. */
-export const PERIOD_MAX_DAYS = 31;
 
 /** Todos os dias de `from` a `to`; `null` se `to` vem antes ou passa do limite. */
 export function datesBetween(from: string, to: string): string[] | null {

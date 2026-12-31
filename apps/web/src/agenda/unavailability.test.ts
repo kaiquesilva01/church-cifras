@@ -69,6 +69,13 @@ describe('groupPeriods', () => {
   });
 });
 
+it('groupPeriods abre outro cartão a cada 31 dias, para dar para editar', () => {
+  const january = datesBetween('2027-01-01', '2027-01-31') ?? [];
+  const february = datesBetween('2027-02-01', '2027-02-10') ?? [];
+  const periods = groupPeriods([...january, ...february].map((d) => item(d, 'Viagem')));
+  expect(periods.map((p) => p.dates.length)).toEqual([31, 10]);
+});
+
 describe('sortPeriods', () => {
   it('próximas primeiro, passadas no fim, da mais recente à mais antiga', () => {
     const sorted = sortPeriods(

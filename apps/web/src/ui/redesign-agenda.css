@@ -207,7 +207,7 @@
 }
 
 .indisp-dia-mes {
-  color: var(--color-accent-text);
+  color: var(--color-warn);
 }
 
 .indisp-card-texto {
@@ -306,6 +306,13 @@
   color: var(--color-success);
 }
 
+/* Motivo ao lado do nome, na escala aberta e no seletor de pessoa. */
+.indisp-reason {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
 /* Ao alcance do polegar; o conteúdo some por trás do degradê. */
 .indisp-rodape {
   position: fixed;
@@ -393,8 +400,9 @@
   gap: 8px;
 }
 
+/* Fica na tela mesmo vazia (o leitor de tela anuncia o que entra); só compensa o vão do formulário. */
 .indisp-avisos:empty {
-  display: none;
+  margin-top: -16px;
 }
 
 /* Agenda (issue 194): lista de escalas, cartão e atalho de cabeçalho. Prefixo agenda-*. Só tokens existentes. */

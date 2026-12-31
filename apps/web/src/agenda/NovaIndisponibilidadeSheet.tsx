@@ -36,6 +36,8 @@ export interface NovaIndisponibilidadeSheetProps {
   returnTo?: HTMLElement | null;
   onClose: () => void;
   onSaved: (dates: string[]) => void;
+  /** O servidor recusou: a lista de trás pode estar desatualizada. */
+  onFailed?: () => void;
 }
 
 const MESSAGES = {
@@ -48,6 +50,7 @@ const MESSAGES = {
   reasonTooLong: 'Use até 120 caracteres.',
 } as const;
 export const CREATE_FALLBACK = 'Não foi possível registrar. Tente de novo.';
+const EDIT_FALLBACK = 'Não foi possível salvar. Feche, confira a lista e tente de novo.';
 const OFFLINE = 'Sem conexão. Conecte-se à internet para registrar.';
 const REASON_PICKS = ['Viagem', 'Trabalho', 'Saúde'];
 
@@ -65,6 +68,7 @@ export function NovaIndisponibilidadeSheet({
   returnTo,
   onClose,
   onSaved,
+  onFailed,
 }: NovaIndisponibilidadeSheetProps) {
   const base = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -149,11 +153,12 @@ export function NovaIndisponibilidadeSheet({
       onSaved(dates);
     } catch (error) {
       setBusy(false);
-      if (isPermissionDenied(error) && add.length > 0) {
+      onFailed?.();
+      if (!editing && isPermissionDenied(error)) {
         // A data já existe (registrada em outro aparelho): vira duplicata no campo.
         failStart(MESSAGES.dateTaken);
       } else {
-        setServerError(CREATE_FALLBACK);
+        setServerError(editing ? EDIT_FALLBACK : CREATE_FALLBACK);
       }
     }
   }
