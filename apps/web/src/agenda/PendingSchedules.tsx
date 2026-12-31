@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { todayLocal } from '../setlists/dates';
 import { useAgendaScope } from './AgendaContext';
 import type { MyAssignment } from './presence';
-import type { Role, Schedule } from './types';
+import type { Role } from './types';
 
 const PendingSchedulesContext = createContext(0);
 
@@ -49,12 +49,18 @@ export function PendingSchedulesProvider({ children }: { children: ReactNode }) 
   useEffect(() => {
     if (!api || !ministryId || !userId) return;
     // Escala excluída pode deixar uma atribuição para trás: Minha Escala não a mostra.
-    const count = async (mine: MyAssignment[]) => {
+    // Sem conexão não dá para saber, e ela conta.
+    const countExisting = async (mine: MyAssignment[]) => {
       const ids = pendingScheduleIds(mine, await api.listRoles(ministryId));
-      const found: (Schedule | null)[] = await Promise.all(
-        ids.map((id) => api.getSchedule(ministryId, id)),
+      const exists = await Promise.all(
+        ids.map((id) =>
+          api.getSchedule(ministryId, id).then(
+            (schedule) => schedule !== null,
+            () => true,
+          ),
+        ),
       );
-      return found.filter((s) => s !== null).length;
+      return exists.filter(Boolean).length;
     };
     // Só a leitura mais nova vale: a contagem chega depois da lista.
     let turn = 0;
@@ -69,7 +75,7 @@ export function PendingSchedulesProvider({ children }: { children: ReactNode }) 
           setCount(0);
           return;
         }
-        count(mine).then(
+        countExisting(mine).then(
           (total) => {
             if (current === turn) setCount(total);
           },

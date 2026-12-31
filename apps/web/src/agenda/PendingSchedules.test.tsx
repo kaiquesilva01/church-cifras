@@ -55,7 +55,10 @@ describe('PendingSchedulesProvider', () => {
       watchMyAssignments,
       listRoles,
       listSchedules: vi.fn(async () => []),
-      getSchedule: vi.fn(async (_m: string, id: string) => (id === 'excluida' ? null : { id })),
+      getSchedule: vi.fn(async (_m: string, id: string) => {
+        if (id === 'sem-rede') throw new Error('rede');
+        return id === 'excluida' ? null : { id };
+      }),
     } as unknown as AgendaApi;
     const scope = { api, ministryId: 'm', userId: 'ana', isAdmin: false };
     const view = render(
@@ -102,6 +105,12 @@ describe('PendingSchedulesProvider', () => {
     const { emit } = setup();
     await emit([mine('s1'), mine('excluida')]);
     expect(aba('Escala, 1 escala para responder')).toBeInTheDocument();
+  });
+
+  it('sem conexão para conferir a escala, ela conta', async () => {
+    const { emit } = setup();
+    await emit([mine('s1'), mine('sem-rede')]);
+    expect(aba('Escala, 2 escalas para responder')).toBeInTheDocument();
   });
 
   it('ao voltar ao app em outro dia, refaz a leitura a partir do novo dia', async () => {

@@ -126,6 +126,41 @@ describe('announceAssignment', () => {
     expect(calls[0]?.[0]?.message.body).toContain('Baixista · Culto');
   });
 
+  it('outra função na mesma escala, mais tarde: o aviso novo cita as duas', async () => {
+    const second = assignment({ roleId: 'vocal', createdAt: at(30) });
+    const { all, announce, calls } = setup([assignment()]);
+    await announce(assignment());
+    all.listAssignmentsOf = async () => [assignment(), second];
+    expect(await announce(second)).toBe('sent');
+    expect(calls.flat().map(({ message }) => message)).toMatchObject([
+      { tag: 'escala-s1' },
+      { tag: 'escala-s1', body: 'Baixista e Vocal · Culto de domingo · dom 22/11 às 19h30' },
+    ]);
+  });
+
+  it('sobra de escala excluída não derruba o aviso das outras', async () => {
+    const orphan = assignment({ scheduleId: 'excluida' });
+    const next = assignment({ createdAt: at(1) });
+    const { all, announce, calls } = setup([orphan, next]);
+    all.getSchedule = async (_m, id) =>
+      id === 'excluida' ? null : { title: 'Culto de domingo', time: '19:30' };
+    expect(await announce(next)).toBe('sent');
+    expect(calls[0]?.[0]?.message.title).toBe('Você está na escala');
+  });
+
+  it('falha ao ler a escala não gasta a marca: o próximo aviso recupera', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { all, announce, markers } = setup([assignment()]);
+    const { getSchedule } = all;
+    all.getSchedule = async () => {
+      throw new Error('rede');
+    };
+    expect(await announce(assignment())).toBe('failed');
+    expect(markers.size).toBe(0);
+    all.getSchedule = getSchedule;
+    expect(await announce(assignment())).toBe('sent');
+  });
+
   it('removida e criada de novo: avisa a nova', async () => {
     const again = assignment({ createdAt: at(5) });
     const { announce, calls } = setup([again]);

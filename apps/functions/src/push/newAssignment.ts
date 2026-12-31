@@ -76,11 +76,15 @@ function isAfter(a: AssignmentRecord, b: AssignmentRecord): boolean {
 const joinNames = (names: string[]): string =>
   names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} e ${names.at(-1)}`;
 
-/** Mensagem para as atribuições de um mesmo momento. `null` quando não há como dizer a data. */
+/**
+ * Mensagem para as atribuições ainda não avisadas (`fresh`). `pending` são todas as sem resposta: o aviso
+ * de uma escala substitui o anterior dela no aparelho, então cita todas as funções. `null` sem data válida.
+ */
 export function buildAssignmentMessage(
   ministryId: string,
   memberId: string,
   fresh: readonly AssignmentRecord[],
+  pending: readonly AssignmentRecord[],
   roleNames: ReadonlyMap<string, string>,
   schedule: ScheduleRecord,
 ): RepertorioSend | null {
@@ -97,7 +101,9 @@ export function buildAssignmentMessage(
     respectSwitch: true,
   };
   if (dateOf.size === 1) {
-    const roles = joinNames(byDate.map((a) => roleNames.get(a.roleId) ?? ''));
+    const roles = joinNames(
+      pending.filter((a) => a.scheduleId === scheduleId).map((a) => roleNames.get(a.roleId) ?? ''),
+    );
     return {
       ...base,
       title: 'Você está na escala',
@@ -111,7 +117,8 @@ export function buildAssignmentMessage(
     title: `Você está em ${dateOf.size} escalas`,
     body: `${joinNames([...new Set(dates)])}. Toque para responder.`,
     link: '/agenda?aba=minha-escala',
-    tag: `escalas-${ministryId}`,
+    // Uma por aviso: outro lote não apaga da tela as datas deste.
+    tag: `escalas-${Math.max(...fresh.map((a) => a.createdAt.getTime()))}`,
   };
 }
 
@@ -145,7 +152,15 @@ export async function announceAssignment(
 
     // Mesmo que esta tenha sido removida ou respondida, as anteriores deixaram o aviso para ela.
     const since = mine.createdAt.getTime() - WINDOW_MS;
-    const recent = pending.filter((a) => a.createdAt.getTime() >= since);
+    const candidates = pending.filter((a) => a.createdAt.getTime() >= since);
+    // Antes de marcar: escala excluída sai sem derrubar as outras, e uma falha aqui não gasta a marca.
+    const ids = [...new Set(candidates.map((a) => a.scheduleId))];
+    const schedules = new Map(
+      await Promise.all(
+        ids.map(async (id) => [id, await deps.getSchedule(ministryId, id)] as const),
+      ),
+    );
+    const recent = candidates.filter((a) => schedules.get(a.scheduleId));
     if (recent.length === 0) return 'gone';
 
     // Uma marca por atribuição, antes do envio: nem reentrega nem outro aviso repetem a mesma.
@@ -160,12 +175,17 @@ export async function announceAssignment(
       ),
     );
     const fresh = recent.filter((_, i) => claims[i] === 'created');
-    const [first] = fresh;
-    if (first === undefined) return 'already-announced';
+    const schedule = fresh[0] && schedules.get(fresh[0].scheduleId);
+    if (!schedule) return 'already-announced';
 
-    const schedule = await deps.getSchedule(ministryId, first.scheduleId);
-    if (schedule === null) return 'gone';
-    const input = buildAssignmentMessage(ministryId, mine.memberId, fresh, roleNames, schedule);
+    const input = buildAssignmentMessage(
+      ministryId,
+      mine.memberId,
+      fresh,
+      pending,
+      roleNames,
+      schedule,
+    );
     if (input === null) return 'invalid';
 
     const outcome = await sendToDevices(deps, input);
