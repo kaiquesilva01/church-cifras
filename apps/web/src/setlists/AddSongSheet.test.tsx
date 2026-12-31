@@ -64,6 +64,14 @@ describe('AddSongSheet', () => {
     expect(screen.getByRole('dialog').parentElement).toHaveClass('dialog-backdrop-top');
   });
 
+  it('closes from the handle, which stays out of the accessibility tree', () => {
+    const { onClose } = renderSheet();
+    const handle = document.querySelector('.dialog-head-handle')!;
+    expect(handle).toHaveAttribute('aria-hidden', 'true');
+    fireEvent.click(handle);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('closes with Escape', () => {
     const { onClose } = renderSheet();
     fireEvent.keyDown(document, { key: 'Escape' });

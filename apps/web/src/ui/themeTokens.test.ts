@@ -72,13 +72,12 @@ describe('theme tokens', () => {
     expect(last('color')).toBe('var(--color-text)');
   });
 
-  it('styles the convite cards with the shared shadow token, 44 px tap targets and the accent tile', () => {
+  it('styles the convite cards with the shared shadow token, a 44 px action, a 40 px × and the accent tile', () => {
     const install = readFileSync(resolve(import.meta.dirname, 'redesign-install.css'), 'utf8');
     expect(install).toMatch(/\.convite \{[^}]*box-shadow: var\(--shadow-pop\);/);
-    expect(install).toMatch(/\.convite__close \{[^}]*width: 44px;[^}]*height: 44px;/);
+    expect(install).toMatch(/\.convite__close \{[^}]*width: 40px;[^}]*height: 40px;/);
     expect(install).toMatch(/\.convite__action \{[^}]*min-height: 44px;/);
     expect(install).toMatch(/\.convite__action span \{[^}]*height: 36px;/);
-    expect(install).toMatch(/\.convite__close span \{[^}]*width: 28px;[^}]*height: 28px;/);
     expect(install).toMatch(/\.convite__tile \{[^}]*background: var\(--color-accent-soft\);/);
   });
 

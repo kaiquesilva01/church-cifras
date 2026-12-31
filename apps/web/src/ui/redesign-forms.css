@@ -150,9 +150,9 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  /* Desfaz o padding horizontal de 16px do .dialog: o cabeçalho vai até as bordas. */
-  margin: 0 -16px;
-  padding: 20px 20px 0;
+  /* Desfaz o padding horizontal de 20px do .dialog: o cabeçalho vai até as bordas. */
+  margin: 0 -20px;
+  padding: 0 20px;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface);
 }
@@ -167,40 +167,101 @@
   gap: 8px;
 }
 
+/* Alça no topo da janela: atalho de toque para fechar (o × é o controle acessível). */
+.dialog-head-handle {
+  display: flex;
+  justify-content: center;
+  /* Só em volta da alça: um toque solto no topo não fecha a janela. */
+  width: 96px;
+  margin: 0 auto;
+  padding: 12px 0;
+  cursor: pointer;
+}
+
+.dialog-head > .dialog-head-row {
+  margin-bottom: 20px;
+}
+
+.dialog-head .dialog-title {
+  font-size: 1.25rem;
+  letter-spacing: -0.015em;
+}
+
 .dialog-head-row .dialog-title {
   flex: 1;
   min-width: 0;
   margin: 0;
 }
 
-/* × de diálogo: alvo de 44 px com disco de 22 px, como o × da busca (.search-clear). */
+/* × que fecha (janela, folha e convite): botão âmbar de 40 × 40 px, alvo incluído. É um só desenho
+   no app; o × que limpa um campo (.search-clear) continua neutro e pequeno. */
 .dialog-close {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
-  margin: 0 -11px 0 0;
+  width: 40px;
+  height: 40px;
+  margin: 0;
   padding: 0;
   border: 0;
   background: none;
-  color: var(--color-muted);
   cursor: pointer;
 }
 
-.dialog-close > span {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border: 1px solid var(--color-border-strong);
+.dialog-close > span,
+.convite__close > span {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--color-accent-border);
   border-radius: 50%;
-  background: var(--color-elevated);
-  color: var(--color-muted);
-  font-size: 15px;
-  line-height: 1;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  /* O × da fonte muda de tamanho e de centro em cada aparelho: some, e os traços abaixo o desenham. */
+  font-size: 0;
+  transition: transform 120ms ease;
+}
+
+.dialog-close > span::before,
+.dialog-close > span::after,
+.convite__close > span::before,
+.convite__close > span::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 14px;
+  border-top: 2px solid currentColor;
+  border-radius: 1px;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.dialog-close > span::after,
+.convite__close > span::after {
+  transform: translate(-50%, -50%) rotate(-45deg);
+}
+
+.dialog-close:active:not(:disabled) > span,
+.convite__close:active > span {
+  transform: scale(0.94);
+}
+
+.dialog-close:focus-visible,
+.convite__close:focus-visible {
+  border-radius: 50%;
+}
+
+.dialog-close:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog-close > span,
+  .convite__close > span {
+    transition: none;
+  }
 }
 
 /* Import table status pills share the app's pill look */

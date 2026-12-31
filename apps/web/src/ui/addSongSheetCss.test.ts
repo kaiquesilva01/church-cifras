@@ -21,7 +21,7 @@ describe('add-song sheet css', () => {
     const head = rule(forms, '.dialog-head');
     expect(head).toMatch(/position:\s*sticky/);
     expect(head).toMatch(/top:\s*0/);
-    expect(head).toMatch(/margin:\s*0 -16px/);
+    expect(head).toMatch(/margin:\s*0 -20px/);
     expect(head).toMatch(/background:\s*var\(--color-surface\)/);
   });
 
@@ -34,8 +34,39 @@ describe('add-song sheet css', () => {
     expect(rule(forms, '.dialog-head')).toMatch(/border-bottom:\s*1px solid var\(--color-border\)/);
   });
 
-  it('gives the header × a 44px touch target', () => {
-    expect(rule(forms, '.dialog-close')).toMatch(/width:\s*44px/);
-    expect(rule(forms, '.dialog-close')).toMatch(/height:\s*44px/);
+  it('gives the header × a 40px box, touch target included', () => {
+    expect(rule(forms, '.dialog-close')).toMatch(/width:\s*40px/);
+    expect(rule(forms, '.dialog-close')).toMatch(/height:\s*40px/);
+  });
+
+  it('draws every closing × (windows, sheets and invites) as the same 40px amber disc', () => {
+    const disc = rule(forms, '.dialog-close > span,\n.convite__close > span');
+    expect(disc).toMatch(/width:\s*40px/);
+    expect(disc).toMatch(/height:\s*40px/);
+    expect(disc).toMatch(/background:\s*var\(--color-accent-soft\)/);
+    expect(disc).toMatch(/border:\s*1px solid var\(--color-accent-border\)/);
+    expect(disc).toMatch(/color:\s*var\(--color-accent-text\)/);
+  });
+
+  it('hides the × glyph only because the two strokes draw it', () => {
+    expect(rule(forms, '.dialog-close > span,\n.convite__close > span')).toMatch(/font-size:\s*0/);
+    const strokes = rule(
+      forms,
+      '.dialog-close > span::before,\n.dialog-close > span::after,\n.convite__close > span::before,\n.convite__close > span::after',
+    );
+    expect(strokes).toMatch(/content:\s*''/);
+    expect(strokes).toMatch(/border-top:\s*2px solid currentColor/);
+  });
+
+  it('keeps the header margin equal to the dialog padding, so it reaches both edges', () => {
+    expect(rule(forms, '.dialog')).toMatch(/padding:\s*20px/);
+  });
+
+  it('leaves 20px between the title row and the search', () => {
+    expect(rule(forms, '.dialog-head > .dialog-head-row')).toMatch(/margin-bottom:\s*20px/);
+  });
+
+  it('closes only near the handle, not on the whole top strip', () => {
+    expect(rule(forms, '.dialog-head-handle')).toMatch(/width:\s*96px/);
   });
 });
