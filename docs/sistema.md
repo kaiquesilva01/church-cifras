@@ -119,6 +119,7 @@ Leitura: membro do ministério (pelo documento do ministério) ou admin da app, 
 | `config/push` | `enabled` (interruptor dos avisos; sem o doc, liga; só o booleano `false` desliga, a string `"false"` não) | nenhuma; só Admin SDK e console |
 | `avisosEnviados/{setlistId}_novo` | `setlistId`, `tipo` (`novo`), `createdAt`, `expiresAt` (o maior valor entre agora + 60 dias e o `expiresAt` do repertório; marca do aviso de repertório novo) | nenhuma; só Functions |
 | `avisosEnviados/{setlistId}_{vespera\|dia\|perto}_{rehearsalAtMs}` | `setlistId`, `tipo` (`vespera`/`dia`/`perto`), `rehearsalAt`, `createdAt`, `expiresAt` (mesma regra do repertório novo); marca dos lembretes do ensaio (#102, #121) | nenhuma; só Functions |
+| `avisosEnviados/escala_{scheduleId}_{memberId}_{roleId}_{createdAtMs}` | `scheduleId`, `tipo` (`escala`), `createdAt`, `expiresAt` (60 dias); marca do aviso a quem foi escalado (#229) | nenhuma; só Functions |
 
 - `slug` do tom = tom com `#` trocado por `s` (id do documento). Um tom existe uma vez por música; quem gerar o mesmo tom depois recebe "já existe" e o sistema abre o existente.
 - Tom gerado exige que `derivedFromKey` seja um tom feito à mão da mesma música e do mesmo modo (maior/menor); `writer` gerado é sempre `overlay`.
@@ -154,6 +155,7 @@ Todas exportadas por `apps/functions/src/index.ts` (algumas definidas em submód
 | `sendTestPush` | callable | membro, admin | Envia "Aviso de teste" só aos aparelhos do chamador; ignora o interruptor; responde `{ sent, failed, pruned }` (só contagens; `pruned` são aparelhos apagados por token morto) |
 | `onMinistrySetlistWritten` | Firestore (`ministries/{ministryId}/setlists/{setlistId}`) | automático | Avisa "Novo repertório" aos aparelhos de membros e admins daquele ministério quando o repertório chega a 4 louvores; uma vez por repertório (marca em `avisosEnviados`); não avisa quem gravou; só aparelhos da mesma origem; respeita `config/push` |
 | `sendRehearsalReminders` | agendada, a cada minuto (`America/Sao_Paulo`); lê o grupo `setlists` | automático | Avisa o ensaio com horário em até 24 h: "Ensaio amanhã às HHhMM" (24 h antes), "Ensaio hoje às HHhMM" (08h00 do dia, ensaio às 11h00 ou depois) e "Ensaio em N min" / "Ensaio em 1 hora" (até 60 min antes, retroativo); uma vez por horário, a membros e admins, inclusive quem gravou; só aparelhos da mesma origem; respeita `config/push` |
+| `onAssignmentCreated` | Firestore (`ministries/{ministryId}/schedules/{scheduleId}/assignments/{assignmentId}`, criação) | automático | Avisa a pessoa escalada (#229), só nos aparelhos dela, pelo app de produção; não avisa quem se escalou; respeita `config/push` |
 | `health` | callable | qualquer chamada | Verificação de saúde |
 
 Avisos (push): o auxiliar `sendToDevices` (`apps/functions/src/push/send.ts`) envia em lotes de 500 mensagens, usa o link da origem de cada aparelho, ignora o aparelho de quem não é membro do ministério do repertório, apaga o de quem não tem ministério nenhum, poda só tokens inválidos e respeita `config/push` quando pedido. O gatilho do repertório novo é `onMinistrySetlistWritten` (regra abaixo); o lembrete do ensaio é `sendRehearsalReminders` (regra abaixo).
@@ -176,6 +178,13 @@ Regra dos lembretes do ensaio:
 - Três avisos, cada um numa faixa: véspera (ensaio em (agora + 24 h − 10 min, agora + 24 h]); no dia (agora entre 08h00 e 08h10 de Brasília, ensaio no mesmo dia às 11h00 ou depois); 1 hora (ensaio em (agora, agora + 60 min]; é o único retroativo). Todos com a tag `setlist-{id}-ensaio`, que substitui o aviso anterior no aparelho e alerta de novo (`renotify`).
 - Uma vez por horário: `avisosEnviados/{setlistId}_{tipo}_{rehearsalAtMs}` é criada antes do envio. Marca antiga `perto` vale para o aviso de 1 hora.
 - Horário mudou: se a marca de maior `createdAt` entre as marcas de ensaios ainda futuros (véspera, dia e 1 hora; marcas `agora` e de repertório novo não contam) é de outro horário, o título vira `Ensaio mudou para HHhMM` (mesmo dia) ou `Ensaio mudou para dom 22/11 às HHhMM`. Horas e datas em Brasília (America/Sao_Paulo, sem horário de verão); sem `rehearsalAt`, ou com a hora passada, não avisa.
+
+Regra do aviso a quem foi escalado (#229):
+
+- Espera 10 s depois de criada a atribuição. Removida ou respondida nesse tempo, não entra no aviso; se veio outra para a mesma pessoa no mesmo ministério, só a última avisa, por todas as dos últimos 10 min ainda sem marca (uma marca por atribuição, então nenhuma é avisada duas vezes). Assim, "Replicar no mês" manda um aviso só.
+- Uma escala: "Você está na escala", com função, título, dia e hora, e abre a escala (outra função na mesma escala, depois, avisa de novo citando todas). Várias: "Você está em N escalas", com as datas, e abre Minha Escala.
+- Só escalas de hoje em diante, sem resposta e com função existente. Remover alguém da escala não avisa. Falha de envio só entra no log.
+- No app, com ou sem avisos ativos: o número de escalas sem resposta (de hoje em diante, no ministério atual) aparece ao vivo na aba Escala da barra inferior e em Minha Escala, e some quando a pessoa responde.
 
 ### Deploy e produção (`docs/deploy.md`)
 
