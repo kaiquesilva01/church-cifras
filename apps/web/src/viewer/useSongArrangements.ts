@@ -1,10 +1,7 @@
 import { compareKeys, keySlug } from '@cifras/chords';
 import { useEffect, useMemo, useState } from 'react';
 import type { CatalogApi } from '../catalog/catalogApi';
-import type {
-  ArrangementSummary,
-  PdfArrangementSummary,
-} from '../catalog/types';
+import type { ArrangementSummary, PdfArrangementSummary } from '../catalog/types';
 
 /** Lista completa do song (PDF e texto): existência de tom e "já salvo". */
 export type ArrangementView = ArrangementSummary & { slug: string };

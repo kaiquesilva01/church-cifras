@@ -316,8 +316,7 @@ export function createCatalogApi({
       const createdBy = uid();
       // songLyrics é create-only: só grava a letra se a música ainda não tem uma (vinda de PDF, por exemplo).
       const lyricsMissing =
-        input.lyrics.trim() !== '' &&
-        !(await getDoc(doc(db, 'songLyrics', songId))).exists();
+        input.lyrics.trim() !== '' && !(await getDoc(doc(db, 'songLyrics', songId))).exists();
       const batch = writeBatch(db);
       batch.set(
         doc(db, 'songs', songId, 'arrangements', keySlug(input.key)),

@@ -15,11 +15,15 @@ describe('arrangementInfo', () => {
   });
 
   it('string vazia vira null', () => {
-    expect(arrangementInfo('D', { key: 'D', source: 'handmade', storagePath: '' }).storagePath).toBeNull();
+    expect(
+      arrangementInfo('D', { key: 'D', source: 'handmade', storagePath: '' }).storagePath,
+    ).toBeNull();
   });
 
   it('campo não string vira null', () => {
-    expect(arrangementInfo('D', { key: 'D', source: 'handmade', storagePath: 42 }).storagePath).toBeNull();
+    expect(
+      arrangementInfo('D', { key: 'D', source: 'handmade', storagePath: 42 }).storagePath,
+    ).toBeNull();
   });
 
   it('campos ausentes viram string vazia em key e source, como nos adaptadores', () => {

@@ -69,11 +69,24 @@ describe('useSongArrangements', () => {
     const { result } = renderHook(() => useSongArrangements(api, 's1'));
     act(() =>
       onData([
-        { key: 'D', source: 'handmade', writer: 'text', text: 'D  G\nLetra', derivedFromKey: null, collisions: 0 },
+        {
+          key: 'D',
+          source: 'handmade',
+          writer: 'text',
+          text: 'D  G\nLetra',
+          derivedFromKey: null,
+          collisions: 0,
+        },
       ]),
     );
     const [view] = result.current.arrangements;
-    expect(view).toMatchObject({ key: 'D', slug: 'D', source: 'handmade', writer: 'text', text: 'D  G\nLetra' });
+    expect(view).toMatchObject({
+      key: 'D',
+      slug: 'D',
+      source: 'handmade',
+      writer: 'text',
+      text: 'D  G\nLetra',
+    });
     expect(view).not.toHaveProperty('storagePath');
   });
 });

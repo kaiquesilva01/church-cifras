@@ -174,10 +174,7 @@ export function ViewerPage({
   );
   // Só PDF: o que a tela mostra e usa como fonte. A lista completa (allArrangements) conta texto
   // para existência de tom e "já salvo" (a Rule nega gerar por cima de texto).
-  const arrangements = useMemo(
-    () => allArrangements.filter(isPdfArrangement),
-    [allArrangements],
-  );
+  const arrangements = useMemo(() => allArrangements.filter(isPdfArrangement), [allArrangements]);
   const wide = useWide(matchMedia);
 
   const selected = useMemo(() => {

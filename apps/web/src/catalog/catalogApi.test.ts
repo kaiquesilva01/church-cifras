@@ -163,7 +163,11 @@ describe('saveUpload', () => {
         createSongWithArrangement: vi.fn(() => Promise.reject(denied)),
         addArrangement: vi.fn(() => Promise.reject(denied)),
         getArrangement: vi.fn(() =>
-          Promise.resolve({ source: 'handmade' as const, writer: 'upload' as const, storagePath: 'p' }),
+          Promise.resolve({
+            source: 'handmade' as const,
+            writer: 'upload' as const,
+            storagePath: 'p',
+          }),
         ),
       });
       const plan: UploadPlan =
@@ -264,9 +268,7 @@ describe('readArrangement', () => {
   });
 
   it('descarta source inválido', () => {
-    expect(
-      readArrangement({ key: 'D', source: 'other', writer: 'text', text: 'x' }),
-    ).toBeNull();
+    expect(readArrangement({ key: 'D', source: 'other', writer: 'text', text: 'x' })).toBeNull();
   });
 });
 

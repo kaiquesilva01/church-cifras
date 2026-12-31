@@ -25,10 +25,7 @@ describe('pickHandmadeSource', () => {
 
   it('prefers the PDF when text and PDF are both present', () => {
     expect(
-      pickHandmadeSource([
-        { writer: 'text' },
-        { writer: 'upload', storagePath: 'songs/s1/a.pdf' },
-      ]),
+      pickHandmadeSource([{ writer: 'text' }, { writer: 'upload', storagePath: 'songs/s1/a.pdf' }]),
     ).toEqual({ storagePath: 'songs/s1/a.pdf' });
   });
 

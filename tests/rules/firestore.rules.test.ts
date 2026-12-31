@@ -171,13 +171,23 @@ describe('firestore.rules', () => {
     });
 
   it('allows generated derived from an existing handmade of the same mode', async () => {
-    await seedArrangement('Am', { key: 'Am', source: 'handmade', writer: 'upload', storagePath: 'songs/s1/Am-seed.pdf' });
+    await seedArrangement('Am', {
+      key: 'Am',
+      source: 'handmade',
+      writer: 'upload',
+      storagePath: 'songs/s1/Am-seed.pdf',
+    });
     const db = env.authenticatedContext('m1', { hasMinistry: true }).firestore();
     await assertSucceeds(setDoc(doc(db, 'songs/s1/arrangements/Fsm'), generatedData()));
   });
 
   it('allows generated derived from a sharp handmade key', async () => {
-    await seedArrangement('Cs', { key: 'C#', source: 'handmade', writer: 'upload', storagePath: 'songs/s1/Cs-seed.pdf' });
+    await seedArrangement('Cs', {
+      key: 'C#',
+      source: 'handmade',
+      writer: 'upload',
+      storagePath: 'songs/s1/Cs-seed.pdf',
+    });
     const db = memberDb();
     await assertSucceeds(
       setDoc(
@@ -199,12 +209,22 @@ describe('firestore.rules', () => {
   });
 
   it('denies generated with a different mode', async () => {
-    await seedArrangement('C', { key: 'C', source: 'handmade', writer: 'upload', storagePath: 'songs/s1/C-seed.pdf' });
+    await seedArrangement('C', {
+      key: 'C',
+      source: 'handmade',
+      writer: 'upload',
+      storagePath: 'songs/s1/C-seed.pdf',
+    });
     const db = memberDb();
     await assertFails(
       setDoc(doc(db, 'songs/s1/arrangements/Fsm'), generatedData({ derivedFromKey: 'C' })),
     );
-    await seedArrangement('Am', { key: 'Am', source: 'handmade', writer: 'upload', storagePath: 'songs/s1/Am-seed.pdf' });
+    await seedArrangement('Am', {
+      key: 'Am',
+      source: 'handmade',
+      writer: 'upload',
+      storagePath: 'songs/s1/Am-seed.pdf',
+    });
     await assertFails(
       setDoc(
         doc(db, 'songs/s1/arrangements/F'),
@@ -468,7 +488,12 @@ describe('firestore.rules', () => {
     });
 
     it('membro cria tom gerado a partir de tom feito à mão', async () => {
-      await seedArrangement('C', { key: 'C', source: 'handmade', writer: 'upload', storagePath: 'songs/s1/C-seed.pdf' });
+      await seedArrangement('C', {
+        key: 'C',
+        source: 'handmade',
+        writer: 'upload',
+        storagePath: 'songs/s1/C-seed.pdf',
+      });
       await assertSucceeds(
         setDoc(
           doc(membro(), 'songs/s1/arrangements/D'),
@@ -485,7 +510,12 @@ describe('firestore.rules', () => {
     });
 
     it('admin da app sem ministério também cria tom gerado', async () => {
-      await seedArrangement('C', { key: 'C', source: 'handmade', writer: 'upload', storagePath: 'songs/s1/C-seed.pdf' });
+      await seedArrangement('C', {
+        key: 'C',
+        source: 'handmade',
+        writer: 'upload',
+        storagePath: 'songs/s1/C-seed.pdf',
+      });
       const db = env.authenticatedContext('chefe', { appAdmin: true }).firestore();
       await assertSucceeds(
         setDoc(
@@ -551,7 +581,12 @@ describe('firestore.rules', () => {
     });
 
     it('slug com caixa trocada é negado (tom D gravado como d)', async () => {
-      await seedArrangement('C', { key: 'C', source: 'handmade', writer: 'upload', storagePath: 'songs/s1/C-seed.pdf' });
+      await seedArrangement('C', {
+        key: 'C',
+        source: 'handmade',
+        writer: 'upload',
+        storagePath: 'songs/s1/C-seed.pdf',
+      });
       await assertFails(
         setDoc(
           doc(membro(), 'songs/s1/arrangements/d'),
@@ -568,7 +603,12 @@ describe('firestore.rules', () => {
     });
 
     it('admin com role admin e sem claims novos não sobe nada, nem tom gerado', async () => {
-      await seedArrangement('C', { key: 'C', source: 'handmade', writer: 'upload', storagePath: 'songs/s1/C-seed.pdf' });
+      await seedArrangement('C', {
+        key: 'C',
+        source: 'handmade',
+        writer: 'upload',
+        storagePath: 'songs/s1/C-seed.pdf',
+      });
       const db = env
         .authenticatedContext('r', { role: 'admin', hasMinistry: false, canUploadSong: false })
         .firestore();
@@ -579,7 +619,12 @@ describe('firestore.rules', () => {
     });
 
     it('membro com role member e sem claims novos não cria tom gerado', async () => {
-      await seedArrangement('C', { key: 'C', source: 'handmade', writer: 'upload', storagePath: 'songs/s1/C-seed.pdf' });
+      await seedArrangement('C', {
+        key: 'C',
+        source: 'handmade',
+        writer: 'upload',
+        storagePath: 'songs/s1/C-seed.pdf',
+      });
       const db = env
         .authenticatedContext('r', { role: 'member', hasMinistry: false, canUploadSong: false })
         .firestore();
@@ -587,7 +632,12 @@ describe('firestore.rules', () => {
     });
 
     it('token com role admin e hasMinistry sem claim canUploadSong não sobe música (fallback por token)', async () => {
-      await seedArrangement('C', { key: 'C', source: 'handmade', writer: 'upload', storagePath: 'songs/s1/C-seed.pdf' });
+      await seedArrangement('C', {
+        key: 'C',
+        source: 'handmade',
+        writer: 'upload',
+        storagePath: 'songs/s1/C-seed.pdf',
+      });
       const db = env.authenticatedContext('h', { role: 'admin', hasMinistry: true }).firestore();
       await assertFails(setDoc(doc(db, 'songs/s2'), songData({ createdBy: 'h' })));
       await assertFails(setDoc(doc(db, 'songs/s1/arrangements/E'), handmadeE('h')));
@@ -596,7 +646,12 @@ describe('firestore.rules', () => {
     });
 
     it('token só com role member não sobe música, tom feito à mão nem letra, nem cria tom gerado', async () => {
-      await seedArrangement('C', { key: 'C', source: 'handmade', writer: 'upload', storagePath: 'songs/s1/C-seed.pdf' });
+      await seedArrangement('C', {
+        key: 'C',
+        source: 'handmade',
+        writer: 'upload',
+        storagePath: 'songs/s1/C-seed.pdf',
+      });
       const db = env.authenticatedContext('old', { role: 'member' }).firestore();
       await assertFails(setDoc(doc(db, 'songs/novo'), songData({ createdBy: 'old' })));
       await assertFails(setDoc(doc(db, 'songLyrics/s1'), lyricsData({ createdBy: 'old' })));
@@ -802,7 +857,9 @@ describe('arranjo em texto (#214)', () => {
   });
 
   it('nega: writer ausente, em texto e em PDF', async () => {
-    await assertFails(setDoc(doc(memberDb(), 'songs/s1/arrangements/D'), omit(textData(), 'writer')));
+    await assertFails(
+      setDoc(doc(memberDb(), 'songs/s1/arrangements/D'), omit(textData(), 'writer')),
+    );
     await assertFails(
       setDoc(doc(memberDb(), 'songs/s1/arrangements/Cs'), omit(pdfData(), 'writer')),
     );
@@ -812,9 +869,7 @@ describe('arranjo em texto (#214)', () => {
     await seedArrangement('D', pdfData({ key: 'D', storagePath: 'songs/s1/D-a.pdf' }));
     const db = memberDb();
     await assertFails(setDoc(doc(db, 'songs/s1/arrangements/Cs'), pdfData({ text: 'D G' })));
-    await assertFails(
-      setDoc(doc(db, 'songs/s1/arrangements/Eb'), generatedText({ text: 'D G' })),
-    );
+    await assertFails(setDoc(doc(db, 'songs/s1/arrangements/Eb'), generatedText({ text: 'D G' })));
   });
 
   it('nega: source generated com writer text', async () => {

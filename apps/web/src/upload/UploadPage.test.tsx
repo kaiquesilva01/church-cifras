@@ -162,7 +162,11 @@ describe('UploadPage', () => {
       api: {
         findSong: existing(),
         getArrangement: vi.fn(() =>
-          Promise.resolve({ source: 'generated' as const, writer: 'overlay' as const, storagePath: 'p' }),
+          Promise.resolve({
+            source: 'generated' as const,
+            writer: 'overlay' as const,
+            storagePath: 'p',
+          }),
         ),
       },
     });
@@ -241,7 +245,11 @@ describe('UploadPage', () => {
     const getArrangement = vi
       .fn()
       .mockResolvedValueOnce(null)
-      .mockResolvedValue({ source: 'handmade' as const, writer: 'upload' as const, storagePath: 'p' });
+      .mockResolvedValue({
+        source: 'handmade' as const,
+        writer: 'upload' as const,
+        storagePath: 'p',
+      });
     setup({ api: { findSong: existing(), getArrangement, addArrangement } });
     pick();
     fireEvent.click(await enabledButton('Adicionar tom G'));

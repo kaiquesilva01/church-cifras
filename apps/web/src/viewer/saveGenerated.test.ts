@@ -45,7 +45,11 @@ describe('saveGenerated', () => {
       const a = api({
         createGeneratedArrangement: vi.fn(() => Promise.reject(error)),
         getArrangement: vi.fn(() =>
-          Promise.resolve({ source: 'generated' as const, writer: 'overlay' as const, storagePath: 'songs/s1/A-y.pdf' }),
+          Promise.resolve({
+            source: 'generated' as const,
+            writer: 'overlay' as const,
+            storagePath: 'songs/s1/A-y.pdf',
+          }),
         ),
       });
       await expect(saveGenerated(a, input)).resolves.toEqual({ key: 'A', status: 'existing' });
@@ -73,7 +77,9 @@ describe('saveGenerated', () => {
   it('opens an existing text key on conflict (text occupies the key) and discards upload', async () => {
     const a = api({
       createGeneratedArrangement: vi.fn(() => Promise.reject(new ArrangementExistsError())),
-      getArrangement: vi.fn(() => Promise.resolve({ source: 'handmade' as const, writer: 'text' as const })),
+      getArrangement: vi.fn(() =>
+        Promise.resolve({ source: 'handmade' as const, writer: 'text' as const }),
+      ),
     });
     await expect(saveGenerated(a, input)).resolves.toEqual({ key: 'A', status: 'existing' });
     expect(a.deleteFile).toHaveBeenCalledWith('songs/s1/A-x.pdf');

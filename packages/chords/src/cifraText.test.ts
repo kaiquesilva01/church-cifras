@@ -16,7 +16,14 @@ describe('cifraTextStats', () => {
   });
 
   it('lyrics traz só linhas de letra, sem espaços nas pontas, unidas por \\n', () => {
-    const text = ['D          G', '   Grande é o Senhor   ', '', '[Refrão]', 'A          D', 'Sonda-me, ó Deus'].join('\n');
+    const text = [
+      'D          G',
+      '   Grande é o Senhor   ',
+      '',
+      '[Refrão]',
+      'A          D',
+      'Sonda-me, ó Deus',
+    ].join('\n');
     expect(cifraTextStats(text).lyrics).toBe('Grande é o Senhor\nSonda-me, ó Deus');
   });
 

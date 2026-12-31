@@ -296,7 +296,12 @@ describe('ViewerPage with text arrangements (#214)', () => {
   });
 
   it('with only text saved, the chips come from song.keys minus the text keys', () => {
-    const song = makeSong({ id: 's1', title: 'Sonda-me', keys: ['D', 'G'], handmadeKeys: ['D', 'G'] });
+    const song = makeSong({
+      id: 's1',
+      title: 'Sonda-me',
+      keys: ['D', 'G'],
+      handmadeKeys: ['D', 'G'],
+    });
     const api = fakeCatalogApi([song], {
       subscribeArrangements: (_id, cb) => {
         cb([textArrangementFixture('D')]);

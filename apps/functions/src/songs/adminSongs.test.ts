@@ -296,13 +296,7 @@ describe('deleteSong com texto (#214)', () => {
   it('apaga o texto sem arquivo e o PDF com arquivo', async () => {
     const { deps, log } = setup({ arrangements: [txt('D'), arr('G', 'handmade')] });
     await deleteSong(deps, { songId: 's1' });
-    expect(log).toEqual([
-      'doc:s1/D',
-      'doc:s1/G',
-      'file:songs/s1/G-x.pdf',
-      'lyrics:s1',
-      'song:s1',
-    ]);
+    expect(log).toEqual(['doc:s1/D', 'doc:s1/G', 'file:songs/s1/G-x.pdf', 'lyrics:s1', 'song:s1']);
   });
 });
 
