@@ -417,6 +417,30 @@ export async function deleteRole(id: string): Promise<void> {
 type FirestoreDoc = { name: string; fields: Record<string, { stringValue?: string }> };
 
 /** Atribuições gravadas de uma escala, direto do emulador (também de uma escala já excluída). */
+/** Apaga as escalas com esse título, e a equipe delas. */
+export async function deleteSchedulesTitled(title: string): Promise<void> {
+  const list = async (path: string) => {
+    const response = await ok(
+      await fetch(`${DOCS}/${path}?pageSize=300`, { headers: OWNER }),
+      `list ${path}`,
+    );
+    const { documents = [] } = (await response.json()) as {
+      documents?: (FirestoreDoc & { name: string })[];
+    };
+    return documents.map(({ name, fields }) => ({
+      path: `${path}/${name.split('/').pop()}`,
+      fields,
+    }));
+  };
+  const remove = async (path: string) =>
+    ok(await fetch(`${DOCS}/${path}`, { method: 'DELETE', headers: OWNER }), `delete ${path}`);
+  for (const schedule of await list(`ministries/${HAJALUZ}/schedules`)) {
+    if (schedule.fields.title?.stringValue !== title) continue;
+    for (const { path } of await list(`${schedule.path}/assignments`)) await remove(path);
+    await remove(schedule.path);
+  }
+}
+
 export async function assignmentsOf(
   scheduleId: string,
 ): Promise<Array<{ roleId?: string; date?: string; status?: string }>> {
