@@ -1,6 +1,7 @@
 // Preenche `songLyrics/{songId}` das músicas enviadas antes da busca por letra, a partir do PDF
 // do arranjo feito à mão. Só cria documentos que não existem; rodar de novo não grava nada.
 // As dependências (Firestore, Storage, pdf.js) ficam fora daqui: ver backfillCli.ts.
+import type { HandmadeSource } from './handmadePath';
 
 export const MAX_LYRICS_LENGTH = 20_000;
 export const DEFAULT_SAMPLES = 3;
@@ -10,7 +11,7 @@ export const PROGRESS_EVERY = 25;
 export interface BackfillDeps {
   listSongIds(): Promise<string[]>;
   hasLyrics(songId: string): Promise<boolean>;
-  handmadeStoragePath(songId: string): Promise<string | null>;
+  handmadeSource(songId: string): Promise<HandmadeSource>;
   readPdf(storagePath: string): Promise<Uint8Array>;
   lyricsFromPdf(pdf: Uint8Array): Promise<string>;
   writeLyrics(songId: string, text: string): Promise<boolean>; // create-only; false se já existe
@@ -20,6 +21,8 @@ export interface BackfillReport {
   written: number;
   existing: number;
   noPdf: string[];
+  /** Música cujo único arranjo feito à mão é texto (#214): não tem PDF para ler. */
+  textOnly: string[];
   noText: string[];
   failed: Array<{ songId: string; error: string }>;
   samples: Array<{ songId: string; text: string }>;
@@ -39,6 +42,7 @@ export async function backfillLyrics(
     written: 0,
     existing: 0,
     noPdf: [],
+    textOnly: [],
     noText: [],
     failed: [],
     samples: [],
@@ -53,12 +57,16 @@ export async function backfillLyrics(
         report.existing++;
         continue;
       }
-      const storagePath = await deps.handmadeStoragePath(songId);
-      if (storagePath === null) {
+      const source = await deps.handmadeSource(songId);
+      if (source === null) {
         report.noPdf.push(songId);
         continue;
       }
-      const text = (await deps.lyricsFromPdf(await deps.readPdf(storagePath)))
+      if (source === 'text-only') {
+        report.textOnly.push(songId);
+        continue;
+      }
+      const text = (await deps.lyricsFromPdf(await deps.readPdf(source.storagePath)))
         .trim()
         .slice(0, MAX_LYRICS_LENGTH);
       if (text === '') {

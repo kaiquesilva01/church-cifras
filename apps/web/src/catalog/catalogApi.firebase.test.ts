@@ -233,6 +233,7 @@ describe('createCatalogApi payloads', () => {
       {
         key: 'G',
         source: 'handmade',
+        writer: 'upload',
         storagePath: 'songs/s1/G-x.pdf',
         derivedFromKey: null,
         collisions: 0,
@@ -240,6 +241,7 @@ describe('createCatalogApi payloads', () => {
       {
         key: 'A',
         source: 'generated',
+        writer: 'upload',
         storagePath: 'songs/s1/A-x.pdf',
         derivedFromKey: 'G',
         collisions: 2,
@@ -276,23 +278,31 @@ describe('createCatalogApi payloads', () => {
     const api = createCatalogApi(services);
     const snap = (exists: boolean, source?: unknown) => ({
       exists: () => exists,
-      data: () => ({ source, storagePath: 'songs/s1/G-x.pdf' }),
+      data: () => ({ key: 'G', source, storagePath: 'songs/s1/G-x.pdf' }),
     });
     vi.mocked(getDoc).mockResolvedValueOnce(snap(false) as never);
     await expect(api.getArrangement('s1', 'G')).resolves.toBeNull();
     vi.mocked(getDoc).mockResolvedValueOnce(snap(true, 'generated') as never);
     await expect(api.getArrangement('s1', 'G')).resolves.toEqual({
+      key: 'G',
       source: 'generated',
+      writer: 'upload',
       storagePath: 'songs/s1/G-x.pdf',
+      derivedFromKey: null,
+      collisions: 0,
     });
     vi.mocked(getDoc).mockResolvedValueOnce(snap(true, 'handmade') as never);
     await expect(api.getArrangement('s1', 'G')).resolves.toEqual({
+      key: 'G',
       source: 'handmade',
+      writer: 'upload',
       storagePath: 'songs/s1/G-x.pdf',
+      derivedFromKey: null,
+      collisions: 0,
     });
     vi.mocked(getDoc).mockResolvedValueOnce({
       exists: () => true,
-      data: () => ({ source: 'handmade', storagePath: '' }),
+      data: () => ({ key: 'G', source: 'handmade', storagePath: '' }),
     } as never);
     await expect(api.getArrangement('s1', 'G')).resolves.toBeNull();
     vi.mocked(getDoc).mockResolvedValueOnce(snap(true, 'weird') as never);
@@ -402,5 +412,107 @@ describe('createCatalogApi payloads', () => {
     const bytes = await createCatalogApi(services).getPdfBytes('songs/s1/G-abc.pdf');
     expect(getBlob).toHaveBeenCalledWith({ path: 'songs/s1/G-abc.pdf' });
     expect(bytes).toEqual(new Uint8Array([37, 80, 68, 70]));
+  });
+});
+
+describe('createCatalogApi text arrangements (#214)', () => {
+  const text = 'D          G\nGrande é o Senhor';
+  const textArr = {
+    key: 'D',
+    source: 'handmade',
+    derivedFromKey: null,
+    writer: 'text',
+    text,
+    chordCount: 2,
+    collisions: 0,
+    createdBy: 'u1',
+    createdAt: '<ts>',
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('createSongWithTextArrangement writes song, text arrangement and lyrics in one batch', async () => {
+    await createCatalogApi(services).createSongWithTextArrangement({
+      songId: 's1',
+      title: 'Sonda-me',
+      artistName: 'Aline Barros',
+      key: 'D',
+      text,
+      chordCount: 2,
+      lyrics: 'Grande é o Senhor',
+    });
+    expect(batchSet).toHaveBeenCalledTimes(3);
+    const [songRef] = batchSet.mock.calls[0] as [{ path: string }, object];
+    expect(songRef.path).toBe('songs/s1');
+    const [arrRef, arrData] = batchSet.mock.calls[1] as [{ path: string }, object];
+    expect(arrRef.path).toBe('songs/s1/arrangements/D');
+    expect(arrData).toEqual(textArr);
+    expect(arrData).not.toHaveProperty('storagePath');
+    const [lyricsRef, lyricsData] = batchSet.mock.calls[2] as [{ path: string }, object];
+    expect(lyricsRef.path).toBe('songLyrics/s1');
+    expect(lyricsData).toEqual({
+      text: 'Grande é o Senhor',
+      createdBy: 'u1',
+      createdAt: '<ts>',
+    });
+    expect(batchCommit).toHaveBeenCalledTimes(1);
+  });
+
+  it('createSongWithTextArrangement skips songLyrics when the letter is empty', async () => {
+    await createCatalogApi(services).createSongWithTextArrangement({
+      songId: 's1',
+      title: 'Sonda-me',
+      artistName: 'Aline Barros',
+      key: 'D',
+      text,
+      chordCount: 2,
+      lyrics: '',
+    });
+    expect(batchSet).toHaveBeenCalledTimes(2);
+  });
+
+  it('addTextArrangement writes the lyrics when songLyrics does not exist yet', async () => {
+    vi.mocked(getDoc).mockResolvedValueOnce({ exists: () => false } as never);
+    await createCatalogApi(services).addTextArrangement('s1', {
+      key: 'D',
+      text,
+      chordCount: 2,
+      lyrics: 'Grande é o Senhor',
+    });
+    expect(getDoc).toHaveBeenCalledWith(expect.objectContaining({ path: 'songLyrics/s1' }));
+    expect(batchSet).toHaveBeenCalledTimes(2);
+    const [arrRef, arrData] = batchSet.mock.calls[0] as [{ path: string }, object];
+    expect(arrRef.path).toBe('songs/s1/arrangements/D');
+    expect(arrData).toEqual(textArr);
+    const [lyricsRef] = batchSet.mock.calls[1] as [{ path: string }, object];
+    expect(lyricsRef.path).toBe('songLyrics/s1');
+    expect(batchCommit).toHaveBeenCalledTimes(1);
+  });
+
+  it('addTextArrangement keeps the existing lyrics and writes only the arrangement', async () => {
+    vi.mocked(getDoc).mockResolvedValueOnce({ exists: () => true } as never);
+    await createCatalogApi(services).addTextArrangement('s1', {
+      key: 'D',
+      text,
+      chordCount: 2,
+      lyrics: 'Outra letra',
+    });
+    expect(batchSet).toHaveBeenCalledTimes(1);
+    const [arrRef] = batchSet.mock.calls[0] as [{ path: string }, object];
+    expect(arrRef.path).toBe('songs/s1/arrangements/D');
+    expect(batchCommit).toHaveBeenCalledTimes(1);
+  });
+
+  it('addTextArrangement with empty lyrics does not read or write songLyrics', async () => {
+    await createCatalogApi(services).addTextArrangement('s1', {
+      key: 'D',
+      text,
+      chordCount: 2,
+      lyrics: '',
+    });
+    expect(getDoc).not.toHaveBeenCalled();
+    expect(batchSet).toHaveBeenCalledTimes(1);
   });
 });

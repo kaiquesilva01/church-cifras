@@ -6,7 +6,7 @@ import { AuthContext, type AuthState } from '../auth/useAuth';
 import { ArrangementExistsError } from '../catalog/catalogApi';
 import type { SongSummary } from '../catalog/types';
 import { SongsProvider } from '../catalog/SongsProvider';
-import { fakeCatalogApi, makeSong } from '../test/fakeCatalogApi';
+import { fakeCatalogApi, makeSong, textArrangementFixture } from '../test/fakeCatalogApi';
 import { authStateFor } from '../test/authState';
 import { loadFontFromDisk, sheetInG } from './transposeFixtures';
 import { ViewerPage, type ViewerPageProps } from './ViewerPage';
@@ -512,5 +512,33 @@ describe('ViewerPage change key', () => {
     const panel = screen.getByRole('complementary');
     expect(within(panel).getByText('Mudar tom · original G')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('ViewerPage change key with a text arrangement (#214)', () => {
+  it('a key already saved as text is "salvo" and opens the existing one, never generates', async () => {
+    const api = fakeCatalogApi([songG], {
+      subscribeArrangements: (_id, cb) => {
+        cb([
+          {
+            key: 'G',
+            source: 'handmade',
+            writer: 'upload',
+            storagePath: 'songs/s1/G-abc.pdf',
+            derivedFromKey: null,
+            collisions: 0,
+          },
+          textArrangementFixture('D'),
+        ]);
+        return () => undefined;
+      },
+    });
+    renderViewer({ api });
+    await openPanel();
+    fireEvent.click(screen.getByRole('button', { name: 'D, salvo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir D' }));
+    expect(where()).toBe('/musicas/s1?tom=D');
+    expect(api.createGeneratedArrangement).not.toHaveBeenCalled();
+    expect(api.getPdfBytes).not.toHaveBeenCalledWith(expect.stringContaining('D'));
   });
 });

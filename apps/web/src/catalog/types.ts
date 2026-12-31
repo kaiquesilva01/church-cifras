@@ -12,13 +12,39 @@ export interface SongSummary {
   bpm?: number;
 }
 
-export interface ArrangementSummary {
+interface ArrangementBase {
   key: KeyName;
   source: 'handmade' | 'generated';
-  storagePath: string;
   derivedFromKey: KeyName | null;
   collisions: number;
 }
+
+/** Arranjo com PDF no Storage. `writer: 'upload'` é feito à mão; `'overlay'` é gerado. */
+export interface PdfArrangementSummary extends ArrangementBase {
+  writer: 'upload' | 'overlay';
+  storagePath: string;
+}
+
+/** Arranjo em texto (#214): feito à mão, sem PDF. */
+export interface TextArrangementSummary extends ArrangementBase {
+  source: 'handmade';
+  writer: 'text';
+  text: string;
+}
+
+export type ArrangementSummary = PdfArrangementSummary | TextArrangementSummary;
+
+/** Guarda: `true` só para arranjo com PDF. Use antes de ler `storagePath`. */
+export function isPdfArrangement<T extends ArrangementSummary>(
+  a: T,
+): a is Extract<T, PdfArrangementSummary> {
+  return a.writer !== 'text';
+}
+
+/** Resposta de `getArrangement`: texto não tem `storagePath`. */
+export type ArrangementRef =
+  | Pick<PdfArrangementSummary, 'source' | 'writer' | 'storagePath'>
+  | Pick<TextArrangementSummary, 'source' | 'writer'>;
 
 export interface ArtistSummary {
   id: string;
@@ -46,6 +72,22 @@ export interface NewSongInput extends NewArrangementInput {
   artistName: string;
   /** Letra lida do PDF; vazia não grava `songLyrics`. */
   lyrics: string;
+}
+
+/** Arranjo de texto (#214) a gravar; `text` já passou por `prepareTextArrangement`. */
+export interface NewTextArrangementInput {
+  key: KeyName;
+  text: string;
+  chordCount: number;
+  /** Letra do próprio texto; vazia não grava `songLyrics`. */
+  lyrics: string;
+}
+
+export interface NewSongWithTextInput extends NewTextArrangementInput {
+  /** Id reservado com `newSongId()`. */
+  songId: string;
+  title: string;
+  artistName: string;
 }
 
 export type UploadPlan = {
