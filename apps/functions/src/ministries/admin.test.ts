@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { DEFAULT_ROLES } from './defaultRoles';
 import { createMinistry, setAppAdmin, updateMinistry } from './admin';
 import { createFakeMinistryDeps, NOW } from './fakeDeps';
 
@@ -23,6 +25,42 @@ describe('createMinistry', () => {
       createdAt: NOW,
       updatedAt: NOW,
     });
+  });
+
+  it('o ministério novo já nasce com as funções da escala', async () => {
+    const { deps, docs } = createFakeMinistryDeps(base);
+    await createMinistry(deps, 'app', { name: 'Vida Nova', city: 'Sumaré' });
+    const prefix = 'ministries/vida-nova/roles/';
+    const roles = [...docs].filter(([path]) => path.startsWith(prefix));
+    const look = (name: string, section: string, icon: string) => ({
+      name,
+      section,
+      icon,
+      createdBy: 'app',
+      createdAt: NOW,
+    });
+    expect(Object.fromEntries(roles.map(([p, data]) => [p.slice(prefix.length), data]))).toEqual({
+      'ministro-a': look('Ministro(a)', 'voz', 'coroa'),
+      'backing-vocal': look('Backing Vocal', 'voz', 'microfone'),
+      baixista: look('Baixista', 'banda', 'baixo'),
+      baterista: look('Baterista', 'banda', 'bateria'),
+      guitarrista: look('Guitarrista', 'banda', 'guitarra'),
+      tecladista: look('Tecladista', 'banda', 'teclado'),
+    });
+  });
+
+  it('as funções prontas usam ícones que as Rules aceitam', () => {
+    const rules = readFileSync(new URL('../../../../firestore.rules', import.meta.url), 'utf8');
+    const icons = /data\.get\('icon', 'nota'\) in \[([^\]]+)\]/.exec(rules)?.[1] ?? '';
+    for (const { icon } of DEFAULT_ROLES) expect(icons).toContain(`'${icon}'`);
+  });
+
+  it('nome repetido não grava função no ministério que já existe', async () => {
+    const { deps, docs } = createFakeMinistryDeps(base);
+    await expect(
+      createMinistry(deps, 'app', { name: 'Hajaluz', city: 'São Paulo' }),
+    ).rejects.toMatchObject({ code: 'failed-precondition' });
+    expect([...docs.keys()].filter((p) => p.startsWith('ministries/hajaluz/'))).toEqual([]);
   });
 
   it('id já usado: failed-precondition', async () => {

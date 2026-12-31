@@ -1,5 +1,5 @@
 import { chip, expect, openSession, shot, signInAs, test } from './fixtures/app';
-import { seedSong } from './fixtures/emulator';
+import { roleNamesOf, seedSong } from './fixtures/emulator';
 import { lettersTag } from './fixtures/names';
 
 test('admin edits the name and singer of a song', async ({ page }, testInfo) => {
@@ -92,4 +92,25 @@ test('"Gestão" aparece só para admin da app', async ({ page, browser }, testIn
     .click();
   await expect(page.getByRole('link', { name: 'Gestão' })).toBeVisible();
   await shot(page, testInfo, 'manage-gestao-app-admin');
+});
+
+test('ministério novo já nasce com as funções da escala', async ({ page }, testInfo) => {
+  const nome = `Ministerio ${lettersTag()}`;
+  await signInAs(page, 'appAdmin');
+  await page.goto('/gestao/ministerios');
+  await page.getByRole('button', { name: /Novo ministério/ }).click();
+  const folha = page.getByRole('dialog', { name: 'Novo ministério' });
+  await folha.getByLabel('Nome').fill(nome);
+  await folha.getByLabel('Cidade').fill('Campinas');
+  await shot(page, testInfo, 'manage-novo-ministerio');
+  await folha.getByRole('button', { name: 'Criar ministério' }).click();
+  await expect(folha).toHaveCount(0);
+  expect(await roleNamesOf(nome.toLowerCase().replace(' ', '-'))).toEqual([
+    'Backing Vocal',
+    'Baixista',
+    'Baterista',
+    'Guitarrista',
+    'Ministro(a)',
+    'Tecladista',
+  ]);
 });

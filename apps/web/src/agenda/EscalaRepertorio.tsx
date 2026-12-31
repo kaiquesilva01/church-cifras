@@ -115,7 +115,7 @@ export function EscalaRepertorio({
 
   return (
     <div className="escala-repertorio">
-      <h2 ref={titleRef} tabIndex={-1} className="section-eyebrow">
+      <h2 ref={titleRef} tabIndex={-1} className="sr-only">
         Repertório
       </h2>
       <p role="status" className="sr-only">

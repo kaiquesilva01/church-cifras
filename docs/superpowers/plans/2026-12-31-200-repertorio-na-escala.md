@@ -27,13 +27,13 @@
 
 ## Tarefas (testes antes do código)
 
-- [ ] Rules: as lacunas apontadas na revisão da #199.
-- [ ] Tipos e `setlistApi`; aviso para o app em cache que muda a data de repertório ligado.
-- [ ] Contexto da agenda e `ScheduleField`.
-- [ ] Abas e `EscalaRepertorio`.
-- [ ] Exclusão junto, com o diálogo.
-- [ ] Cartão da Agenda.
-- [ ] E2E, `docs/design-system.md`, `docs/sistema.md`.
+- [x] Rules: as lacunas apontadas na revisão da #199.
+- [x] Tipos e `setlistApi`; aviso para o app em cache que muda a data de repertório ligado.
+- [x] Contexto da agenda e `ScheduleField`.
+- [x] Abas e `EscalaRepertorio`.
+- [x] Exclusão junto, com o diálogo.
+- [x] Cartão da Agenda.
+- [x] E2E, `docs/design-system.md`, `docs/sistema.md`.
 - [ ] Teste no celular (`teste-celular-ok`) antes do merge.
 
 ## Fora desta entrega

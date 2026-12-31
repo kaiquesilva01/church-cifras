@@ -419,6 +419,16 @@ export async function scheduleIdsOfSetlists(label: string): Promise<Array<string
     .map(({ fields }) => fields.scheduleId?.stringValue);
 }
 
+/** Nomes das funções da escala de um ministério. */
+export async function roleNamesOf(mid: string): Promise<string[]> {
+  const response = await ok(
+    await fetch(`${DOCS}/ministries/${mid}/roles?pageSize=100`, { headers: OWNER }),
+    `list roles of ${mid}`,
+  );
+  const { documents = [] } = (await response.json()) as { documents?: FirestoreDoc[] };
+  return documents.map(({ fields }) => fields.name?.stringValue ?? '').sort();
+}
+
 export async function deleteRole(id: string): Promise<void> {
   await ok(
     await fetch(`${DOCS}/ministries/${HAJALUZ}/roles/${id}`, { method: 'DELETE', headers: OWNER }),

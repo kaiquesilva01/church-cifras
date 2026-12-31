@@ -995,10 +995,6 @@
   gap: 12px;
 }
 
-.escala-repertorio > h2 {
-  margin: 0;
-}
-
 .escala-repertorio p + .btn {
   margin-top: 12px;
 }
