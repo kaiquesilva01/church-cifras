@@ -27,7 +27,26 @@ import { lettersTag } from './fixtures/names';
 // O próximo domingo, nunca hoje: a presença só se responde em escala que ainda não passou.
 const hoje = todayInSaoPaulo();
 const DOMINGO = addDays(hoje, 7 - new Date(`${hoje}T12:00:00Z`).getUTCDay());
-const DOMINGO_BR = `dom · ${DOMINGO.split('-').reverse().join('/')}`;
+/** Como a tela de indisponibilidade escreve um domingo: `Dom, 3 jan 2027`. */
+const dateLabel = (date: string) => {
+  const months = [
+    'jan',
+    'fev',
+    'mar',
+    'abr',
+    'mai',
+    'jun',
+    'jul',
+    'ago',
+    'set',
+    'out',
+    'nov',
+    'dez',
+  ];
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  return `Dom, ${d} ${months[m - 1]} ${y}`;
+};
+const DOMINGO_BR = dateLabel(DOMINGO);
 
 // Um único teste, em ordem: o E2E compartilha o emulador (workers: 1).
 test('admin cria, abre, ajusta e exclui a escala; membro responde a presença e só vê a equipe', async ({
@@ -51,7 +70,7 @@ test('admin cria, abre, ajusta e exclui a escala; membro responde a presença e 
     // Membro: registra que não pode no domingo
     await signInWithPopup(membro.page, musico);
     await membro.page.goto('/agenda/indisponibilidade');
-    await membro.page.getByRole('button', { name: '+ Nova indisponibilidade' }).click();
+    await membro.page.getByRole('button', { name: 'Nova indisponibilidade' }).click();
     await membro.page.getByLabel('Data').fill(DOMINGO);
     await membro.page.getByLabel('Motivo (opcional)').fill('Viagem');
     await membro.page.getByRole('button', { name: 'Registrar' }).click();
@@ -281,10 +300,10 @@ test('admin replica a escala no mês; quem não pode fica fora só daquela data'
   try {
     await signInWithPopup(membro.page, musico);
     await membro.page.goto('/agenda/indisponibilidade');
-    await membro.page.getByRole('button', { name: '+ Nova indisponibilidade' }).click();
+    await membro.page.getByRole('button', { name: 'Nova indisponibilidade' }).click();
     await membro.page.getByLabel('Data').fill(DOMINGOS[1]!);
     await membro.page.getByRole('button', { name: 'Registrar' }).click();
-    await expect(membro.page.getByText(DOMINGOS[1]!.split('-').reverse().join('/'))).toBeVisible();
+    await expect(membro.page.getByText(dateLabel(DOMINGOS[1]!))).toBeVisible();
 
     await signInAs(page, 'admin');
     await page.goto('/agenda');

@@ -36,9 +36,11 @@ vi.mock('firebase/firestore', () => ({
   deleteDoc: vi.fn(async () => undefined),
   updateDoc: vi.fn(async () => undefined),
   serverTimestamp: vi.fn(() => 'SERVER_TS'),
+  deleteField: vi.fn(() => 'DELETE_FIELD'),
   writeBatch: vi.fn(() => {
     const batch = {
       set: vi.fn(),
+      update: vi.fn(),
       delete: vi.fn(),
       commit: vi.fn(() => commitResults.shift() ?? Promise.resolve()),
     };
@@ -270,40 +272,36 @@ describe('createAgendaApi', () => {
     expect(members.find((m) => m.uid === 'bruno')?.roles).toEqual([]);
   });
 
-  it('createUnavailability grava memberId, date, createdBy = memberId e createdAt do servidor', async () => {
-    await api().createUnavailability('hajaluz', {
-      id: 'ana_2026-12-21',
-      memberId: 'ana',
-      date: '2026-12-21',
+  it('saveUnavailability grava, muda o motivo e tira datas num lote só', async () => {
+    await api().saveUnavailability('hajaluz', 'ana', {
+      add: ['2026-12-22'],
+      update: ['2026-12-21'],
+      remove: ['2026-12-20'],
       reason: 'Viagem',
     });
-    expect(setDoc).toHaveBeenCalledWith(
-      { path: 'ministries/hajaluz/unavailability/ana_2026-12-21' },
-      {
-        memberId: 'ana',
-        date: '2026-12-21',
-        createdBy: 'ana',
-        createdAt: 'SERVER_TS',
-        reason: 'Viagem',
-      },
-    );
-  });
-
-  it('createUnavailability sem motivo não grava a chave reason', async () => {
-    await api().createUnavailability('hajaluz', {
-      id: 'ana_2026-12-21',
+    const [batch] = batches as unknown as Array<Record<string, ReturnType<typeof vi.fn>>>;
+    const ref = (date: string) => ({ path: `ministries/hajaluz/unavailability/ana_${date}` });
+    expect(batch?.delete).toHaveBeenCalledWith(ref('2026-12-20'));
+    expect(batch?.update).toHaveBeenCalledWith(ref('2026-12-21'), { reason: 'Viagem' });
+    expect(batch?.set).toHaveBeenCalledWith(ref('2026-12-22'), {
       memberId: 'ana',
-      date: '2026-12-21',
+      date: '2026-12-22',
+      createdBy: 'ana',
+      createdAt: 'SERVER_TS',
+      reason: 'Viagem',
     });
-    const payload = vi.mocked(setDoc).mock.calls[0]?.[1] as Record<string, unknown>;
-    expect(payload).not.toHaveProperty('reason');
+    expect(batch?.commit).toHaveBeenCalledTimes(1);
   });
 
-  it('deleteUnavailability apaga o documento pelo id', async () => {
-    await api().deleteUnavailability('hajaluz', 'ana_2026-12-21');
-    expect(deleteDoc).toHaveBeenCalledWith({
-      path: 'ministries/hajaluz/unavailability/ana_2026-12-21',
+  it('saveUnavailability sem motivo: não grava a chave reason e a apaga de quem tinha', async () => {
+    await api().saveUnavailability('hajaluz', 'ana', {
+      add: ['2026-12-22'],
+      update: ['2026-12-21'],
+      reason: '',
     });
+    const [batch] = batches as unknown as Array<Record<string, ReturnType<typeof vi.fn>>>;
+    expect(batch?.set?.mock.calls[0]?.[1]).not.toHaveProperty('reason');
+    expect(batch?.update?.mock.calls[0]?.[1]).toEqual({ reason: 'DELETE_FIELD' });
   });
 
   it('listUnavailability filtra por memberId e ordena por data crescente', async () => {
