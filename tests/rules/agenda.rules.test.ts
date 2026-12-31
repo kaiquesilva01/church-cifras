@@ -297,6 +297,23 @@ describe('unavailability', () => {
       await assertFails(all(OUTSIDER));
       await assertFails(own(OUTSIDER));
     });
+    it('admin de outro ministério e admin da app sem vínculo não leem nada', async () => {
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        await setDoc(doc(ctx.firestore(), 'ministries/outro/members/o2'), {
+          uid: 'o2',
+          role: 'admin',
+        });
+      });
+      const appAdmin = env.authenticatedContext('app1', { appAdmin: true }).firestore();
+      for (const d of [db('o2'), appAdmin]) {
+        await assertFails(getDoc(doc(d, path(`${MEMBER}_2099-12-31`))));
+        await assertFails(getDocs(collection(d, `${H}/unavailability`)));
+      }
+    });
+    it('ninguém lê por consulta de grupo, que junta todos os ministérios', async () => {
+      await assertFails(getDocs(collectionGroup(db(MEMBER), 'unavailability')));
+      await assertFails(getDocs(collectionGroup(db(ADMIN), 'unavailability')));
+    });
   });
 
   it('membro registra a própria indisponibilidade (id = memberId_date)', async () => {
@@ -377,9 +394,6 @@ describe('unavailability', () => {
       });
     });
     await assertFails(deleteDoc(doc(db(ADMIN), path(`${MEMBER}_2099-12-31`))));
-  });
-  it('nega leitura de outro ministério', async () => {
-    await assertFails(getDoc(doc(db(OUTSIDER), path(`${MEMBER}_2099-12-31`))));
   });
 });
 

@@ -97,7 +97,7 @@ Três papéis. O do ministério fica em `ministries/{mid}/members/{uid}.role` (`
 
 ### Firestore (`firestore.rules`)
 
-Leitura: membro do ministério (pelo documento do ministério) ou admin da app, exceto `users` (cada um lê o próprio; admin da app lê todos). Escrita pelo cliente só onde indicado.
+Leitura: membro do ministério (pelo documento do ministério) ou admin da app, exceto `users` (cada um lê o próprio; admin da app lê todos) e `unavailability` (ver a linha). Escrita pelo cliente só onde indicado.
 
 | Coleção | Campos principais | Escrita pelo cliente |
 | --- | --- | --- |
