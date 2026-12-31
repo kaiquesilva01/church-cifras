@@ -311,6 +311,7 @@
   /* 14 px: a margem negativa do .rep-acao cabe aqui sem ser cortada pela rolagem. */
   padding: 14px 20px 16px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .rep-rodape {
@@ -338,11 +339,6 @@
   color: var(--color-muted);
   font-size: 0.8125rem;
   font-weight: 600;
-}
-
-.rep-nota {
-  font-size: 0.75rem;
-  font-weight: 500;
 }
 
 /* Alvo de 44 px sem aumentar a linha do rótulo; o z-index o mantém por cima do campo de baixo. */
@@ -404,7 +400,17 @@
   pointer-events: none;
 }
 
+/* Altura fixa e flex: no iPhone o texto nativo de data e hora ficava acima do centro. */
+.rep-folha .input:is([type='date'], [type='time']) {
+  height: 46px;
+  padding-block: 0;
+}
+
 .rep-folha .input::-webkit-date-and-time-value {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  margin: 0;
   text-align: left;
 }
 
@@ -421,11 +427,91 @@
   cursor: pointer;
 }
 
-.rehearsal-group {
+/* Cartão do ensaio (issue 271): o único campo com moldura, para não passar despercebido. */
+.rep-ensaio {
   min-width: 0;
   margin: 0;
-  padding: 0;
-  border: 0;
+  padding: 14px;
+  border: 1px solid var(--color-accent-border);
+  border-radius: 16px;
+  background: linear-gradient(color-mix(in srgb, var(--color-accent) 8%, transparent), transparent);
+}
+
+/* 4%: com mais vermelho, o texto do erro cai abaixo do contraste AA no tema claro. */
+.rep-ensaio--erro {
+  border-color: var(--color-error);
+  background: color-mix(in srgb, var(--color-error) 4%, transparent);
+}
+
+.rep-ensaio-topo,
+.rep-ensaio-titulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rep-ensaio-topo {
+  justify-content: space-between;
+  margin-bottom: 12px;
+  font-size: 0.8125rem;
+}
+
+.rep-ensaio-titulo {
+  color: var(--color-text);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.rep-ensaio-icone {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--color-accent-border);
+  border-radius: 9px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+.rep-selo {
+  padding: 3px 8px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  color: var(--color-muted);
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+.rep-selo--obrigatorio {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+.rep-lembrete {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.rep-lembrete > p {
+  margin: 0;
+}
+
+.rep-lembrete > svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--color-accent-text);
+}
+
+.rep-lembrete--pronto,
+.rep-lembrete--pronto > svg {
+  color: var(--color-success);
 }
 
 .rehearsal-row {
@@ -440,10 +526,6 @@
   color: var(--color-muted);
   font-size: 0.75rem;
   font-weight: 600;
-}
-
-.field-help.rep-ensaio-pronto {
-  color: var(--color-success);
 }
 
 .field-help {

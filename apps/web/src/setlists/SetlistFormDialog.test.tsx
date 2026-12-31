@@ -388,10 +388,28 @@ describe('SetlistFormDialog', () => {
       expect(hourInput()).toHaveValue('');
     });
 
+    it('o cartão mostra o selo e fica em erro só enquanto falta o ensaio', () => {
+      setup();
+      const card = screen.getByRole('group', { name: 'Ensaio (obrigatório)' });
+      expect(card).toHaveTextContent('Obrigatório');
+      expect(card).not.toHaveClass('rep-ensaio--erro');
+      fireEvent.click(save());
+      expect(card).toHaveClass('rep-ensaio--erro');
+      fillRehearsal();
+      expect(card).not.toHaveClass('rep-ensaio--erro');
+    });
+
+    it('na edição sem ensaio o selo diz Opcional', () => {
+      setup(EDIT);
+      expect(screen.getByRole('group', { name: 'Ensaio (opcional)' })).toHaveTextContent(
+        'Opcional',
+      );
+    });
+
     it('mostra a ajuda do grupo', () => {
       setup();
       expect(
-        screen.getByText('Quem ativou os avisos é lembrado na véspera, no dia e 1 hora antes.'),
+        screen.getByText('Lembretes automáticos na véspera, no dia e 1 hora antes.'),
       ).toBeInTheDocument();
     });
 
