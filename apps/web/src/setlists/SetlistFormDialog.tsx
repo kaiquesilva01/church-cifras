@@ -4,6 +4,7 @@ import { CalendarIcon, ClockIcon } from '../agenda/icons';
 import { NovaEscalaSheet } from '../agenda/NovaEscalaSheet';
 import { shortDate } from '../agenda/scheduleDate';
 import { compareSchedules } from '../agenda/schedules';
+import { useScrollLock } from '../ui/useScrollLock';
 import { useFocusTrap } from '../viewer/useFocusTrap';
 import { defaultCultoDate, defaultLabel, isTooOld, todayLocal } from './dates';
 import {
@@ -14,6 +15,7 @@ import {
   rehearsalParts,
   rehearsalWindow,
 } from './rehearsal';
+import { BellIcon } from './icons';
 import { ScheduleField, type ScheduleOption } from './ScheduleField';
 import { LABEL_MAX } from './types';
 
@@ -49,7 +51,7 @@ const TITLES = {
 const PARTIAL_MSG = 'Para ter ensaio, preencha o dia e a hora; ou limpe os dois.';
 const WINDOW_MSG = 'O ensaio precisa ser entre 7 dias antes do culto e o próprio dia do culto.';
 
-const REMINDERS_MSG = 'Quem ativou os avisos é lembrado na véspera, no dia e 1 hora antes.';
+const REMINDERS_MSG = 'Lembretes automáticos na véspera, no dia e 1 hora antes.';
 
 function missingMessage(hasDay: boolean, hasHour: boolean): string {
   if (hasDay) return 'Informe a hora do ensaio.';
@@ -126,6 +128,8 @@ export function SetlistFormDialog({
   onSave,
   onCancel,
 }: SetlistFormDialogProps) {
+  // Aqui, e não na casca: o fundo segue preso enquanto a Nova escala toma o lugar da folha.
+  useScrollLock();
   const [mountedToday] = useState(() => todayLocal(new Date()));
   const today = todayFromPage ?? mountedToday;
   const [date, setDate] = useState(
@@ -397,15 +401,28 @@ export function SetlistFormDialog({
               }}
             />
           </div>
-          <fieldset className="rehearsal-group" disabled={busy}>
+          <fieldset
+            className={
+              rehearsalInvalid || missingError ? 'rep-ensaio rep-ensaio--erro' : 'rep-ensaio'
+            }
+            disabled={busy}
+          >
             <legend className="sr-only">
               {rehearsalRequired ? 'Ensaio (obrigatório)' : 'Ensaio (opcional)'}
             </legend>
-            <div className="rep-rotulo">
-              <span aria-hidden="true">Ensaio</span>
+            <div className="rep-ensaio-topo">
+              <span className="rep-ensaio-titulo" aria-hidden="true">
+                <span className="rep-ensaio-icone">
+                  <CalendarIcon />
+                </span>
+                Ensaio
+              </span>
               {rehearsalRequired || !(hasDay || hasHour) ? (
-                <span className="rep-nota" aria-hidden="true">
-                  {rehearsalRequired ? 'obrigatório' : 'opcional'}
+                <span
+                  className={rehearsalRequired ? 'rep-selo rep-selo--obrigatorio' : 'rep-selo'}
+                  aria-hidden="true"
+                >
+                  {rehearsalRequired ? 'Obrigatório' : 'Opcional'}
                 </span>
               ) : (
                 <button
@@ -474,12 +491,10 @@ export function SetlistFormDialog({
                 {windowError ? WINDOW_MSG : missingMessage(hasDay, hasHour)}
               </p>
             )}
-            <p
-              id="setlist-rehearsal-help"
-              className={summary ? 'field-help rep-ensaio-pronto' : 'field-help'}
-            >
-              {summary ?? REMINDERS_MSG}
-            </p>
+            <div className={summary ? 'rep-lembrete rep-lembrete--pronto' : 'rep-lembrete'}>
+              <BellIcon />
+              <p id="setlist-rehearsal-help">{summary ?? REMINDERS_MSG}</p>
+            </div>
           </fieldset>
         </div>
         <div className="rep-rodape">
