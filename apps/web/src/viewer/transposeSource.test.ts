@@ -11,8 +11,19 @@ const view = (
   key,
   slug: key.replace('#', 's'),
   source,
+  writer: source === 'generated' ? 'overlay' : 'upload',
   storagePath: `songs/s1/${key}.pdf`,
   derivedFromKey,
+  collisions: 0,
+});
+
+const textView = (key: KeyName): ArrangementView => ({
+  key,
+  slug: key,
+  source: 'handmade',
+  writer: 'text',
+  text: 'D  G\nLetra',
+  derivedFromKey: null,
   collisions: 0,
 });
 
@@ -37,6 +48,16 @@ describe('pickTransposeSource', () => {
     expect(pickTransposeSource(list, 'A')?.key).toBe('D');
     expect(pickTransposeSource([...list].reverse(), null)?.key).toBe('D');
     expect(pickTransposeSource(list, 'F')?.key).toBe('D');
+  });
+
+  it('never uses a text arrangement as source, even when it is the open key', () => {
+    const list = [textView('A'), view('D', 'handmade'), view('G', 'handmade')];
+    expect(pickTransposeSource(list, 'A')?.key).toBe('D');
+    expect(pickTransposeSource([textView('C'), view('G', 'handmade')], 'C')?.key).toBe('G');
+  });
+
+  it('returns null when the only handmade arrangement is text', () => {
+    expect(pickTransposeSource([textView('D')], 'D')).toBeNull();
   });
 
   it('returns null without a handmade arrangement', () => {

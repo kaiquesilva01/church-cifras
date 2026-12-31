@@ -4,6 +4,8 @@ import { backfillLyrics, type BackfillDeps } from './backfill';
 interface FakeSong {
   hasLyrics?: boolean;
   storagePath?: string | null;
+  /** Só arranjo de texto (#214): sem PDF, não é "sem arranjo". */
+  textOnly?: boolean;
   pdf?: Uint8Array;
   readError?: string;
   lyrics?: string;
@@ -26,7 +28,11 @@ function setup(songs: Record<string, FakeSong>) {
   const deps: BackfillDeps = {
     listSongIds: async () => Object.keys(songs),
     hasLyrics: async (songId) => songs[songId]?.hasLyrics ?? false,
-    handmadeStoragePath: async (songId) => songs[songId]?.storagePath ?? null,
+    handmadeSource: async (songId) => {
+      const song = songs[songId];
+      if (song?.textOnly) return 'text-only';
+      return song?.storagePath ? { storagePath: song.storagePath } : null;
+    },
     readPdf: async (storagePath) => {
       const song = byPath.get(storagePath);
       if (song?.readError) throw new Error(song.readError);
@@ -53,6 +59,7 @@ describe('backfillLyrics', () => {
       written: 1,
       existing: 0,
       noPdf: [],
+      textOnly: [],
       noText: [],
       failed: [],
       samples: [{ songId: 's1', text: 'Luz\nCanto' }],
@@ -74,6 +81,15 @@ describe('backfillLyrics', () => {
     const { deps, written } = setup({ s1: { storagePath: null } });
     const report = await backfillLyrics(deps, { dryRun: false });
     expect(report.noPdf).toEqual(['s1']);
+    expect(written).toEqual([]);
+  });
+
+  it('reports songs with only a text arrangement as textOnly, without reading a PDF or writing', async () => {
+    const { deps, written } = setup({ s1: { textOnly: true, readError: 'não deve ler' } });
+    const report = await backfillLyrics(deps, { dryRun: false });
+    expect(report.textOnly).toEqual(['s1']);
+    expect(report.noPdf).toEqual([]);
+    expect(report.failed).toEqual([]);
     expect(written).toEqual([]);
   });
 

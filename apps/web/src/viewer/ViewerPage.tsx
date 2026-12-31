@@ -39,6 +39,7 @@ import { PdfFrame } from './PdfFrame';
 import { PdfPages, type PdfDocument } from './PdfPages';
 import { saveGenerated } from './saveGenerated';
 import { canSharePdf, pdfFile, sharePdf } from './sharePdf';
+import { isPdfArrangement } from '../catalog/types';
 import { pickTransposeSource } from './transposeSource';
 import { SetlistNotices } from './SetlistNotices';
 import { useNextPreload } from './useNextPreload';
@@ -167,7 +168,13 @@ export function ViewerPage({
     if (loadedSongId !== undefined) openSong?.(loadedSongId, loadedBpm);
   }, [openSong, loadedSongId, loadedBpm]);
   const artistNames = useMemo(() => deriveArtists(songs).map((a) => a.name), [songs]);
-  const { status: arrStatus, arrangements } = useSongArrangements(api, song ? song.id : null);
+  const { status: arrStatus, arrangements: allArrangements } = useSongArrangements(
+    api,
+    song ? song.id : null,
+  );
+  // Só PDF: o que a tela mostra e usa como fonte. A lista completa (allArrangements) conta texto
+  // para existência de tom e "já salvo" (a Rule nega gerar por cima de texto).
+  const arrangements = useMemo(() => allArrangements.filter(isPdfArrangement), [allArrangements]);
   const wide = useWide(matchMedia);
 
   const selected = useMemo(() => {
@@ -328,7 +335,7 @@ export function ViewerPage({
   const [sharing, setSharing] = useState(false);
   // The key being deleted vanished (removed elsewhere): nothing left to confirm.
   const targetKey = manage?.action === 'delete-key' && !manage.busy ? manage.key : null;
-  if (targetKey && arrStatus === 'ready' && !arrangements.some((a) => a.key === targetKey)) {
+  if (targetKey && arrStatus === 'ready' && !allArrangements.some((a) => a.key === targetKey)) {
     setManage(null);
   }
   const chordWriter = useMemo<ChordWriter>(
@@ -374,7 +381,7 @@ export function ViewerPage({
 
   const confirm = async (): Promise<void> => {
     if (!target || !source) return;
-    if (arrangements.some((a) => a.key === target)) {
+    if (allArrangements.some((a) => a.key === target)) {
       open(target);
       closePanel();
       return;
@@ -543,7 +550,7 @@ export function ViewerPage({
     current?.status === 'error' || (prepared?.doc === readyDoc && prepared?.status === 'error');
   const prepareError = prepareFailed ? 'Não foi possível preparar a troca de tom.' : null;
   const preparing = !prepareFailed && !ready;
-  const savedKeys = arrangements.map((a) => a.key);
+  const savedKeys = allArrangements.map((a) => a.key);
 
   return (
     <section
@@ -594,7 +601,11 @@ export function ViewerPage({
           <KeyChips
             songId={song.id}
             title={song.title}
-            keys={arrangements.length > 0 ? arrangements.map((a) => a.key) : song.keys}
+            keys={
+              arrangements.length > 0
+                ? arrangements.map((a) => a.key)
+                : song.keys.filter((k) => !allArrangements.some((a) => a.key === k))
+            }
             selected={selected?.key}
             extraQuery={setlist.extraQuery}
             replace

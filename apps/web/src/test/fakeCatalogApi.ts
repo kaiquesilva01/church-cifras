@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
+import type { KeyName } from '@cifras/chords';
 import type { CatalogApi } from '../catalog/catalogApi';
-import type { ArrangementSummary, SongSummary } from '../catalog/types';
+import type { ArrangementSummary, SongSummary, TextArrangementSummary } from '../catalog/types';
 
 export function makeSong(overrides: Partial<SongSummary> & { id: string }): SongSummary {
   return {
@@ -44,6 +45,18 @@ export const sampleSongs: SongSummary[] = [
   }),
 ];
 
+/** Arranjo de texto (#214): feito à mão, sem PDF. */
+export function textArrangementFixture(key: KeyName): TextArrangementSummary {
+  return {
+    key,
+    source: 'handmade',
+    derivedFromKey: null,
+    writer: 'text',
+    text: `${key}\nLetra de exemplo`,
+    collisions: 0,
+  };
+}
+
 export function fakeCatalogApi(
   songs: SongSummary[] = sampleSongs,
   overrides: Partial<CatalogApi> = {},
@@ -55,13 +68,17 @@ export function fakeCatalogApi(
     },
     subscribeArrangements: (songId, cb) => {
       const song = songs.find((s) => s.id === songId);
-      const arrangements: ArrangementSummary[] = (song?.keys ?? []).map((key) => ({
-        key,
-        source: song?.handmadeKeys.includes(key) ? 'handmade' : 'generated',
-        storagePath: `songs/${songId}/${key}-abc.pdf`,
-        derivedFromKey: null,
-        collisions: 0,
-      }));
+      const arrangements: ArrangementSummary[] = (song?.keys ?? []).map((key) => {
+        const handmade = song?.handmadeKeys.includes(key) ?? false;
+        return {
+          key,
+          source: handmade ? 'handmade' : 'generated',
+          writer: handmade ? 'upload' : 'overlay',
+          storagePath: `songs/${songId}/${key}-abc.pdf`,
+          derivedFromKey: null,
+          collisions: 0,
+        };
+      });
       cb(arrangements);
       return () => undefined;
     },
@@ -71,13 +88,19 @@ export function fakeCatalogApi(
     },
     findSong: vi.fn(() => Promise.resolve(null)),
     getArrangement: vi.fn(() =>
-      Promise.resolve({ source: 'handmade' as const, storagePath: 'songs/s1/G-abc.pdf' }),
+      Promise.resolve({
+        source: 'handmade' as const,
+        writer: 'upload' as const,
+        storagePath: 'songs/s1/G-abc.pdf',
+      }),
     ),
     newSongId: vi.fn(() => 'new-id'),
     uploadPdf: vi.fn(() => Promise.resolve('songs/new-id/G-x.pdf')),
     deleteFile: vi.fn(() => Promise.resolve()),
     createSongWithArrangement: vi.fn(() => Promise.resolve('new-id')),
     addArrangement: vi.fn(() => Promise.resolve()),
+    createSongWithTextArrangement: vi.fn(() => Promise.resolve('new-id')),
+    addTextArrangement: vi.fn(() => Promise.resolve()),
     replaceArrangement: vi.fn(() => Promise.resolve()),
     createGeneratedArrangement: vi.fn(() => Promise.resolve()),
     updateSongMeta: vi.fn(() => Promise.resolve()),

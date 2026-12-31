@@ -5,14 +5,19 @@ import {
   updateSongBpm,
   updateSongMeta,
   type AdminDeps,
-  type ArrangementInfo,
 } from './adminSongs';
+import type { ArrangementInfo } from './arrangementInfo';
 
 const NOW = new Date('2026-11-15T12:00:00Z');
 
 function arr(key: string, source: 'handmade' | 'generated'): ArrangementInfo {
   const slug = key.replace('#', 's');
   return { slug, key, source, storagePath: `songs/s1/${slug}-x.pdf` };
+}
+
+// Texto (#214): handmade sem PDF, por isso sem caminho.
+function txt(key: string): ArrangementInfo {
+  return { slug: key.replace('#', 's'), key, source: 'handmade', storagePath: null };
 }
 
 function setup(
@@ -247,6 +252,32 @@ describe('deleteArrangement', () => {
   });
 });
 
+describe('deleteArrangement com texto (#214)', () => {
+  it('apagar tom de texto apaga o doc e não chama deleteFile', async () => {
+    const { deps, log } = setup({ arrangements: [txt('D'), arr('G', 'handmade')] });
+    await deleteArrangement(deps, { songId: 's1', key: 'D' });
+    expect(log).toEqual(['doc:s1/D']);
+  });
+
+  it('D23: PDF C + gerado E derivado de C + texto T: apagar C é negado, sem apagar doc nem arquivo', async () => {
+    const { deps, log } = setup({
+      arrangements: [arr('C', 'handmade'), arr('Am', 'generated'), txt('D')],
+    });
+    await expect(deleteArrangement(deps, { songId: 's1', key: 'C' })).rejects.toMatchObject({
+      code: 'failed-precondition',
+    });
+    expect(log).toEqual([]);
+  });
+
+  it('D23: com um PDF feito à mão P no lugar de T, apagar C é permitido (comportamento atual)', async () => {
+    const { deps, log } = setup({
+      arrangements: [arr('C', 'handmade'), arr('Am', 'generated'), arr('G', 'handmade')],
+    });
+    await deleteArrangement(deps, { songId: 's1', key: 'C' });
+    expect(log).toEqual(['doc:s1/C', 'file:songs/s1/C-x.pdf']);
+  });
+});
+
 describe('deleteArrangement transactional guard', () => {
   it('decides inside the guarded delete, not from a separate listing', async () => {
     const { deps, log, guardCalls } = setup({
@@ -258,6 +289,14 @@ describe('deleteArrangement transactional guard', () => {
     await deleteArrangement(deps, { songId: 's1', key: 'A' });
     expect(guardCalls()).toBe(1);
     expect(log).toEqual(['doc:s1/A', 'file:songs/s1/A-x.pdf']);
+  });
+});
+
+describe('deleteSong com texto (#214)', () => {
+  it('apaga o texto sem arquivo e o PDF com arquivo', async () => {
+    const { deps, log } = setup({ arrangements: [txt('D'), arr('G', 'handmade')] });
+    await deleteSong(deps, { songId: 's1' });
+    expect(log).toEqual(['doc:s1/D', 'doc:s1/G', 'file:songs/s1/G-x.pdf', 'lyrics:s1', 'song:s1']);
   });
 });
 

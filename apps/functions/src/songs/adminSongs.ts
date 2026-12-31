@@ -7,8 +7,7 @@ import {
   type KeyName,
 } from '@cifras/chords';
 import { HttpsError } from 'firebase-functions/v2/https';
-
-export type ArrangementInfo = { slug: string; key: string; source: string; storagePath: string };
+import type { ArrangementInfo } from './arrangementInfo';
 
 export type AdminDeps = {
   getSong(id: string): Promise<{ title: string; artistName: string } | null>;
@@ -57,7 +56,9 @@ function validBpm(value: unknown): number | null {
   return value;
 }
 
-async function removeFile(deps: AdminDeps, path: string): Promise<void> {
+async function removeFile(deps: AdminDeps, path: string | null): Promise<void> {
+  // Arranjo de texto não tem arquivo: nada a remover.
+  if (path === null) return;
   try {
     await deps.deleteFile(path);
   } catch (error) {
@@ -116,7 +117,8 @@ export async function deleteArrangement(
     if (!found) throw new HttpsError('not-found', 'Arrangement not found.');
     if (found.source === 'handmade') {
       const others = all.filter((a) => a.slug !== slug);
-      const otherHandmade = others.some((a) => a.source === 'handmade');
+      // D23: só PDF feito à mão serve de fonte; texto (storagePath null) não conta.
+      const otherHandmade = others.some((a) => a.source === 'handmade' && a.storagePath !== null);
       const anyGenerated = others.some((a) => a.source === 'generated');
       if (!otherHandmade && anyGenerated) {
         throw new HttpsError(

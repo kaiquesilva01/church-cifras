@@ -114,6 +114,7 @@ function setup(
     getArrangement: vi.fn((songId: string, key: string) =>
       Promise.resolve({
         source: 'handmade' as const,
+        writer: 'upload' as const,
         storagePath: `songs/${songId}/${key}-abc.pdf`,
       }),
     ),
