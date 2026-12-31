@@ -1,5 +1,6 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import { recalcClaims } from './claims';
+import { DEFAULT_ROLES } from './defaultRoles';
 import type { MinistryDeps } from './deps';
 import {
   normalizeForSearch,
@@ -39,6 +40,13 @@ export async function createMinistry(
         updatedAt: now,
       },
     });
+    for (const role of DEFAULT_ROLES) {
+      tx.write({
+        op: 'set',
+        path: paths.role(id, slugify(role.name)),
+        data: { ...role, createdBy: caller, createdAt: now },
+      });
+    }
   });
   return { ministryId: id };
 }

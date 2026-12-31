@@ -26,7 +26,7 @@ describe('NewMinistrySheet (tela 44)', () => {
     expect(screen.getByLabelText('Cidade')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'O ministério nasce vazio. O líder pede para entrar, você aprova e toca em Tornar admin.',
+        'O ministério nasce sem membros e com as funções da escala prontas. O líder pede para entrar, você aprova e toca em Tornar admin.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
@@ -115,7 +115,7 @@ describe('NewMinistrySheet (tela 44)', () => {
     expect(screen.getByRole('dialog', { name: 'Editar ministério' })).toBeInTheDocument();
     expect(screen.getByLabelText('Nome')).toHaveValue('Vida Nova');
     expect(screen.getByLabelText('Cidade')).toHaveValue('Sumaré');
-    expect(screen.queryByText(/nasce vazio/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/nasce sem membros/)).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Cidade'), { target: { value: 'Campinas' } });
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await waitFor(() => expect(onDone).toHaveBeenCalled());

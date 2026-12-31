@@ -83,6 +83,7 @@ export const paths = {
   ministry: (id: string) => `ministries/${id}`,
   member: (mid: string, uid: string) => `ministries/${mid}/members/${uid}`,
   request: (mid: string, uid: string) => `ministries/${mid}/requests/${uid}`,
+  role: (mid: string, roleId: string) => `ministries/${mid}/roles/${roleId}`,
 };
 
 /** Repertório de ministério é `ministries/{mid}/setlists/{sid}`: o pai do pai é o ministério. A raiz `setlists/{sid}` não tem. */
