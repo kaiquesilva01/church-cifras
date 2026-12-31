@@ -27,9 +27,11 @@ export function checkReason(reason: string): 'too-long' | null {
   return Array.from(reason.trim()).length > UNAVAILABILITY_REASON_MAX ? 'too-long' : null;
 }
 
-/** Dias seguidos da mesma pessoa com o mesmo motivo, até `PERIOD_MAX_DAYS`: um cartão na tela. */
+/** Dias seguidos da mesma pessoa, com o mesmo motivo e o mesmo autor, até `PERIOD_MAX_DAYS`: um cartão na tela. */
 export interface UnavailabilityPeriod {
   memberId: string;
+  /** Uid de quem registrou: a própria pessoa ou o admin. */
+  createdBy: string;
   /** Em ordem, sem buraco; um dia só tem um item. */
   dates: string[];
   reason?: string;
@@ -41,18 +43,24 @@ export function groupPeriods(items: readonly Unavailability[]): UnavailabilityPe
     (a, b) => a.memberId.localeCompare(b.memberId) || a.date.localeCompare(b.date),
   );
   const periods: UnavailabilityPeriod[] = [];
-  for (const { memberId, date, reason } of sorted) {
+  for (const { memberId, createdBy, date, reason } of sorted) {
     const last = periods.at(-1);
     if (
       last &&
       last.memberId === memberId &&
+      last.createdBy === createdBy &&
       last.reason === reason &&
       last.dates.length < PERIOD_MAX_DAYS &&
       shiftDate(endOf(last), 1) === date
     ) {
       last.dates.push(date);
     } else {
-      periods.push({ memberId, dates: [date], ...(reason !== undefined ? { reason } : {}) });
+      periods.push({
+        memberId,
+        createdBy,
+        dates: [date],
+        ...(reason !== undefined ? { reason } : {}),
+      });
     }
   }
   return periods;

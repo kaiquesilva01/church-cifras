@@ -67,14 +67,13 @@ service cloud.firestore {
         && data.createdAt == request.time;
     }
 
-    // Indisponibilidade: a pessoa registra a própria (id = memberId_date). createdBy é o uid de quem criou e é igual a memberId.
+    // Indisponibilidade (id = memberId_date). createdBy é o uid de quem registrou: a própria pessoa ou o admin do ministério.
     function validUnavailability(data, unavailabilityId) {
       return data.keys().hasOnly(['memberId', 'date', 'reason', 'createdBy', 'createdAt'])
         && data.keys().hasAll(['memberId', 'date', 'createdBy', 'createdAt'])
         && data.memberId is string
         && data.date is string && validDate(data.date)
         && unavailabilityId == data.memberId + '_' + data.date
-        && data.createdBy == data.memberId
         && data.createdBy == request.auth.uid
         && (!data.keys().hasAny(['reason']) || (data.reason is string && data.reason.size() <= 120))
         && data.createdAt == request.time;
@@ -316,16 +315,23 @@ service cloud.firestore {
         // Dado sensível (data e motivo): só a própria pessoa e o admin do ministério, que monta a escala.
         allow read: if isMinistryAdmin(mid)
           || (isMemberOf(mid) && resource.data.memberId == request.auth.uid);
-        // Só a própria pessoa registra, muda o motivo e remove. A data faz parte do id: não muda.
+        // A pessoa cuida das próprias datas, inclusive das que o admin registrou para ela. O admin registra
+        // para quem é do ministério e só muda ou remove o que ele mesmo registrou.
+        function ownsUnavailability() {
+          return (isMemberOf(mid) && resource.data.memberId == request.auth.uid)
+            || (isMinistryAdmin(mid) && resource.data.createdBy == request.auth.uid);
+        }
         allow create: if isMemberOf(mid)
-          && request.resource.data.memberId == request.auth.uid
-          && validUnavailability(request.resource.data, unavailabilityId);
-        allow update: if isMemberOf(mid)
-          && resource.data.memberId == request.auth.uid
+          && validUnavailability(request.resource.data, unavailabilityId)
+          && (request.resource.data.memberId == request.auth.uid
+            || (isMinistryAdmin(mid)
+              && exists(/databases/$(database)/documents/ministries/$(mid)/members/$(request.resource.data.memberId))));
+        // Só o motivo. A data faz parte do id: não muda.
+        allow update: if ownsUnavailability()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reason'])
           && (!request.resource.data.keys().hasAny(['reason'])
             || (request.resource.data.reason is string && request.resource.data.reason.size() <= 120));
-        allow delete: if isMemberOf(mid) && resource.data.memberId == request.auth.uid;
+        allow delete: if ownsUnavailability();
       }
 
       match /schedules/{sid} {
