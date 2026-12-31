@@ -25,7 +25,9 @@
     "lyrics:backfill": "npm run lyrics:backfill -w @cifras/functions --",
     "app-admin:grant": "npm run app-admin:grant -w @cifras/functions --",
     "test:rules": "firebase emulators:exec --only firestore,storage --project demo-church-cifras \"npm run test:rules -w @cifras/tests\"",
-    "test:e2e": "npm run build -w @cifras/functions && firebase emulators:exec --only auth,firestore,storage,functions --project demo-church-cifras \"npm run e2e -w @cifras/e2e\""
+    "test:e2e": "npm run test:e2e:mobile && npm run test:e2e:desktop",
+    "test:e2e:mobile": "npm run build -w @cifras/functions && firebase emulators:exec --only auth,firestore,storage,functions --project demo-church-cifras \"npm run e2e -w @cifras/e2e -- --project=mobile\"",
+    "test:e2e:desktop": "npm run build -w @cifras/functions && firebase emulators:exec --only auth,firestore,storage,functions --project demo-church-cifras \"npm run e2e -w @cifras/e2e -- --project=desktop\""
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
