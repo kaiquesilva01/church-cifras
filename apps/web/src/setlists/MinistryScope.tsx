@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 import { Navigate } from 'react-router';
 import { AgendaContext, type AgendaScope } from '../agenda/AgendaContext';
 import { createAgendaApi } from '../agenda/agendaApi';
+import { PendingSchedulesProvider } from '../agenda/PendingSchedules';
 import { isMinistryAdmin } from '../auth/permissions';
 import { useAuth } from '../auth/useAuth';
 import type { FirebaseServices } from '../lib/firebase';
@@ -39,7 +40,9 @@ export function MinistryScope({
     <AgendaContext.Provider value={agenda}>
       <SetlistApiProvider api={api}>
         <SetlistsProvider api={api}>
-          <ActiveSetlistProvider api={api}>{children}</ActiveSetlistProvider>
+          <ActiveSetlistProvider api={api}>
+            <PendingSchedulesProvider>{children}</PendingSchedulesProvider>
+          </ActiveSetlistProvider>
         </SetlistsProvider>
       </SetlistApiProvider>
     </AgendaContext.Provider>

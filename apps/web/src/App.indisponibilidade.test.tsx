@@ -20,6 +20,7 @@ vi.mock('./agenda/agendaApi', () => ({
 
 function fakeAgendaApi() {
   return {
+    watchMyAssignments: () => () => undefined,
     listRoles: async () => [],
     listMembers: async () => [],
     createRole: async () => {},

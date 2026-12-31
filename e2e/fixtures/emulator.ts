@@ -480,6 +480,16 @@ export async function assignmentsOf(
   }));
 }
 
+/** Quantos avisos "Você está na escala" as Functions marcaram para esta escala. */
+export async function assignmentNoticesOf(scheduleId: string): Promise<number> {
+  const response = await ok(
+    await fetch(`${DOCS}/avisosEnviados?pageSize=300`, { headers: OWNER }),
+    'list avisosEnviados',
+  );
+  const { documents = [] } = (await response.json()) as { documents?: FirestoreDoc[] };
+  return documents.filter(({ fields }) => fields.scheduleId?.stringValue === scheduleId).length;
+}
+
 /** Mono 16-bit PCM WAV of a quiet sine, generated in code (no audio files in the repo). */
 function syntheticWav(seconds = 2, sampleRate = 8000, frequency = 220): Uint8Array<ArrayBuffer> {
   const samples = seconds * sampleRate;

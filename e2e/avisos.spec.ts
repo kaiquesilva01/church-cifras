@@ -14,7 +14,7 @@ import {
 const IPHONE_SAFARI_UA =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1';
 
-const MUTED_AVAILABLE = 'Receba repertório novo e lembrete do ensaio neste aparelho';
+const MUTED_AVAILABLE = 'Receba repertório novo, lembrete do ensaio e sua escala neste aparelho';
 
 /**
  * Espelho de `FakePushControl` (`apps/web/src/push/fakeMessaging.ts`). O e2e não importa o app:

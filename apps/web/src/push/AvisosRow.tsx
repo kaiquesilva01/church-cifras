@@ -3,7 +3,7 @@ import { BELL_PATH } from './bell';
 import type { AvisosStatus, PushService } from './types';
 import { type AvisosView, usePushAvisos } from './usePushAvisos';
 
-const MUTED_AVAILABLE = 'Receba repertório novo e lembrete do ensaio neste aparelho';
+const MUTED_AVAILABLE = 'Receba repertório novo, lembrete do ensaio e sua escala neste aparelho';
 
 interface Copy {
   text: ReactNode;

@@ -4,6 +4,7 @@ import {
   getDocFromServer,
   getDocs,
   getDocsFromServer,
+  onSnapshot,
   setDoc,
   updateDoc,
   where,
@@ -30,6 +31,7 @@ vi.mock('firebase/firestore', () => ({
   getDocFromServer: vi.fn(),
   getDocs: vi.fn(),
   getDocsFromServer: vi.fn(),
+  onSnapshot: vi.fn(),
   setDoc: vi.fn(async () => undefined),
   deleteDoc: vi.fn(async () => undefined),
   updateDoc: vi.fn(async () => undefined),
@@ -363,6 +365,32 @@ describe('createAgendaApi', () => {
         { field: 'date', op: '>=', value: '2026-12-30' },
       ],
     });
+  });
+
+  it('watchMyAssignments ouve a mesma consulta e repassa o encerramento', () => {
+    const stop = vi.fn();
+    const onError = vi.fn();
+    const onChange = vi.fn();
+    vi.mocked(onSnapshot).mockReturnValueOnce(stop as never);
+    expect(api().watchMyAssignments('hajaluz', 'ana', '2026-12-30', onChange, onError)).toBe(stop);
+    const [ref, next, fail] = vi.mocked(onSnapshot).mock.calls[0] as unknown as [
+      unknown,
+      (s: unknown) => void,
+      unknown,
+    ];
+    expect(ref).toEqual({
+      ref: { group: 'assignments' },
+      constraints: [
+        { field: 'memberId', op: '==', value: 'ana' },
+        { field: 'ministryId', op: '==', value: 'hajaluz' },
+        { field: 'date', op: '>=', value: '2026-12-30' },
+      ],
+    });
+    expect(fail).toBe(onError);
+    next(snap([{ id: 'ana_vocal', data: { memberId: 'ana', roleId: 'vocal', scheduleId: 's1' } }]));
+    expect(onChange).toHaveBeenCalledWith([
+      { memberId: 'ana', roleId: 'vocal', scheduleId: 's1', status: 'pending' },
+    ]);
   });
 
   it('respondAssignment grava só a resposta e o tempo do servidor, como a Rule exige', async () => {

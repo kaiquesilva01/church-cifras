@@ -14,8 +14,8 @@ type SendBase = {
   respectSwitch: boolean; // true: config/push.enabled === false bloqueia
 };
 
-/** Aviso de repertório: só aparelhos de quem é do ministério. `ministryId` é obrigatório. */
-export type RepertorioSend = SendBase & { ministryId: string; onlyUid?: undefined };
+/** Aviso do ministério: só aparelhos de quem é dele; com `onlyUid`, só os dessa pessoa. */
+export type RepertorioSend = SendBase & { ministryId: string; onlyUid?: string };
 /** Aparelho único (teste de push), sem ministério. */
 export type DeviceSend = SendBase & { ministryId?: undefined; onlyUid: string };
 export type SendInput = RepertorioSend | DeviceSend;
