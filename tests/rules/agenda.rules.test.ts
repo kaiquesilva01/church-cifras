@@ -10,6 +10,7 @@ import {
   collection,
   collectionGroup,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -376,9 +377,31 @@ describe('unavailability', () => {
       setDoc(doc(db(MEMBER), path(`${MEMBER}_2099-12-31`)), body({ reason: 'de novo' })),
     );
   });
-  it('nega update da própria indisponibilidade', async () => {
-    await assertSucceeds(setDoc(doc(db(MEMBER), path(`${MEMBER}_2099-12-31`)), body()));
-    await assertFails(updateDoc(doc(db(MEMBER), path(`${MEMBER}_2099-12-31`)), { reason: 'x' }));
+  it('a pessoa muda ou tira só o motivo da própria', async () => {
+    const ref = doc(db(MEMBER), path(`${MEMBER}_2099-12-31`));
+    await assertSucceeds(setDoc(ref, body()));
+    await assertSucceeds(updateDoc(ref, { reason: 'x'.repeat(120) }));
+    await assertSucceeds(updateDoc(ref, { reason: deleteField() }));
+    await assertFails(updateDoc(ref, { reason: 'x'.repeat(121) }));
+    await assertFails(updateDoc(ref, { reason: 7 }));
+    await assertFails(updateDoc(ref, { date: '2099-12-30' }));
+    await assertFails(updateDoc(ref, { reason: 'x', createdAt: serverTimestamp() }));
+    await assertFails(updateDoc(ref, { extra: true }));
+  });
+  it('ninguém muda o motivo de outra pessoa, nem o admin', async () => {
+    const id = path(`${MEMBER}_2099-12-31`);
+    await assertSucceeds(setDoc(doc(db(MEMBER), id), body()));
+    await assertFails(updateDoc(doc(db(ADMIN), id), { reason: 'x' }));
+    await assertFails(updateDoc(doc(db(OUTSIDER), id), { reason: 'x' }));
+  });
+  it('grava um período de 31 dias num lote só', async () => {
+    const d = db(MEMBER);
+    const batch = writeBatch(d);
+    for (let day = 1; day <= 31; day++) {
+      const date = `2099-12-${String(day).padStart(2, '0')}`;
+      batch.set(doc(d, path(`${MEMBER}_${date}`)), body({ date, reason: 'Viagem' }));
+    }
+    await assertSucceeds(batch.commit());
   });
   it('membro remove a própria indisponibilidade', async () => {
     await assertSucceeds(setDoc(doc(db(MEMBER), path(`${MEMBER}_2099-12-31`)), body()));

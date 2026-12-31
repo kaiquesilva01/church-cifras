@@ -1,11 +1,26 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { todayLocal } from '../setlists/dates';
 import { TrashIcon } from '../ui/menuIcons';
+import { dayMonthLabel, weekdayName } from '../ui/screenDate';
+import { UndoToast } from '../ui/UndoToast';
 import type { AgendaApi, MemberEntry } from './agendaApi';
+import { loadDuties, type Duties } from './duties';
+import { CalendarIcon, PencilIcon, PlusIcon } from './icons';
 import { memberLabel } from './memberLabel';
 import { NovaIndisponibilidadeSheet } from './NovaIndisponibilidadeSheet';
-import type { Unavailability } from './types';
-import { formatUnavailabilityDate } from './unavailability';
+import { PersonAvatar } from './PersonAvatar';
+import type { Role, Unavailability } from './types';
+import {
+  endOf,
+  groupPeriods,
+  periodLabel,
+  relativeLabel,
+  sortPeriods,
+  startOf,
+  unavailabilityId,
+  type UnavailabilityPeriod,
+} from './unavailability';
 
 export interface IndisponibilidadePageProps {
   api: AgendaApi;
@@ -17,7 +32,19 @@ export interface IndisponibilidadePageProps {
   backTo?: string;
 }
 
+interface Loaded {
+  items: Unavailability[];
+  members: MemberEntry[];
+  roles: Role[];
+}
+
 const REMOVE_FALLBACK = 'Não foi possível remover. Tente de novo.';
+const UNDO_FALLBACK = 'Não foi possível desfazer. Registre a data de novo.';
+const OFFLINE = 'Sem conexão. Conecte-se à internet e tente de novo.';
+/** Com poucos registros, a busca só ocuparia espaço. */
+const SEARCH_FROM = 6;
+
+const keyOf = (period: UnavailabilityPeriod) => `${period.memberId}_${startOf(period)}`;
 
 /** Tela Minha indisponibilidade: as datas da própria pessoa e, para o admin, as da equipe. */
 export function IndisponibilidadePage({
@@ -28,14 +55,21 @@ export function IndisponibilidadePage({
   isAdmin = false,
   backTo = '/',
 }: IndisponibilidadePageProps) {
-  const [items, setItems] = useState<Unavailability[] | null>(null);
-  const [members, setMembers] = useState<MemberEntry[]>([]);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const [data, setData] = useState<Loaded | null>(null);
+  const [duties, setDuties] = useState<Duties | null>(null);
+  const [dutiesError, setDutiesError] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [opener, setOpener] = useState<HTMLElement | null>(null);
-  const [removingId, setRemovingId] = useState<string | null>(null);
-  const [removeError, setRemoveError] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<{
+    opener: HTMLElement;
+    editing?: UnavailabilityPeriod;
+  } | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [removed, setRemoved] = useState<UnavailabilityPeriod | null>(null);
+  const [saved, setSaved] = useState<{ dates: string[]; text: string } | null>(null);
+  const [today] = useState(() => todayLocal(new Date()));
 
   useEffect(() => {
     let active = true;
@@ -44,11 +78,22 @@ export function IndisponibilidadePage({
         ? api.listAllUnavailability(ministryId)
         : api.listUnavailability(ministryId, memberId),
       isAdmin ? api.listMembers(ministryId) : [],
+      isAdmin ? api.listRoles(ministryId) : [],
     ])
-      .then(([list, people]) => {
-        if (!active) return;
-        setItems(list);
-        setMembers(people);
+      .then(([items, members, roles]) => {
+        if (active) setData({ items, members, roles });
+        const teamDates = new Set(isAdmin ? items.map((i) => i.date) : []);
+        // As escalas só completam a tela: uma falha aqui vira um aviso, não esconde as datas.
+        loadDuties(api, ministryId, memberId, today, teamDates).then(
+          (next) => {
+            if (!active) return;
+            setDuties(next);
+            setDutiesError(false);
+          },
+          () => {
+            if (active) setDutiesError(true);
+          },
+        );
       })
       .catch(() => {
         if (active) setLoadError(true);
@@ -56,41 +101,88 @@ export function IndisponibilidadePage({
     return () => {
       active = false;
     };
-  }, [api, ministryId, memberId, isAdmin, attempt]);
+  }, [api, ministryId, memberId, isAdmin, today, attempt]);
 
-  function retry() {
-    setLoadError(false);
-    setItems(null);
-    setAttempt((n) => n + 1);
-  }
+  // Depois de gravar, o cartão de origem pode ter mudado de lugar: o foco vai para o título.
+  useEffect(() => {
+    if (saved) titleRef.current?.focus();
+  }, [saved]);
 
   function reload() {
     setAttempt((n) => n + 1);
   }
 
-  async function remove(item: Unavailability) {
-    setRemovingId(item.id);
-    setRemoveError(null);
+  function retry() {
+    setLoadError(false);
+    setData(null);
+    reload();
+  }
+
+  function patchItems(change: (items: Unavailability[]) => Unavailability[]) {
+    setData((prev) => prev && { ...prev, items: change(prev.items) });
+  }
+
+  async function remove(period: UnavailabilityPeriod) {
+    setError(null);
+    setSaved(null);
+    if (!navigator.onLine) {
+      setError(OFFLINE);
+      return;
+    }
+    setRemoving(true);
     try {
-      await api.deleteUnavailability(ministryId, item.id);
-      setItems((prev) => (prev ?? []).filter((i) => i.id !== item.id));
+      await api.saveUnavailability(ministryId, memberId, { remove: period.dates });
+      patchItems((items) =>
+        items.filter((i) => i.memberId !== memberId || !period.dates.includes(i.date)),
+      );
+      setRemoved(period);
     } catch {
-      setRemoveError(REMOVE_FALLBACK);
+      setError(REMOVE_FALLBACK);
     } finally {
-      setRemovingId(null);
+      setRemoving(false);
     }
   }
 
-  const list = (items ?? []).filter((i) => i.memberId === memberId);
-  const team = (items ?? []).filter((i) => i.memberId !== memberId);
+  async function undo(period: UnavailabilityPeriod) {
+    setRemoved(null);
+    titleRef.current?.focus();
+    const { dates, reason } = period;
+    try {
+      if (!navigator.onLine) throw new Error('offline');
+      await api.saveUnavailability(ministryId, memberId, { add: dates, reason });
+      patchItems((items) => [
+        ...items,
+        ...dates.map((date) => ({
+          id: unavailabilityId(memberId, date),
+          memberId,
+          date,
+          ...(reason !== undefined ? { reason } : {}),
+          createdAt: null,
+          createdBy: memberId,
+        })),
+      ]);
+    } catch {
+      setError(UNDO_FALLBACK);
+    }
+  }
+
+  const periods = sortPeriods(groupPeriods(data?.items ?? []), today);
+  const mine = periods.filter((p) => p.memberId === memberId);
+  const isBusy = (p: UnavailabilityPeriod) =>
+    p.dates.some((date) => duties?.busy.has(`${p.memberId}_${date}`));
 
   return (
-    <section className="people-screen">
+    <section className="people-screen indisp-tela">
       <Link to={backTo} className="back">
         ‹ Voltar
       </Link>
       <p className="section-eyebrow">Escala</p>
-      <h1 className="mn-section-title">Minha indisponibilidade</h1>
+      <h1 ref={titleRef} tabIndex={-1} className="mn-section-title">
+        Minha indisponibilidade
+      </h1>
+      <p role="status" className="sr-only">
+        {saved?.text}
+      </p>
 
       {loadError ? (
         <div role="alert" className="error-box">
@@ -99,74 +191,110 @@ export function IndisponibilidadePage({
             Tentar de novo
           </button>
         </div>
-      ) : items === null ? (
+      ) : data === null ? (
         <Skeleton />
       ) : (
         <>
-          <button
-            type="button"
-            className="funcao-add"
-            onClick={(event) => {
-              setOpener(event.currentTarget);
-              setSheetOpen(true);
-            }}
-          >
-            + Nova indisponibilidade
-          </button>
-
-          {list.length === 0 ? (
-            <div className="empty-card">
-              <p className="empty-card-title">Nenhuma indisponibilidade registrada</p>
-              <p className="empty-card-text">
-                Registre as datas em que você não pode se apresentar.
+          <section className="indisp-secao">
+            <h2 className="section-eyebrow">Minhas datas</h2>
+            {error && (
+              <p role="alert" className="error-box">
+                {error}
               </p>
-            </div>
-          ) : (
-            <ul className="funcao-list">
-              {list.map((item) => {
-                const label = formatUnavailabilityDate(item.date);
-                return (
-                  <li key={item.id} className="funcao-row">
-                    <div className="indisp-row-text">
-                      <span className="funcao-row-name">{label}</span>
-                      {item.reason && <span className="indisp-reason">{item.reason}</span>}
-                    </div>
-                    <button
-                      type="button"
-                      className="funcao-trash"
-                      aria-label={`Remover indisponibilidade de ${label}`}
-                      disabled={removingId === item.id}
-                      onClick={() => void remove(item)}
-                    >
-                      <TrashIcon />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+            )}
+            {mine.length === 0 ? (
+              <div className="empty-card indisp-vazio">
+                <span className="indisp-vazio-icone">
+                  <CalendarIcon />
+                </span>
+                <p className="empty-card-title">Nenhuma data bloqueada</p>
+                <p className="empty-card-text">
+                  Você está disponível para todas as próximas escalas.
+                </p>
+              </div>
+            ) : (
+              <ul className="indisp-lista">
+                {mine.map((period) => (
+                  <OwnCard
+                    key={keyOf(period)}
+                    period={period}
+                    today={today}
+                    busy={isBusy(period)}
+                    fresh={saved !== null && period.dates.some((d) => saved.dates.includes(d))}
+                    disabled={removing}
+                    onEdit={(opener) => setSheet({ opener, editing: period })}
+                    onRemove={() => void remove(period)}
+                  />
+                ))}
+              </ul>
+            )}
+            {dutiesError && (
+              <p className="indisp-nota">Não foi possível conferir as escalas destas datas.</p>
+            )}
+          </section>
+
+          {isAdmin && (
+            <TeamUnavailability
+              periods={periods}
+              members={data.members}
+              roles={data.roles}
+              memberId={memberId}
+              today={today}
+              isBusy={isBusy}
+            />
           )}
 
-          {removeError && (
-            <p role="alert" className="error-box">
-              {removeError}
-            </p>
-          )}
-
-          {isAdmin && <TeamUnavailability items={team} members={members} />}
+          <div className="indisp-rodape">
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={(event) => setSheet({ opener: event.currentTarget })}
+            >
+              <PlusIcon />
+              Nova indisponibilidade
+            </button>
+          </div>
         </>
       )}
 
-      {sheetOpen && (
+      {removed && (
+        <UndoToast
+          key={keyOf(removed)}
+          autoFocus
+          message={
+            <>
+              <strong>{periodLabel(removed)}</strong> removida
+            </>
+          }
+          actionLabel="Desfazer"
+          onAction={() => void undo(removed)}
+          onExpire={() => setRemoved(null)}
+        />
+      )}
+
+      {sheet && (
         <NovaIndisponibilidadeSheet
           api={api}
           ministryId={ministryId}
           memberId={memberId}
           memberName={memberName}
-          takenDates={new Set(list.map((i) => i.date))}
-          returnTo={opener}
-          onClose={() => setSheetOpen(false)}
-          onCreated={() => {
-            setSheetOpen(false);
+          editing={sheet.editing}
+          takenDates={
+            new Set(mine.flatMap((p) => p.dates).filter((d) => !sheet.editing?.dates.includes(d)))
+          }
+          duties={duties}
+          returnTo={sheet.opener}
+          onClose={() => setSheet(null)}
+          onSaved={(dates) => {
+            setSaved({
+              dates,
+              text: sheet.editing
+                ? 'Indisponibilidade atualizada.'
+                : 'Indisponibilidade registrada.',
+            });
+            setSheet(null);
+            setRemoved(null);
+            setError(null);
             reload();
           }}
         />
@@ -175,32 +303,152 @@ export function IndisponibilidadePage({
   );
 }
 
-/** Só leitura: cada pessoa remove as próprias datas (as Rules negam o resto). */
-function TeamUnavailability({
-  items,
-  members,
-}: {
-  items: Unavailability[];
-  members: MemberEntry[];
-}) {
-  const names = new Map(members.map((m) => [m.uid, memberLabel(m)]));
+function DateTile({ period }: { period: UnavailabilityPeriod }) {
+  const start = dayMonthLabel(startOf(period));
+  const end = dayMonthLabel(endOf(period));
+  const single = period.dates.length === 1;
   return (
-    <section aria-labelledby="indisp-equipe" className="indisp-equipe">
-      <h2 id="indisp-equipe" className="section-title">
-        Indisponibilidade da equipe
-      </h2>
-      {items.length === 0 ? (
+    <span className="indisp-dia" aria-hidden="true">
+      <span className="indisp-dia-semana">
+        {single ? weekdayName(startOf(period)).slice(0, 3) : `${period.dates.length} dias`}
+      </span>
+      <span
+        className={single ? 'indisp-dia-numero' : 'indisp-dia-numero indisp-dia-numero--periodo'}
+      >
+        {single ? start.day : `${start.day}–${end.day}`}
+      </span>
+      <span className="indisp-dia-mes">
+        {start.month === end.month ? end.month : `${start.month}/${end.month}`}
+      </span>
+    </span>
+  );
+}
+
+function OwnCard({
+  period,
+  today,
+  busy,
+  fresh,
+  disabled,
+  onEdit,
+  onRemove,
+}: {
+  period: UnavailabilityPeriod;
+  today: string;
+  busy: boolean;
+  fresh: boolean;
+  disabled: boolean;
+  onEdit: (opener: HTMLElement) => void;
+  onRemove: () => void;
+}) {
+  const label = periodLabel(period);
+  return (
+    <li className={fresh ? 'indisp-card indisp-card--novo' : 'indisp-card'}>
+      <DateTile period={period} />
+      <div className="indisp-card-texto">
+        <p className="indisp-card-data">{label}</p>
+        <div className="indisp-selos">
+          <span className="pill pill-amber">{relativeLabel(period, today)}</span>
+          {period.reason && <span className="pill indisp-motivo">{period.reason}</span>}
+          {busy && <span className="pill pill-red">Você está escalado</span>}
+        </div>
+      </div>
+      <div className="indisp-acoes">
+        <button
+          type="button"
+          className="indisp-acao"
+          aria-label={`Editar indisponibilidade de ${label}`}
+          disabled={disabled}
+          onClick={(event) => onEdit(event.currentTarget)}
+        >
+          <PencilIcon />
+        </button>
+        <button
+          type="button"
+          className="indisp-acao indisp-acao--remover"
+          aria-label={`Remover indisponibilidade de ${label}`}
+          disabled={disabled}
+          onClick={onRemove}
+        >
+          <TrashIcon />
+        </button>
+      </div>
+    </li>
+  );
+}
+
+const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/** Só leitura: cada pessoa cuida das próprias datas (as Rules negam o resto). */
+function TeamUnavailability({
+  periods,
+  members,
+  roles,
+  memberId,
+  today,
+  isBusy,
+}: {
+  periods: UnavailabilityPeriod[];
+  members: MemberEntry[];
+  roles: Role[];
+  memberId: string;
+  today: string;
+  isBusy: (period: UnavailabilityPeriod) => boolean;
+}) {
+  const [search, setSearch] = useState('');
+  const byId = new Map(members.map((m) => [m.uid, m]));
+  const roleNames = new Map(roles.map((r) => [r.id, r.name]));
+  const rows = periods.map((period) => {
+    const member = byId.get(period.memberId);
+    return {
+      period,
+      name: member ? memberLabel(member) : 'Pessoa fora do ministério',
+      functions: (member?.roles ?? []).flatMap((id) => roleNames.get(id) ?? []).join(', '),
+    };
+  });
+  const wanted = plain(search.trim());
+  const shown = rows.filter((r) => plain(`${r.name} ${r.period.reason ?? ''}`).includes(wanted));
+  return (
+    <section aria-label="Indisponibilidade da equipe" className="indisp-secao">
+      <div className="indisp-secao-topo">
+        <h2 className="section-eyebrow">Equipe</h2>
+        <span className="equipe-secao-total">{rows.length}</span>
+      </div>
+      {rows.length >= SEARCH_FROM && (
+        <div className="search-field">
+          <input
+            type="search"
+            className="search"
+            aria-label="Buscar na equipe"
+            placeholder="Buscar pessoa ou motivo"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+      )}
+      {rows.length === 0 ? (
         <p className="empty-card-text">Ninguém da equipe registrou indisponibilidade.</p>
+      ) : shown.length === 0 ? (
+        <p role="status" className="empty-card-text">
+          Nada encontrado para “{search.trim()}”.
+        </p>
       ) : (
-        <ul className="funcao-list">
-          {items.map((item) => (
-            <li key={item.id} className="funcao-row">
-              <div className="indisp-row-text">
-                <span className="funcao-row-name">
-                  {names.get(item.memberId) ?? 'Pessoa fora do ministério'}
-                </span>
-                <span className="indisp-reason">{formatUnavailabilityDate(item.date)}</span>
-                {item.reason && <span className="indisp-reason">{item.reason}</span>}
+        <ul className="indisp-lista">
+          {shown.map(({ period, name, functions }) => (
+            <li key={keyOf(period)} className="indisp-card indisp-card--equipe">
+              <PersonAvatar name={name} />
+              <div className="indisp-card-texto">
+                <p className="indisp-card-data">
+                  {name}
+                  {period.memberId === memberId && <span className="pill pill-amber">Você</span>}
+                </p>
+                {functions && <p className="indisp-funcoes">{functions}</p>}
+                <div className="indisp-selos">
+                  <span className="pill indisp-quando">{periodLabel(period)}</span>
+                  {endOf(period) < today && <span className="pill indisp-motivo">Passou</span>}
+                  {period.reason && <span className="pill indisp-motivo">{period.reason}</span>}
+                  {isBusy(period) && <span className="pill pill-red">Está na escala</span>}
+                </div>
               </div>
             </li>
           ))}

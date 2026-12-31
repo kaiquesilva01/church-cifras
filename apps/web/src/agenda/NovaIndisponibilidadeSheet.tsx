@@ -1,27 +1,55 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type MouseEvent,
+  type RefObject,
+} from 'react';
 import { useFocusTrap } from '../viewer/useFocusTrap';
 import type { AgendaApi } from './agendaApi';
-import type { Unavailability } from './types';
-import { checkReason, checkUnavailabilityDate, unavailabilityId } from './unavailability';
+import type { Duties } from './duties';
+import { PersonAvatar } from './PersonAvatar';
+import { QuickPicks } from './QuickPicks';
+import {
+  checkReason,
+  checkUnavailabilityDate,
+  datesBetween,
+  endOf,
+  PERIOD_MAX_DAYS,
+  startOf,
+  type UnavailabilityPeriod,
+} from './unavailability';
 
 export interface NovaIndisponibilidadeSheetProps {
   api: AgendaApi;
   ministryId: string;
   memberId: string;
   memberName: string;
-  /** Datas que a pessoa já registrou (checagem local, antes da ida ao servidor). */
+  /** Preenchido: a folha muda este registro em vez de criar outro. */
+  editing?: UnavailabilityPeriod;
+  /** Datas que a pessoa já registrou, fora as que estão sendo editadas. */
   takenDates: ReadonlySet<string>;
+  /** `null` enquanto carrega ou se a leitura falhou: a folha só deixa de avisar. */
+  duties?: Duties | null;
   returnTo?: HTMLElement | null;
   onClose: () => void;
-  onCreated: (item: Unavailability) => void;
+  onSaved: (dates: string[]) => void;
 }
 
 const MESSAGES = {
   dateEmpty: 'Escolha a data.',
+  endEmpty: 'Escolha até quando.',
+  endBefore: 'O fim precisa ser igual ou depois do início.',
+  tooLong: `Registre até ${PERIOD_MAX_DAYS} dias de cada vez.`,
   dateTaken: 'Você já registrou indisponibilidade nessa data.',
+  allTaken: 'Você já registrou todos os dias desse período.',
   reasonTooLong: 'Use até 120 caracteres.',
 } as const;
 export const CREATE_FALLBACK = 'Não foi possível registrar. Tente de novo.';
+const OFFLINE = 'Sem conexão. Conecte-se à internet para registrar.';
+const REASON_PICKS = ['Viagem', 'Trabalho', 'Saúde'];
 
 const isPermissionDenied = (error: unknown) =>
   (error as { code?: unknown } | null)?.code === 'permission-denied';
@@ -31,77 +59,126 @@ export function NovaIndisponibilidadeSheet({
   ministryId,
   memberId,
   memberName,
+  editing,
   takenDates,
+  duties = null,
   returnTo,
   onClose,
-  onCreated,
+  onSaved,
 }: NovaIndisponibilidadeSheetProps) {
-  const titleId = useId();
-  const memberNameId = useId();
-  const dateId = useId();
-  const dateErrorId = useId();
-  const reasonId = useId();
-  const reasonErrorId = useId();
+  const base = useId();
   const rootRef = useRef<HTMLDivElement>(null);
-  const dateRef = useRef<HTMLInputElement>(null);
+  const startRef = useRef<HTMLInputElement>(null);
+  const endRef = useRef<HTMLInputElement>(null);
   const reasonRef = useRef<HTMLInputElement>(null);
-  const [date, setDate] = useState('');
-  const [reason, setReason] = useState('');
-  const [dateError, setDateError] = useState<string | null>(null);
+  const [isPeriod, setIsPeriod] = useState((editing?.dates.length ?? 1) > 1);
+  const [start, setStart] = useState(editing ? startOf(editing) : '');
+  const [end, setEnd] = useState(editing ? endOf(editing) : '');
+  const [reason, setReason] = useState(editing?.reason ?? '');
+  const [startError, setStartError] = useState<string | null>(null);
+  const [endError, setEndError] = useState<string | null>(null);
   const [reasonError, setReasonError] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useFocusTrap(rootRef, { onEscape: onClose, busy, opener: returnTo });
   useEffect(() => {
-    // Músico é somente leitura e não recebe foco: o primeiro campo editável é a Data.
-    dateRef.current?.focus();
+    startRef.current?.focus();
   }, []);
+
+  const wanted =
+    start === '' ? [] : !isPeriod ? [start] : end === '' ? [] : (datesBetween(start, end) ?? []);
+  const taken = wanted.filter((d) => takenDates.has(d));
 
   function onScrimClick(event: MouseEvent<HTMLDivElement>) {
     if (event.target === event.currentTarget && !busy) onClose();
   }
 
+  function clearDateErrors() {
+    setStartError(null);
+    setEndError(null);
+  }
+
+  function failStart(message: string) {
+    setStartError(message);
+    startRef.current?.focus();
+  }
+
+  function failEnd(message: string) {
+    setEndError(message);
+    endRef.current?.focus();
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
+    clearDateErrors();
+    setReasonError(null);
+    setServerError(null);
     // 'invalid' não ocorre com input type=date; a mesma mensagem de vazio serve.
-    if (checkUnavailabilityDate(date)) {
-      setDateError(MESSAGES.dateEmpty);
-      dateRef.current?.focus();
-      return;
+    if (checkUnavailabilityDate(start)) return failStart(MESSAGES.dateEmpty);
+    if (isPeriod) {
+      if (checkUnavailabilityDate(end)) return failEnd(MESSAGES.endEmpty);
+      if (end < start) return failEnd(MESSAGES.endBefore);
+      if (wanted.length === 0) return failEnd(MESSAGES.tooLong);
     }
-    if (takenDates.has(date)) {
-      setDateError(MESSAGES.dateTaken);
-      dateRef.current?.focus();
-      return;
+    if (taken.length === wanted.length) {
+      return failStart(isPeriod ? MESSAGES.allTaken : MESSAGES.dateTaken);
     }
     if (checkReason(reason) === 'too-long') {
       setReasonError(MESSAGES.reasonTooLong);
       reasonRef.current?.focus();
       return;
     }
-    setDateError(null);
-    setReasonError(null);
-    const id = unavailabilityId(memberId, date);
+    if (!navigator.onLine) {
+      setServerError(OFFLINE);
+      return;
+    }
+    const before = editing?.dates ?? [];
     const trimmed = reason.trim();
-    // D6: motivo vazio não grava a chave `reason`.
-    const reasonPart = trimmed ? { reason: trimmed } : {};
+    const dates = wanted.filter((d) => !takenDates.has(d));
+    const add = dates.filter((d) => !before.includes(d));
     setBusy(true);
-    setServerError(null);
     try {
-      await api.createUnavailability(ministryId, { id, memberId, date, ...reasonPart });
-      onCreated({ id, memberId, date, ...reasonPart, createdAt: null, createdBy: memberId });
+      await api.saveUnavailability(ministryId, memberId, {
+        add,
+        update: trimmed === (editing?.reason ?? '') ? [] : dates.filter((d) => before.includes(d)),
+        remove: before.filter((d) => !dates.includes(d)),
+        reason: trimmed,
+      });
+      onSaved(dates);
     } catch (error) {
       setBusy(false);
-      if (isPermissionDenied(error)) {
-        // D8: o doc já existe e update é negado; vira duplicata no campo, não alerta de página.
-        setDateError(MESSAGES.dateTaken);
-        dateRef.current?.focus();
+      if (isPermissionDenied(error) && add.length > 0) {
+        // A data já existe (registrada em outro aparelho): vira duplicata no campo.
+        failStart(MESSAGES.dateTaken);
       } else {
         setServerError(CREATE_FALLBACK);
       }
     }
+  }
+
+  const onDates = duties?.schedules.filter((s) => wanted.includes(s.date)) ?? [];
+  const assigned = onDates.filter((s) => duties?.busy.has(`${memberId}_${s.date}`));
+  const titles = [...new Set((assigned.length > 0 ? assigned : onDates).map((s) => s.title))];
+  const notices = [
+    taken.length > 0 &&
+      (taken.length === wanted.length
+        ? isPeriod
+          ? MESSAGES.allTaken
+          : MESSAGES.dateTaken
+        : `${taken.length === 1 ? 'Um dia já está registrado e continua' : `${taken.length} dias já estão registrados e continuam`} como antes.`),
+    titles.length > 0 &&
+      (assigned.length > 0
+        ? `Você está na escala: ${titles.join(', ')}. Avise quem cuida da escala.`
+        : `Há escala ${isPeriod ? 'nesse período' : 'nesse dia'}: ${titles.join(', ')}.`),
+  ].filter((notice) => notice !== false);
+
+  function changeDate(set: (value: string) => void) {
+    return (value: string) => {
+      set(value);
+      clearDateErrors();
+    };
   }
 
   return (
@@ -111,55 +188,107 @@ export function NovaIndisponibilidadeSheet({
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={titleId}
-        className="sheet"
+        aria-labelledby={`${base}-title`}
+        className="sheet passo-dados"
       >
         <span className="sheet-handle" aria-hidden="true" />
-        <h2 id={titleId} className="sheet-title">
-          Nova indisponibilidade
-        </h2>
+        <div className="indisp-folha-topo">
+          <h2 id={`${base}-title`} className="sheet-title">
+            {editing ? 'Editar indisponibilidade' : 'Nova indisponibilidade'}
+          </h2>
+          <button
+            type="button"
+            className="dialog-close"
+            aria-label="Fechar"
+            onClick={onClose}
+            disabled={busy}
+          >
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>
         <form className="gestao-sheet-form" onSubmit={(e) => void submit(e)} noValidate>
-          <div className="field">
-            <label htmlFor={memberNameId}>Músico</label>
-            <input id={memberNameId} className="input" value={memberName} readOnly />
+          <div className="indisp-pessoa">
+            <PersonAvatar name={memberName} tone="voz" />
+            <span className="indisp-pessoa-nome">{memberName}</span>
+            <span className="pill pill-amber">Você</span>
           </div>
-          <div className="field">
-            <label htmlFor={dateId}>Data</label>
-            <input
-              id={dateId}
-              ref={dateRef}
-              type="date"
-              className="input"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              aria-invalid={dateError ? true : undefined}
-              aria-describedby={dateError ? dateErrorId : undefined}
+
+          <div role="group" aria-label="Dia único ou período" className="indisp-modo">
+            {[false, true].map((period) => (
+              <button
+                key={String(period)}
+                type="button"
+                aria-pressed={isPeriod === period}
+                disabled={busy}
+                onClick={() => {
+                  setIsPeriod(period);
+                  clearDateErrors();
+                }}
+              >
+                {period ? 'Período' : 'Dia único'}
+              </button>
+            ))}
+          </div>
+          <div className={isPeriod ? 'passo-dia-hora' : undefined}>
+            <DateField
+              label={isPeriod ? 'De' : 'Data'}
+              inputRef={startRef}
+              value={start}
+              onChange={changeDate(setStart)}
+              error={startError}
               disabled={busy}
             />
-            {dateError && (
-              <p id={dateErrorId} className="field-error">
-                {dateError}
-              </p>
+            {isPeriod && (
+              <DateField
+                label="Até"
+                inputRef={endRef}
+                value={end}
+                min={start || undefined}
+                onChange={changeDate(setEnd)}
+                error={endError}
+                disabled={busy}
+              />
             )}
           </div>
+          <div role="status" className="indisp-avisos">
+            {notices.map((notice) => (
+              <p key={notice} className="escala-aviso">
+                {notice}
+              </p>
+            ))}
+          </div>
+
           <div className="field">
-            <label htmlFor={reasonId}>Motivo (opcional)</label>
+            <label htmlFor={`${base}-reason`}>Motivo (opcional)</label>
             {/* Sem maxLength: o erro aparece no campo em vez de cortar a digitação. */}
             <input
-              id={reasonId}
+              id={`${base}-reason`}
               ref={reasonRef}
               className="input"
               value={reason}
-              onChange={(e) => setReason(e.target.value)}
+              placeholder="Ex.: viagem, trabalho, saúde…"
+              onChange={(e) => {
+                setReason(e.target.value);
+                setReasonError(null);
+              }}
               aria-invalid={reasonError ? true : undefined}
-              aria-describedby={reasonError ? reasonErrorId : undefined}
+              aria-describedby={reasonError ? `${base}-reason-error` : undefined}
               disabled={busy}
             />
             {reasonError && (
-              <p id={reasonErrorId} className="field-error">
+              <p id={`${base}-reason-error`} className="field-error">
                 {reasonError}
               </p>
             )}
+            <QuickPicks
+              label="Sugestões"
+              picks={REASON_PICKS}
+              value={reason.trim()}
+              onPick={(pick) => {
+                setReason(pick === reason.trim() ? '' : pick);
+                setReasonError(null);
+              }}
+            />
           </div>
           {serverError && (
             <p role="alert" className="error-box">
@@ -176,11 +305,53 @@ export function NovaIndisponibilidadeSheet({
               disabled={busy}
               aria-busy={busy}
             >
-              Registrar
+              {editing ? 'Salvar' : 'Registrar'}
             </button>
           </div>
         </form>
       </div>
+    </div>
+  );
+}
+
+function DateField({
+  label,
+  inputRef,
+  value,
+  min,
+  onChange,
+  error,
+  disabled,
+}: {
+  label: string;
+  inputRef: RefObject<HTMLInputElement | null>;
+  value: string;
+  min?: string;
+  onChange: (value: string) => void;
+  error: string | null;
+  disabled: boolean;
+}) {
+  const id = useId();
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        ref={inputRef}
+        type="date"
+        className="input"
+        value={value}
+        min={min}
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        disabled={disabled}
+      />
+      {error && (
+        <p id={`${id}-error`} className="field-error">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

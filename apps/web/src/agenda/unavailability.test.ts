@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   checkReason,
   checkUnavailabilityDate,
-  formatUnavailabilityDate,
+  datesBetween,
+  groupPeriods,
+  periodLabel,
+  relativeLabel,
+  sortPeriods,
   unavailabilityId,
 } from './unavailability';
 
@@ -38,10 +42,80 @@ describe('checkReason', () => {
   });
 });
 
-describe('formatUnavailabilityDate', () => {
-  it('mostra o dia da semana abreviado calculado, depois dd/mm/aaaa', () => {
-    expect(formatUnavailabilityDate('2026-12-21')).toBe('seg · 21/12/2026');
-    expect(formatUnavailabilityDate('2026-12-26')).toBe('sáb · 26/12/2026');
-    expect(formatUnavailabilityDate('2026-01-01')).toBe('qui · 01/01/2026');
+const item = (date: string, reason?: string, memberId = 'ana') => ({
+  id: `${memberId}_${date}`,
+  memberId,
+  date,
+  ...(reason !== undefined ? { reason } : {}),
+  createdAt: null,
+  createdBy: memberId,
+});
+
+describe('groupPeriods', () => {
+  it('junta dias seguidos da mesma pessoa com o mesmo motivo, mesmo na virada do ano', () => {
+    const periods = groupPeriods([
+      item('2027-01-01', 'Viagem'),
+      item('2026-12-31', 'Viagem'),
+      item('2027-01-02', 'Saúde'),
+      item('2027-01-04', 'Saúde'),
+      item('2027-01-01', 'Viagem', 'bia'),
+    ]);
+    expect(periods).toEqual([
+      { memberId: 'ana', dates: ['2026-12-31', '2027-01-01'], reason: 'Viagem' },
+      { memberId: 'ana', dates: ['2027-01-02'], reason: 'Saúde' },
+      { memberId: 'ana', dates: ['2027-01-04'], reason: 'Saúde' },
+      { memberId: 'bia', dates: ['2027-01-01'], reason: 'Viagem' },
+    ]);
+  });
+});
+
+describe('sortPeriods', () => {
+  it('próximas primeiro, passadas no fim, da mais recente à mais antiga', () => {
+    const sorted = sortPeriods(
+      groupPeriods(['2026-12-01', '2027-02-01', '2026-12-31', '2026-12-10'].map((d) => item(d))),
+      '2026-12-31',
+    );
+    expect(sorted.map((p) => p.dates[0])).toEqual([
+      '2026-12-31',
+      '2027-02-01',
+      '2026-12-10',
+      '2026-12-01',
+    ]);
+  });
+});
+
+describe('datesBetween', () => {
+  it('traz todos os dias, com as pontas', () => {
+    expect(datesBetween('2026-12-31', '2027-01-02')).toEqual([
+      '2026-12-31',
+      '2027-01-01',
+      '2027-01-02',
+    ]);
+    expect(datesBetween('2026-12-31', '2026-12-31')).toEqual(['2026-12-31']);
+  });
+
+  it('recusa fim antes do início e mais de 31 dias', () => {
+    expect(datesBetween('2027-01-02', '2027-01-01')).toBeNull();
+    expect(datesBetween('2027-01-01', '2027-01-31')).toHaveLength(31);
+    expect(datesBetween('2027-01-01', '2027-02-01')).toBeNull();
+  });
+});
+
+describe('rótulos', () => {
+  const period = (...dates: string[]) => ({ memberId: 'ana', dates });
+
+  it('periodLabel: um dia, mesmo mês, mesmo ano e virada do ano', () => {
+    expect(periodLabel(period('2026-12-31'))).toBe('Qui, 31 dez 2026');
+    expect(periodLabel(period('2027-01-03', '2027-01-04'))).toBe('3 – 4 jan 2027');
+    expect(periodLabel(period('2027-01-31', '2027-02-01'))).toBe('31 jan – 1 fev 2027');
+    expect(periodLabel(period('2026-12-31', '2027-01-01'))).toBe('31 dez 2026 – 1 jan 2027');
+  });
+
+  it('relativeLabel', () => {
+    const today = '2026-12-31';
+    expect(relativeLabel(period('2026-12-30'), today)).toBe('Passou');
+    expect(relativeLabel(period('2026-12-30', '2026-12-31'), today)).toBe('Hoje');
+    expect(relativeLabel(period('2027-01-01'), today)).toBe('Amanhã');
+    expect(relativeLabel(period('2027-01-10'), today)).toBe('Em 10 dias');
   });
 });

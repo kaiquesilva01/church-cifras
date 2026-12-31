@@ -126,18 +126,275 @@
   }
 }
 
-/* Indisponibilidade do membro (issue 193): linha de duas linhas, data e motivo. */
-.indisp-row-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: 8px 0;
+/* Minha indisponibilidade (issues 193 e 256): cartões por data ou período. Prefixo indisp-*. */
+.indisp-tela {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
 }
 
-.indisp-reason {
+.indisp-tela .mn-section-title:focus {
+  outline: none;
+}
+
+.indisp-secao {
+  margin-top: 20px;
+}
+
+.indisp-secao-topo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.indisp-secao .search-field {
+  margin-top: 8px;
+}
+
+.indisp-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.indisp-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 4px 10px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+}
+
+.indisp-card--equipe {
+  align-items: flex-start;
+  padding: 12px;
+}
+
+.indisp-card--novo {
+  border-color: var(--color-accent);
+}
+
+.indisp-dia {
+  display: grid;
+  flex: 0 0 52px;
+  justify-items: center;
+  gap: 2px;
+  padding: 6px 2px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-elevated);
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 1.1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.indisp-dia-semana {
   color: var(--color-muted);
+}
+
+.indisp-dia-numero {
+  color: var(--color-text);
+  font-size: 1.125rem;
+}
+
+.indisp-dia-numero--periodo {
   font-size: 0.875rem;
+}
+
+.indisp-dia-mes {
+  color: var(--color-accent-text);
+}
+
+.indisp-card-texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.indisp-card-data {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--color-text);
+  font-weight: 700;
   overflow-wrap: anywhere;
+}
+
+.indisp-funcoes,
+.indisp-nota {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
+.indisp-nota {
+  margin-top: 8px;
+}
+
+.indisp-selos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.indisp-motivo,
+.indisp-quando {
+  background: var(--color-elevated);
+  color: var(--color-muted);
+}
+
+.indisp-selos .indisp-motivo {
+  border-radius: 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.indisp-quando {
+  color: var(--color-text);
+}
+
+.indisp-acoes {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.indisp-acao {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.indisp-acao--remover {
+  color: var(--color-error);
+}
+
+.indisp-acao:disabled {
+  opacity: 0.5;
+}
+
+.indisp-vazio {
+  justify-items: center;
+  align-items: center;
+  margin-top: 8px;
+  text-align: center;
+}
+
+.indisp-vazio-icone {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+/* Ao alcance do polegar; o conteúdo some por trás do degradê. */
+.indisp-rodape {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 10;
+  padding: 20px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(to top, var(--color-bg) 70%, transparent);
+  pointer-events: none;
+}
+
+.indisp-rodape .btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 480px;
+  min-height: 50px;
+  margin: 0 auto;
+  border-radius: 999px;
+  pointer-events: auto;
+}
+
+.indisp-tela .undo-toast {
+  bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.indisp-folha-topo,
+.indisp-pessoa {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.indisp-folha-topo {
+  justify-content: space-between;
+}
+
+.indisp-pessoa {
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-elevated);
+}
+
+.indisp-pessoa-nome {
+  min-width: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.indisp-modo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--color-elevated);
+}
+
+.indisp-modo button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.indisp-modo button[aria-pressed='true'] {
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+}
+
+.indisp-avisos {
+  display: grid;
+  gap: 8px;
+}
+
+.indisp-avisos:empty {
+  display: none;
 }
 
 /* Agenda (issue 194): lista de escalas, cartão e atalho de cabeçalho. Prefixo agenda-*. Só tokens existentes. */
@@ -271,10 +528,6 @@
   background: var(--color-warn-soft);
   color: var(--color-warn);
   overflow-wrap: anywhere;
-}
-
-.indisp-equipe {
-  margin-top: 24px;
 }
 
 /* Escala aberta (issue 198): cartão clicável, participação, remover e excluir. */
