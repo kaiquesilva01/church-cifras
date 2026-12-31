@@ -10,8 +10,9 @@ import {
 } from './fixtures/app';
 import {
   addDays,
-  clearSetlists,
+  assignmentNoticesOf,
   assignmentsOf,
+  clearSetlists,
   deleteRole,
   deleteSchedulesTitled,
   scheduleIdsOfSetlists,
@@ -159,11 +160,21 @@ test('admin cria, abre, ajusta e exclui a escala; membro responde a presença e 
     await membro.page.goto('/agenda?aba=minha-escala');
     const minha = membro.page.getByRole('listitem').filter({ hasText: titulo });
     await expect(minha.getByText('Pendente')).toBeVisible();
+    // A indicação na barra e na aba, e o aviso marcado uma vez pelas Functions
+    const barraDoMembro = membro.page.getByRole('navigation', { name: 'Principal' });
+    await expect(
+      barraDoMembro.getByRole('link', { name: 'Escala, 1 escala para responder' }),
+    ).toBeVisible();
+    await expect(
+      membro.page.getByRole('link', { name: 'Minha Escala, 1 escala para responder' }),
+    ).toBeVisible();
+    await expect.poll(() => assignmentNoticesOf(scheduleId), { timeout: 40_000 }).toBe(1);
     await shot(membro.page, testInfo, 'agenda-11-minha-escala');
     await minha.getByRole('button', { name: `Confirmar presença em ${funcao}` }).click();
     await expect(minha.getByRole('button')).toHaveCount(0);
     await expect(minha.getByText('Confirmado')).toBeVisible();
     await expect(minha.getByText('Salvando…')).toHaveCount(0);
+    await expect(barraDoMembro.getByRole('link', { name: 'Escala', exact: true })).toBeVisible();
     await membro.page.reload();
     await expect(minha.getByText('Confirmado')).toBeVisible();
     await expect(minha.getByRole('button')).toHaveCount(0);

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
+import { PendingCount, pendingLabel, usePendingSchedules } from '../agenda/PendingSchedules';
 import { useMetronomeContext } from '../metronome/MetronomeContext';
 import { usePad } from '../pad/usePad';
 import { type NavTab, visibleNavTabs } from './navTabs';
@@ -52,6 +53,12 @@ export function BottomNav({ active, showRepertorio }: { active: NavTab; showRepe
   const padStatus = usePad()?.status;
   const metronomeStatus = useMetronomeContext()?.status;
   const bandPlaying = padStatus === 'playing' || metronomeStatus === 'playing';
+  const pending = usePendingSchedules();
+  const describe = (tab: NavTab, label: string): string | undefined => {
+    if (tab === 'pad' && bandPlaying) return `${label}, tocando`;
+    if (tab === 'agenda' && pending > 0) return `${label}, ${pendingLabel(pending)}`;
+    return undefined;
+  };
   return (
     <nav className="bottom-nav" aria-label="Principal">
       {visibleNavTabs(showRepertorio).map((tab) => (
@@ -60,7 +67,7 @@ export function BottomNav({ active, showRepertorio }: { active: NavTab; showRepe
           to={tab.to}
           className="bottom-nav-tab"
           aria-current={tab.id === active ? 'page' : undefined}
-          aria-label={tab.id === 'pad' && bandPlaying ? `${tab.label}, tocando` : undefined}
+          aria-label={describe(tab.id, tab.label)}
         >
           <svg
             width="21"
@@ -77,6 +84,9 @@ export function BottomNav({ active, showRepertorio }: { active: NavTab; showRepe
           </svg>
           {tab.id === 'pad' && bandPlaying && (
             <span className="bottom-nav-dot" aria-hidden="true" />
+          )}
+          {tab.id === 'agenda' && pending > 0 && (
+            <PendingCount count={pending} className="bottom-nav-count" />
           )}
           <span>{tab.label}</span>
         </Link>

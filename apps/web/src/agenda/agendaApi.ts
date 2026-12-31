@@ -6,6 +6,7 @@ import {
   getDocFromServer,
   getDocs,
   getDocsFromServer,
+  onSnapshot,
   query,
   serverTimestamp,
   setDoc,
@@ -70,6 +71,14 @@ export interface AgendaApi {
   listAssignments(ministryId: string, scheduleId: string): Promise<TeamEntry[]>;
   /** As atribuições da própria pessoa em escalas com data a partir de `from` (YYYY-MM-DD). */
   listMyAssignments(ministryId: string, memberId: string, from: string): Promise<MyAssignment[]>;
+  /** As mesmas de `listMyAssignments`, ao vivo. Devolve a função que encerra. */
+  watchMyAssignments(
+    ministryId: string,
+    memberId: string,
+    from: string,
+    onChange: (mine: MyAssignment[]) => void,
+    onError: () => void,
+  ): () => void;
   /** Resposta da própria pessoa. A Rule só aceita sair de `pending`, uma vez. */
   respondAssignment(
     ministryId: string,
@@ -144,6 +153,10 @@ function toTeamEntry(data: DocumentData): TeamEntry {
   };
 }
 
+function toMyAssignment(data: DocumentData): MyAssignment {
+  return { ...toTeamEntry(data), scheduleId: text(data.scheduleId) ?? '' };
+}
+
 /** Atribuição nova, com as cópias da escala que a Rule confere. */
 function newAssignment(
   ministryId: string,
@@ -182,6 +195,15 @@ export function createAgendaApi({ db }: Pick<FirebaseServices, 'db'>): AgendaApi
   };
   const assignmentDoc = (ministryId: string, scheduleId: string, pair: AssignmentPair) =>
     doc(db, 'ministries', ministryId, 'schedules', scheduleId, 'assignments', assignmentId(pair));
+
+  // Consulta de grupo: a Rule exige memberId e ministryId; o índice composto é o da #191.
+  const myAssignments = (ministryId: string, memberId: string, from: string) =>
+    query(
+      collectionGroup(db, 'assignments'),
+      where('memberId', '==', memberId),
+      where('ministryId', '==', ministryId),
+      where('date', '>=', from),
+    );
 
   return {
     async listRoles(ministryId, source) {
@@ -295,19 +317,16 @@ export function createAgendaApi({ db }: Pick<FirebaseServices, 'db'>): AgendaApi
     },
 
     async listMyAssignments(ministryId, memberId, from) {
-      // Consulta de grupo: a Rule exige memberId e ministryId; o índice composto é o da #191.
-      const snap = await getDocsFromServer(
-        query(
-          collectionGroup(db, 'assignments'),
-          where('memberId', '==', memberId),
-          where('ministryId', '==', ministryId),
-          where('date', '>=', from),
-        ),
+      const snap = await getDocsFromServer(myAssignments(ministryId, memberId, from));
+      return snap.docs.map((d) => toMyAssignment(d.data()));
+    },
+
+    watchMyAssignments(ministryId, memberId, from, onChange, onError) {
+      return onSnapshot(
+        myAssignments(ministryId, memberId, from),
+        (snap) => onChange(snap.docs.map((d) => toMyAssignment(d.data()))),
+        onError,
       );
-      return snap.docs.map((d) => {
-        const data = d.data();
-        return { ...toTeamEntry(data), scheduleId: text(data.scheduleId) ?? '' };
-      });
     },
 
     async respondAssignment(ministryId, scheduleId, pair, answer) {

@@ -16,6 +16,14 @@ vi.mock('../setlists/setlistApi', async (importOriginal) => ({
   createSetlistApi: vi.fn(() => fakeSetlistApi()),
 }));
 
+vi.mock('../agenda/agendaApi', () => ({
+  createAgendaApi: () => ({
+    listSchedules: async () => [],
+    listRoles: async () => [],
+    watchMyAssignments: () => () => undefined,
+  }),
+}));
+
 const services = {} as FirebaseServices;
 
 vi.mock('../lib/reloadPage', () => ({ reloadPage: vi.fn() }));
