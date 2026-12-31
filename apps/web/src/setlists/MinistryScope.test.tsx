@@ -14,6 +14,14 @@ vi.mock('./setlistApi', async (importOriginal) => ({
   createSetlistApi: vi.fn(),
 }));
 
+vi.mock('../agenda/agendaApi', () => ({
+  createAgendaApi: () => ({
+    listSchedules: async () => [],
+    listRoles: async () => [],
+    watchMyAssignments: () => () => undefined,
+  }),
+}));
+
 const services = {} as never;
 
 function ApiProbe() {

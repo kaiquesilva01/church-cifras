@@ -2,10 +2,12 @@ import {
   collection,
   collectionGroup,
   deleteDoc,
+  deleteField,
   doc,
   getDocFromServer,
   getDocs,
   getDocsFromServer,
+  onSnapshot,
   query,
   serverTimestamp,
   setDoc,
@@ -18,6 +20,7 @@ import type { FirebaseServices } from '../lib/firebase';
 import { assignmentId, splitAssignments, type AssignmentPair } from './assignments';
 import type { MyAssignment, PresenceAnswer, TeamEntry } from './presence';
 import { compareSchedules } from './schedules';
+import { unavailabilityId } from './unavailability';
 import { isRoleIcon, isRoleSection } from './roleLook';
 import type {
   AssignmentStatus,
@@ -35,6 +38,16 @@ export interface MemberEntry {
   photoURL: string | null;
   /** Ids de `roles` que a pessoa exerce (pode haver ids de funções já excluídas). */
   roles: string[];
+}
+
+export interface UnavailabilityChange {
+  /** Datas novas (YYYY-MM-DD). */
+  add?: string[];
+  /** Datas já registradas que passam a ter este motivo. */
+  update?: string[];
+  remove?: string[];
+  /** Vazio ou ausente: sem motivo. */
+  reason?: string;
 }
 
 export interface RoleLook {
@@ -59,17 +72,26 @@ export interface AgendaApi {
   listAllUnavailability(ministryId: string): Promise<Unavailability[]>;
   /** A de todos os membros numa data (ao montar a escala). */
   listUnavailabilityOn(ministryId: string, date: string): Promise<Unavailability[]>;
-  createUnavailability(
+  /** Registra, muda e tira datas da própria pessoa num lote só: ou vale tudo, ou nada. */
+  saveUnavailability(
     ministryId: string,
-    input: { id: string; memberId: string; date: string; reason?: string },
+    memberId: string,
+    change: UnavailabilityChange,
   ): Promise<void>;
-  deleteUnavailability(ministryId: string, id: string): Promise<void>;
   listSchedules(ministryId: string): Promise<Schedule[]>;
   /** Do servidor, como `listAssignments`. `null` quando a escala não existe (ou já foi excluída). */
   getSchedule(ministryId: string, scheduleId: string): Promise<Schedule | null>;
   listAssignments(ministryId: string, scheduleId: string): Promise<TeamEntry[]>;
   /** As atribuições da própria pessoa em escalas com data a partir de `from` (YYYY-MM-DD). */
   listMyAssignments(ministryId: string, memberId: string, from: string): Promise<MyAssignment[]>;
+  /** As mesmas de `listMyAssignments`, ao vivo. Devolve a função que encerra. */
+  watchMyAssignments(
+    ministryId: string,
+    memberId: string,
+    from: string,
+    onChange: (mine: MyAssignment[]) => void,
+    onError: () => void,
+  ): () => void;
   /** Resposta da própria pessoa. A Rule só aceita sair de `pending`, uma vez. */
   respondAssignment(
     ministryId: string,
@@ -144,6 +166,10 @@ function toTeamEntry(data: DocumentData): TeamEntry {
   };
 }
 
+function toMyAssignment(data: DocumentData): MyAssignment {
+  return { ...toTeamEntry(data), scheduleId: text(data.scheduleId) ?? '' };
+}
+
 /** Atribuição nova, com as cópias da escala que a Rule confere. */
 function newAssignment(
   ministryId: string,
@@ -182,6 +208,15 @@ export function createAgendaApi({ db }: Pick<FirebaseServices, 'db'>): AgendaApi
   };
   const assignmentDoc = (ministryId: string, scheduleId: string, pair: AssignmentPair) =>
     doc(db, 'ministries', ministryId, 'schedules', scheduleId, 'assignments', assignmentId(pair));
+
+  // Consulta de grupo: a Rule exige memberId e ministryId; o índice composto é o da #191.
+  const myAssignments = (ministryId: string, memberId: string, from: string) =>
+    query(
+      collectionGroup(db, 'assignments'),
+      where('memberId', '==', memberId),
+      where('ministryId', '==', ministryId),
+      where('date', '>=', from),
+    );
 
   return {
     async listRoles(ministryId, source) {
@@ -262,19 +297,23 @@ export function createAgendaApi({ db }: Pick<FirebaseServices, 'db'>): AgendaApi
       return snap.docs.map((d) => toUnavailability(d.id, d.data()));
     },
 
-    async createUnavailability(ministryId, input) {
+    async saveUnavailability(ministryId, memberId, { add = [], update = [], remove = [], reason }) {
+      const refOf = (date: string) =>
+        doc(db, 'ministries', ministryId, 'unavailability', unavailabilityId(memberId, date));
+      const batch = writeBatch(db);
+      for (const date of remove) batch.delete(refOf(date));
+      for (const date of update) batch.update(refOf(date), { reason: reason || deleteField() });
       // createdBy é o próprio memberId: a Rule exige createdBy == memberId == request.auth.uid.
-      await setDoc(doc(db, 'ministries', ministryId, 'unavailability', input.id), {
-        memberId: input.memberId,
-        date: input.date,
-        createdBy: input.memberId,
-        createdAt: serverTimestamp(),
-        ...(input.reason ? { reason: input.reason } : {}),
-      });
-    },
-
-    async deleteUnavailability(ministryId, id) {
-      await deleteDoc(doc(db, 'ministries', ministryId, 'unavailability', id));
+      for (const date of add) {
+        batch.set(refOf(date), {
+          memberId,
+          date,
+          createdBy: memberId,
+          createdAt: serverTimestamp(),
+          ...(reason ? { reason } : {}),
+        });
+      }
+      await batch.commit();
     },
 
     async listSchedules(ministryId) {
@@ -295,19 +334,16 @@ export function createAgendaApi({ db }: Pick<FirebaseServices, 'db'>): AgendaApi
     },
 
     async listMyAssignments(ministryId, memberId, from) {
-      // Consulta de grupo: a Rule exige memberId e ministryId; o índice composto é o da #191.
-      const snap = await getDocsFromServer(
-        query(
-          collectionGroup(db, 'assignments'),
-          where('memberId', '==', memberId),
-          where('ministryId', '==', ministryId),
-          where('date', '>=', from),
-        ),
+      const snap = await getDocsFromServer(myAssignments(ministryId, memberId, from));
+      return snap.docs.map((d) => toMyAssignment(d.data()));
+    },
+
+    watchMyAssignments(ministryId, memberId, from, onChange, onError) {
+      return onSnapshot(
+        myAssignments(ministryId, memberId, from),
+        (snap) => onChange(snap.docs.map((d) => toMyAssignment(d.data()))),
+        onError,
       );
-      return snap.docs.map((d) => {
-        const data = d.data();
-        return { ...toTeamEntry(data), scheduleId: text(data.scheduleId) ?? '' };
-      });
     },
 
     async respondAssignment(ministryId, scheduleId, pair, answer) {

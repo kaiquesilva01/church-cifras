@@ -83,7 +83,7 @@ function AvisosOffer({ service, session, storage }: AvisosOfferProps) {
         </span>
       }
       title="Ative os avisos"
-      hint="Repertório novo e lembrete do ensaio"
+      hint="Repertório novo, lembrete do ensaio e sua escala"
       busy={busy}
       onClose={() => {
         writeDismissRecord(storage, AVISOS_RECORD_KEY, { dismissedAt: Date.now() });

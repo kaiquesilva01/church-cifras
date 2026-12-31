@@ -1,140 +1,223 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AgendaApi } from './agendaApi';
-import { NovaIndisponibilidadeSheet } from './NovaIndisponibilidadeSheet';
+import {
+  NovaIndisponibilidadeSheet,
+  type NovaIndisponibilidadeSheetProps,
+} from './NovaIndisponibilidadeSheet';
+
+type Save = AgendaApi['saveUnavailability'];
 
 function renderSheet({
-  createUnavailability = vi.fn(async () => undefined),
-  takenDates = new Set<string>(),
-}: {
-  createUnavailability?: AgendaApi['createUnavailability'];
-  takenDates?: ReadonlySet<string>;
-} = {}) {
-  const api = { createUnavailability } as unknown as AgendaApi;
+  save = vi.fn<Save>(async () => undefined),
+  ...props
+}: { save?: Save } & Partial<NovaIndisponibilidadeSheetProps> = {}) {
   const onClose = vi.fn();
-  const onCreated = vi.fn();
+  const onSaved = vi.fn();
   render(
     <NovaIndisponibilidadeSheet
-      api={api}
+      api={{ saveUnavailability: save } as unknown as AgendaApi}
       ministryId="hajaluz"
       memberId="ana"
       memberName="Ana"
-      takenDates={takenDates}
+      takenDates={new Set()}
       onClose={onClose}
-      onCreated={onCreated}
+      onSaved={onSaved}
+      {...props}
     />,
   );
-  return { createUnavailability, onClose, onCreated };
+  return { save, onClose, onSaved };
 }
 
-const dateInput = () => screen.getByLabelText('Data');
-const reasonInput = () => screen.getByLabelText('Motivo (opcional)');
-const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Registrar' }));
+const field = (label: string) => screen.getByLabelText(label);
+const fill = (label: string, value: string) =>
+  fireEvent.change(field(label), { target: { value } });
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const REASON = 'Motivo (opcional)';
+const schedule = (date: string) => ({
+  id: 's1',
+  title: 'Culto',
+  date,
+  time: '19:00',
+  createdAt: null,
+  createdBy: 'adm',
+});
+
+afterEach(() => vi.restoreAllMocks());
 
 describe('NovaIndisponibilidadeSheet', () => {
-  it('foca o campo Data ao abrir', () => {
+  it('foca o campo Data ao abrir e mostra de quem é', () => {
     renderSheet();
-    expect(dateInput()).toHaveFocus();
-  });
-
-  it('mostra Músico travado com o nome da pessoa', () => {
-    renderSheet();
-    const musico = screen.getByLabelText('Músico') as HTMLInputElement;
-    expect(musico.readOnly).toBe(true);
-    expect(musico.value).toBe('Ana');
+    expect(field('Data')).toHaveFocus();
+    expect(screen.getByRole('dialog', { name: 'Nova indisponibilidade' })).toHaveTextContent('Ana');
   });
 
   it('data vazia: erro no campo e nenhuma chamada à API', () => {
-    const { createUnavailability } = renderSheet();
-    submit();
+    const { save } = renderSheet();
+    press('Registrar');
     expect(screen.getByText('Escolha a data.')).toBeInTheDocument();
-    expect(createUnavailability).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
   });
 
-  it('data que já tem registro: erro no campo, sem alerta de página', () => {
-    const { createUnavailability } = renderSheet({ takenDates: new Set(['2026-12-21']) });
-    fireEvent.change(dateInput(), { target: { value: '2026-12-21' } });
-    submit();
-    expect(screen.getByText('Você já registrou indisponibilidade nessa data.')).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).toBeNull();
-    expect(createUnavailability).not.toHaveBeenCalled();
+  it('data já registrada: avisa ao escolher e não grava', () => {
+    const { save } = renderSheet({ takenDates: new Set(['2026-12-21']) });
+    fill('Data', '2026-12-21');
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Você já registrou indisponibilidade nessa data.',
+    );
+    press('Registrar');
+    expect(field('Data')).toHaveAttribute('aria-invalid', 'true');
+    expect(save).not.toHaveBeenCalled();
   });
 
   it('motivo com mais de 120 caracteres: erro no campo', () => {
-    const { createUnavailability } = renderSheet();
-    fireEvent.change(dateInput(), { target: { value: '2026-12-21' } });
-    fireEvent.change(reasonInput(), { target: { value: 'a'.repeat(121) } });
-    submit();
+    const { save } = renderSheet();
+    fill('Data', '2026-12-21');
+    fill(REASON, 'a'.repeat(121));
+    press('Registrar');
     expect(screen.getByText('Use até 120 caracteres.')).toBeInTheDocument();
-    expect(createUnavailability).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
   });
 
-  it('registra com id memberId_date e motivo aparado', async () => {
-    const { createUnavailability, onCreated } = renderSheet();
-    fireEvent.change(dateInput(), { target: { value: '2026-12-21' } });
-    fireEvent.change(reasonInput(), { target: { value: '  Viagem  ' } });
-    submit();
-    await waitFor(() => expect(onCreated).toHaveBeenCalledTimes(1));
-    expect(createUnavailability).toHaveBeenCalledWith('hajaluz', {
-      id: 'ana_2026-12-21',
-      memberId: 'ana',
-      date: '2026-12-21',
+  it('registra um dia, com o motivo aparado', async () => {
+    const { save, onSaved } = renderSheet();
+    fill('Data', '2026-12-21');
+    fill(REASON, '  Viagem  ');
+    press('Registrar');
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(['2026-12-21']));
+    expect(save).toHaveBeenCalledWith('hajaluz', 'ana', {
+      add: ['2026-12-21'],
+      update: [],
+      remove: [],
       reason: 'Viagem',
     });
-    expect(onCreated).toHaveBeenCalledWith({
-      id: 'ana_2026-12-21',
-      memberId: 'ana',
-      date: '2026-12-21',
-      reason: 'Viagem',
-      createdAt: null,
-      createdBy: 'ana',
+  });
+
+  it('sugestão preenche o motivo; tocar de novo limpa', () => {
+    renderSheet();
+    press('Trabalho');
+    expect(field(REASON)).toHaveValue('Trabalho');
+    press('Trabalho');
+    expect(field(REASON)).toHaveValue('');
+  });
+
+  it('período: grava cada dia e pula os já registrados, com aviso', async () => {
+    const { save, onSaved } = renderSheet({ takenDates: new Set(['2027-01-01']) });
+    press('Período');
+    fill('De', '2026-12-31');
+    fill('Até', '2027-01-02');
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Um dia já está registrado e continua como antes.',
+    );
+    press('Registrar');
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(vi.mocked(save).mock.calls[0]?.[2]).toMatchObject({ add: ['2026-12-31', '2027-01-02'] });
+  });
+
+  it.each([
+    ['', 'Escolha até quando.'],
+    ['2026-12-30', 'O fim precisa ser igual ou depois do início.'],
+    ['2027-03-01', 'Registre até 31 dias de cada vez.'],
+  ])('período com fim "%s": %s', (end, message) => {
+    const { save } = renderSheet();
+    press('Período');
+    fill('De', '2026-12-31');
+    fill('Até', end);
+    press('Registrar');
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(field('Até')).toHaveFocus();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('editar: tira os dias que saíram, inclui os novos e muda o motivo dos que ficam', async () => {
+    const { save, onSaved } = renderSheet({
+      editing: { memberId: 'ana', dates: ['2027-01-01', '2027-01-02'], reason: 'Viagem' },
+    });
+    expect(screen.getByRole('dialog', { name: 'Editar indisponibilidade' })).toBeInTheDocument();
+    expect(field('De')).toHaveValue('2027-01-01');
+    fill('De', '2027-01-02');
+    fill('Até', '2027-01-03');
+    press('Viagem');
+    press('Salvar');
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(save).toHaveBeenCalledWith('hajaluz', 'ana', {
+      add: ['2027-01-03'],
+      update: ['2027-01-02'],
+      remove: ['2027-01-01'],
+      reason: '',
     });
   });
 
-  it('motivo vazio: a chamada não leva a chave reason', async () => {
-    const { createUnavailability, onCreated } = renderSheet();
-    fireEvent.change(dateInput(), { target: { value: '2026-12-21' } });
-    submit();
-    await waitFor(() => expect(onCreated).toHaveBeenCalledTimes(1));
-    const input = vi.mocked(createUnavailability).mock.calls[0]?.[1] as Record<string, unknown>;
-    expect(input).toEqual({ id: 'ana_2026-12-21', memberId: 'ana', date: '2026-12-21' });
-    expect(input).not.toHaveProperty('reason');
+  it('avisa se há escala no dia e, com mais força, se a pessoa está nela', () => {
+    const schedules = [schedule('2027-01-03')];
+    renderSheet({ duties: { schedules, busy: new Set(), partial: false } });
+    fill('Data', '2027-01-03');
+    expect(screen.getByRole('status')).toHaveTextContent('Há escala nesse dia: Culto.');
   });
 
-  it('recusa do servidor por permission-denied vira a mesma mensagem de duplicata no campo', async () => {
-    const { onCreated } = renderSheet({
-      createUnavailability: vi.fn(async () => {
-        throw { code: 'permission-denied' };
-      }),
+  it('avisa quem está escalado no dia', () => {
+    renderSheet({
+      duties: {
+        schedules: [schedule('2027-01-03')],
+        busy: new Set(['ana_2027-01-03']),
+        partial: false,
+      },
     });
-    fireEvent.change(dateInput(), { target: { value: '2026-12-21' } });
-    submit();
+    fill('Data', '2027-01-03');
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Você está na escala: Culto. Avise quem cuida da escala.',
+    );
+  });
+
+  it('recusa do servidor por permission-denied vira duplicata no campo', async () => {
+    const { onSaved } = renderSheet({
+      save: vi.fn(() => Promise.reject({ code: 'permission-denied' })),
+    });
+    fill('Data', '2026-12-21');
+    press('Registrar');
     expect(
       await screen.findByText('Você já registrou indisponibilidade nessa data.'),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).toBeNull();
-    expect(onCreated).not.toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
   });
 
-  it('erro que não é de permissão: alerta do sheet e a folha continua aberta', async () => {
-    const { onCreated } = renderSheet({
-      createUnavailability: vi.fn(async () => {
-        throw new Error('rede');
-      }),
-    });
-    fireEvent.change(dateInput(), { target: { value: '2026-12-21' } });
-    submit();
+  it('outro erro: alerta e a folha continua aberta', async () => {
+    renderSheet({ save: vi.fn(() => Promise.reject(new Error('rede'))) });
+    fill('Data', '2026-12-21');
+    press('Registrar');
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Não foi possível registrar. Tente de novo.',
     );
     expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(onCreated).not.toHaveBeenCalled();
   });
 
-  it('Esc fecha sem registrar', () => {
-    const { createUnavailability, onClose } = renderSheet();
+  it('editar recusado: pede para conferir a lista e avisa a tela, sem culpar a data', async () => {
+    const onFailed = vi.fn();
+    renderSheet({
+      editing: { memberId: 'ana', dates: ['2027-01-01'] },
+      save: vi.fn(() => Promise.reject({ code: 'permission-denied' })),
+      onFailed,
+    });
+    fill('Data', '2027-01-02');
+    press('Salvar');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível salvar.');
+    expect(onFailed).toHaveBeenCalledTimes(1);
+  });
+
+  it('sem conexão: avisa em vez de esperar para sempre', () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const { save } = renderSheet();
+    fill('Data', '2026-12-21');
+    press('Registrar');
+    expect(screen.getByRole('alert')).toHaveTextContent('Sem conexão');
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('Esc e Fechar saem sem registrar', () => {
+    const { save, onClose } = renderSheet();
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(onClose).toHaveBeenCalledTimes(1);
-    expect(createUnavailability).not.toHaveBeenCalled();
+    press('Fechar');
+    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(save).not.toHaveBeenCalled();
   });
 });

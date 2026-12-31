@@ -32,7 +32,9 @@ describe('AvisosRow', () => {
   it('available: copy and an enabled Ativar pill with its aria-label', async () => {
     row(service('available'));
     expect(
-      await screen.findByText('Receba repertório novo e lembrete do ensaio neste aparelho'),
+      await screen.findByText(
+        'Receba repertório novo, lembrete do ensaio e sua escala neste aparelho',
+      ),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ativar avisos neste aparelho' })).toBeEnabled();
   });
@@ -125,7 +127,9 @@ describe('AvisosRow', () => {
 
   it('the status region is always mounted and empty until a test succeeds', async () => {
     row(service('available'));
-    await screen.findByText('Receba repertório novo e lembrete do ensaio neste aparelho');
+    await screen.findByText(
+      'Receba repertório novo, lembrete do ensaio e sua escala neste aparelho',
+    );
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
     expect(screen.getByRole('status')).toHaveClass('push-status');
   });
@@ -146,7 +150,9 @@ describe('AvisosRow', () => {
       ),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Desativar avisos neste aparelho' }));
-    await screen.findByText('Receba repertório novo e lembrete do ensaio neste aparelho');
+    await screen.findByText(
+      'Receba repertório novo, lembrete do ensaio e sua escala neste aparelho',
+    );
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
@@ -169,7 +175,9 @@ describe('AvisosRow', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Enviar aviso de teste' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível enviar o teste.');
     expect(
-      await screen.findByText('Receba repertório novo e lembrete do ensaio neste aparelho'),
+      await screen.findByText(
+        'Receba repertório novo, lembrete do ensaio e sua escala neste aparelho',
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Enviar aviso de teste' })).toBeNull();
     expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível enviar o teste.');

@@ -10,8 +10,9 @@ import {
 } from './fixtures/app';
 import {
   addDays,
-  clearSetlists,
+  assignmentNoticesOf,
   assignmentsOf,
+  clearSetlists,
   deleteRole,
   deleteSchedulesTitled,
   scheduleIdsOfSetlists,
@@ -26,7 +27,26 @@ import { lettersTag } from './fixtures/names';
 // O próximo domingo, nunca hoje: a presença só se responde em escala que ainda não passou.
 const hoje = todayInSaoPaulo();
 const DOMINGO = addDays(hoje, 7 - new Date(`${hoje}T12:00:00Z`).getUTCDay());
-const DOMINGO_BR = `dom · ${DOMINGO.split('-').reverse().join('/')}`;
+/** Como a tela de indisponibilidade escreve um domingo: `Dom, 3 jan 2027`. */
+const dateLabel = (date: string) => {
+  const months = [
+    'jan',
+    'fev',
+    'mar',
+    'abr',
+    'mai',
+    'jun',
+    'jul',
+    'ago',
+    'set',
+    'out',
+    'nov',
+    'dez',
+  ];
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  return `Dom, ${d} ${months[m - 1]} ${y}`;
+};
+const DOMINGO_BR = dateLabel(DOMINGO);
 
 // Um único teste, em ordem: o E2E compartilha o emulador (workers: 1).
 test('admin cria, abre, ajusta e exclui a escala; membro responde a presença e só vê a equipe', async ({
@@ -50,7 +70,7 @@ test('admin cria, abre, ajusta e exclui a escala; membro responde a presença e 
     // Membro: registra que não pode no domingo
     await signInWithPopup(membro.page, musico);
     await membro.page.goto('/agenda/indisponibilidade');
-    await membro.page.getByRole('button', { name: '+ Nova indisponibilidade' }).click();
+    await membro.page.getByRole('button', { name: 'Nova indisponibilidade' }).click();
     await membro.page.getByLabel('Data').fill(DOMINGO);
     await membro.page.getByLabel('Motivo (opcional)').fill('Viagem');
     await membro.page.getByRole('button', { name: 'Registrar' }).click();
@@ -71,9 +91,19 @@ test('admin cria, abre, ajusta e exclui a escala; membro responde a presença e 
 
     // Passo 1: os dados
     await page.getByRole('button', { name: '＋ Nova escala' }).click();
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await expect(page.getByText('Escolha o horário.')).toBeVisible();
+    await shot(page, testInfo, 'agenda-1-passo-1-erros');
     await page.getByLabel('Título').fill(titulo);
     await page.getByLabel('Data').fill(DOMINGO);
     await page.getByLabel('Horário').fill('19:30');
+    // Data e Horário lado a lado, sem passar da folha
+    const folha = (await page.getByRole('dialog', { name: 'Nova escala' }).boundingBox())!;
+    const dia = (await page.getByLabel('Data').boundingBox())!;
+    const hora = (await page.getByLabel('Horário').boundingBox())!;
+    expect(hora.y).toBe(dia.y);
+    expect(dia.x + dia.width).toBeLessThan(hora.x);
+    expect(hora.x + hora.width).toBeLessThan(folha.x + folha.width);
     await shot(page, testInfo, 'agenda-1-passo-1');
     await page.getByRole('button', { name: 'Continuar' }).click();
 
@@ -159,11 +189,21 @@ test('admin cria, abre, ajusta e exclui a escala; membro responde a presença e 
     await membro.page.goto('/agenda?aba=minha-escala');
     const minha = membro.page.getByRole('listitem').filter({ hasText: titulo });
     await expect(minha.getByText('Pendente')).toBeVisible();
+    // A indicação na barra e na aba, e o aviso marcado uma vez pelas Functions
+    const barraDoMembro = membro.page.getByRole('navigation', { name: 'Principal' });
+    await expect(
+      barraDoMembro.getByRole('link', { name: 'Escala, 1 escala para responder' }),
+    ).toBeVisible();
+    await expect(
+      membro.page.getByRole('link', { name: 'Minha Escala, 1 escala para responder' }),
+    ).toBeVisible();
+    await expect.poll(() => assignmentNoticesOf(scheduleId), { timeout: 40_000 }).toBe(1);
     await shot(membro.page, testInfo, 'agenda-11-minha-escala');
     await minha.getByRole('button', { name: `Confirmar presença em ${funcao}` }).click();
     await expect(minha.getByRole('button')).toHaveCount(0);
     await expect(minha.getByText('Confirmado')).toBeVisible();
     await expect(minha.getByText('Salvando…')).toHaveCount(0);
+    await expect(barraDoMembro.getByRole('link', { name: 'Escala', exact: true })).toBeVisible();
     await membro.page.reload();
     await expect(minha.getByText('Confirmado')).toBeVisible();
     await expect(minha.getByRole('button')).toHaveCount(0);
@@ -260,10 +300,10 @@ test('admin replica a escala no mês; quem não pode fica fora só daquela data'
   try {
     await signInWithPopup(membro.page, musico);
     await membro.page.goto('/agenda/indisponibilidade');
-    await membro.page.getByRole('button', { name: '+ Nova indisponibilidade' }).click();
+    await membro.page.getByRole('button', { name: 'Nova indisponibilidade' }).click();
     await membro.page.getByLabel('Data').fill(DOMINGOS[1]!);
     await membro.page.getByRole('button', { name: 'Registrar' }).click();
-    await expect(membro.page.getByText(DOMINGOS[1]!.split('-').reverse().join('/'))).toBeVisible();
+    await expect(membro.page.getByText(dateLabel(DOMINGOS[1]!))).toBeVisible();
 
     await signInAs(page, 'admin');
     await page.goto('/agenda');
