@@ -1,5 +1,6 @@
+import { dayMonthLabel } from '../ui/screenDate';
 import type { AssignmentPair } from './assignments';
-import type { AssignmentStatus } from './types';
+import type { AssignmentStatus, Schedule } from './types';
 
 /** Atribuição com a presença, como as telas usam. */
 export interface TeamEntry extends AssignmentPair {
@@ -18,6 +19,15 @@ export const PRESENCE_LABEL: Record<AssignmentStatus, string> = {
   confirmed: 'Confirmado',
   absent: 'Ausente',
 };
+
+/** Função e escala, com data e horário: o mesmo título se repete toda semana e até no mesmo dia. */
+export function whereLabel(
+  roleName: string,
+  { title, date, time }: Pick<Schedule, 'title' | 'date' | 'time'>,
+): string {
+  const { day, month } = dayMonthLabel(date);
+  return `${roleName}, ${title}, ${day} ${month}, ${time}`;
+}
 
 /**
  * Resposta que o servidor recusou porque a escala mudou. `now` é a presença que vale;

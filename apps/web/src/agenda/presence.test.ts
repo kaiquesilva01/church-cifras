@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countLabel, countPresence, refusedText } from './presence';
+import { countLabel, countPresence, refusedText, whereLabel } from './presence';
 
 describe('countPresence', () => {
   it('conta por status, com zero onde não há ninguém', () => {
@@ -7,6 +7,13 @@ describe('countPresence', () => {
     expect(
       countPresence([{ status: 'confirmed' }, { status: 'pending' }, { status: 'confirmed' }]),
     ).toEqual({ pending: 1, confirmed: 2, absent: 0 });
+  });
+});
+
+describe('whereLabel', () => {
+  it('distingue o mesmo culto em outra data ou horário', () => {
+    const culto = { title: 'Culto de domingo', date: '2099-12-20', time: '10:00' };
+    expect(whereLabel('Vocal', culto)).toBe('Vocal, Culto de domingo, 20 Dez, 10:00');
   });
 });
 

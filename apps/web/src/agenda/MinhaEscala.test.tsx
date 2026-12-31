@@ -53,9 +53,10 @@ function renderList(overrides: Partial<AgendaApi> = {}) {
 
 const card = async (title: string) =>
   within((await screen.findByRole('link', { name: title })).closest('li')!);
-const CONFIRMAR = 'Confirmar presença em Vocal, Culto de domingo, 20 Dez';
+const CONFIRMAR = 'Confirmar presença em Vocal, Culto de domingo, 20 Dez, 19:30';
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -120,7 +121,9 @@ describe('MinhaEscala', () => {
     const api = renderList();
     const culto = await card('Culto de domingo');
     fireEvent.click(
-      culto.getByRole('button', { name: 'Marcar ausente em Vocal, Culto de domingo, 20 Dez' }),
+      culto.getByRole('button', {
+        name: 'Marcar ausente em Vocal, Culto de domingo, 20 Dez, 19:30',
+      }),
     );
     expect(await culto.findByText('Ausente')).toBeInTheDocument();
     expect(api.respondAssignment).toHaveBeenCalledWith(
@@ -156,7 +159,7 @@ describe('MinhaEscala', () => {
     expect(culto.queryAllByRole('button')).toEqual([]);
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent(
-      'Sua resposta em Vocal, Culto de domingo não foi salva: já havia outra, “Ausente”.',
+      'Sua resposta em Vocal, Culto de domingo, 20 Dez, 19:30 não foi salva: já havia outra, “Ausente”.',
     );
     await waitFor(() => expect(alert).toHaveFocus());
   });
@@ -173,7 +176,7 @@ describe('MinhaEscala', () => {
     fireEvent.click((await card('Culto de domingo')).getByRole('button', { name: CONFIRMAR }));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(
-      'Sua resposta não foi salva: você não está mais em Vocal, Culto de domingo.',
+      'Sua resposta não foi salva: você não está mais em Vocal, Culto de domingo, 20 Dez, 19:30.',
     );
     await waitFor(() => expect(alert).toHaveFocus());
     expect(screen.getByText('Você não está em nenhuma escala por enquanto.')).toBeInTheDocument();
@@ -210,7 +213,19 @@ describe('MinhaEscala', () => {
     expect(culto.getByRole('button', { name: CONFIRMAR })).toBeInTheDocument();
   });
 
-  it('escala que já passou, com a tela aberta desde ontem: sem botões', async () => {
+  it('o dia vira com a tela aberta: o toque não grava e diz por quê', async () => {
+    const api = renderList({ listMyAssignments: vi.fn(async () => [mine('culto', 'vocal')]) });
+    const culto = await card('Culto de domingo');
+    const confirmar = culto.getByRole('button', { name: CONFIRMAR });
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2099-12-21T12:00:00Z') });
+    fireEvent.click(confirmar);
+    expect(culto.getByRole('alert')).toHaveTextContent('Esta escala já passou');
+    expect(culto.queryAllByRole('button')).toEqual([]);
+    expect(culto.getByText('Pendente').parentElement).toHaveFocus();
+    expect(api.respondAssignment).not.toHaveBeenCalled();
+  });
+
+  it('escala que já passou: sem botões', async () => {
     renderList({
       listMyAssignments: vi.fn(async () => [mine('ontem', 'vocal')]),
       getSchedule: vi.fn(async () => schedule('ontem', 'Culto de ontem', '2020-01-05')),

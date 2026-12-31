@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
-import { todayLocal } from '../setlists/dates';
 import type { AgendaApi } from './agendaApi';
 import { assignmentId } from './assignments';
-import { refusedText, type MyAssignment, type PresenceAnswer } from './presence';
+import { refusedText, whereLabel, type MyAssignment, type PresenceAnswer } from './presence';
 import { PresenceHint, PresenceRow, RefusedNotice } from './PresenceRow';
 import { ScheduleSummary } from './ScheduleList';
 import { compareSchedules } from './schedules';
@@ -155,9 +154,7 @@ export function MinhaEscala({ api, ministryId, userId, today }: MinhaEscalaProps
                 roleName={role.name}
                 schedule={schedule}
                 status={entry.status}
-                // `today` é de quando a tela abriu; o dia pode ter virado.
-                canAnswer={schedule.date >= todayLocal(new Date())}
-                onAnswer={(answer) => respond(entry, `${role.name}, ${schedule.title}`, answer)}
+                onAnswer={(answer) => respond(entry, whereLabel(role.name, schedule), answer)}
               />
             ))}
           </li>

@@ -316,7 +316,6 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
               roleName={role.name}
               schedule={schedule}
               status={entry.status}
-              canAnswer={canAnswer}
               onAnswer={(answer) => respond(role, entry, answer)}
             />
           ))}

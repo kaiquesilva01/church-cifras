@@ -172,7 +172,7 @@ describe('EscalaPage, para qualquer membro', () => {
       { isAdmin: false },
     );
     await heading();
-    fireEvent.click(button('Confirmar presença em Vocal, Culto de domingo, 27 Dez'));
+    fireEvent.click(button('Confirmar presença em Vocal, Culto de domingo, 27 Dez, 19:30'));
     expect(screen.queryAllByRole('button')).toEqual([]);
     await waitFor(() => expect(screen.getAllByText('Confirmado')).toHaveLength(2));
     expect(api.respondAssignment).toHaveBeenCalledWith(
@@ -198,7 +198,7 @@ describe('EscalaPage, para qualquer membro', () => {
       { isAdmin: false },
     );
     await heading();
-    fireEvent.click(button('Confirmar presença em Vocal, Culto de domingo, 27 Dez'));
+    fireEvent.click(button('Confirmar presença em Vocal, Culto de domingo, 27 Dez, 19:30'));
     await waitFor(() => expect(screen.getAllByText('Ausente')).toHaveLength(2));
     expect(screen.queryAllByRole('button')).toEqual([]);
     const alert = screen.getByRole('alert');
@@ -229,7 +229,7 @@ describe('EscalaPage, para qualquer membro', () => {
       { isAdmin: false },
     );
     await heading();
-    fireEvent.click(button('Confirmar presença em Vocal, Culto de domingo, 27 Dez'));
+    fireEvent.click(button('Confirmar presença em Vocal, Culto de domingo, 27 Dez, 19:30'));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Sua resposta não foi salva: você não está mais em Vocal.');
     await waitFor(() => expect(alert).toHaveFocus());
@@ -248,7 +248,7 @@ describe('EscalaPage, para qualquer membro', () => {
       { isAdmin: false },
     );
     await heading();
-    fireEvent.click(button('Confirmar presença em Vocal, Culto de domingo, 27 Dez'));
+    fireEvent.click(button('Confirmar presença em Vocal, Culto de domingo, 27 Dez, 19:30'));
     const h1 = await screen.findByRole('heading', { name: 'Escala não encontrada' });
     await waitFor(() => expect(h1).toHaveFocus());
   });
