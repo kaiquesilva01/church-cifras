@@ -540,13 +540,10 @@ describe('ImportPage', () => {
     await waitFor(() => expect(button).toBeEnabled());
     fireEvent.click(button);
     await screen.findByText('1 importados · 0 já existiam · 0 com erro');
-    // The busy lock is released in an effect after the summary shows: on a slow machine the first
-    // click can land before it and be ignored.
-    await waitFor(() => {
-      const clear = screen.queryByRole('button', { name: 'Limpar lista' });
-      if (clear) fireEvent.click(clear);
-      expect(screen.queryByLabelText('Música de a.pdf')).not.toBeInTheDocument();
-    });
+    // The summary shows a moment before the effect that releases the busy lock: flush it first.
+    await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar lista' }));
+    expect(screen.queryByLabelText('Música de a.pdf')).not.toBeInTheDocument();
     expect(screen.queryByText(/importados/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Ignoramos/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Limpar lista' })).not.toBeInTheDocument();
@@ -561,12 +558,8 @@ describe('ImportPage', () => {
     await waitFor(() => expect(button).toBeEnabled());
     fireEvent.click(button);
     await screen.findByText('1 importados · 0 já existiam · 0 com erro');
-    // Same race as above.
-    await waitFor(() => {
-      const remove = screen.queryByRole('button', { name: 'Remover a.pdf' });
-      if (remove) fireEvent.click(remove);
-      expect(screen.queryByText(/importados/)).not.toBeInTheDocument();
-    });
+    fireEvent.click(screen.getByRole('button', { name: 'Remover a.pdf' }));
+    expect(screen.queryByText(/importados/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Ignoramos/)).not.toBeInTheDocument();
     addFiles([pdf('b.pdf')]);
     await screen.findByLabelText('Música de b.pdf');
