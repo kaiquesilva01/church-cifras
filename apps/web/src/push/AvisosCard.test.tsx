@@ -115,6 +115,35 @@ describe('AvisosCard', () => {
     expect(session.isClosed()).toBe(true);
   });
 
+  it('toque no instante em que o cartão aparece: o aviso de teste sai do mesmo jeito (#270)', async () => {
+    let answer: (status: AvisosStatus) => void = () => {};
+    const service = fakePushService({
+      load: vi.fn(() => new Promise<AvisosStatus>((resolve) => (answer = resolve))),
+      enable: vi.fn(async () => 'active' as const),
+    });
+    const session = createAvisosSession();
+    renderCard(service, 'member', session);
+    // Fora do act, como no navegador: o cartão entra na tela antes de os efeitos dele rodarem.
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    env.IS_REACT_ACT_ENVIRONMENT = false;
+    const observer = new MutationObserver(() => {
+      const button = screen.queryByRole('button', { name: 'Ativar' });
+      if (!button) return;
+      observer.disconnect();
+      button.click();
+    });
+    try {
+      observer.observe(document.body, { childList: true, subtree: true });
+      answer('available');
+      await vi.waitFor(() => expect(service.sendTest).toHaveBeenCalledTimes(1));
+      expect(service.enable).toHaveBeenCalledTimes(1);
+      expect(session.isClosed()).toBe(true);
+    } finally {
+      observer.disconnect();
+      env.IS_REACT_ACT_ENVIRONMENT = true;
+    }
+  });
+
   it.each(['blocked', 'error'] as const)(
     'desfecho "%s" some e não volta ao remontar na mesma sessão, sem mensagem nova',
     async (outcome) => {
