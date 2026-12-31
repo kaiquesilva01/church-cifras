@@ -28,7 +28,7 @@ export function AgendaRoute({ services }: { services: FirebaseServices }) {
       key={ministry.id}
       api={api}
       ministryId={ministry.id}
-      createdBy={user?.uid ?? ''}
+      userId={user?.uid ?? ''}
       isAdmin={isMinistryAdmin(auth)}
     />
   );

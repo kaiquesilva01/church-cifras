@@ -45,6 +45,21 @@ describe('ScheduleList', () => {
     expect(titles).toEqual(['Ensaio', 'Culto de domingo']);
   });
 
+  it('conta a presença; ausentes só quando há algum, e escala vazia não conta nada', () => {
+    const counts = new Map([
+      ['s1', { confirmed: 2, pending: 0, absent: 1 }],
+      ['s2', { confirmed: 0, pending: 0, absent: 0 }],
+    ]);
+    render(
+      <MemoryRouter>
+        <ScheduleList schedules={[ensaio, culto]} counts={counts} />
+      </MemoryRouter>,
+    );
+    const [lista, ...outras] = screen.getAllByRole('list', { name: 'Presença' });
+    expect(outras).toEqual([]);
+    expect(lista).toHaveTextContent('2 confirmados0 pendentes1 ausente');
+  });
+
   it('o cartão abre a escala, com data e horário na descrição do link', () => {
     renderList([culto]);
     const link = screen.getByRole('link', { name: 'Culto de domingo' });

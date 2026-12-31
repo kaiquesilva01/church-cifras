@@ -1,10 +1,10 @@
 import type { MemberEntry } from './agendaApi';
-import type { AssignmentPair } from './assignments';
 import { memberLabel } from './memberLabel';
+import type { TeamEntry } from './presence';
 import type { Role } from './types';
 
 export interface TeamRow {
-  pair: AssignmentPair;
+  pair: TeamEntry;
   /** `null` quando a pessoa saiu do ministério. */
   member: MemberEntry | null;
 }
@@ -17,7 +17,7 @@ export interface TeamGroup {
 
 /** Equipe por função, na ordem de `roles` (com as vazias), e por nome dentro de cada uma. */
 export function teamGroups(
-  pairs: readonly AssignmentPair[],
+  pairs: readonly TeamEntry[],
   roles: readonly Role[],
   members: readonly MemberEntry[],
 ): TeamGroup[] {
@@ -34,10 +34,4 @@ export function teamGroups(
   }));
   const orphans = rows.filter((row) => !roles.some((role) => role.id === row.pair.roleId));
   return orphans.length > 0 ? [...groups, { role: null, rows: orphans }] : groups;
-}
-
-/** `Baixo, Violão e Vocal`. */
-export function joinNames(names: readonly string[]): string {
-  if (names.length < 2) return names.join('');
-  return `${names.slice(0, -1).join(', ')} e ${names.at(-1)}`;
 }
