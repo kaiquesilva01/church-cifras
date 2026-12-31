@@ -29,13 +29,15 @@ export function AvisosCard({ session = avisosSession }: AvisosCardProps) {
   const [dismissedAt] = useState(() => readDismissRecord(storage, AVISOS_RECORD_KEY).dismissedAt);
   // Relógio lido uma vez por montagem: o cartão é decidido ao abrir a aba, não a cada render.
   const [now] = useState(() => Date.now());
+  // Também lida uma vez: o toque em "Ativar" encerra a sessão, e o cartão ainda mostra "Ativando…".
+  const [sessionClosed] = useState(() => session.isClosed());
   if (!service) return null;
   const mode = decideAvisosCard({
     canEdit: ministry !== null,
     standalone: isStandalone(environment),
     dismissedAt,
     now,
-    sessionClosed: session.isClosed(),
+    sessionClosed,
   });
   if (mode === 'hidden') return null;
   return <AvisosOffer service={service} session={session} storage={storage} />;

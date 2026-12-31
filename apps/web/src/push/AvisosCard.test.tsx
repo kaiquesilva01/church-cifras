@@ -166,6 +166,24 @@ describe('AvisosCard', () => {
     },
   );
 
+  it('a aba renderiza de novo durante a ativação: "Ativando…" continua na tela (#275)', async () => {
+    const service = fakePushService({
+      enable: vi.fn(() => new Promise<AvisosStatus>(() => {})),
+    });
+    const session = createAvisosSession();
+    const tree = () => (
+      <AuthContext.Provider value={auth('member')}>
+        <PushContext.Provider value={service}>
+          <AvisosCard session={session} />
+        </PushContext.Provider>
+      </AuthContext.Provider>
+    );
+    const { rerender } = render(tree());
+    fireEvent.click(await screen.findByRole('button', { name: 'Ativar' }));
+    rerender(tree());
+    expect(screen.getByRole('button', { name: 'Ativando…' })).toBeInTheDocument();
+  });
+
   it('voltar à aba antes de a ativação terminar: o convite não reaparece e sai um só aviso de teste (#275)', async () => {
     let answer: (status: AvisosStatus) => void = () => {};
     const service = fakePushService({
