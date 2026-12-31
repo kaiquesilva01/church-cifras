@@ -97,6 +97,15 @@ describe('redesign-agenda.css (issue 192)', () => {
     expect(body('.escala-link-btn')).toMatch(/text-decoration:\s*none/);
   });
 
+  it('os botões de presença são alvos de 46 px que quebram a linha em tela estreita', () => {
+    expect(body('.presenca-acoes')).toMatch(/flex-wrap:\s*wrap/);
+    expect(body('.presenca-acoes .btn')).toMatch(/min-height:\s*46px/);
+  });
+
+  it('o Desfazer com a nota da presença cresce em vez de cortar o texto', () => {
+    expect(body('.undo-toast:has(.escala-desfazer-nota)')).toMatch(/height:\s*auto/);
+  });
+
   it('o main.tsx importa a folha', () => {
     expect(main).toContain("'./ui/redesign-agenda.css'");
   });

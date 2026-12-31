@@ -40,6 +40,7 @@ function fakeAgendaApi() {
     }),
     listAssignments: async () => [],
     listUnavailabilityOn: async () => [],
+    listMyAssignments: async () => [],
   };
 }
 
@@ -82,10 +83,12 @@ describe('/agenda route', () => {
     expect(await screen.findByRole('button', { name: '＋ Nova escala' })).toBeInTheDocument();
   });
 
-  it('a aba Minha Escala aparece com o estado fixo', async () => {
+  it('a aba Minha Escala abre', async () => {
     setup({ ministry: { role: 'member' } });
     fireEvent.click(await screen.findByRole('link', { name: 'Minha Escala' }));
-    expect(await screen.findByText('Em breve: suas escalas aqui')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Você não está em nenhuma escala por enquanto.'),
+    ).toBeInTheDocument();
   });
 
   it('membro abre uma escala pelo endereço, sem barra inferior e sem ações de admin', async () => {

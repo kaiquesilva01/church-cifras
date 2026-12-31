@@ -540,6 +540,8 @@ describe('ImportPage', () => {
     await waitFor(() => expect(button).toBeEnabled());
     fireEvent.click(button);
     await screen.findByText('1 importados · 0 já existiam · 0 com erro');
+    // The summary shows a moment before the effect that releases the busy lock: flush it first.
+    await act(async () => {});
     fireEvent.click(screen.getByRole('button', { name: 'Limpar lista' }));
     expect(screen.queryByLabelText('Música de a.pdf')).not.toBeInTheDocument();
     expect(screen.queryByText(/importados/)).not.toBeInTheDocument();
