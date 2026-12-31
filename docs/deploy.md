@@ -187,7 +187,7 @@ Saída com `falhas` diferente de zero encerra com código 1; as músicas com fal
 
 ## 13. Site de teste
 
-O site **`louvor-hajaluz-teste`** (`https://louvor-hajaluz-teste.web.app`) é um terceiro site de Hosting no mesmo projeto, para testar uma branch antes da produção. Ele mostra a faixa "TESTE · #N" no topo, para não ser confundido com o app de verdade. Só o workflow **Site de teste** publica nele, sempre disparado a partir da `main` (Actions > Site de teste > Run workflow, com a branch e o número da issue). O deploy de produção não lista esse site, então nunca o recebe. O site de teste usa as Rules e as Functions de produção; só a interface muda.
+O site **`louvor-hajaluz-teste`** (`https://louvor-hajaluz-teste.web.app`) é um terceiro site de Hosting no mesmo projeto, para testar uma branch antes da produção. Ele mostra a faixa "TESTE · #N" no topo, para não ser confundido com o app de verdade. Só o workflow **Site de teste** publica nele, sempre disparado a partir da `main` (Actions > Site de teste > Run workflow, com a branch e o número da issue). O agente o dispara a cada push de uma entrega que muda a interface, a menos que outra entrega esteja no site esperando o teste no celular. O deploy de produção não lista esse site, então nunca o recebe. O site de teste usa as Rules e as Functions de produção; só a interface muda.
 
 Passos únicos (feitos uma vez pela pessoa responsável):
 
