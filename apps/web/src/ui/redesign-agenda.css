@@ -131,7 +131,7 @@
   padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
 }
 
-.indisp-tela .mn-section-title:focus {
+.indisp-tela h1:focus {
   outline: none;
 }
 
