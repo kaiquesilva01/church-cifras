@@ -238,6 +238,7 @@ describe('ViewerPage manage', () => {
     const arr = (key: 'G' | 'A', source: 'handmade' | 'generated'): ArrangementSummary => ({
       key,
       source,
+      writer: source === 'generated' ? 'overlay' : 'upload',
       storagePath: `p/${key}`,
       derivedFromKey: null,
       collisions: 0,

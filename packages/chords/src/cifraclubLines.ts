@@ -19,7 +19,7 @@ const LABEL_WORD = /^\p{L}+:$/u;
 type TokenKind = 'chord' | 'label' | 'word';
 
 // Tira parênteses e colchetes das pontas: `(G` -> `G`, `[Am]` -> `Am`, `(E)` -> `E`.
-function stripBrackets(token: string): string {
+export function stripBrackets(token: string): string {
   return token.replace(/^[([]+/, '').replace(/[)\]]+$/, '');
 }
 

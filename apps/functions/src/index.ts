@@ -51,6 +51,7 @@ import {
   replaceArrangement as replaceArrangementLogic,
   type ReplaceDeps,
 } from './songs/replaceArrangement';
+import { arrangementInfo } from './songs/arrangementInfo';
 import { readUploader } from './songs/storageMetadata';
 import { createUserProfile, type UserDeps } from './users';
 
@@ -165,12 +166,9 @@ const adminDeps: AdminDeps = {
       : null;
   },
   listArrangements: async (songId) =>
-    (await getFirestore().collection(`songs/${songId}/arrangements`).get()).docs.map((d) => ({
-      slug: d.id,
-      key: String(d.data().key ?? ''),
-      source: String(d.data().source ?? ''),
-      storagePath: String(d.data().storagePath ?? ''),
-    })),
+    (await getFirestore().collection(`songs/${songId}/arrangements`).get()).docs.map((d) =>
+      arrangementInfo(d.id, d.data()),
+    ),
   deleteArrangementDoc: async (songId, slug) => {
     await getFirestore().doc(`songs/${songId}/arrangements/${slug}`).delete();
   },
@@ -178,14 +176,7 @@ const adminDeps: AdminDeps = {
     const db = getFirestore();
     return db.runTransaction(async (tx) => {
       const snap = await tx.get(db.collection(`songs/${songId}/arrangements`));
-      const target = decide(
-        snap.docs.map((d) => ({
-          slug: d.id,
-          key: String(d.data().key ?? ''),
-          source: String(d.data().source ?? ''),
-          storagePath: String(d.data().storagePath ?? ''),
-        })),
-      );
+      const target = decide(snap.docs.map((d) => arrangementInfo(d.id, d.data())));
       tx.delete(db.doc(`songs/${songId}/arrangements/${target.slug}`));
       return target;
     });

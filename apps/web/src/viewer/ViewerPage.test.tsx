@@ -3,7 +3,7 @@ import { MemoryRouter, Route, Routes, useParams, useSearchParams } from 'react-r
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthContext, type AuthState } from '../auth/useAuth';
 import { SongsProvider } from '../catalog/SongsProvider';
-import { fakeCatalogApi, makeSong } from '../test/fakeCatalogApi';
+import { fakeCatalogApi, makeSong, textArrangementFixture } from '../test/fakeCatalogApi';
 import { authStateFor } from '../test/authState';
 import { stubShare, unstubShare } from '../test/shareStub';
 import { ViewerPage } from './ViewerPage';
@@ -253,5 +253,63 @@ describe('ViewerPage share button', () => {
     expect(share).toHaveBeenCalledTimes(1);
     finish();
     await waitFor(() => expect(shareButton()).toBeEnabled());
+  });
+});
+
+describe('ViewerPage with text arrangements (#214)', () => {
+  const pdfG = {
+    key: 'G' as const,
+    source: 'handmade' as const,
+    writer: 'upload' as const,
+    storagePath: 'songs/s1/G-abc.pdf',
+    derivedFromKey: null,
+    collisions: 0,
+  };
+
+  it('does not list a text key as a chip', () => {
+    const api = fakeCatalogApi(undefined, {
+      subscribeArrangements: (_id, cb) => {
+        cb([pdfG, textArrangementFixture('D')]);
+        return () => undefined;
+      },
+    });
+    renderViewer('/musicas/s1?tom=G', api);
+    expect(screen.getByRole('link', { name: 'Sonda-me, tom G' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Sonda-me, tom D' })).not.toBeInTheDocument();
+  });
+
+  it('a ?tom= of a text key falls back to the first PDF', async () => {
+    const api = fakeCatalogApi(undefined, {
+      subscribeArrangements: (_id, cb) => {
+        cb([pdfG, textArrangementFixture('D')]);
+        return () => undefined;
+      },
+    });
+    renderViewer('/musicas/s1?tom=D', api);
+    await screen.findByTestId('pdf-pages');
+    expect(screen.getByRole('link', { name: 'Sonda-me, tom G' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    expect(api.getPdfBytes).toHaveBeenCalledWith('songs/s1/G-abc.pdf');
+    expect(api.getPdfBytes).not.toHaveBeenCalledWith(expect.stringContaining('D'));
+  });
+
+  it('with only text saved, the chips come from song.keys minus the text keys', () => {
+    const song = makeSong({
+      id: 's1',
+      title: 'Sonda-me',
+      keys: ['D', 'G'],
+      handmadeKeys: ['D', 'G'],
+    });
+    const api = fakeCatalogApi([song], {
+      subscribeArrangements: (_id, cb) => {
+        cb([textArrangementFixture('D')]);
+        return () => undefined;
+      },
+    });
+    renderViewer('/musicas/s1', api);
+    expect(screen.getByRole('link', { name: 'Sonda-me, tom G' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Sonda-me, tom D' })).not.toBeInTheDocument();
   });
 });

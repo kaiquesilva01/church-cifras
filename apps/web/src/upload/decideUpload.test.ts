@@ -14,7 +14,9 @@ describe('decideUpload', () => {
   it('replaces a generated key', () => {
     expect(decideUpload({ song, arrangement: { source: 'generated' } })).toBe('replace-generated');
   });
-  it('blocks when a handmade key exists', () => {
+  // decideUpload só lê `source`; um tom de texto (#214) chega aqui como { source: 'handmade' },
+  // indistinguível de um PDF feito à mão, e cai no mesmo 'blocked'.
+  it('blocks when a handmade key exists (PDF or text)', () => {
     expect(decideUpload({ song, arrangement: { source: 'handmade' } })).toBe('blocked');
   });
 });
