@@ -38,6 +38,10 @@ const biaViaja: Unavailability = {
   createdBy: 'bia',
 };
 
+function RouteState() {
+  return <output data-testid="state">{JSON.stringify(useLocation().state)}</output>;
+}
+
 function Agenda() {
   const state = useLocation().state as { notice?: string } | null;
   return <p>Agenda: {state?.notice}</p>;
@@ -71,6 +75,7 @@ function renderPage(
   };
   render(
     <MemoryRouter initialEntries={[{ pathname: '/agenda/s1', state: { editing } }]}>
+      <RouteState />
       <Routes>
         <Route path="/agenda" element={<Agenda />} />
         <Route
@@ -384,6 +389,15 @@ describe('EscalaPage, ajustes do admin', () => {
     expect(button('Editar')).toHaveFocus();
   });
 
+  it('quem veio de "Continuar editando" e concluiu não reabre editando', async () => {
+    renderPage();
+    await heading();
+    expect(screen.getByTestId('state')).toHaveTextContent('{"editing":true}');
+    fireEvent.click(button('Concluir'));
+    expect(screen.getByTestId('state')).toHaveTextContent('null');
+    expect(button('Editar')).toBeInTheDocument();
+  });
+
   it('lendo, o admin também vê quem está indisponível, com o motivo', async () => {
     renderPage({}, { editing: false });
     await heading();
@@ -412,10 +426,11 @@ describe('EscalaPage, ajustes do admin', () => {
   });
 
   it('a segunda pessoa falha: avisa e mostra só quem entrou', async () => {
+    // Nem a releitura funciona: quem já entrou não pode sumir da tela.
     const listAssignments = vi
       .fn<AgendaApi['listAssignments']>()
       .mockResolvedValueOnce([])
-      .mockResolvedValue([entry('ana', 'vocal')]);
+      .mockRejectedValue(new Error('rede'));
     const addAssignment = vi
       .fn<AgendaApi['addAssignment']>()
       .mockResolvedValueOnce(undefined)

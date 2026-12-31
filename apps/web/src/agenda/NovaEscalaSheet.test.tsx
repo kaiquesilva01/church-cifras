@@ -515,10 +515,26 @@ describe('NovaEscalaSheet, passo 2', () => {
     it('erro ao buscar: avisa e não muda a equipe', async () => {
       renderSheet({ listSchedules: vi.fn(async () => Promise.reject(new Error('rede'))) });
       await goToTeam();
+      assign('Vocal', 'Ana');
       press('Repetir última equipe');
-      await waitFor(() => expect(button('Repetir última equipe')).toBeEnabled());
-      expect(document.querySelector('.passo-nota')).not.toBeNull();
-      expect(screen.queryByRole('button', { name: /^Remover/ })).toBeNull();
+      expect(await screen.findByText(/^Não foi possível buscar a última equipe/)).toBeVisible();
+      expect(button('Remover Ana de Vocal')).toBeEnabled();
+      expect(screen.getAllByRole('button', { name: /^Remover/ })).toHaveLength(1);
+    });
+
+    it('enquanto busca: não há Desfazer para se perder, e Esc ainda fecha', async () => {
+      const { onClose } = renderSheet({ listSchedules: vi.fn(() => new Promise<never>(() => {})) });
+      await goToTeam();
+      assign('Vocal', 'Ana');
+      press('Remover Ana de Vocal');
+      expect(button('Desfazer')).toBeInTheDocument();
+      press('Repetir última equipe');
+      expect(screen.queryByRole('button', { name: 'Desfazer' })).toBeNull();
+      expect(button('Criar vazia')).toBeDisabled();
+      const sheet = screen.getByRole('dialog', { name: 'Quem vai servir' });
+      expect(sheet).toHaveFocus();
+      fireEvent.keyDown(sheet, { key: 'Escape' });
+      expect(onClose).toHaveBeenCalledTimes(1);
     });
   });
 });

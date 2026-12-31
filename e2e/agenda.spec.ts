@@ -94,7 +94,14 @@ test('admin cria, abre, ajusta e exclui a escala; membro responde a presença e 
     const criada = page.getByRole('dialog', { name: 'Escala criada!' });
     await expect(criada).toContainText(`${funcao}: ${musico.name}`);
     await shot(page, testInfo, 'agenda-3-escala-criada');
-    await criada.getByRole('button', { name: 'Fechar' }).click();
+    await criada.getByRole('button', { name: 'Continuar editando' }).click();
+    // Já abre editando; concluído, recarregar abre lendo
+    await expect(page.getByRole('button', { name: 'Excluir escala' })).toBeVisible();
+    await page.getByRole('button', { name: 'Concluir' }).click();
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Editar', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Excluir escala' })).toHaveCount(0);
+    await page.getByRole('link', { name: 'Voltar' }).click();
 
     const card = page.locator('.agenda-card').filter({ hasText: titulo });
     await expect(card.getByText(titulo, { exact: true })).toBeVisible();

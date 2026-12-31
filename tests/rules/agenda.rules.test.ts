@@ -187,6 +187,14 @@ describe('roles', () => {
     await assertFails(
       setDoc(doc(db(ADMIN), `${H}/roles/guitarra`), { ...novo(), name: 'Guitarra 2' }),
     );
+    // Com o mesmo nome também: senão a segunda criação trocaria a seção e o ícone sem avisar.
+    await assertFails(
+      setDoc(doc(db(ADMIN), `${H}/roles/guitarra`), {
+        ...novo(),
+        name: 'Guitarra',
+        icon: 'violao',
+      }),
+    );
   });
 
   it('admin cria função com seção e ícone', async () => {

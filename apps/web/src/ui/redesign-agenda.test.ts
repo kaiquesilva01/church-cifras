@@ -106,6 +106,11 @@ describe('redesign-agenda.css (issue 192)', () => {
     expect(body('.undo-toast:has(.escala-desfazer-nota)')).toMatch(/height:\s*auto/);
   });
 
+  it('no chip indisponível o vermelho fica no fundo e na borda; o texto mantém o contraste', () => {
+    expect(body('.escala-chip--conflito')).toMatch(/border-color:\s*var\(--color-error\)/);
+    expect(body('.escala-chip--conflito')).not.toMatch(/(^|\s)color:/);
+  });
+
   it('voz em âmbar e banda em azul, no ícone da função e nas iniciais', () => {
     for (const block of ['icone', 'avatar']) {
       expect(code).toMatch(

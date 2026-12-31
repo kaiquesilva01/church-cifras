@@ -82,7 +82,10 @@ export function MemberPickerDialog({
             </h2>
           </div>
           <span className="equipe-contagem" role="status">
-            {picked.size} sel.
+            <span aria-hidden="true">{picked.size} sel.</span>
+            <span className="sr-only">
+              {picked.size} {picked.size === 1 ? 'selecionado' : 'selecionados'}
+            </span>
           </span>
           <button type="button" className="dialog-close" aria-label="Fechar" onClick={onClose}>
             <span aria-hidden="true">×</span>

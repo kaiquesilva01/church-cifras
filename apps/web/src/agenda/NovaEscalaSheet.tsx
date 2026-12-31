@@ -82,7 +82,13 @@ export function NovaEscalaSheet({
   /** Resposta do Repetir quando ele não preenche nada. */
   const [note, setNote] = useState<string | null>(null);
   /** Última remoção ou preenchimento, com a equipe de antes. Some na mudança seguinte. */
-  const [undo, setUndo] = useState<{ message: string; before: AssignmentPair[] } | null>(null);
+  const [undo, setUndo] = useState<{
+    id: number;
+    message: string;
+    before: AssignmentPair[];
+  } | null>(null);
+  /** Dois avisos iguais seguidos: cada um conta o próprio tempo. */
+  const undoCount = useRef(0);
   const [created, setCreated] = useState<CreatedSchedule | null>(null);
   /** Campo que recebe o foco no passo 1: Título ao abrir, Data ao voltar do passo 2. */
   const formFocusRef = useRef(titleRef);
@@ -93,7 +99,7 @@ export function NovaEscalaSheet({
   useFocusTrap(rootRef, {
     onEscape: covered ? ignoreEscape : onClose,
     trap: !covered,
-    busy: locked,
+    busy,
     opener: returnTo,
   });
   useEffect(() => {
@@ -136,7 +142,9 @@ export function NovaEscalaSheet({
   const total = team?.roles.length ?? 0;
 
   function changeTeam(next: AssignmentPair[], undoMessage?: string) {
-    setUndo(undoMessage ? { message: undoMessage, before: selected } : null);
+    setUndo(
+      undoMessage ? { id: ++undoCount.current, message: undoMessage, before: selected } : null,
+    );
     setNote(null);
     setSelected(next);
   }
@@ -149,6 +157,10 @@ export function NovaEscalaSheet({
       return;
     }
     setNote(null);
+    // Um Desfazer tocado durante a leitura seria sobrescrito pelo que ela traz.
+    setUndo(null);
+    // O botão vai ser desabilitado: o foco fica na folha.
+    rootRef.current?.focus();
     setRepeating(true);
     try {
       const last = await lastTeam(api, ministryId, { date, time });
@@ -181,7 +193,7 @@ export function NovaEscalaSheet({
 
   function onScrimClick(event: MouseEvent<HTMLDivElement>) {
     // Com alguém escolhido, um toque fora sem querer perderia a equipe.
-    if (event.target === event.currentTarget && !locked && selected.length === 0) onClose();
+    if (event.target === event.currentTarget && !busy && selected.length === 0) onClose();
   }
 
   function goToTeam(event: FormEvent<HTMLFormElement>) {
@@ -266,7 +278,7 @@ export function NovaEscalaSheet({
                   className="dialog-close"
                   aria-label="Fechar"
                   onClick={onClose}
-                  disabled={locked}
+                  disabled={busy}
                 >
                   <span aria-hidden="true">×</span>
                 </button>
@@ -460,7 +472,7 @@ export function NovaEscalaSheet({
               </div>
               {undo && (
                 <UndoToast
-                  key={undo.message}
+                  key={undo.id}
                   message={undo.message}
                   actionLabel="Desfazer"
                   onAction={() => {

@@ -11,7 +11,7 @@ export interface EditarFuncaoSheetProps {
   role: Role;
   returnTo?: HTMLElement | null;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (look: RoleLook) => void;
 }
 
 /** Seção e ícone de uma função que já existe. O nome não muda: ele é o id. */
@@ -38,7 +38,7 @@ export function EditarFuncaoSheet({
     setFailed(false);
     try {
       await api.updateRoleLook(ministryId, role.id, look);
-      onSaved();
+      onSaved(look);
     } catch {
       setBusy(false);
       setFailed(true);
@@ -61,9 +61,21 @@ export function EditarFuncaoSheet({
         className="sheet"
       >
         <span className="sheet-handle" aria-hidden="true" />
-        <h2 id={titleId} className="sheet-title">
-          {role.name}
-        </h2>
+        {/* O Fechar vem antes dos rádios: o useFocusTrap precisa de um primeiro item que o Tab alcança. */}
+        <div className="passo-titulo">
+          <h2 id={titleId} className="sheet-title">
+            {role.name}
+          </h2>
+          <button
+            type="button"
+            className="dialog-close"
+            aria-label="Fechar"
+            onClick={onClose}
+            disabled={busy}
+          >
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>
         <form className="gestao-sheet-form" onSubmit={(e) => void submit(e)}>
           <RoleLookFields value={look} disabled={busy} onChange={setLook} />
           {failed && (

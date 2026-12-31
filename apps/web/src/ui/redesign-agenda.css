@@ -251,7 +251,6 @@
 .escala-chip--conflito {
   border-color: var(--color-error);
   background: var(--color-error-soft);
-  color: var(--color-error);
 }
 
 .escala-chip-nome {
@@ -546,8 +545,9 @@
   background: var(--color-surface);
 }
 
-/* A folha já é --color-surface no escuro: o cartão dentro dela sobe um tom. */
-.passo-lista .equipe-funcao {
+/* No escuro a folha já é --color-surface: o cartão dentro dela sobe um tom. No claro a borda basta,
+   e o âmbar do + Adicionar precisa do fundo branco para ter contraste. */
+:root[data-theme='dark'] .passo-lista .equipe-funcao {
   background: var(--color-elevated);
 }
 
@@ -987,8 +987,12 @@
   font-weight: 700;
 }
 
-/* O Desfazer fica acima do rodapé da folha, sem cobrir Criar. */
+/* O Desfazer fica acima do rodapé da folha, sem cobrir Criar; cresce com um título comprido. */
 .passo-equipe .undo-toast {
+  height: auto;
+  min-height: 48px;
+  padding-block: 6px;
+  border-radius: 24px;
   bottom: calc(132px + env(safe-area-inset-bottom, 0px));
 }
 

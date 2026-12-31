@@ -213,7 +213,16 @@ export function FuncoesPage({ api, ministryId, createdBy, backTo = '/' }: Funcoe
           role={sheet.role}
           returnTo={opener}
           onClose={() => setSheet(null)}
-          onSaved={() => {
+          onSaved={(look) => {
+            const { id } = sheet.role;
+            // Na hora, sem esperar a releitura: reabrir a função já mostra o que foi salvo.
+            setData(
+              (prev) =>
+                prev && {
+                  ...prev,
+                  roles: prev.roles.map((r) => (r.id === id ? { ...r, ...look } : r)),
+                },
+            );
             setSheet(null);
             reload();
           }}

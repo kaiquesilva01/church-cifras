@@ -261,16 +261,19 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
   }
 
   async function add(role: Role, memberIds: readonly string[], message: string) {
-    const added = memberIds.map((memberId) => ({ memberId, roleId: role.id }));
     const ok = await save(role.id, async () => {
-      for (const pair of added) await api.addAssignment(ministryId, schedule, userId, pair);
+      for (const memberId of memberIds) {
+        const pair = { memberId, roleId: role.id };
+        await api.addAssignment(ministryId, schedule, userId, pair);
+        // Uma a uma: se a próxima falhar, quem já entrou continua na tela.
+        setPairs((prev) => [
+          ...prev.filter((p) => !samePair(p, pair)),
+          { ...pair, status: 'pending' as const },
+        ]);
+      }
     });
     if (!ok) return false;
     setUndo(null);
-    setPairs((prev) => [
-      ...prev.filter((p) => !added.some((pair) => samePair(p, pair))),
-      ...added.map((pair) => ({ ...pair, status: 'pending' as const })),
-    ]);
     setAnnounce(message);
     return true;
   }
@@ -461,6 +464,8 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
               onClick={() => {
                 setFailure(null);
                 setEditing(!isEditing);
+                // Recarregar ou voltar pelo navegador não deve reabrir em edição.
+                if (isEditing && state) void navigate('.', { replace: true, state: null });
               }}
             >
               {isEditing ? 'Concluir' : 'Editar'}
