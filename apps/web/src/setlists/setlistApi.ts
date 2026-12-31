@@ -32,11 +32,15 @@ export interface SetlistApi {
     label: string;
     items: SetlistItem[];
     rehearsalAt?: Date | null;
+    scheduleId?: string | null;
   }): Promise<string>;
   updateSetlistMeta(
     id: string,
-    input: { date: string; label: string; rehearsalAt: Date | null },
+    /** `scheduleId`: `null` tira a escala; ausente, não mexe nela. */
+    input: { date: string; label: string; rehearsalAt: Date | null; scheduleId?: string | null },
   ): Promise<void>;
+  /** Liga a uma escala do mesmo dia. */
+  linkSchedule(id: string, scheduleId: string): Promise<void>;
   applyOp(id: string, op: SetlistOp): Promise<{ setlist: Setlist; changed: boolean }>;
   deleteSetlist(id: string): Promise<void>;
 }
@@ -82,6 +86,7 @@ function toSetlist(id: string, data: Record<string, unknown>): Setlist {
   if (rehearsalAt) setlist.rehearsalAt = rehearsalAt;
   const origin = parseOrigin(data.origin);
   if (origin) setlist.origin = origin;
+  if (typeof data.scheduleId === 'string') setlist.scheduleId = data.scheduleId;
   return setlist;
 }
 
@@ -116,13 +121,14 @@ export function createSetlistApi(
           }),
         onError,
       ),
-    createSetlist: async ({ date, label, items, rehearsalAt }) => {
+    createSetlist: async ({ date, label, items, rehearsalAt, scheduleId }) => {
       const by = uid();
       const ref = await addDoc(setlistsCol(), {
         date,
         label,
         items,
         ...(rehearsalAt ? { rehearsalAt: Timestamp.fromDate(rehearsalAt) } : {}),
+        ...(scheduleId ? { scheduleId } : {}),
         expiresAt: Timestamp.fromDate(expiresAtFor(date)),
         origin: originForHostname(hostname),
         createdBy: by,
@@ -132,13 +138,21 @@ export function createSetlistApi(
       });
       return ref.id;
     },
-    updateSetlistMeta: async (id, { date, label, rehearsalAt }) => {
+    updateSetlistMeta: async (id, { date, label, rehearsalAt, scheduleId }) => {
       await updateDoc(setlistRef(id), {
         date,
         label,
         // sempre enviado: trocar a data revalida o ensaio gravado; limpar é `deleteField()`, nunca `null`
         rehearsalAt: rehearsalAt ? Timestamp.fromDate(rehearsalAt) : deleteField(),
+        ...(scheduleId === undefined ? {} : { scheduleId: scheduleId ?? deleteField() }),
         expiresAt: Timestamp.fromDate(expiresAtFor(date)),
+        updatedBy: uid(),
+        updatedAt: serverTimestamp(),
+      });
+    },
+    linkSchedule: async (id, scheduleId) => {
+      await updateDoc(setlistRef(id), {
+        scheduleId,
         updatedBy: uid(),
         updatedAt: serverTimestamp(),
       });

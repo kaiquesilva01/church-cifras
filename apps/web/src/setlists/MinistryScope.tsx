@@ -1,5 +1,8 @@
 import { useMemo, type ReactNode } from 'react';
 import { Navigate } from 'react-router';
+import { AgendaContext, type AgendaScope } from '../agenda/AgendaContext';
+import { createAgendaApi } from '../agenda/agendaApi';
+import { isMinistryAdmin } from '../auth/permissions';
 import { useAuth } from '../auth/useAuth';
 import type { FirebaseServices } from '../lib/firebase';
 import { ActiveSetlistProvider } from './ActiveSetlistProvider';
@@ -25,12 +28,21 @@ export function MinistryScope({
     () => (ministryId ? createSetlistApi(services, { ministryId }) : createNullSetlistApi()),
     [services, ministryId],
   );
+  const userId = auth.user?.uid;
+  const isAdmin = isMinistryAdmin(auth);
+  const agenda = useMemo<AgendaScope | null>(
+    () =>
+      ministryId && userId ? { api: createAgendaApi(services), ministryId, userId, isAdmin } : null,
+    [services, ministryId, userId, isAdmin],
+  );
   return (
-    <SetlistApiProvider api={api}>
-      <SetlistsProvider api={api}>
-        <ActiveSetlistProvider api={api}>{children}</ActiveSetlistProvider>
-      </SetlistsProvider>
-    </SetlistApiProvider>
+    <AgendaContext.Provider value={agenda}>
+      <SetlistApiProvider api={api}>
+        <SetlistsProvider api={api}>
+          <ActiveSetlistProvider api={api}>{children}</ActiveSetlistProvider>
+        </SetlistsProvider>
+      </SetlistApiProvider>
+    </AgendaContext.Provider>
   );
 }
 

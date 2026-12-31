@@ -27,7 +27,7 @@ import {
 } from './schedules';
 import { memberLabel } from './memberLabel';
 import { insertRole } from './roles';
-import type { Role } from './types';
+import type { Role, Schedule } from './types';
 
 export interface NovaEscalaSheetProps {
   api: AgendaApi;
@@ -39,6 +39,9 @@ export interface NovaEscalaSheetProps {
   onCreated: () => void;
   /** "Continuar editando": abre a escala criada. */
   onOpen: (scheduleId: string) => void;
+  initialDate?: string;
+  /** Quem abriu só quer a escala de volta: recebe a da data escolhida, sem a confirmação. */
+  onDone?: (schedule: Pick<Schedule, 'id' | 'title' | 'date' | 'time'>) => void;
 }
 
 interface FieldErrors {
@@ -68,6 +71,8 @@ export function NovaEscalaSheet({
   onClose,
   onCreated,
   onOpen,
+  initialDate = '',
+  onDone,
 }: NovaEscalaSheetProps) {
   const base = useId();
   const titleId = `${base}-sheet-title`;
@@ -76,7 +81,7 @@ export function NovaEscalaSheet({
   const dateRef = useRef<HTMLInputElement>(null);
   const timeRef = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState('');
-  const [date, setDate] = useState('');
+  const [date, setDate] = useState(initialDate);
   const [time, setTime] = useState('');
   const [replicate, setReplicate] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -257,8 +262,9 @@ export function NovaEscalaSheet({
         ...occurrences,
       ]);
       setBusy(false);
-      setCreated({ ...schedule, date, id, pairs, occurrences });
       onCreated();
+      if (onDone) onDone({ ...schedule, date, id });
+      else setCreated({ ...schedule, date, id, pairs, occurrences });
     } catch (error) {
       setBusy(false);
       // A recusa pode ser função excluída ou pessoa que saiu: a equipe atual tira quem sumiu.

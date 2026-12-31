@@ -50,11 +50,18 @@ export function fakeSetlistApi(
       cb({ setlist: setlists.find((s) => s.id === id) ?? null, fromCache: false });
       return () => set.delete(cb);
     },
-    createSetlist: vi.fn(({ date, label, items, rehearsalAt }) => {
+    createSetlist: vi.fn(({ date, label, items, rehearsalAt, scheduleId }) => {
       const id = `new-${nextId++}`;
       setlists = [
         ...setlists,
-        makeSetlist({ id, date, label, items, ...(rehearsalAt ? { rehearsalAt } : {}) }),
+        makeSetlist({
+          id,
+          date,
+          label,
+          items,
+          ...(rehearsalAt ? { rehearsalAt } : {}),
+          ...(scheduleId ? { scheduleId } : {}),
+        }),
       ];
       emitList();
       return Promise.resolve(id);
@@ -63,6 +70,12 @@ export function fakeSetlistApi(
       setlists = setlists.map((s) =>
         s.id === id ? { ...s, date, label, rehearsalAt: rehearsalAt ?? undefined } : s,
       );
+      emitList();
+      emitDoc(id);
+      return Promise.resolve();
+    }),
+    linkSchedule: vi.fn((id, scheduleId) => {
+      setlists = setlists.map((s) => (s.id === id ? { ...s, scheduleId } : s));
       emitList();
       emitDoc(id);
       return Promise.resolve();

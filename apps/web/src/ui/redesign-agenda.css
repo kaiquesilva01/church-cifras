@@ -987,6 +987,29 @@
   font-weight: 700;
 }
 
+/* Aba Repertório da escala. */
+.escala-repertorio,
+.escala-repertorio-item {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.escala-repertorio p + .btn {
+  margin-top: 12px;
+}
+
+.setlist-escala-fixa {
+  margin: 0 0 16px;
+  color: var(--color-text);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.setlist-nova-escala {
+  margin-top: 8px;
+}
+
 /* Replicar no mês: opção no passo 1, datas no passo 2 e na confirmação. */
 .replica-opcao {
   display: flex;

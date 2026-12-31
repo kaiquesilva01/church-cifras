@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { todayLocal } from '../setlists/dates';
+import type { Setlist } from '../setlists/types';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { dayEyebrow } from '../ui/screenDate';
 import type { AgendaApi } from './agendaApi';
@@ -18,9 +19,11 @@ export interface AgendaPageProps {
   /** A pessoa logada: dona de Minha Escala e autora das escalas que criar. */
   userId: string;
   isAdmin: boolean;
+  /** Repertórios do ministério, para o cartão; `null` enquanto não há a lista. */
+  setlists?: readonly Setlist[] | null;
 }
 
-export function AgendaPage({ api, ministryId, userId, isAdmin }: AgendaPageProps) {
+export function AgendaPage({ api, ministryId, userId, isAdmin, setlists = null }: AgendaPageProps) {
   const [now] = useState(() => new Date());
   const today = todayLocal(now);
   const [params] = useSearchParams();
@@ -162,7 +165,7 @@ export function AgendaPage({ api, ministryId, userId, isAdmin }: AgendaPageProps
             </div>
           )}
           {schedules !== null && schedules.length > 0 && (
-            <ScheduleList schedules={schedules} counts={counts} />
+            <ScheduleList schedules={schedules} counts={counts} setlists={setlists} />
           )}
         </div>
       )}

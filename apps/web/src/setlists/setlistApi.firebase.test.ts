@@ -206,6 +206,32 @@ describe('createSetlistApi', () => {
     expect(data).not.toHaveProperty('rehearsalAt');
   });
 
+  it('scheduleId: grava ao criar, tira com null e não mexe quando ausente', async () => {
+    const meta = { date: '2026-11-22', label: 'Domingo', rehearsalAt: null };
+    const created = async (scheduleId?: string | null) => {
+      await api().createSetlist({ ...meta, items: [], scheduleId });
+      return vi.mocked(addDoc).mock.calls.at(-1)![1] as Record<string, unknown>;
+    };
+    expect(await created('s1')).toMatchObject({ scheduleId: 's1' });
+    expect(await created(null)).not.toHaveProperty('scheduleId');
+    const updated = async (scheduleId?: string | null) => {
+      await api().updateSetlistMeta('l1', { ...meta, scheduleId });
+      return (vi.mocked(updateDoc).mock.calls.at(-1) as unknown[])[1] as Record<string, unknown>;
+    };
+    expect(await updated('s1')).toMatchObject({ scheduleId: 's1' });
+    expect(await updated(null)).toMatchObject({ scheduleId: '<del>' });
+    expect(await updated()).not.toHaveProperty('scheduleId');
+  });
+
+  it('linkSchedule muda só a escala e quem mudou', async () => {
+    await api().linkSchedule('l1', 's1');
+    expect((vi.mocked(updateDoc).mock.calls.at(-1) as unknown[])[1]).toEqual({
+      scheduleId: 's1',
+      updatedBy: 'u1',
+      updatedAt: '<ts>',
+    });
+  });
+
   it('createSetlist requires an authenticated user', async () => {
     const anon = createSetlistApi({ auth: { currentUser: null }, db: {} } as never, {
       ministryId: 'hajaluz',

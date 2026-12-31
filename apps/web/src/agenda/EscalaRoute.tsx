@@ -3,6 +3,7 @@ import { Navigate, useParams } from 'react-router';
 import { isMinistryAdmin, isRouteWaiting } from '../auth/permissions';
 import { useAuth } from '../auth/useAuth';
 import type { FirebaseServices } from '../lib/firebase';
+import { useSetlistsContext } from '../setlists/SetlistsProvider';
 import { createAgendaApi } from './agendaApi';
 import { EscalaPage } from './EscalaPage';
 
@@ -10,6 +11,7 @@ import { EscalaPage } from './EscalaPage';
 export function EscalaRoute({ services }: { services: FirebaseServices }) {
   const auth = useAuth();
   const { user, ministry } = auth;
+  const repertoire = useSetlistsContext();
   const { id } = useParams();
   const api = useMemo(() => createAgendaApi(services), [services]);
   if (!ministry || !user || !id) {
@@ -31,6 +33,7 @@ export function EscalaRoute({ services }: { services: FirebaseServices }) {
       scheduleId={id}
       userId={user.uid}
       isAdmin={isMinistryAdmin(auth)}
+      repertoire={repertoire}
     />
   );
 }
