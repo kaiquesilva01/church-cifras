@@ -21,6 +21,7 @@ import {
 import type { FirebaseServices } from '../lib/firebase';
 import { MAX_LYRICS_CHARS } from './lyricsLimits';
 import type {
+  ArrangementRef,
   ArrangementSummary,
   NewArrangementInput,
   NewGeneratedArrangementInput,
@@ -42,10 +43,8 @@ export interface CatalogApi {
     onError: (e: unknown) => void,
   ): () => void;
   findSong(titleNormalized: string, artistId: string): Promise<SongSummary | null>;
-  getArrangement(
-    songId: string,
-    key: KeyName,
-  ): Promise<{ source: 'handmade' | 'generated'; storagePath: string } | null>;
+  /** Lê um tom: PDF (`storagePath`) ou texto (`writer: 'text'`, sem caminho). */
+  getArrangement(songId: string, key: KeyName): Promise<ArrangementRef | null>;
   /** Reserva o id de uma música nova (o arquivo precisa dele antes do batch). */
   newSongId(): string;
   uploadPdf(songId: string, key: KeyName, file: Blob): Promise<string>;
@@ -91,17 +90,35 @@ export function toSongSummary(id: string, data: Record<string, unknown>): SongSu
   };
 }
 
-function toArrangement(data: Record<string, unknown>): ArrangementSummary | null {
-  const { source, key, storagePath } = data;
+/**
+ * Leitura única de um documento de arranjo (`toArrangement` e `getArrangement`).
+ * `writer` do documento vale se for conhecido; sem `writer`, documento antigo com
+ * `storagePath` vira `upload`. Sem caminho e sem texto, o documento é descartado.
+ */
+export function readArrangement(data: Record<string, unknown>): ArrangementSummary | null {
+  const { source, key, writer: rawWriter } = data;
   if (source !== 'generated' && source !== 'handmade') return null;
-  if (typeof key !== 'string' || typeof storagePath !== 'string' || !storagePath) return null;
-  return {
+  if (typeof key !== 'string') return null;
+  const base = {
     key,
     source,
-    storagePath,
     derivedFromKey: typeof data.derivedFromKey === 'string' ? data.derivedFromKey : null,
     collisions: typeof data.collisions === 'number' ? data.collisions : 0,
-  };
+  } as const;
+
+  const storagePath = data.storagePath;
+  const hasPath = typeof storagePath === 'string' && storagePath !== '';
+  const writer = rawWriter === undefined ? (hasPath ? 'upload' : undefined) : rawWriter;
+
+  if (writer === 'text') {
+    const text = data.text;
+    if (typeof text !== 'string' || text === '') return null;
+    return { ...base, writer, text };
+  }
+  if ((writer === 'upload' || writer === 'overlay') && hasPath) {
+    return { ...base, writer, storagePath };
+  }
+  return null;
 }
 
 function newFileId(): string {
@@ -167,7 +184,7 @@ export function createCatalogApi({
         (snap) =>
           cb(
             snap.docs
-              .map((d) => toArrangement(d.data()))
+              .map((d) => readArrangement(d.data()))
               .filter((a): a is ArrangementSummary => a !== null)
               .sort((a, b) => compareKeys(a.key, b.key)),
           ),
@@ -201,10 +218,7 @@ export function createCatalogApi({
     getArrangement: async (songId, key) => {
       const snap = await getDoc(doc(db, 'songs', songId, 'arrangements', keySlug(key)));
       if (!snap.exists()) return null;
-      const source: unknown = snap.data().source;
-      if (source !== 'generated' && source !== 'handmade') return null;
-      const storagePath = snap.data().storagePath;
-      return typeof storagePath === 'string' && storagePath ? { source, storagePath } : null;
+      return readArrangement(snap.data());
     },
     newSongId: () => doc(collection(db, 'songs')).id,
     uploadPdf: async (songId, key, file) => {
