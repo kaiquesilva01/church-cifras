@@ -61,6 +61,9 @@ export function AddSongSheet({ songs, presentSongIds, onAdd, onClose }: AddSongS
   return (
     <Dialog titleId="add-song-title" align="top" onClose={onClose}>
       <div className="dialog-head">
+        <div className="dialog-head-handle" aria-hidden="true" onClick={onClose}>
+          <span className="sheet-handle" />
+        </div>
         <div className="dialog-head-row">
           <h2 id="add-song-title" className="dialog-title">
             Adicionar música

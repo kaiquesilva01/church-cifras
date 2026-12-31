@@ -139,7 +139,9 @@ test.describe('convite Cifras como app (critérios 3, 4, 6 e 7)', () => {
     }
   });
 
-  test('os botões do cartão têm alvo de pelo menos 44 px e nome acessível', async ({ page }) => {
+  test('os botões do cartão têm alvo (44 px na ação, 40 px no ×) e nome acessível', async ({
+    page,
+  }) => {
     await signInAs(page, 'admin');
     await fireInstallPrompt(page);
     const card = page.getByRole('region', CARD);
@@ -148,8 +150,10 @@ test.describe('convite Cifras como app (critérios 3, 4, 6 e 7)', () => {
       const button = card.getByRole('button', { name });
       await expect(button).toBeVisible();
       const box = await button.boundingBox();
-      expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      // O × de fechar tem 40 px; a ação, pelo menos 44.
+      const min = name === 'Agora não' ? 40 : 44;
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(min);
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(min);
     }
   });
 

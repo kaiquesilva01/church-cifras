@@ -152,7 +152,9 @@ test.describe('card Ative os avisos (app instalado)', () => {
     await expect(page.getByRole('region', CARD)).toBeVisible();
   });
 
-  test('o botão Ativar e o "Agora não" têm alvo de pelo menos 44 px', async ({ page }) => {
+  test('o botão Ativar tem alvo de pelo menos 44 px e o "Agora não", de 40 px', async ({
+    page,
+  }) => {
     await asInstalledApp(page);
     await withPushFake(page, { permission: 'default', answer: 'granted' });
     await signInAs(page, 'admin');
@@ -161,8 +163,10 @@ test.describe('card Ative os avisos (app instalado)', () => {
     await expect(card).toBeVisible();
     for (const name of ['Ativar', 'Agora não']) {
       const box = await card.getByRole('button', { name }).boundingBox();
-      expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      // O × de fechar tem 40 px; a ação, pelo menos 44.
+      const min = name === 'Agora não' ? 40 : 44;
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(min);
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(min);
     }
   });
 });

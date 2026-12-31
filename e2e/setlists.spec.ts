@@ -274,9 +274,7 @@ test('admin builds a setlist: add, reorder, change key, order survives a reload'
   });
   expect(await sheet.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
   await expect(sheet.getByRole('button', { name: 'Fechar' })).toBeInViewport();
-  expect(
-    (await sheet.getByRole('button', { name: 'Fechar' }).boundingBox())?.width,
-  ).toBeGreaterThanOrEqual(44);
+  expect((await sheet.getByRole('button', { name: 'Fechar' }).boundingBox())?.width).toBe(40);
   await sheet.getByRole('button', { name: 'Fechar' }).click();
   await expect(sheet).toHaveCount(0);
   await expect(rowTitles(page)).toHaveText([aurora!.title, brisa!.title, cais!.title]);

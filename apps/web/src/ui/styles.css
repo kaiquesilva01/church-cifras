@@ -1282,11 +1282,12 @@ section:last-child > .section-title + .list {
   flex-wrap: wrap;
   align-items: center;
   column-gap: 8px;
-  width: 100%;
+  /* O texto alinha com o título; o fundo e o anel de foco passam 6 px de cada lado. */
+  width: calc(100% + 12px);
   min-height: 44px;
-  padding: 8px 12px;
+  margin: 0 -6px;
+  padding: 11px 6px;
   border: none;
-  border-radius: var(--radius);
   background: var(--color-surface);
   color: inherit;
   font: inherit;
@@ -1296,6 +1297,12 @@ section:last-child > .section-title + .list {
 
 .add-song-option .song-title {
   flex-basis: 100%;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.add-song-option .muted {
+  font-size: 0.8125rem;
 }
 
 .add-song-option:hover:not(:disabled) {

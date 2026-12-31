@@ -1,4 +1,5 @@
-/* Convites do topo da aba Músicas (instalar e avisos). Só tokens; tudo escopado em .convite. */
+/* Convites do topo da aba Músicas (instalar e avisos). Só tokens; tudo escopado em .convite.
+   O disco do × é o mesmo de .dialog-close (redesign-forms.css). */
 
 .convite {
   position: fixed;
@@ -7,12 +8,12 @@
   right: 20px;
   z-index: 20;
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr) 44px;
+  grid-template-columns: 48px minmax(0, 1fr) 40px;
   column-gap: 12px;
   align-items: start;
   max-width: 350px;
   margin: 0 auto;
-  padding: 12px 4px 10px 14px;
+  padding: 12px 10px 10px 14px;
   border: 1px solid var(--color-border-strong);
   border-radius: 18px;
   background: var(--color-surface);
@@ -63,25 +64,13 @@
   grid-row: 1;
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  margin: -8px -4px 0 0;
+  width: 40px;
+  height: 40px;
+  margin: -2px 0 0;
   padding: 0;
   border: 0;
   background: transparent;
   cursor: pointer;
-}
-
-.convite__close span {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 999px;
-  background: var(--color-elevated);
-  color: var(--color-muted);
-  font-size: 18px;
-  line-height: 1;
 }
 
 .convite__action {
