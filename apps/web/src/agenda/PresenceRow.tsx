@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PresenceAnswer } from './presence';
 import { PresenceBadge } from './PresenceBadge';
-import type { AssignmentStatus } from './types';
+import { dayMonthLabel } from '../ui/screenDate';
+import type { AssignmentStatus, Schedule } from './types';
 
 export interface PresenceRowProps {
   roleName: string;
-  scheduleTitle: string;
+  schedule: Pick<Schedule, 'title' | 'date'>;
   status: AssignmentStatus;
   /** Falso quando a escala já passou: mostra só o selo. */
   canAnswer: boolean;
-  /** Grava a resposta; rejeita se não gravou. */
+  /** Grava a resposta; rejeita se não gravou e ainda dá para tentar de novo. */
   onAnswer(answer: PresenceAnswer): Promise<void>;
 }
 
@@ -17,13 +18,7 @@ const OFFLINE = 'Sem conexão. Conecte-se à internet para responder.';
 const FALLBACK = 'Não foi possível salvar sua resposta. Tente de novo.';
 
 /** Uma função da pessoa numa escala. Pendente tem os botões; ao tocar, eles dão lugar ao selo. */
-export function PresenceRow({
-  roleName,
-  scheduleTitle,
-  status,
-  canAnswer,
-  onAnswer,
-}: PresenceRowProps) {
+export function PresenceRow({ roleName, schedule, status, canAnswer, onAnswer }: PresenceRowProps) {
   const [saving, setSaving] = useState<PresenceAnswer | null>(null);
   const [failure, setFailure] = useState<{ answer: PresenceAnswer; text: string } | null>(null);
   const badgeRef = useRef<HTMLSpanElement>(null);
@@ -55,7 +50,9 @@ export function PresenceRow({
   }
 
   const open = canAnswer && status === 'pending' && saving === null;
-  const where = `${roleName}, ${scheduleTitle}`;
+  // Com a data: o mesmo título se repete toda semana, e a resposta não tem volta.
+  const { day, month } = dayMonthLabel(schedule.date);
+  const where = `${roleName}, ${schedule.title}, ${day} ${month}`;
   return (
     <div role="group" aria-label={`Sua presença em ${roleName}`} className="presenca">
       <div className="presenca-linha">
@@ -93,6 +90,17 @@ export function PresenceRow({
         </p>
       )}
     </div>
+  );
+}
+
+/** Por que a resposta não valeu. Fica fora da linha, que pode ter sumido, e recebe o foco dela. */
+export function RefusedNotice({ text }: { text: string }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  return (
+    <p ref={ref} tabIndex={-1} role="alert" className="error-box">
+      {text}
+    </p>
   );
 }
 

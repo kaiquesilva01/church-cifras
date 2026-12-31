@@ -19,6 +19,16 @@ export const PRESENCE_LABEL: Record<AssignmentStatus, string> = {
   absent: 'Ausente',
 };
 
+/**
+ * Resposta que o servidor recusou porque a escala mudou. `now` é a presença que vale;
+ * sem ela, a pessoa não está mais ali.
+ */
+export function refusedText(where: string, now?: AssignmentStatus): string {
+  return now
+    ? `Sua resposta em ${where} não foi salva: já havia outra, “${PRESENCE_LABEL[now]}”.`
+    : `Sua resposta não foi salva: você não está mais em ${where}.`;
+}
+
 export type PresenceCounts = Record<AssignmentStatus, number>;
 
 export function countPresence(entries: readonly Pick<TeamEntry, 'status'>[]): PresenceCounts {

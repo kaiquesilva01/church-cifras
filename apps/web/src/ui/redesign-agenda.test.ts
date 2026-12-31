@@ -102,6 +102,10 @@ describe('redesign-agenda.css (issue 192)', () => {
     expect(body('.presenca-acoes .btn')).toMatch(/min-height:\s*46px/);
   });
 
+  it('o Desfazer com a nota da presença cresce em vez de cortar o texto', () => {
+    expect(body('.undo-toast:has(.escala-desfazer-nota)')).toMatch(/height:\s*auto/);
+  });
+
   it('o main.tsx importa a folha', () => {
     expect(main).toContain("'./ui/redesign-agenda.css'");
   });

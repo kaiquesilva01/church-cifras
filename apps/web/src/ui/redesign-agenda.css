@@ -414,6 +414,19 @@
   font-weight: 700;
 }
 
+/* O Desfazer com a nota da presença tem duas linhas: cresce e deixa de ser pílula. */
+.undo-toast:has(.escala-desfazer-nota) {
+  height: auto;
+  min-height: 48px;
+  padding-block: 10px;
+  border-radius: 18px;
+}
+
+.escala-desfazer-nota {
+  display: block;
+  color: var(--color-muted);
+}
+
 .escala-remover,
 .escala-saiu {
   color: var(--color-muted);

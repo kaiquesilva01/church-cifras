@@ -53,7 +53,7 @@ function renderList(overrides: Partial<AgendaApi> = {}) {
 
 const card = async (title: string) =>
   within((await screen.findByRole('link', { name: title })).closest('li')!);
-const CONFIRMAR = 'Confirmar presença em Vocal, Culto de domingo';
+const CONFIRMAR = 'Confirmar presença em Vocal, Culto de domingo, 20 Dez';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -120,7 +120,7 @@ describe('MinhaEscala', () => {
     const api = renderList();
     const culto = await card('Culto de domingo');
     fireEvent.click(
-      culto.getByRole('button', { name: 'Marcar ausente em Vocal, Culto de domingo' }),
+      culto.getByRole('button', { name: 'Marcar ausente em Vocal, Culto de domingo, 20 Dez' }),
     );
     expect(await culto.findByText('Ausente')).toBeInTheDocument();
     expect(api.respondAssignment).toHaveBeenCalledWith(
@@ -141,7 +141,7 @@ describe('MinhaEscala', () => {
     await waitFor(() => expect(culto.getByRole('button', { name: CONFIRMAR })).toHaveFocus());
   });
 
-  it('já respondida em outro aparelho: relê e mostra a resposta que vale', async () => {
+  it('já respondida em outro aparelho: mostra a resposta que vale e diz que a nova não foi salva', async () => {
     const listMyAssignments = vi
       .fn<AgendaApi['listMyAssignments']>()
       .mockResolvedValueOnce([mine('culto', 'vocal')])
@@ -154,7 +154,68 @@ describe('MinhaEscala', () => {
     fireEvent.click(culto.getByRole('button', { name: CONFIRMAR }));
     expect(await culto.findByText('Ausente')).toBeInTheDocument();
     expect(culto.queryAllByRole('button')).toEqual([]);
-    expect(culto.queryByRole('alert')).toBeNull();
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(
+      'Sua resposta em Vocal, Culto de domingo não foi salva: já havia outra, “Ausente”.',
+    );
+    await waitFor(() => expect(alert).toHaveFocus());
+  });
+
+  it('removida da escala com a tela aberta: diz por que o cartão sumiu', async () => {
+    const listMyAssignments = vi
+      .fn<AgendaApi['listMyAssignments']>()
+      .mockResolvedValueOnce([mine('culto', 'vocal')])
+      .mockResolvedValue([]);
+    renderList({
+      listMyAssignments,
+      respondAssignment: vi.fn(async () => Promise.reject(new Error('negado'))),
+    });
+    fireEvent.click((await card('Culto de domingo')).getByRole('button', { name: CONFIRMAR }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      'Sua resposta não foi salva: você não está mais em Vocal, Culto de domingo.',
+    );
+    await waitFor(() => expect(alert).toHaveFocus());
+    expect(screen.getByText('Você não está em nenhuma escala por enquanto.')).toBeInTheDocument();
+  });
+
+  it('a gravação valeu mas a confirmação se perdeu: não diz que falhou', async () => {
+    const listMyAssignments = vi
+      .fn<AgendaApi['listMyAssignments']>()
+      .mockResolvedValueOnce([mine('culto', 'vocal')])
+      .mockResolvedValue([mine('culto', 'vocal', 'confirmed')]);
+    renderList({
+      listMyAssignments,
+      respondAssignment: vi.fn(async () => Promise.reject(new Error('rede'))),
+    });
+    const culto = await card('Culto de domingo');
+    fireEvent.click(culto.getByRole('button', { name: CONFIRMAR }));
+    await waitFor(() => expect(culto.queryByText('Salvando…')).toBeNull());
+    expect(culto.getByText('Confirmado')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('nem gravar nem reler deu certo: os botões voltam com o erro', async () => {
+    const listMyAssignments = vi
+      .fn<AgendaApi['listMyAssignments']>()
+      .mockResolvedValueOnce([mine('culto', 'vocal')])
+      .mockRejectedValue(new Error('rede'));
+    renderList({
+      listMyAssignments,
+      respondAssignment: vi.fn(async () => Promise.reject(new Error('rede'))),
+    });
+    const culto = await card('Culto de domingo');
+    fireEvent.click(culto.getByRole('button', { name: CONFIRMAR }));
+    expect(await culto.findByRole('alert')).toHaveTextContent('Tente de novo.');
+    expect(culto.getByRole('button', { name: CONFIRMAR })).toBeInTheDocument();
+  });
+
+  it('escala que já passou, com a tela aberta desde ontem: sem botões', async () => {
+    renderList({
+      listMyAssignments: vi.fn(async () => [mine('ontem', 'vocal')]),
+      getSchedule: vi.fn(async () => schedule('ontem', 'Culto de ontem', '2020-01-05')),
+    });
+    expect((await card('Culto de ontem')).queryAllByRole('button')).toEqual([]);
   });
 
   it('sem conexão: avisa e não tenta gravar', async () => {

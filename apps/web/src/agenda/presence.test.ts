@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countLabel, countPresence } from './presence';
+import { countLabel, countPresence, refusedText } from './presence';
 
 describe('countPresence', () => {
   it('conta por status, com zero onde não há ninguém', () => {
@@ -7,6 +7,15 @@ describe('countPresence', () => {
     expect(
       countPresence([{ status: 'confirmed' }, { status: 'pending' }, { status: 'confirmed' }]),
     ).toEqual({ pending: 1, confirmed: 2, absent: 0 });
+  });
+});
+
+describe('refusedText', () => {
+  it('diz a resposta que vale, ou que a pessoa saiu', () => {
+    expect(refusedText('Vocal', 'confirmed')).toBe(
+      'Sua resposta em Vocal não foi salva: já havia outra, “Confirmado”.',
+    );
+    expect(refusedText('Vocal')).toBe('Sua resposta não foi salva: você não está mais em Vocal.');
   });
 });
 

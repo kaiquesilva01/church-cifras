@@ -8,6 +8,7 @@ import type { AgendaApi } from './agendaApi';
 import { AgendaPage } from './AgendaPage';
 import type { Schedule } from './types';
 
+const VOCAL = { id: 'vocal', name: 'Vocal', createdAt: null, createdBy: 'u' };
 const ensaio: Schedule = {
   id: 's2',
   title: 'Ensaio',
@@ -148,10 +149,18 @@ describe('AgendaPage', () => {
     const listAssignments = vi.fn<AgendaApi['listAssignments']>(async () => [
       { memberId: 'ana', roleId: 'vocal', status: 'confirmed' },
       { memberId: 'bia', roleId: 'vocal', status: 'pending' },
+      // Função excluída: ninguém a vê para responder.
+      { memberId: 'bia', roleId: 'excluida', status: 'pending' },
     ]);
     const passada = { ...ensaio, date: '2020-01-05' };
     const futura = { ...culto, date: '2099-12-27' };
-    renderPage(fakeApi({ listSchedules: vi.fn(async () => [passada, futura]), listAssignments }));
+    renderPage(
+      fakeApi({
+        listSchedules: vi.fn(async () => [passada, futura]),
+        listRoles: vi.fn(async () => [VOCAL]),
+        listAssignments,
+      }),
+    );
     const counts = await screen.findByRole('list', { name: 'Presença' });
     expect(
       within(counts)

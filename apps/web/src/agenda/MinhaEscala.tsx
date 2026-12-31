@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
+import { todayLocal } from '../setlists/dates';
 import type { AgendaApi } from './agendaApi';
 import { assignmentId } from './assignments';
-import type { MyAssignment, PresenceAnswer } from './presence';
-import { PresenceHint, PresenceRow } from './PresenceRow';
+import { refusedText, type MyAssignment, type PresenceAnswer } from './presence';
+import { PresenceHint, PresenceRow, RefusedNotice } from './PresenceRow';
 import { ScheduleSummary } from './ScheduleList';
 import { compareSchedules } from './schedules';
 import type { Role, Schedule } from './types';
@@ -21,24 +22,44 @@ interface Loaded {
   mine: MyAssignment[];
 }
 
+async function loadMine(
+  api: AgendaApi,
+  ministryId: string,
+  userId: string,
+  today: string,
+): Promise<Loaded> {
+  const [mine, roles] = await Promise.all([
+    api.listMyAssignments(ministryId, userId, today),
+    api.listRoles(ministryId, 'server'),
+  ]);
+  const ids = [...new Set(mine.map((a) => a.scheduleId))];
+  const schedules = await Promise.all(ids.map((id) => api.getSchedule(ministryId, id)));
+  return { mine, roles, schedules: schedules.filter((s) => s !== null).sort(compareSchedules) };
+}
+
+/** Função ou escala excluída não entra: não há mais onde servir. */
+const itemsOf = ({ schedules, roles, mine }: Loaded) =>
+  schedules
+    .map((schedule) => ({
+      schedule,
+      entries: roles.flatMap((role) =>
+        mine
+          .filter((a) => a.scheduleId === schedule.id && a.roleId === role.id)
+          .map((entry) => ({ role, entry })),
+      ),
+    }))
+    .filter(({ entries }) => entries.length > 0);
+
 /** Escalas de hoje em diante em que a pessoa serve, com a resposta de presença por função. */
 export function MinhaEscala({ api, ministryId, userId, today }: MinhaEscalaProps) {
   const [data, setData] = useState<Loaded | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [refused, setRefused] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    const load = async (): Promise<Loaded> => {
-      const [mine, roles] = await Promise.all([
-        api.listMyAssignments(ministryId, userId, today),
-        api.listRoles(ministryId, 'server'),
-      ]);
-      const ids = [...new Set(mine.map((a) => a.scheduleId))];
-      const schedules = await Promise.all(ids.map((id) => api.getSchedule(ministryId, id)));
-      return { mine, roles, schedules: schedules.filter((s) => s !== null).sort(compareSchedules) };
-    };
-    load().then(
+    loadMine(api, ministryId, userId, today).then(
       (loaded) => {
         if (!active) return;
         setError(false);
@@ -75,25 +96,22 @@ export function MinhaEscala({ api, ministryId, userId, today }: MinhaEscalaProps
     );
   }
 
-  // Função ou escala excluída: não há mais onde servir.
-  const items = data.schedules
-    .map((schedule) => ({
-      schedule,
-      entries: data.roles.flatMap((role) =>
-        data.mine
-          .filter((a) => a.scheduleId === schedule.id && a.roleId === role.id)
-          .map((entry) => ({ role, entry })),
-      ),
-    }))
-    .filter(({ entries }) => entries.length > 0);
+  const items = itemsOf(data);
 
-  async function respond(target: MyAssignment, answer: PresenceAnswer) {
+  async function respond(target: MyAssignment, where: string, answer: PresenceAnswer) {
+    setRefused(null);
     try {
       await api.respondAssignment(ministryId, target.scheduleId, target, answer);
     } catch (problem) {
-      // Pode ter respondido em outro aparelho, ou ter saído da escala: mostra o que vale.
-      setAttempt((n) => n + 1);
-      throw problem;
+      // Pode ter respondido em outro aparelho, ou ter saído da escala: mostra o que vale e diz.
+      const fresh = await loadMine(api, ministryId, userId, today);
+      setData(fresh);
+      const now = itemsOf(fresh)
+        .flatMap(({ entries }) => entries.map(({ entry }) => entry))
+        .find((e) => e.scheduleId === target.scheduleId && e.roleId === target.roleId)?.status;
+      if (now === 'pending') throw problem;
+      if (now !== answer) setRefused(refusedText(where, now));
+      return;
     }
     setData(
       (prev) =>
@@ -110,17 +128,21 @@ export function MinhaEscala({ api, ministryId, userId, today }: MinhaEscalaProps
 
   if (items.length === 0) {
     return (
-      <div className="empty-card">
-        <p className="empty-card-title">Você não está em nenhuma escala por enquanto.</p>
-        <p className="empty-card-text">
-          Quando um admin escalar você, ela aparece aqui para você responder.
-        </p>
-      </div>
+      <>
+        {refused && <RefusedNotice text={refused} />}
+        <div className="empty-card">
+          <p className="empty-card-title">Você não está em nenhuma escala por enquanto.</p>
+          <p className="empty-card-text">
+            Quando um admin escalar você, ela aparece aqui para você responder.
+          </p>
+        </div>
+      </>
     );
   }
 
   return (
     <>
+      {refused && <RefusedNotice text={refused} />}
       <ul className="agenda-list">
         {items.map(({ schedule, entries }) => (
           <li key={schedule.id} className="minha-escala-item">
@@ -131,10 +153,11 @@ export function MinhaEscala({ api, ministryId, userId, today }: MinhaEscalaProps
               <PresenceRow
                 key={assignmentId(entry)}
                 roleName={role.name}
-                scheduleTitle={schedule.title}
+                schedule={schedule}
                 status={entry.status}
-                canAnswer
-                onAnswer={(answer) => respond(entry, answer)}
+                // `today` é de quando a tela abriu; o dia pode ter virado.
+                canAnswer={schedule.date >= todayLocal(new Date())}
+                onAnswer={(answer) => respond(entry, `${role.name}, ${schedule.title}`, answer)}
               />
             ))}
           </li>

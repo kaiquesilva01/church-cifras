@@ -70,14 +70,26 @@ export function AgendaPage({ api, ministryId, userId, isAdmin }: AgendaPageProps
     if (!schedules) return;
     let active = true;
     const upcoming = schedules.filter((s) => s.date >= today);
-    void Promise.allSettled(
-      upcoming.map(
-        async ({ id }) => [id, countPresence(await api.listAssignments(ministryId, id))] as const,
-      ),
-    ).then((results) => {
-      if (!active) return;
-      setCounts(new Map(results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))));
-    });
+    const load = async () => {
+      if (upcoming.length === 0) return new Map<string, PresenceCounts>();
+      // Atribuição de função excluída não conta: a pessoa não a vê nem pode responder.
+      const roles = new Set((await api.listRoles(ministryId)).map((role) => role.id));
+      const results = await Promise.allSettled(
+        upcoming.map(async ({ id }) => {
+          const team = await api.listAssignments(ministryId, id);
+          return [id, countPresence(team.filter((entry) => roles.has(entry.roleId)))] as const;
+        }),
+      );
+      return new Map(results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])));
+    };
+    load().then(
+      (loaded) => {
+        if (active) setCounts(loaded);
+      },
+      () => {
+        if (active) setCounts(new Map());
+      },
+    );
     return () => {
       active = false;
     };

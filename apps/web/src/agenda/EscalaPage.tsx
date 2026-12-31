@@ -9,9 +9,9 @@ import type { AgendaApi, MemberEntry } from './agendaApi';
 import { assignmentId, type AssignmentPair } from './assignments';
 import { MemberPickerDialog } from './MemberPickerDialog';
 import { memberLabel } from './memberLabel';
-import type { PresenceAnswer, TeamEntry } from './presence';
+import { refusedText, type PresenceAnswer, type TeamEntry } from './presence';
 import { PresenceBadge } from './PresenceBadge';
-import { PresenceHint, PresenceRow } from './PresenceRow';
+import { PresenceHint, PresenceRow, RefusedNotice } from './PresenceRow';
 import { teamGroups, type TeamRow } from './team';
 import type { Role, Schedule } from './types';
 
@@ -36,6 +36,21 @@ const OFFLINE = 'Sem conexão. Conecte-se à internet para mudar a escala.';
 const DELETE_FALLBACK = 'Não foi possível excluir a escala. Tente de novo.';
 
 const samePair = (a: AssignmentPair, b: AssignmentPair) => assignmentId(a) === assignmentId(b);
+
+/** `null` quando a escala não existe mais. */
+async function loadSchedule(
+  api: AgendaApi,
+  ministryId: string,
+  scheduleId: string,
+): Promise<Loaded | null> {
+  const [schedule, pairs, roles, members] = await Promise.all([
+    api.getSchedule(ministryId, scheduleId),
+    api.listAssignments(ministryId, scheduleId),
+    api.listRoles(ministryId, 'server'),
+    api.listMembers(ministryId, 'server'),
+  ]);
+  return schedule && { schedule, pairs, roles, members };
+}
 
 /** `27 Dez`, com o ano quando não é o atual. */
 function shortDay(date: string): string {
@@ -64,21 +79,17 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
   const [failure, setFailure] = useState<{ roleId: string; text: string } | null>(null);
   const [undo, setUndo] = useState<{ pair: TeamEntry; name: string; role: Role } | null>(null);
   const [announce, setAnnounce] = useState('');
+  const [refused, setRefused] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<HTMLElement | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      api.getSchedule(ministryId, scheduleId),
-      api.listAssignments(ministryId, scheduleId),
-      api.listRoles(ministryId, 'server'),
-      api.listMembers(ministryId, 'server'),
-    ]).then(
-      ([schedule, pairs, roles, members]) => {
+    loadSchedule(api, ministryId, scheduleId).then(
+      (fresh) => {
         if (!active) return;
-        if (schedule) setData({ schedule, pairs, roles, members });
+        if (fresh) setData(fresh);
         else setProblem('not-found');
       },
       () => {
@@ -183,13 +194,24 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
   const setPairs = (change: (prev: TeamEntry[]) => TeamEntry[]) =>
     setData((prev) => prev && { ...prev, pairs: change(prev.pairs) });
 
-  async function respond(target: TeamEntry, answer: PresenceAnswer) {
+  async function respond(role: Role, target: TeamEntry, answer: PresenceAnswer) {
+    setRefused(null);
     try {
       await api.respondAssignment(ministryId, scheduleId, target, answer);
     } catch (error) {
-      // Pode ter respondido em outro aparelho, ou ter saído da escala: mostra o que vale.
-      setAttempt((n) => n + 1);
-      throw error;
+      // Pode ter respondido em outro aparelho, ou ter saído da escala: mostra o que vale e diz.
+      const fresh = await loadSchedule(api, ministryId, scheduleId);
+      if (!fresh) {
+        setProblem('not-found');
+        return;
+      }
+      setData(fresh);
+      const now = fresh.roles.some((r) => r.id === role.id)
+        ? fresh.pairs.find((p) => samePair(p, target))?.status
+        : undefined;
+      if (now === 'pending') throw error;
+      if (now !== answer) setRefused(refusedText(role.name, now));
+      return;
     }
     setPairs((prev) => prev.map((p) => (samePair(p, target) ? { ...p, status: answer } : p)));
   }
@@ -234,11 +256,17 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
   }
 
   async function remove({ pair, member }: TeamRow, role: Role | null) {
-    const ok = await save(pair.roleId, () => api.removeAssignment(ministryId, scheduleId, pair));
+    let { status } = pair;
+    const ok = await save(pair.roleId, async () => {
+      // A pessoa pode ter respondido depois que a tela abriu: o Desfazer precisa saber.
+      const current = await api.listAssignments(ministryId, scheduleId);
+      status = current.find((p) => samePair(p, pair))?.status ?? status;
+      await api.removeAssignment(ministryId, scheduleId, pair);
+    });
     if (!ok) return;
     setPairs((prev) => prev.filter((p) => !samePair(p, pair)));
     if (member && role) {
-      setUndo({ pair, name: memberLabel(member), role });
+      setUndo({ pair: { ...pair, status }, name: memberLabel(member), role });
     } else {
       // Órfã não volta (a Rule exige a pessoa e a função): sem Desfazer, o foco vai ao título.
       setUndo(null);
@@ -276,6 +304,7 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
         {announce}
       </p>
 
+      {refused && <RefusedNotice text={refused} />}
       {mine.length > 0 && (
         <section aria-labelledby={`${base}-mine`} className="escala-participacao">
           <h2 id={`${base}-mine`} className="escala-participacao-titulo">
@@ -285,10 +314,10 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
             <PresenceRow
               key={role.id}
               roleName={role.name}
-              scheduleTitle={schedule.title}
+              schedule={schedule}
               status={entry.status}
               canAnswer={canAnswer}
-              onAnswer={(answer) => respond(entry, answer)}
+              onAnswer={(answer) => respond(role, entry, answer)}
             />
           ))}
           {canAnswer && mine.some(({ entry }) => entry.status !== 'pending') && <PresenceHint />}
@@ -462,8 +491,17 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
           message={
             <>
               <strong>{undo.name}</strong> saiu de {undo.role.name}
+              {undo.pair.status !== 'pending' && (
+                <>
+                  {'. '}
+                  <span className="escala-desfazer-nota">
+                    Se desfizer, a presença volta a pendente.
+                  </span>
+                </>
+              )}
             </>
           }
+          durationMs={undo.pair.status === 'pending' ? undefined : 8000}
           actionLabel="Desfazer"
           onAction={() => {
             // Com outra gravação em curso, o toque não pode fechar o aviso sem desfazer.

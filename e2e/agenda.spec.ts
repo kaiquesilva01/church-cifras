@@ -156,6 +156,7 @@ test('admin cria, abre, ajusta e exclui a escala; membro responde a presença e 
     await shot(page, testInfo, 'agenda-6-equipe-admin');
     await page.getByRole('button', { name: new RegExp(`^Remover ${musico.name} de`) }).click();
     await expect(vocal.getByRole('listitem')).toHaveCount(1);
+    await expect(page.getByText('Se desfizer, a presença volta a pendente.')).toBeVisible();
     await shot(page, testInfo, 'agenda-7-desfazer');
     await page.getByRole('button', { name: 'Desfazer' }).click();
     await expect(vocal.getByRole('listitem')).toHaveCount(2);

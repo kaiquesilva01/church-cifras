@@ -172,7 +172,7 @@ describe('EscalaPage, para qualquer membro', () => {
       { isAdmin: false },
     );
     await heading();
-    fireEvent.click(button('Confirmar presença em Vocal, Culto de domingo'));
+    fireEvent.click(button('Confirmar presença em Vocal, Culto de domingo, 27 Dez'));
     expect(screen.queryAllByRole('button')).toEqual([]);
     await waitFor(() => expect(screen.getAllByText('Confirmado')).toHaveLength(2));
     expect(api.respondAssignment).toHaveBeenCalledWith(
@@ -184,7 +184,7 @@ describe('EscalaPage, para qualquer membro', () => {
     expect(screen.getByText(/Peça a um admin para remover e adicionar/)).toBeInTheDocument();
   });
 
-  it('resposta recusada: relê a escala e mostra o que vale', async () => {
+  it('resposta recusada: mostra o que vale e diz que a nova não foi salva', async () => {
     const listAssignments = vi
       .fn<AgendaApi['listAssignments']>()
       .mockResolvedValueOnce([entry('ana', 'vocal')])
@@ -198,9 +198,59 @@ describe('EscalaPage, para qualquer membro', () => {
       { isAdmin: false },
     );
     await heading();
-    fireEvent.click(button('Confirmar presença em Vocal, Culto de domingo'));
+    fireEvent.click(button('Confirmar presença em Vocal, Culto de domingo, 27 Dez'));
     await waitFor(() => expect(screen.getAllByText('Ausente')).toHaveLength(2));
     expect(screen.queryAllByRole('button')).toEqual([]);
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(
+      'Sua resposta em Vocal não foi salva: já havia outra, “Ausente”.',
+    );
+    await waitFor(() => expect(alert).toHaveFocus());
+  });
+
+  it.each([
+    ['a pessoa foi removida', { listAssignments: [entry('bia', 'vocal')] }],
+    ['a função foi excluída', { listRoles: [role('guitarra', 'Guitarra')] }],
+  ])('resposta recusada porque %s: diz isso', async (_caso, fresh) => {
+    const pairs = [entry('ana', 'vocal')];
+    renderPage(
+      {
+        getSchedule: vi.fn(async () => futuro),
+        listAssignments: vi
+          .fn<AgendaApi['listAssignments']>()
+          .mockResolvedValueOnce(pairs)
+          .mockResolvedValue('listAssignments' in fresh ? fresh.listAssignments : pairs),
+        listRoles: vi
+          .fn<AgendaApi['listRoles']>()
+          .mockResolvedValueOnce([role('vocal', 'Vocal')])
+          .mockResolvedValue('listRoles' in fresh ? fresh.listRoles : [role('vocal', 'Vocal')]),
+        respondAssignment: vi.fn(async () => Promise.reject(new Error('negado'))),
+      },
+      { isAdmin: false },
+    );
+    await heading();
+    fireEvent.click(button('Confirmar presença em Vocal, Culto de domingo, 27 Dez'));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Sua resposta não foi salva: você não está mais em Vocal.');
+    await waitFor(() => expect(alert).toHaveFocus());
+    expect(screen.queryByRole('region', { name: 'Sua participação' })).toBeNull();
+  });
+
+  it('resposta recusada porque a escala foi excluída: vira Escala não encontrada', async () => {
+    renderPage(
+      {
+        getSchedule: vi
+          .fn<AgendaApi['getSchedule']>()
+          .mockResolvedValueOnce(futuro)
+          .mockResolvedValue(null),
+        respondAssignment: vi.fn(async () => Promise.reject(new Error('negado'))),
+      },
+      { isAdmin: false },
+    );
+    await heading();
+    fireEvent.click(button('Confirmar presença em Vocal, Culto de domingo, 27 Dez'));
+    const h1 = await screen.findByRole('heading', { name: 'Escala não encontrada' });
+    await waitFor(() => expect(h1).toHaveFocus());
   });
 
   it('escala que já passou não pede resposta', async () => {
@@ -329,12 +379,38 @@ describe('EscalaPage, ajustes do admin', () => {
     });
     await heading();
     fireEvent.click(button('Remover Caio de Vocal'));
-    fireEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
+    const undo = await screen.findByRole('button', { name: 'Desfazer' });
+    // À vista, antes do toque; o anúncio de depois é só para leitor de tela.
+    expect(undo.closest('.undo-toast')).toHaveTextContent(
+      'Caio saiu de Vocal. Se desfizer, a presença volta a pendente.',
+    );
+    fireEvent.click(undo);
     expect(
       await screen.findByText('Caio voltou para Vocal, com a presença pendente.'),
     ).toBeInTheDocument();
     expect(within(group('Vocal')).getByText('Pendente')).toBeInTheDocument();
     expect(api.addAssignment).toHaveBeenCalledWith('hajaluz', culto, 'ana', pair('caio', 'vocal'));
+  });
+
+  it('a pessoa respondeu depois que a tela abriu: o Desfazer também avisa', async () => {
+    const listAssignments = vi
+      .fn<AgendaApi['listAssignments']>()
+      .mockResolvedValueOnce([entry('caio', 'vocal')])
+      .mockResolvedValue([entry('caio', 'vocal', 'confirmed')]);
+    renderPage({ listAssignments });
+    await heading();
+    fireEvent.click(button('Remover Caio de Vocal'));
+    expect(
+      await screen.findByText('Se desfizer, a presença volta a pendente.'),
+    ).toBeInTheDocument();
+  });
+
+  it('quem não tinha respondido: o Desfazer não fala de presença', async () => {
+    renderPage();
+    await heading();
+    fireEvent.click(button('Remover Ana de Vocal'));
+    await screen.findByRole('button', { name: 'Desfazer' });
+    expect(screen.queryByText(/presença volta/)).toBeNull();
   });
 
   it('toque duplo em remover grava uma vez', async () => {
@@ -343,6 +419,7 @@ describe('EscalaPage, ajustes do admin', () => {
     const remove = button('Remover Ana de Vocal');
     fireEvent.click(remove);
     fireEvent.click(remove);
+    await waitFor(() => expect(api.removeAssignment).toHaveBeenCalled());
     expect(api.removeAssignment).toHaveBeenCalledTimes(1);
   });
 
