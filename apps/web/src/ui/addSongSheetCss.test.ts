@@ -62,6 +62,10 @@ describe('add-song sheet css', () => {
     expect(rule(forms, '.dialog')).toMatch(/padding:\s*20px/);
   });
 
+  it('leaves 20px between the title row and the search', () => {
+    expect(rule(forms, '.dialog-head > .dialog-head-row')).toMatch(/margin-bottom:\s*20px/);
+  });
+
   it('closes only near the handle, not on the whole top strip', () => {
     expect(rule(forms, '.dialog-head-handle')).toMatch(/width:\s*96px/);
   });

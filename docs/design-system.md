@@ -175,7 +175,7 @@ Estados obrigatórios por tela: **carregando, vazio, erro**. Ver a tela "Estados
 
 - Botão só com ícone leva `aria-label` (nome da ação). `aria-current="page"` só para a página atual
   (a pílula de tom padrão na lista usa classe `is-default`, não `aria-current`).
-- Foco visível (`:focus-visible` com `--color-accent`), alvos ≥ 44 px, sem informação só por cor. Um elemento com anel de posição (o metrônomo) tem o foco com offset de 2 px, o anel com offset 0: são distinguíveis.
+- Foco visível (`:focus-visible` com `--color-accent`), alvos ≥ 44 px (o × de fechar, 40 px), sem informação só por cor. Um elemento com anel de posição (o metrônomo) tem o foco com offset de 2 px, o anel com offset 0: são distinguíveis.
 - Cartão clicável (§5): o foco e o pressionado valem para o cartão inteiro (o Próximo culto só tem foco), e o link mantém o nome de hoje. Nenhum botão fica dentro de um link.
 - O botão de tema diz para qual tema vai ("Mudar para o tema claro/escuro").
 
@@ -216,6 +216,6 @@ Repertório, modos leitura e organizar (#171): telas `12g` a `12m` (escuro, com 
 
 - [ ] Só tokens (sem cor fixa); claro **e** escuro conferidos
 - [ ] Estados vazio, carregando, erro (e quem não tem ministério) tratados
-- [ ] Alvos ≥ 44 px, `aria-label` nos botões de ícone, 360 px sem rolagem horizontal
+- [ ] Alvos ≥ 44 px (o × de fechar, 40 px), `aria-label` nos botões de ícone, 360 px sem rolagem horizontal
 - [ ] Padrão das seções 4–5 seguido; estilo novo escopado no `redesign*.css` certo
 - [ ] Paper atualizado (escuro e claro) e este documento ajustado se o padrão mudou
