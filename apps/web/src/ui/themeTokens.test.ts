@@ -78,7 +78,6 @@ describe('theme tokens', () => {
     expect(install).toMatch(/\.convite__close \{[^}]*width: 44px;[^}]*height: 44px;/);
     expect(install).toMatch(/\.convite__action \{[^}]*min-height: 44px;/);
     expect(install).toMatch(/\.convite__action span \{[^}]*height: 36px;/);
-    expect(install).toMatch(/\.convite__close span \{[^}]*width: 28px;[^}]*height: 28px;/);
     expect(install).toMatch(/\.convite__tile \{[^}]*background: var\(--color-accent-soft\);/);
   });
 

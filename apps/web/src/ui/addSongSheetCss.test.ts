@@ -21,7 +21,7 @@ describe('add-song sheet css', () => {
     const head = rule(forms, '.dialog-head');
     expect(head).toMatch(/position:\s*sticky/);
     expect(head).toMatch(/top:\s*0/);
-    expect(head).toMatch(/margin:\s*0 -16px/);
+    expect(head).toMatch(/margin:\s*0 -20px/);
     expect(head).toMatch(/background:\s*var\(--color-surface\)/);
   });
 
@@ -37,5 +37,14 @@ describe('add-song sheet css', () => {
   it('gives the header × a 44px touch target', () => {
     expect(rule(forms, '.dialog-close')).toMatch(/width:\s*44px/);
     expect(rule(forms, '.dialog-close')).toMatch(/height:\s*44px/);
+  });
+
+  it('draws every closing × (windows, sheets and invites) as the same 40px amber disc', () => {
+    const disc = rule(forms, '.dialog-close > span,\n.convite__close > span');
+    expect(disc).toMatch(/width:\s*40px/);
+    expect(disc).toMatch(/height:\s*40px/);
+    expect(disc).toMatch(/background:\s*var\(--color-accent-soft\)/);
+    expect(disc).toMatch(/border:\s*1px solid var\(--color-accent-border\)/);
+    expect(disc).toMatch(/color:\s*var\(--color-accent-text\)/);
   });
 });

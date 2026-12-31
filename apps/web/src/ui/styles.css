@@ -1284,9 +1284,8 @@ section:last-child > .section-title + .list {
   column-gap: 8px;
   width: 100%;
   min-height: 44px;
-  padding: 8px 12px;
+  padding: 11px 2px;
   border: none;
-  border-radius: var(--radius);
   background: var(--color-surface);
   color: inherit;
   font: inherit;
@@ -1296,6 +1295,12 @@ section:last-child > .section-title + .list {
 
 .add-song-option .song-title {
   flex-basis: 100%;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.add-song-option .muted {
+  font-size: 0.8125rem;
 }
 
 .add-song-option:hover:not(:disabled) {
