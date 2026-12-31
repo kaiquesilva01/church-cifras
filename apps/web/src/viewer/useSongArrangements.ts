@@ -1,16 +1,15 @@
-import { compareKeys, keySlug, type KeyName } from '@cifras/chords';
+import { compareKeys, keySlug } from '@cifras/chords';
 import { useEffect, useMemo, useState } from 'react';
 import type { CatalogApi } from '../catalog/catalogApi';
-import type { ArrangementSummary } from '../catalog/types';
+import type {
+  ArrangementSummary,
+  PdfArrangementSummary,
+} from '../catalog/types';
 
-export interface ArrangementView {
-  key: KeyName;
-  slug: string;
-  source: 'handmade' | 'generated';
-  storagePath: string;
-  derivedFromKey: KeyName | null;
-  collisions: number;
-}
+/** Lista completa do song (PDF e texto): existência de tom e "já salvo". */
+export type ArrangementView = ArrangementSummary & { slug: string };
+/** Só arranjo com PDF: o que o viewer mostra e usa como fonte. */
+export type PdfArrangementView = Extract<ArrangementView, PdfArrangementSummary>;
 
 export interface SongArrangements {
   status: 'idle' | 'loading' | 'ready' | 'error';
@@ -19,14 +18,7 @@ export interface SongArrangements {
 
 type Loaded = { songId: string; list: ArrangementSummary[] | 'error' };
 
-const toView = (a: ArrangementSummary): ArrangementView => ({
-  key: a.key,
-  slug: keySlug(a.key),
-  source: a.source,
-  storagePath: a.storagePath,
-  derivedFromKey: a.derivedFromKey,
-  collisions: a.collisions,
-});
+const toView = (a: ArrangementSummary): ArrangementView => ({ ...a, slug: keySlug(a.key) });
 
 /** Subscribes only when there is an existing song (`songId` not null). */
 export function useSongArrangements(api: CatalogApi, songId: string | null): SongArrangements {
