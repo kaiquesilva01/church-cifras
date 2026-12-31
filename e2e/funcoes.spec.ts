@@ -17,10 +17,25 @@ test('admin cria, escala e exclui uma função; nome repetido mostra erro no cam
   // Criar
   await page.getByRole('button', { name: '+ Nova função' }).click();
   await page.getByLabel('Nome').fill('Guitarra');
+  // O ícone acompanha o nome
+  await expect(page.getByRole('radio', { name: 'Guitarra' })).toBeChecked();
+  await shot(page, testInfo, 'funcoes-0-nova');
   await page.getByRole('button', { name: 'Criar função' }).click();
   const funcaoList = page.locator('.funcao-list');
   await expect(funcaoList.getByText('Guitarra', { exact: true })).toBeVisible();
   await shot(page, testInfo, 'funcoes-1-criada');
+
+  // Mudar o ícone de uma função que já existe
+  await page.getByRole('button', { name: 'Mudar seção e ícone de Guitarra' }).click();
+  await page
+    .locator('label')
+    .filter({ has: page.getByRole('radio', { name: 'Violão' }) })
+    .click();
+  await page.getByRole('button', { name: 'Salvar' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Mudar seção e ícone de Guitarra' }).click();
+  await expect(page.getByRole('radio', { name: 'Violão' })).toBeChecked();
+  await page.getByRole('button', { name: 'Cancelar' }).click();
 
   // Duplicata (sem acento e caixa): erro no campo, a folha continua aberta
   await page.getByRole('button', { name: '+ Nova função' }).click();

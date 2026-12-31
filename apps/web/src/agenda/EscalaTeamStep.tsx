@@ -1,7 +1,10 @@
 import { useEffect, useId, useRef } from 'react';
 import type { MemberEntry } from './agendaApi';
 import { assignmentId, type AssignmentPair } from './assignments';
+import { PlusIcon, RoleTile } from './icons';
 import { memberLabel } from './memberLabel';
+import { PersonAvatar } from './PersonAvatar';
+import { rolesBySection, sectionOf } from './roleLook';
 import type { Role } from './types';
 
 export interface EscalaTeam {
@@ -49,8 +52,8 @@ export function EscalaTeamStep({ team, loadError, onRetry, ...rest }: EscalaTeam
       <div className="empty-card">
         <p className="empty-card-title">Nenhuma função cadastrada</p>
         <p className="empty-card-text">
-          Cadastre as funções em Funções da escala para escolher quem vai servir. Você pode criar a
-          escala sem ninguém.
+          Toque em + Nova função para escolher quem vai servir. Você pode criar a escala sem
+          ninguém.
         </p>
       </div>
     );
@@ -105,60 +108,91 @@ function RoleGroups({ team, selected, disabled, onAdd, onRemove }: RoleGroupsPro
           nessa data: {conflictNames}. Você pode criar a escala mesmo assim.
         </p>
       )}
-      <div className="escala-funcoes">
-        {team.roles.map((role) => (
-          <div
-            key={role.id}
-            role="group"
-            aria-labelledby={`${base}-${role.id}`}
-            className="escala-funcao"
-          >
-            <h3 id={`${base}-${role.id}`} className="escala-funcao-nome">
-              {role.name}
-            </h3>
-            <div className="escala-chips">
-              {selected
-                .filter((pair) => pair.roleId === role.id)
-                .map((pair) => {
-                  const member = team.members.find((m) => m.uid === pair.memberId);
-                  if (!member) return null;
-                  const name = memberLabel(member);
-                  const away = team.away.has(member.uid);
-                  return (
-                    <button
-                      key={assignmentId(pair)}
-                      type="button"
-                      className={away ? 'escala-chip escala-chip--conflito' : 'escala-chip'}
-                      aria-label={`Remover ${name} de ${role.name}${away ? ', indisponível nessa data' : ''}`}
-                      disabled={disabled}
-                      onClick={() => {
-                        onRemove(pair);
-                        addButtons.current.get(role.id)?.focus();
-                      }}
-                    >
-                      <span className="escala-chip-nome">{name}</span>
-                      {away && <span className="escala-chip-marca">Indisponível</span>}
-                      <span aria-hidden="true">×</span>
-                    </button>
-                  );
-                })}
-              <button
-                type="button"
-                ref={(el) => {
-                  if (el) addButtons.current.set(role.id, el);
-                  else addButtons.current.delete(role.id);
-                }}
-                className="funcao-add"
-                aria-label={`Adicionar em ${role.name}`}
-                disabled={disabled}
-                onClick={(event) => onAdd(role, event.currentTarget)}
-              >
-                + Adicionar
-              </button>
+      <div className="equipe-secoes">
+        {rolesBySection(team.roles).map(({ section, label, roles }) => (
+          <section key={section} aria-labelledby={`${base}-${section}`}>
+            <div className="equipe-secao-topo">
+              <h3 id={`${base}-${section}`} className="section-eyebrow">
+                {label}
+              </h3>
+              <span className="equipe-secao-total">
+                <span className="sr-only">Funções com gente: </span>
+                {roles.filter((role) => peopleIn(role).length > 0).length}/{roles.length}
+              </span>
             </div>
-          </div>
+            <div className="equipe-funcoes">{roles.map(roleCard)}</div>
+          </section>
         ))}
       </div>
     </>
   );
+
+  function peopleIn(role: Role) {
+    return selected.flatMap((pair) => {
+      const member =
+        pair.roleId === role.id ? team.members.find((m) => m.uid === pair.memberId) : undefined;
+      return member ? [{ pair, member }] : [];
+    });
+  }
+
+  function roleCard(role: Role) {
+    const people = peopleIn(role);
+    const empty = people.length === 0;
+    return (
+      <div
+        key={role.id}
+        role="group"
+        aria-labelledby={`${base}-${role.id}`}
+        className="equipe-funcao"
+      >
+        <div className="equipe-funcao-topo">
+          <RoleTile role={role} />
+          <h4 id={`${base}-${role.id}`} className="equipe-funcao-nome">
+            {role.name}
+          </h4>
+          {!empty && <span className="equipe-funcao-total">{people.length}</span>}
+          <button
+            type="button"
+            ref={(el) => {
+              if (el) addButtons.current.set(role.id, el);
+              else addButtons.current.delete(role.id);
+            }}
+            // Vazia, o cartão inteiro é o botão; com gente, só o + redondo.
+            className={empty ? 'equipe-add equipe-add--cartao' : 'equipe-add equipe-add--mais'}
+            aria-label={`Adicionar em ${role.name}`}
+            disabled={disabled}
+            onClick={(event) => onAdd(role, event.currentTarget)}
+          >
+            {empty ? '+ Adicionar' : <PlusIcon />}
+          </button>
+        </div>
+        {!empty && (
+          <div className="escala-chips">
+            {people.map(({ pair, member }) => {
+              const name = memberLabel(member);
+              const away = team.away.has(member.uid);
+              return (
+                <button
+                  key={assignmentId(pair)}
+                  type="button"
+                  className={away ? 'escala-chip escala-chip--conflito' : 'escala-chip'}
+                  aria-label={`Remover ${name} de ${role.name}${away ? ', indisponível nessa data' : ''}`}
+                  disabled={disabled}
+                  onClick={() => {
+                    onRemove(pair);
+                    addButtons.current.get(role.id)?.focus();
+                  }}
+                >
+                  <PersonAvatar name={name} tone={sectionOf(role)} size="sm" />
+                  <span className="escala-chip-nome">{name}</span>
+                  {away && <span className="escala-chip-marca">Indisponível</span>}
+                  <span aria-hidden="true">×</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  }
 }

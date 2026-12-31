@@ -67,9 +67,10 @@ describe('createAgendaApi', () => {
   const bigTeam = Array.from({ length: 20 }, (_, i) => ({ memberId: `p${i}`, roleId: 'vocal' }));
 
   it('createScheduleWithAssignments grava a escala e as atribuições no mesmo lote', async () => {
-    await api().createScheduleWithAssignments('hajaluz', schedule, [
+    const id = await api().createScheduleWithAssignments('hajaluz', schedule, [
       { memberId: 'ana', roleId: 'vocal' },
     ]);
+    expect(id).toBe('auto-id');
     expect(batches).toHaveLength(1);
     expect(batches[0]!.set).toHaveBeenCalledWith(expect.objectContaining({ path: schedulePath }), {
       ...schedule,
@@ -189,16 +190,45 @@ describe('createAgendaApi', () => {
     expect(schedules[2]).toMatchObject({ id: 's1', title: 'Culto de domingo', createdAt: null });
   });
 
-  it('createRole grava só as três chaves que as Rules aceitam, com createdAt do servidor', async () => {
+  it('createRole grava só as chaves que as Rules aceitam, com createdAt do servidor', async () => {
     await api().createRole('hajaluz', {
       id: 'backing-vocal',
       name: 'Backing Vocal',
+      section: 'voz',
+      icon: 'microfone',
       createdBy: 'uid-admin',
     });
     expect(setDoc).toHaveBeenCalledWith(
       { path: 'ministries/hajaluz/roles/backing-vocal' },
-      { name: 'Backing Vocal', createdBy: 'uid-admin', createdAt: 'SERVER_TS' },
+      {
+        name: 'Backing Vocal',
+        section: 'voz',
+        icon: 'microfone',
+        createdBy: 'uid-admin',
+        createdAt: 'SERVER_TS',
+      },
     );
+  });
+
+  it('updateRoleLook muda só a seção e o ícone', async () => {
+    await api().updateRoleLook('hajaluz', 'guitarra', { section: 'banda', icon: 'violao' });
+    expect(updateDoc).toHaveBeenCalledWith(
+      { path: 'ministries/hajaluz/roles/guitarra' },
+      { section: 'banda', icon: 'violao' },
+    );
+  });
+
+  it('listRoles lê seção e ícone; valor desconhecido é ignorado', async () => {
+    vi.mocked(getDocs).mockResolvedValueOnce(
+      snap([
+        { id: 'a', data: { name: 'A', createdBy: 'u', section: 'voz', icon: 'coroa' } },
+        { id: 'b', data: { name: 'B', createdBy: 'u', section: 'palco', icon: 'toString' } },
+      ]),
+    );
+    const [a, b] = await api().listRoles('hajaluz');
+    expect(a).toMatchObject({ section: 'voz', icon: 'coroa' });
+    expect(b?.section).toBeUndefined();
+    expect(b?.icon).toBeUndefined();
   });
 
   it('deleteRole apaga o documento da função', async () => {

@@ -49,12 +49,20 @@ service cloud.firestore {
       return roleId.matches('[a-z0-9-]{1,60}');
     }
 
+    // Seção e ícone da função, opcionais: funções de antes da #236 não têm. Os ids são os de types.ts.
+    function validRoleLook(data) {
+      return data.get('section', 'voz') in ['voz', 'banda']
+        && data.get('icon', 'nota') in ['microfone', 'coroa', 'coral', 'guitarra', 'violao', 'baixo',
+          'bateria', 'teclado', 'sopro', 'cordas', 'biblia', 'som', 'fone', 'projecao', 'camera', 'luz', 'nota'];
+    }
+
     // Função (Agenda): nome de 1 a 40 caracteres, criada pelo próprio admin autenticado.
     function validRole(data) {
-      return data.keys().hasOnly(['name', 'createdBy', 'createdAt'])
+      return data.keys().hasOnly(['name', 'section', 'icon', 'createdBy', 'createdAt'])
         && data.keys().hasAll(['name', 'createdBy', 'createdAt'])
         && data.name is string
         && data.name.size() >= 1 && data.name.size() <= 40
+        && validRoleLook(data)
         && data.createdBy == request.auth.uid
         && data.createdAt == request.time;
     }
@@ -281,9 +289,12 @@ service cloud.firestore {
 
       match /roles/{roleId} {
         allow read: if isMemberOf(mid);
-        // Criar e apagar só do admin. Sem update: renomear é apagar e criar, e duplicata falha.
+        // Criar, apagar e mudar seção e ícone só do admin. O nome não muda: renomear é apagar e criar,
+        // e duplicata falha (o createdAt novo não passa no update).
         allow create: if isMinistryAdmin(mid) && validRoleId(roleId) && validRole(request.resource.data);
-        allow update: if false;
+        allow update: if isMinistryAdmin(mid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['section', 'icon'])
+          && validRoleLook(request.resource.data);
         allow delete: if isMinistryAdmin(mid);
       }
 

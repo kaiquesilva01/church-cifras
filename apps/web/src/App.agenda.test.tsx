@@ -102,7 +102,8 @@ describe('/agenda route', () => {
 
   it('admin abre a mesma escala com a ação de excluir', async () => {
     setup({ ministry: { role: 'admin' } }, '/agenda/s1');
-    expect(await screen.findByRole('button', { name: 'Excluir escala' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
+    expect(screen.getByRole('button', { name: 'Excluir escala' })).toBeInTheDocument();
   });
 
   it('Funções volta para a Escala', async () => {

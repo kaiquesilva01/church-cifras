@@ -4,8 +4,11 @@ import { ConfirmDialog } from '../viewer/ConfirmDialog';
 import { initialsOf } from '../ui/initials';
 import { TrashIcon } from '../ui/menuIcons';
 import type { AgendaApi, MemberEntry } from './agendaApi';
+import { EditarFuncaoSheet } from './EditarFuncaoSheet';
+import { RoleTile } from './icons';
 import { MemberRolesSheet } from './MemberRolesSheet';
 import { NovaFuncaoSheet } from './NovaFuncaoSheet';
+import { SECTION_LABEL, sectionOf } from './roleLook';
 import { roleSummary } from './roles';
 import type { Role } from './types';
 
@@ -21,7 +24,7 @@ const DELETE_BODY =
 const DELETE_FALLBACK = 'Não foi possível excluir. Tente de novo.';
 
 type Data = { roles: Role[]; members: MemberEntry[] };
-type Sheet = 'nova' | { member: MemberEntry } | null;
+type Sheet = 'nova' | { member: MemberEntry } | { role: Role } | null;
 type Confirm = { role: Role; opener: HTMLElement | null } | null;
 
 /** Tela Funções: lista de funções, equipe com o resumo de cada pessoa, e as folhas de criação, marcação e exclusão. */
@@ -123,7 +126,21 @@ export function FuncoesPage({ api, ministryId, createdBy, backTo = '/' }: Funcoe
             <ul className="funcao-list">
               {roles.map((role) => (
                 <li key={role.id} className="funcao-row">
-                  <span className="funcao-row-name">{role.name}</span>
+                  <button
+                    type="button"
+                    className="funcao-editar"
+                    aria-label={`Mudar seção e ícone de ${role.name}`}
+                    onClick={(event) => {
+                      setSheet({ role });
+                      setOpener(event.currentTarget);
+                    }}
+                  >
+                    <RoleTile role={role} />
+                    <span className="funcao-editar-texto">
+                      <span className="funcao-row-name">{role.name}</span>
+                      <span className="funcao-secao">{SECTION_LABEL[sectionOf(role)]}</span>
+                    </span>
+                  </button>
                   <button
                     type="button"
                     className="funcao-trash"
@@ -189,7 +206,30 @@ export function FuncoesPage({ api, ministryId, createdBy, backTo = '/' }: Funcoe
         />
       )}
 
-      {sheet !== null && sheet !== 'nova' && (
+      {sheet !== null && sheet !== 'nova' && 'role' in sheet && (
+        <EditarFuncaoSheet
+          api={api}
+          ministryId={ministryId}
+          role={sheet.role}
+          returnTo={opener}
+          onClose={() => setSheet(null)}
+          onSaved={(look) => {
+            const { id } = sheet.role;
+            // Na hora, sem esperar a releitura: reabrir a função já mostra o que foi salvo.
+            setData(
+              (prev) =>
+                prev && {
+                  ...prev,
+                  roles: prev.roles.map((r) => (r.id === id ? { ...r, ...look } : r)),
+                },
+            );
+            setSheet(null);
+            reload();
+          }}
+        />
+      )}
+
+      {sheet !== null && sheet !== 'nova' && 'member' in sheet && (
         <MemberRolesSheet
           api={api}
           ministryId={ministryId}
