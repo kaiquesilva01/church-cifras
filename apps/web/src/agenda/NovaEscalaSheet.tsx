@@ -52,8 +52,7 @@ const TITLE_MESSAGES = {
   'too-long': `Use até ${SCHEDULE_TITLE_MAX} caracteres.`,
 } as const;
 export const CREATE_FALLBACK = 'Não foi possível criar a escala. Tente de novo.';
-const CREATE_MANY_FALLBACK =
-  'Não foi possível criar as escalas. Nenhuma foi criada. Tente de novo.';
+const CREATE_MANY_FALLBACK = 'Não foi possível criar as escalas. Tente de novo.';
 const OFFLINE = 'Sem conexão. Conecte-se à internet para criar a escala.';
 const REPEAT_FALLBACK = 'Não foi possível buscar a última equipe. Tente de novo.';
 const ignoreEscape = () => undefined;
@@ -442,13 +441,15 @@ export function NovaEscalaSheet({
                     />
                     {repeatLabel(date)}
                   </label>
-                  {replicate && (
-                    <p id={`${base}-replica`} className="replica-previa">
-                      Serão {1 + later.length} escalas no mesmo horário:{' '}
-                      <strong>{datesSummary([date, ...later])}</strong>. Quem estiver indisponível
-                      em uma das outras datas fica fora só dela.
-                    </p>
-                  )}
+                  <div role="status">
+                    {replicate && (
+                      <p id={`${base}-replica`} className="replica-previa">
+                        Serão {1 + later.length} escalas no mesmo horário:{' '}
+                        <strong>{datesSummary([date, ...later])}</strong>. Quem estiver indisponível
+                        em uma das outras datas fica fora só dela.
+                      </p>
+                    )}
+                  </div>
                 </div>
               )}
               <div className="sheet-actions">
@@ -463,16 +464,6 @@ export function NovaEscalaSheet({
           ) : (
             <>
               <div className="passo-lista">
-                {occurrences.length > 0 && team && (
-                  <section className="replica-resumo" aria-labelledby={`${base}-replica-titulo`}>
-                    <h3 id={`${base}-replica-titulo`} className="section-eyebrow">
-                      Também nestas datas
-                    </h3>
-                    <div role="status">
-                      <OccurrenceList occurrences={occurrences} members={team.members} />
-                    </div>
-                  </section>
-                )}
                 <EscalaTeamStep
                   team={team}
                   loadError={loadError}
@@ -491,7 +482,18 @@ export function NovaEscalaSheet({
                       `${person ? memberLabel(person) : 'Integrante'} removido`,
                     );
                   }}
-                />
+                >
+                  {occurrences.length > 0 && team && (
+                    <section className="replica-resumo" aria-labelledby={`${base}-replica-titulo`}>
+                      <h3 id={`${base}-replica-titulo`} className="section-eyebrow">
+                        Também nestas datas
+                      </h3>
+                      <div role="status">
+                        <OccurrenceList occurrences={occurrences} members={team.members} />
+                      </div>
+                    </section>
+                  )}
+                </EscalaTeamStep>
                 {team && (
                   <button
                     type="button"
@@ -511,7 +513,7 @@ export function NovaEscalaSheet({
                       : `${people(headcount)} em ${filled}/${total} funções`}
                     {scheduleCount > 1 && ` · ${scheduleCount} escalas`}
                     {incomplete > 0 &&
-                      ` · em ${incomplete} ${incomplete === 1 ? 'data' : 'datas'} falta gente indisponível`}
+                      ` · equipe incompleta em ${incomplete} ${incomplete === 1 ? 'data' : 'datas'}`}
                   </p>
                 )}
                 {serverError && (

@@ -416,7 +416,6 @@ export async function deleteRole(id: string): Promise<void> {
 
 type FirestoreDoc = { name: string; fields: Record<string, { stringValue?: string }> };
 
-/** Atribuições gravadas de uma escala, direto do emulador (também de uma escala já excluída). */
 /** Apaga as escalas com esse título, e a equipe delas. */
 export async function deleteSchedulesTitled(title: string): Promise<void> {
   const list = async (path: string) => {
@@ -441,6 +440,7 @@ export async function deleteSchedulesTitled(title: string): Promise<void> {
   }
 }
 
+/** Atribuições gravadas de uma escala, direto do emulador (também de uma escala já excluída). */
 export async function assignmentsOf(
   scheduleId: string,
 ): Promise<Array<{ roleId?: string; date?: string; status?: string }>> {

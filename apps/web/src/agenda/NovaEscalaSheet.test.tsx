@@ -507,7 +507,7 @@ describe('NovaEscalaSheet, passo 2', () => {
         expect.stringMatching(/^Dom, 31 jan[^a-z]*$/),
       ]);
       expect(
-        screen.getByText(/2 pessoas em 1\/2 funções · 3 escalas · em 1 data falta gente/),
+        screen.getByText(/2 pessoas em 1\/2 funções · 3 escalas · equipe incompleta em 1 data/),
       ).toBeInTheDocument();
       press('Criar 3 escalas');
       const dialog = await screen.findByRole('dialog', { name: '3 escalas criadas!' });
@@ -531,6 +531,17 @@ describe('NovaEscalaSheet, passo 2', () => {
       expect(screen.getByText(/sem Bia \(indisponível\) · fica sem equipe/)).toBeInTheDocument();
     });
 
+    it('o aviso de conflito da data escolhida fica acima das outras datas', async () => {
+      await goReplicated({
+        listUnavailabilityOn: vi.fn(async (_mid: string, date: string) => [away('bia', date)]),
+      });
+      assign('Vocal', 'Bia');
+      const dates = screen.getByRole('region', { name: 'Também nestas datas' });
+      expect(
+        screen.getByRole('alert').compareDocumentPosition(dates) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
     it('desmarcar volta a criar uma só', async () => {
       const { api } = await goReplicated();
       press('Voltar');
@@ -543,7 +554,7 @@ describe('NovaEscalaSheet, passo 2', () => {
       expect(api.createScheduleWithAssignments).toHaveBeenCalledTimes(1);
     });
 
-    it('falha no meio: desfaz as criadas e diz que nenhuma ficou', async () => {
+    it('falha no meio: desfaz as criadas e avisa', async () => {
       const { api, onCreated } = await goReplicated({
         createScheduleWithAssignments: vi
           .fn<AgendaApi['createScheduleWithAssignments']>()
@@ -551,7 +562,9 @@ describe('NovaEscalaSheet, passo 2', () => {
           .mockRejectedValueOnce(new Error('rede')),
       });
       press('Criar 3 vazias');
-      expect(await screen.findByRole('alert')).toHaveTextContent('Nenhuma foi criada.');
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Não foi possível criar as escalas. Tente de novo.',
+      );
       expect(api.deleteSchedule).toHaveBeenCalledWith('hajaluz', 's1');
       expect(onCreated).not.toHaveBeenCalled();
     });
