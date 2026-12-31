@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { todayLocal } from '../setlists/dates';
 import { BackChevronIcon } from '../setlists/icons';
 import { dayMonthLabel, weekdayName } from '../ui/screenDate';
 import { UndoToast } from '../ui/UndoToast';
@@ -8,7 +9,10 @@ import type { AgendaApi, MemberEntry } from './agendaApi';
 import { assignmentId, type AssignmentPair } from './assignments';
 import { MemberPickerDialog } from './MemberPickerDialog';
 import { memberLabel } from './memberLabel';
-import { joinNames, teamGroups, type TeamRow } from './team';
+import type { PresenceAnswer, TeamEntry } from './presence';
+import { PresenceBadge } from './PresenceBadge';
+import { PresenceHint, PresenceRow } from './PresenceRow';
+import { teamGroups, type TeamRow } from './team';
 import type { Role, Schedule } from './types';
 
 export interface EscalaPageProps {
@@ -21,7 +25,7 @@ export interface EscalaPageProps {
 
 interface Loaded {
   schedule: Schedule;
-  pairs: AssignmentPair[];
+  pairs: TeamEntry[];
   roles: Role[];
   members: MemberEntry[];
 }
@@ -58,7 +62,7 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
   /** O estado só muda no próximo render: a trava do toque duplo precisa ser imediata. */
   const savingRef = useRef(false);
   const [failure, setFailure] = useState<{ roleId: string; text: string } | null>(null);
-  const [undo, setUndo] = useState<{ pair: AssignmentPair; name: string; role: Role } | null>(null);
+  const [undo, setUndo] = useState<{ pair: TeamEntry; name: string; role: Role } | null>(null);
   const [announce, setAnnounce] = useState('');
   const [confirming, setConfirming] = useState<HTMLElement | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -166,15 +170,29 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
         .map((g) => ({ ...g, rows: g.rows.filter((row) => row.member !== null) }))
         .filter((g) => g.rows.length > 0);
   const isEmpty = groups.every((g) => g.rows.length === 0);
-  const myRoles = roles
-    .filter((r) => pairs.some((p) => p.memberId === userId && p.roleId === r.id))
-    .map((r) => r.name);
+  const mine = roles.flatMap((role) =>
+    pairs
+      .filter((p) => p.memberId === userId && p.roleId === role.id)
+      .map((entry) => ({ role, entry })),
+  );
+  const canAnswer = schedule.date >= todayLocal(new Date());
   const failedIn = (role: Role | null) =>
     failure !== null &&
     (role ? failure.roleId === role.id : !roles.some((r) => r.id === failure.roleId));
 
-  const setPairs = (change: (prev: AssignmentPair[]) => AssignmentPair[]) =>
+  const setPairs = (change: (prev: TeamEntry[]) => TeamEntry[]) =>
     setData((prev) => prev && { ...prev, pairs: change(prev.pairs) });
+
+  async function respond(target: TeamEntry, answer: PresenceAnswer) {
+    try {
+      await api.respondAssignment(ministryId, scheduleId, target, answer);
+    } catch (error) {
+      // Pode ter respondido em outro aparelho, ou ter saído da escala: mostra o que vale.
+      setAttempt((n) => n + 1);
+      throw error;
+    }
+    setPairs((prev) => prev.map((p) => (samePair(p, target) ? { ...p, status: answer } : p)));
+  }
 
   /** Foco em + Adicionar da função; no título, se o botão sumiu ou está desabilitado. */
   function focusAdd(roleId: string) {
@@ -210,7 +228,7 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
     const ok = await save(pair.roleId, () => api.addAssignment(ministryId, schedule, userId, pair));
     if (!ok) return false;
     setUndo(null);
-    setPairs((prev) => [...prev.filter((p) => !samePair(p, pair)), pair]);
+    setPairs((prev) => [...prev.filter((p) => !samePair(p, pair)), { ...pair, status: 'pending' }]);
     setAnnounce(message);
     return true;
   }
@@ -258,12 +276,22 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
         {announce}
       </p>
 
-      {myRoles.length > 0 && (
+      {mine.length > 0 && (
         <section aria-labelledby={`${base}-mine`} className="escala-participacao">
           <h2 id={`${base}-mine`} className="escala-participacao-titulo">
             Sua participação
           </h2>
-          <p>{`Você está nesta escala: ${joinNames(myRoles)}.`}</p>
+          {mine.map(({ role, entry }) => (
+            <PresenceRow
+              key={role.id}
+              roleName={role.name}
+              scheduleTitle={schedule.title}
+              status={entry.status}
+              canAnswer={canAnswer}
+              onAnswer={(answer) => respond(entry, answer)}
+            />
+          ))}
+          {canAnswer && mine.some(({ entry }) => entry.status !== 'pending') && <PresenceHint />}
         </section>
       )}
 
@@ -335,11 +363,12 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
                             {member ? memberLabel(member) : 'Saiu do ministério'}
                             {pair.memberId === userId && ' (você)'}
                           </span>
-                          {isAway && (
-                            <span>
+                          <span className="escala-selos">
+                            <PresenceBadge status={pair.status} />
+                            {isAway && (
                               <span className="pill pill-amber">Indisponível nessa data</span>
-                            </span>
-                          )}
+                            )}
+                          </span>
                           {reason && <span className="indisp-reason">{reason}</span>}
                         </div>
                         {isAdmin && (
@@ -440,9 +469,15 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
             // Com outra gravação em curso, o toque não pode fechar o aviso sem desfazer.
             if (savingRef.current) return;
             const { pair, name, role } = undo;
+            const { memberId, roleId, status } = pair;
             setUndo(null);
             focusAdd(role.id);
-            void add(pair, `${name} voltou para ${role.name}.`).then((ok) => {
+            void add(
+              { memberId, roleId },
+              status === 'pending'
+                ? `${name} voltou para ${role.name}.`
+                : `${name} voltou para ${role.name}, com a presença pendente.`,
+            ).then((ok) => {
               if (!ok) setUndo({ pair, name, role });
             });
           }}

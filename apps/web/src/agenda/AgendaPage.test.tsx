@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthContext, type AuthState } from '../auth/useAuth';
+import { todayLocal } from '../setlists/dates';
 import { authStateFor } from '../test/authState';
 import type { AgendaApi } from './agendaApi';
 import { AgendaPage } from './AgendaPage';
@@ -31,6 +32,8 @@ function fakeApi(overrides: Partial<AgendaApi> = {}): AgendaApi {
     listRoles: vi.fn(async () => []),
     listMembers: vi.fn(async () => []),
     listUnavailabilityOn: vi.fn(async () => []),
+    listAssignments: vi.fn(async () => []),
+    listMyAssignments: vi.fn(async () => []),
     ...overrides,
   } as unknown as AgendaApi;
 }
@@ -43,12 +46,7 @@ function renderPage(
   return render(
     <AuthContext.Provider value={auth}>
       <MemoryRouter initialEntries={[path]}>
-        <AgendaPage
-          api={api}
-          ministryId="hajaluz"
-          createdBy="uid-admin"
-          isAdmin={role === 'admin'}
-        />
+        <AgendaPage api={api} ministryId="hajaluz" userId="uid-admin" isAdmin={role === 'admin'} />
       </MemoryRouter>
     </AuthContext.Provider>,
   );
@@ -131,15 +129,47 @@ describe('AgendaPage', () => {
     expect(createScheduleWithAssignments).toHaveBeenCalledTimes(1);
   });
 
-  it('a aba Minha Escala mostra o estado fixo e não lê as escalas', () => {
-    const listSchedules = vi.fn(async () => [] as Schedule[]);
-    renderPage(fakeApi({ listSchedules }), { role: 'admin', path: '/agenda?aba=minha-escala' });
-    expect(screen.getByText('Em breve: suas escalas aqui')).toBeInTheDocument();
+  it('a aba Minha Escala lê as atribuições da pessoa, não a lista geral', async () => {
+    const api = fakeApi();
+    renderPage(api, { role: 'admin', path: '/agenda?aba=minha-escala' });
     expect(
-      screen.getByText('Para ver a equipe, abra a aba Agenda e toque na escala.'),
+      await screen.findByText('Você não está em nenhuma escala por enquanto.'),
     ).toBeInTheDocument();
-    expect(listSchedules).not.toHaveBeenCalled();
+    expect(api.listMyAssignments).toHaveBeenCalledWith(
+      'hajaluz',
+      'uid-admin',
+      todayLocal(new Date()),
+    );
+    expect(api.listSchedules).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: '＋ Nova escala' })).toBeNull();
+  });
+
+  it('o cartão conta a presença das escalas de hoje em diante; as passadas não são lidas', async () => {
+    const listAssignments = vi.fn<AgendaApi['listAssignments']>(async () => [
+      { memberId: 'ana', roleId: 'vocal', status: 'confirmed' },
+      { memberId: 'bia', roleId: 'vocal', status: 'pending' },
+    ]);
+    const passada = { ...ensaio, date: '2020-01-05' };
+    const futura = { ...culto, date: '2099-12-27' };
+    renderPage(fakeApi({ listSchedules: vi.fn(async () => [passada, futura]), listAssignments }));
+    const counts = await screen.findByRole('list', { name: 'Presença' });
+    expect(
+      within(counts)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['1 confirmado', '1 pendente']);
+    expect(listAssignments).toHaveBeenCalledTimes(1);
+    expect(listAssignments).toHaveBeenCalledWith('hajaluz', 's1');
+  });
+
+  it('se a contagem falha, a lista continua e só o cartão fica sem ela', async () => {
+    const listAssignments = vi.fn(async () => Promise.reject(new Error('rede')));
+    const futura = { ...culto, date: '2099-12-27' };
+    renderPage(fakeApi({ listSchedules: vi.fn(async () => [futura]), listAssignments }));
+    expect(await screen.findByText('Culto de domingo')).toBeInTheDocument();
+    await waitFor(() => expect(listAssignments).toHaveBeenCalled());
+    expect(screen.queryByRole('list', { name: 'Presença' })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('o atalho de indisponibilidade aparece para membro; a engrenagem só para admin', async () => {
@@ -179,7 +209,7 @@ describe('AgendaPage', () => {
         <MemoryRouter
           initialEntries={[{ pathname: '/agenda', state: { notice: 'Escala excluída.' } }]}
         >
-          <AgendaPage api={fakeApi()} ministryId="hajaluz" createdBy="uid-admin" isAdmin />
+          <AgendaPage api={fakeApi()} ministryId="hajaluz" userId="uid-admin" isAdmin />
         </MemoryRouter>
       </AuthContext.Provider>,
     );

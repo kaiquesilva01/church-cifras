@@ -328,6 +328,86 @@
   overflow-wrap: anywhere;
 }
 
+/* Presença (issue 197): função, selo e resposta, em Minha Escala e em Sua participação. */
+.minha-escala-item {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.minha-escala-item .agenda-card {
+  border-bottom: 0;
+}
+
+.presenca {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px;
+}
+
+.escala-participacao .presenca {
+  padding: 4px 0;
+}
+
+.presenca-linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.presenca-funcao {
+  min-width: 0;
+  color: var(--color-text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.presenca-selo {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  border-radius: 999px;
+}
+
+.presenca-salvando,
+.presenca-ajuda {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.presenca-ajuda {
+  margin: 12px 4px 0;
+}
+
+.presenca-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.presenca-acoes .btn {
+  flex: 1 1 auto;
+  min-height: 46px;
+  padding: 0 12px;
+  white-space: nowrap;
+  border-radius: 999px;
+}
+
+.escala-selos,
+.agenda-card-presenca {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.agenda-card-presenca {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
 .escala-participacao-titulo {
   margin: 0 0 4px;
   font-size: 0.875rem;

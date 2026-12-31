@@ -20,7 +20,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, it, expect } from 'vitest';
 
 let env: RulesTestEnvironment;
 
@@ -454,6 +454,17 @@ describe('assignments', () => {
       }),
     );
   });
+  it('admin escalado responde a própria presença', async () => {
+    await assertSucceeds(
+      setDoc(doc(db(ADMIN), aPath(ADMIN, 'guitarra')), aBody({ memberId: ADMIN })),
+    );
+    await assertSucceeds(
+      updateDoc(doc(db(ADMIN), aPath(ADMIN, 'guitarra')), {
+        status: 'confirmed',
+        statusAt: serverTimestamp(),
+      }),
+    );
+  });
   it('membro responde pending → absent', async () => {
     await assertSucceeds(
       updateDoc(doc(db(MEMBER), aPath(MEMBER, 'guitarra')), {
@@ -553,6 +564,19 @@ describe('assignments', () => {
         ),
       ),
     );
+  });
+  it('consulta de grupo "Minha Escala" a partir de uma data, como a tela faz', async () => {
+    const mine = (date: string) =>
+      getDocs(
+        query(
+          collectionGroup(db(MEMBER), 'assignments'),
+          where('memberId', '==', MEMBER),
+          where('ministryId', '==', 'hajaluz'),
+          where('date', '>=', date),
+        ),
+      );
+    expect((await assertSucceeds(mine('2000-01-01'))).size).toBeGreaterThan(0);
+    expect((await assertSucceeds(mine('9999-01-01'))).size).toBe(0);
   });
   it('nega consulta de grupo sem filtrar pelo próprio memberId', async () => {
     await assertFails(getDocs(collectionGroup(db(MEMBER), 'assignments')));

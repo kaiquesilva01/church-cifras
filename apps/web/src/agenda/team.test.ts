@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MemberEntry } from './agendaApi';
-import { joinNames, teamGroups } from './team';
+import { teamGroups } from './team';
 import type { Role } from './types';
 
 const role = (id: string, name: string): Role => ({ id, name, createdAt: null, createdBy: 'u' });
@@ -9,7 +9,8 @@ const member = (uid: string, displayName: string | null, email: string | null = 
 
 const roles = [role('guitarra', 'Guitarra'), role('vocal', 'Vocal')];
 const members = [member('zeca', null, 'amelia@x'), member('bia', 'Bia'), member('ana', 'Ana')];
-const pair = (memberId: string, roleId: string) => ({ memberId, roleId });
+const pair = (memberId: string, roleId: string) =>
+  ({ memberId, roleId, status: 'pending' }) as const;
 
 describe('teamGroups', () => {
   it('segue a ordem das funções, com as vazias, e ordena as pessoas pelo nome exibido', () => {
@@ -33,13 +34,5 @@ describe('teamGroups', () => {
     expect(groups[1]!.rows.map((r) => r.member?.uid ?? null)).toEqual(['ana', null]);
     expect(groups[2]!.role).toBeNull();
     expect(groups[2]!.rows.map((r) => r.pair)).toEqual([pair('bia', 'teclado')]);
-  });
-});
-
-describe('joinNames', () => {
-  it('junta com vírgula e "e"', () => {
-    expect(joinNames(['Violão'])).toBe('Violão');
-    expect(joinNames(['Violão', 'Vocal'])).toBe('Violão e Vocal');
-    expect(joinNames(['Baixo', 'Violão', 'Vocal'])).toBe('Baixo, Violão e Vocal');
   });
 });

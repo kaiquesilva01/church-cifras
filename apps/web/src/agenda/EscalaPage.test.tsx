@@ -3,7 +3,8 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AgendaApi, MemberEntry } from './agendaApi';
 import { EscalaPage } from './EscalaPage';
-import type { Role, Schedule, Unavailability } from './types';
+import type { TeamEntry } from './presence';
+import type { AssignmentStatus, Role, Schedule, Unavailability } from './types';
 
 const role = (id: string, name: string): Role => ({ id, name, createdAt: null, createdBy: 'u' });
 const member = (uid: string, displayName: string): MemberEntry => ({
@@ -21,7 +22,13 @@ const culto: Schedule = {
   createdAt: null,
   createdBy: 'uid-admin',
 };
+const futuro: Schedule = { ...culto, date: '2099-12-27' };
 const pair = (memberId: string, roleId: string) => ({ memberId, roleId });
+const entry = (
+  memberId: string,
+  roleId: string,
+  status: AssignmentStatus = 'pending',
+): TeamEntry => ({ memberId, roleId, status });
 const biaViaja: Unavailability = {
   id: 'bia_2026-12-27',
   memberId: 'bia',
@@ -39,7 +46,7 @@ function Agenda() {
 function renderPage(overrides: Partial<AgendaApi> = {}, { isAdmin = true, userId = 'ana' } = {}) {
   const api = {
     getSchedule: vi.fn(async () => culto),
-    listAssignments: vi.fn(async () => [pair('bia', 'vocal'), pair('ana', 'vocal')]),
+    listAssignments: vi.fn(async () => [entry('bia', 'vocal'), entry('ana', 'vocal')]),
     listRoles: vi.fn(async () => [role('guitarra', 'Guitarra'), role('vocal', 'Vocal')]),
     listMembers: vi.fn(async () => [
       member('ana', 'Ana'),
@@ -50,6 +57,7 @@ function renderPage(overrides: Partial<AgendaApi> = {}, { isAdmin = true, userId
     addAssignment: vi.fn(async () => undefined),
     removeAssignment: vi.fn(async () => undefined),
     deleteSchedule: vi.fn(async () => undefined),
+    respondAssignment: vi.fn(async () => undefined),
     ...overrides,
   };
   render(
@@ -114,15 +122,95 @@ describe('EscalaPage, para qualquer membro', () => {
     expect(api.listUnavailabilityOn).not.toHaveBeenCalled();
   });
 
-  it('Sua participação cita as funções da pessoa; quem não está na escala não vê o cartão', async () => {
+  it('Sua participação lista cada função da pessoa, com a presença', async () => {
     renderPage(
-      { listAssignments: vi.fn(async () => [pair('ana', 'vocal'), pair('ana', 'guitarra')]) },
+      {
+        listAssignments: vi.fn(async () => [
+          entry('ana', 'vocal', 'confirmed'),
+          entry('ana', 'guitarra', 'absent'),
+        ]),
+      },
       { isAdmin: false },
     );
     await heading();
-    expect(screen.getByRole('region', { name: 'Sua participação' })).toHaveTextContent(
-      'Você está nesta escala: Guitarra e Vocal.',
+    const mine = within(screen.getByRole('region', { name: 'Sua participação' }));
+    expect(mine.getByRole('group', { name: 'Sua presença em Vocal' })).toHaveTextContent(
+      'Confirmado',
     );
+    expect(mine.getByRole('group', { name: 'Sua presença em Guitarra' })).toHaveTextContent(
+      'Ausente',
+    );
+    expect(mine.queryAllByRole('button')).toEqual([]);
+  });
+
+  it('a equipe mostra a presença de cada pessoa', async () => {
+    renderPage(
+      {
+        listAssignments: vi.fn(async () => [
+          entry('ana', 'vocal', 'absent'),
+          entry('bia', 'vocal', 'confirmed'),
+          entry('caio', 'vocal'),
+        ]),
+      },
+      { isAdmin: false, userId: 'outra' },
+    );
+    await heading();
+    const items = within(group('Vocal')).getAllByRole('listitem');
+    expect(items.map((li) => li.querySelector('.pill')?.textContent)).toEqual([
+      'Ausente',
+      'Confirmado',
+      'Pendente',
+    ]);
+  });
+
+  it('responder: os botões somem na hora e a equipe mostra a resposta', async () => {
+    const api = renderPage(
+      {
+        getSchedule: vi.fn(async () => futuro),
+        listAssignments: vi.fn(async () => [entry('ana', 'vocal')]),
+      },
+      { isAdmin: false },
+    );
+    await heading();
+    fireEvent.click(button('Confirmar presença em Vocal, Culto de domingo'));
+    expect(screen.queryAllByRole('button')).toEqual([]);
+    await waitFor(() => expect(screen.getAllByText('Confirmado')).toHaveLength(2));
+    expect(api.respondAssignment).toHaveBeenCalledWith(
+      'hajaluz',
+      's1',
+      entry('ana', 'vocal'),
+      'confirmed',
+    );
+    expect(screen.getByText(/Peça a um admin para remover e adicionar/)).toBeInTheDocument();
+  });
+
+  it('resposta recusada: relê a escala e mostra o que vale', async () => {
+    const listAssignments = vi
+      .fn<AgendaApi['listAssignments']>()
+      .mockResolvedValueOnce([entry('ana', 'vocal')])
+      .mockResolvedValue([entry('ana', 'vocal', 'absent')]);
+    renderPage(
+      {
+        getSchedule: vi.fn(async () => futuro),
+        listAssignments,
+        respondAssignment: vi.fn(async () => Promise.reject(new Error('negado'))),
+      },
+      { isAdmin: false },
+    );
+    await heading();
+    fireEvent.click(button('Confirmar presença em Vocal, Culto de domingo'));
+    await waitFor(() => expect(screen.getAllByText('Ausente')).toHaveLength(2));
+    expect(screen.queryAllByRole('button')).toEqual([]);
+  });
+
+  it('escala que já passou não pede resposta', async () => {
+    renderPage(
+      { getSchedule: vi.fn(async () => ({ ...culto, date: '2020-01-05' })) },
+      { isAdmin: false },
+    );
+    await heading();
+    expect(screen.getByRole('region', { name: 'Sua participação' })).toHaveTextContent('Pendente');
+    expect(screen.queryAllByRole('button')).toEqual([]);
   });
 
   it('sem participação, sem cartão', async () => {
@@ -133,7 +221,7 @@ describe('EscalaPage, para qualquer membro', () => {
 
   it('atribuição órfã não aparece para o membro', async () => {
     renderPage(
-      { listAssignments: vi.fn(async () => [pair('saiu', 'vocal'), pair('bia', 'teclado')]) },
+      { listAssignments: vi.fn(async () => [entry('saiu', 'vocal'), entry('bia', 'teclado')]) },
       { isAdmin: false },
     );
     await heading();
@@ -143,7 +231,7 @@ describe('EscalaPage, para qualquer membro', () => {
 
   it('a única função da pessoa foi excluída: não diz que ela está na escala', async () => {
     renderPage(
-      { listAssignments: vi.fn(async () => [pair('ana', 'teclado')]) },
+      { listAssignments: vi.fn(async () => [entry('ana', 'teclado')]) },
       { isAdmin: false },
     );
     await heading();
@@ -209,7 +297,7 @@ describe('EscalaPage, ajustes do admin', () => {
   });
 
   it('pode escalar quem está indisponível; quem já está na função fica bloqueado', async () => {
-    const api = renderPage({ listAssignments: vi.fn(async () => [pair('ana', 'vocal')]) });
+    const api = renderPage({ listAssignments: vi.fn(async () => [entry('ana', 'vocal')]) });
     await heading();
     await ready();
     fireEvent.click(button('Adicionar em Vocal'));
@@ -226,13 +314,27 @@ describe('EscalaPage, ajustes do admin', () => {
     await ready();
     fireEvent.click(button('Remover Bia de Vocal, indisponível nessa data'));
     await waitFor(() => expect(names('Vocal')).toEqual(['Ana (você)']));
-    expect(api.removeAssignment).toHaveBeenCalledWith('hajaluz', 's1', pair('bia', 'vocal'));
+    expect(api.removeAssignment).toHaveBeenCalledWith('hajaluz', 's1', entry('bia', 'vocal'));
     // O foco chega num efeito, depois de o aviso aparecer.
     await waitFor(() => expect(button('Desfazer')).toHaveFocus());
     fireEvent.click(button('Desfazer'));
     await waitFor(() => expect(names('Vocal')).toEqual(['Ana (você)', 'Bia']));
     expect(screen.getByText('Bia voltou para Vocal.')).toBeInTheDocument();
     await waitFor(() => expect(button('Adicionar em Vocal')).toHaveFocus());
+  });
+
+  it('desfazer a remoção de quem já respondeu avisa que a presença volta a pendente', async () => {
+    const api = renderPage({
+      listAssignments: vi.fn(async () => [entry('caio', 'vocal', 'confirmed')]),
+    });
+    await heading();
+    fireEvent.click(button('Remover Caio de Vocal'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
+    expect(
+      await screen.findByText('Caio voltou para Vocal, com a presença pendente.'),
+    ).toBeInTheDocument();
+    expect(within(group('Vocal')).getByText('Pendente')).toBeInTheDocument();
+    expect(api.addAssignment).toHaveBeenCalledWith('hajaluz', culto, 'ana', pair('caio', 'vocal'));
   });
 
   it('toque duplo em remover grava uma vez', async () => {
@@ -246,7 +348,7 @@ describe('EscalaPage, ajustes do admin', () => {
 
   it('órfãs aparecem com rótulo e podem ser removidas, sem Desfazer', async () => {
     const api = renderPage({
-      listAssignments: vi.fn(async () => [pair('saiu', 'vocal'), pair('bia', 'teclado')]),
+      listAssignments: vi.fn(async () => [entry('saiu', 'vocal'), entry('bia', 'teclado')]),
     });
     await heading();
     expect(names('Vocal')).toEqual(['Saiu do ministério']);
@@ -255,7 +357,7 @@ describe('EscalaPage, ajustes do admin', () => {
     remove.focus();
     fireEvent.click(remove);
     await waitFor(() => expect(names('Vocal')).toEqual([]));
-    expect(api.removeAssignment).toHaveBeenCalledWith('hajaluz', 's1', pair('saiu', 'vocal'));
+    expect(api.removeAssignment).toHaveBeenCalledWith('hajaluz', 's1', entry('saiu', 'vocal'));
     expect(screen.queryByRole('button', { name: 'Desfazer' })).toBeNull();
     const h1 = await heading();
     await waitFor(() => expect(h1).toHaveFocus());
@@ -264,8 +366,8 @@ describe('EscalaPage, ajustes do admin', () => {
   it('falha ao gravar: avisa na função e mostra a equipe real', async () => {
     const listAssignments = vi
       .fn<AgendaApi['listAssignments']>()
-      .mockResolvedValueOnce([pair('ana', 'vocal')])
-      .mockResolvedValue([pair('ana', 'vocal'), pair('bia', 'vocal')]);
+      .mockResolvedValueOnce([entry('ana', 'vocal')])
+      .mockResolvedValue([entry('ana', 'vocal'), entry('bia', 'vocal')]);
     renderPage({ listAssignments, addAssignment: vi.fn(async () => Promise.reject(new Error())) });
     await heading();
     await add('Caio');

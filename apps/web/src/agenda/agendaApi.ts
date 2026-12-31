@@ -1,5 +1,6 @@
 import {
   collection,
+  collectionGroup,
   deleteDoc,
   doc,
   getDocFromServer,
@@ -15,6 +16,7 @@ import {
 } from 'firebase/firestore';
 import type { FirebaseServices } from '../lib/firebase';
 import { assignmentId, splitAssignments, type AssignmentPair } from './assignments';
+import type { MyAssignment, PresenceAnswer, TeamEntry } from './presence';
 import { compareSchedules } from './schedules';
 import type { AssignmentStatus, Role, Schedule, Unavailability } from './types';
 
@@ -50,7 +52,16 @@ export interface AgendaApi {
   listSchedules(ministryId: string): Promise<Schedule[]>;
   /** Do servidor, como `listAssignments`. `null` quando a escala não existe (ou já foi excluída). */
   getSchedule(ministryId: string, scheduleId: string): Promise<Schedule | null>;
-  listAssignments(ministryId: string, scheduleId: string): Promise<AssignmentPair[]>;
+  listAssignments(ministryId: string, scheduleId: string): Promise<TeamEntry[]>;
+  /** As atribuições da própria pessoa em escalas com data a partir de `from` (YYYY-MM-DD). */
+  listMyAssignments(ministryId: string, memberId: string, from: string): Promise<MyAssignment[]>;
+  /** Resposta da própria pessoa. A Rule só aceita sair de `pending`, uma vez. */
+  respondAssignment(
+    ministryId: string,
+    scheduleId: string,
+    pair: AssignmentPair,
+    answer: PresenceAnswer,
+  ): Promise<void>;
   addAssignment(
     ministryId: string,
     schedule: Pick<Schedule, 'id' | 'date'>,
@@ -104,6 +115,15 @@ function toSchedule(id: string, data: DocumentData): Schedule {
     time: text(data.time) ?? '',
     createdAt: dateOf(data.createdAt),
     createdBy: text(data.createdBy) ?? '',
+  };
+}
+
+function toTeamEntry(data: DocumentData): TeamEntry {
+  const { status } = data;
+  return {
+    memberId: text(data.memberId) ?? '',
+    roleId: text(data.roleId) ?? '',
+    status: status === 'confirmed' || status === 'absent' ? status : 'pending',
   };
 }
 
@@ -239,9 +259,29 @@ export function createAgendaApi({ db }: Pick<FirebaseServices, 'db'>): AgendaApi
     async listAssignments(ministryId, scheduleId) {
       // Do servidor: sem conexão, o cache diria que não há ninguém na escala em vez de dar erro.
       const snap = await getDocsFromServer(assignmentsOf(ministryId, scheduleId));
+      return snap.docs.map((d) => toTeamEntry(d.data()));
+    },
+
+    async listMyAssignments(ministryId, memberId, from) {
+      // Consulta de grupo: a Rule exige memberId e ministryId; o índice composto é o da #191.
+      const snap = await getDocsFromServer(
+        query(
+          collectionGroup(db, 'assignments'),
+          where('memberId', '==', memberId),
+          where('ministryId', '==', ministryId),
+          where('date', '>=', from),
+        ),
+      );
       return snap.docs.map((d) => {
         const data = d.data();
-        return { memberId: text(data.memberId) ?? '', roleId: text(data.roleId) ?? '' };
+        return { ...toTeamEntry(data), scheduleId: text(data.scheduleId) ?? '' };
+      });
+    },
+
+    async respondAssignment(ministryId, scheduleId, pair, answer) {
+      await updateDoc(assignmentDoc(ministryId, scheduleId, pair), {
+        status: answer,
+        statusAt: serverTimestamp(),
       });
     },
 

@@ -19,6 +19,7 @@ const { batches, commitResults } = vi.hoisted(() => ({
 vi.mock('firebase/firestore', () => ({
   collection: vi.fn((_db: unknown, ...segments: string[]) => ({ path: segments.join('/') })),
   // Só a coleção: id automático, como no SDK.
+  collectionGroup: vi.fn((_db: unknown, id: string) => ({ group: id })),
   doc: vi.fn((parent: { path?: string }, ...segments: string[]) =>
     segments.length === 0
       ? { id: 'auto-id', path: `${parent.path}/auto-id` }
@@ -304,14 +305,44 @@ describe('createAgendaApi', () => {
     expect(await api().getSchedule('hajaluz', 's1')).toBeNull();
   });
 
-  it('listAssignments devolve pessoa e função de cada atribuição', async () => {
+  it('listAssignments devolve pessoa, função e presença de cada atribuição', async () => {
     vi.mocked(getDocsFromServer).mockResolvedValueOnce(
       snap([{ id: 'ana_vocal', data: { memberId: 'ana', roleId: 'vocal', status: 'pending' } }]),
     );
     expect(await api().listAssignments('hajaluz', 's1')).toEqual([
-      { memberId: 'ana', roleId: 'vocal' },
+      { memberId: 'ana', roleId: 'vocal', status: 'pending' },
     ]);
     expect(getDocsFromServer).toHaveBeenCalledWith({ path: `${S1}/assignments` });
+  });
+
+  it('listMyAssignments consulta o grupo só da pessoa, no ministério, a partir da data', async () => {
+    vi.mocked(getDocsFromServer).mockResolvedValueOnce(
+      snap([
+        {
+          id: 'ana_vocal',
+          data: { memberId: 'ana', roleId: 'vocal', scheduleId: 's1', status: 'confirmed' },
+        },
+      ]),
+    );
+    expect(await api().listMyAssignments('hajaluz', 'ana', '2026-12-30')).toEqual([
+      { memberId: 'ana', roleId: 'vocal', scheduleId: 's1', status: 'confirmed' },
+    ]);
+    expect(getDocsFromServer).toHaveBeenCalledWith({
+      ref: { group: 'assignments' },
+      constraints: [
+        { field: 'memberId', op: '==', value: 'ana' },
+        { field: 'ministryId', op: '==', value: 'hajaluz' },
+        { field: 'date', op: '>=', value: '2026-12-30' },
+      ],
+    });
+  });
+
+  it('respondAssignment grava só a resposta e o tempo do servidor, como a Rule exige', async () => {
+    await api().respondAssignment('hajaluz', 's1', { memberId: 'ana', roleId: 'vocal' }, 'absent');
+    expect(updateDoc).toHaveBeenCalledWith(
+      { path: `${S1}/assignments/ana_vocal` },
+      { status: 'absent', statusAt: 'SERVER_TS' },
+    );
   });
 
   it('na tela da escala, funções e membros também vêm do servidor: sem conexão, dá erro', async () => {

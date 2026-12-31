@@ -1,26 +1,32 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { todayLocal } from '../setlists/dates';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { dayEyebrow } from '../ui/screenDate';
 import type { AgendaApi } from './agendaApi';
 import { FuncoesGearLink } from './FuncoesGearLink';
 import { IndisponibilidadeLink } from './IndisponibilidadeLink';
+import { MinhaEscala } from './MinhaEscala';
 import { NovaEscalaSheet } from './NovaEscalaSheet';
+import { countPresence, type PresenceCounts } from './presence';
 import { ScheduleList } from './ScheduleList';
 import type { Schedule } from './types';
 
 export interface AgendaPageProps {
   api: AgendaApi;
   ministryId: string;
-  createdBy: string;
+  /** A pessoa logada: dona de Minha Escala e autora das escalas que criar. */
+  userId: string;
   isAdmin: boolean;
 }
 
-export function AgendaPage({ api, ministryId, createdBy, isAdmin }: AgendaPageProps) {
+export function AgendaPage({ api, ministryId, userId, isAdmin }: AgendaPageProps) {
   const [now] = useState(() => new Date());
+  const today = todayLocal(now);
   const [params] = useSearchParams();
   const minhaEscala = params.get('aba') === 'minha-escala';
   const [schedules, setSchedules] = useState<Schedule[] | null>(null);
+  const [counts, setCounts] = useState<ReadonlyMap<string, PresenceCounts>>(new Map());
   const [loadError, setLoadError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [creating, setCreating] = useState(false);
@@ -40,7 +46,7 @@ export function AgendaPage({ api, ministryId, createdBy, isAdmin }: AgendaPagePr
   }, []);
 
   useEffect(() => {
-    // A aba Minha Escala não lê nada nesta entrega (#197 traz a lista e a presença).
+    // A aba Minha Escala lê o que é dela.
     if (minhaEscala) return;
     let active = true;
     api.listSchedules(ministryId).then(
@@ -58,6 +64,24 @@ export function AgendaPage({ api, ministryId, createdBy, isAdmin }: AgendaPagePr
       active = false;
     };
   }, [api, ministryId, attempt, minhaEscala]);
+
+  // Presença só das escalas de hoje em diante. É um extra do cartão: se falha, ele fica sem contagem.
+  useEffect(() => {
+    if (!schedules) return;
+    let active = true;
+    const upcoming = schedules.filter((s) => s.date >= today);
+    void Promise.allSettled(
+      upcoming.map(
+        async ({ id }) => [id, countPresence(await api.listAssignments(ministryId, id))] as const,
+      ),
+    ).then((results) => {
+      if (!active) return;
+      setCounts(new Map(results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))));
+    });
+    return () => {
+      active = false;
+    };
+  }, [api, ministryId, schedules, today]);
 
   const reload = () => setAttempt((n) => n + 1);
 
@@ -92,10 +116,7 @@ export function AgendaPage({ api, ministryId, createdBy, isAdmin }: AgendaPagePr
       </nav>
 
       {minhaEscala ? (
-        <div className="empty-card">
-          <p className="empty-card-title">Em breve: suas escalas aqui</p>
-          <p className="empty-card-text">Para ver a equipe, abra a aba Agenda e toque na escala.</p>
-        </div>
+        <MinhaEscala api={api} ministryId={ministryId} userId={userId} today={today} />
       ) : (
         <div>
           {loadError && (
@@ -128,7 +149,9 @@ export function AgendaPage({ api, ministryId, createdBy, isAdmin }: AgendaPagePr
               </p>
             </div>
           )}
-          {schedules !== null && schedules.length > 0 && <ScheduleList schedules={schedules} />}
+          {schedules !== null && schedules.length > 0 && (
+            <ScheduleList schedules={schedules} counts={counts} />
+          )}
         </div>
       )}
 
@@ -149,7 +172,7 @@ export function AgendaPage({ api, ministryId, createdBy, isAdmin }: AgendaPagePr
         <NovaEscalaSheet
           api={api}
           ministryId={ministryId}
-          createdBy={createdBy}
+          createdBy={userId}
           returnTo={opener}
           onClose={() => setCreating(false)}
           onCreated={() => {
