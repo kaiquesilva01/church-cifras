@@ -660,7 +660,7 @@ describe('SetlistFormDialog, escala', () => {
     );
     expect(agendaApi.createScheduleWithAssignments).toHaveBeenCalledTimes(1);
     expect(select()).toHaveValue('s9');
-    expect(select()).toHaveFocus();
+    await waitFor(() => expect(select()).toHaveFocus());
     expect(await screen.findByRole('option', { name: /4 dez.*Vigília/ })).toBeInTheDocument();
     expect(labelInput()).toHaveValue('Santa ceia');
     expect(dateInput()).toHaveValue('2026-11-27');
