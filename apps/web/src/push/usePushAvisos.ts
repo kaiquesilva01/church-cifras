@@ -12,7 +12,15 @@ export interface AvisosView {
   retry(): void;
 }
 
-export function usePushAvisos(service: PushService): AvisosView {
+export interface PushAvisosOptions {
+  /** Desfecho de `enable`. Chega mesmo se a tela já saiu: a ativação não para no meio (#275). */
+  onEnableSettled?: (outcome: AvisosStatus) => void;
+}
+
+export function usePushAvisos(
+  service: PushService,
+  { onEnableSettled }: PushAvisosOptions = {},
+): AvisosView {
   const [status, setStatus] = useState<AvisosStatus>('checking');
   const [test, setTest] = useState<TestStatus>('idle');
   const mounted = useRef(true);
@@ -40,9 +48,17 @@ export function usePushAvisos(service: PushService): AvisosView {
   }, [service]);
 
   // `work()` roda na mesma chamada do clique: o toque em Ativar chega ao SDK sem await antes.
-  const run = (pending: AvisosStatus, work: () => Promise<AvisosStatus>) => {
+  const run = (
+    pending: AvisosStatus,
+    work: () => Promise<AvisosStatus>,
+    onSettled?: (outcome: AvisosStatus) => void,
+  ) => {
     setStatus(pending);
-    work().then(setStatus, () => setStatus('error'));
+    const settle = (outcome: AvisosStatus) => {
+      setStatus(outcome);
+      onSettled?.(outcome);
+    };
+    work().then(settle, () => settle('error'));
   };
 
   return {
@@ -50,7 +66,7 @@ export function usePushAvisos(service: PushService): AvisosView {
     test,
     enable: () => {
       setTest('idle');
-      run('enabling', () => service.enable());
+      run('enabling', () => service.enable(), onEnableSettled);
     },
     disable: () => {
       setTest('idle');
