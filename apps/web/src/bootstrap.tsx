@@ -6,6 +6,7 @@ import { createCatalogApi } from './catalog/catalogApi';
 import { createMinistriesApi } from './ministries/ministriesApi';
 import { readPushConfig, readWebEnv } from './lib/env';
 import { createFirebase } from './lib/firebase';
+import { createOnboardingStore } from './onboarding/onboardingStore';
 import { createFakeMessagingPort } from './push/fakeMessaging';
 import { createMessagingPort } from './push/messaging';
 import { createPushApi } from './push/pushApi';
@@ -44,6 +45,7 @@ export function renderApp(root: Root): void {
     const statsApi = createStatsApi(services);
     const catalogApi = createCatalogApi(services);
     const ministriesApi = createMinistriesApi(services);
+    const onboardingStore = createOnboardingStore(services, localStorageOrUndefined(window));
     root.render(
       <StrictMode>
         <TestBanner label={import.meta.env.VITE_TEST_BANNER} />
@@ -54,6 +56,7 @@ export function renderApp(root: Root): void {
           catalogApi={catalogApi}
           ministriesApi={ministriesApi}
           pushService={pushService}
+          onboardingStore={onboardingStore}
         />
         <UpdatePrompt />
       </StrictMode>,

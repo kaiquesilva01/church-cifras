@@ -94,6 +94,8 @@ export const createPwaOptions = (
       '**/assets/UploadRoute-*',
       '**/assets/ImportRoute-*',
       '**/assets/ViewerRoute-*',
+      // Uma vez por conta: quem já concluiu não baixa.
+      '**/assets/OnboardingFlow-*',
       // Tiny modules that only export a font URL: the TTFs themselves are runtime cached.
       '**/assets/{Roboto,RobotoMono,LiberationSans,LiberationMono}-*.js',
       '**/assets/*.worker*',

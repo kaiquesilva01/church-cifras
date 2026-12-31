@@ -10,6 +10,8 @@ import { AdminsPage } from './gestao/AdminsPage';
 import { MinistriesPage } from './gestao/MinistriesPage';
 import { MinistryDetailPage } from './gestao/MinistryDetailPage';
 import { MetronomeProvider } from './metronome/MetronomeProvider';
+import { OnboardingGate } from './onboarding/OnboardingGate';
+import type { OnboardingStore } from './onboarding/types';
 import { PadProvider } from './pad/PadProvider';
 import { PushProvider } from './push/PushProvider';
 import type { PushService } from './push/types';
@@ -55,6 +57,8 @@ export interface AppProps {
   onReload?: () => void;
   /** Avisos de push; `null` (ou ausente) quando não há VAPID configurada. */
   pushService?: PushService | null;
+  /** Onboarding do primeiro acesso; ausente, o app abre direto. */
+  onboardingStore?: OnboardingStore | null;
 }
 
 /** `/gestao/ministerios/:id`: o id vem da URL. */
@@ -74,12 +78,14 @@ function AppRoutes({
   statsApi,
   catalogApi,
   ministriesApi,
+  onboardingStore,
   onReload,
 }: {
   services: FirebaseServices;
   statsApi: StatsApi;
   catalogApi: CatalogApi;
   ministriesApi: MinistriesApi;
+  onboardingStore: OnboardingStore | null;
   onReload: () => void;
 }) {
   return (
@@ -94,7 +100,9 @@ function AppRoutes({
                   <MinistryScope services={services}>
                     <MetronomeProvider>
                       <PadProvider fetchBytes={catalogApi.getPdfBytes}>
-                        <AppShell />
+                        <OnboardingGate store={onboardingStore}>
+                          <AppShell />
+                        </OnboardingGate>
                       </PadProvider>
                     </MetronomeProvider>
                   </MinistryScope>
@@ -218,6 +226,7 @@ export function App({
   initialPath,
   onReload = reloadPage,
   pushService,
+  onboardingStore = null,
 }: AppProps) {
   const router = useMemo(
     () =>
@@ -228,6 +237,7 @@ export function App({
             statsApi={statsApi}
             catalogApi={catalogApi}
             ministriesApi={ministriesApi}
+            onboardingStore={onboardingStore}
             onReload={onReload}
           />
         </MemoryRouter>
@@ -238,11 +248,12 @@ export function App({
             statsApi={statsApi}
             catalogApi={catalogApi}
             ministriesApi={ministriesApi}
+            onboardingStore={onboardingStore}
             onReload={onReload}
           />
         </BrowserRouter>
       ),
-    [initialPath, services, statsApi, catalogApi, ministriesApi, onReload],
+    [initialPath, services, statsApi, catalogApi, ministriesApi, onboardingStore, onReload],
   );
   return (
     <ThemeProvider>

@@ -13,6 +13,8 @@ export interface MinhaEscalaProps {
   userId: string;
   /** Hoje em Brasília (YYYY-MM-DD): a lista começa aqui. */
   today: string;
+  /** Mostra só as primeiras escalas (o onboarding mostra uma). */
+  limit?: number;
 }
 
 interface Loaded {
@@ -50,7 +52,7 @@ const itemsOf = ({ schedules, roles, mine }: Loaded) =>
     .filter(({ entries }) => entries.length > 0);
 
 /** Escalas de hoje em diante em que a pessoa serve, com a resposta de presença por função. */
-export function MinhaEscala({ api, ministryId, userId, today }: MinhaEscalaProps) {
+export function MinhaEscala({ api, ministryId, userId, today, limit }: MinhaEscalaProps) {
   const [data, setData] = useState<Loaded | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -95,7 +97,7 @@ export function MinhaEscala({ api, ministryId, userId, today }: MinhaEscalaProps
     );
   }
 
-  const items = itemsOf(data);
+  const items = itemsOf(data).slice(0, limit);
 
   async function respond(target: MyAssignment, where: string, answer: PresenceAnswer) {
     setRefused(null);
