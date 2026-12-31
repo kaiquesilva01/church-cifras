@@ -2,27 +2,40 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { todayLocal } from '../setlists/dates';
 import { useAgendaScope } from './AgendaContext';
 import type { MyAssignment } from './presence';
-import type { Role } from './types';
+import type { Role, Schedule } from './types';
 
 const PendingSchedulesContext = createContext(0);
 
 /** Quantas escalas, de hoje em diante, esperam a resposta da pessoa. Zero enquanto não se sabe. */
 export const usePendingSchedules = (): number => useContext(PendingSchedulesContext);
 
-/** Conta escalas, não funções. Função excluída não entra: a pessoa não a vê nem pode responder. */
-export function countPendingSchedules(
+/** Escalas (não funções) sem resposta. Função excluída não entra: a pessoa não a vê nem responde. */
+export function pendingScheduleIds(
   mine: readonly MyAssignment[],
   roles: readonly Pick<Role, 'id'>[],
-): number {
+): string[] {
   const known = new Set(roles.map((role) => role.id));
-  return new Set(
-    mine.filter((a) => a.status === 'pending' && known.has(a.roleId)).map((a) => a.scheduleId),
-  ).size;
+  return [
+    ...new Set(
+      mine.filter((a) => a.status === 'pending' && known.has(a.roleId)).map((a) => a.scheduleId),
+    ),
+  ];
 }
 
 /** `1 escala para responder`, `3 escalas para responder`. */
 export const pendingLabel = (count: number): string =>
   `${count} ${count === 1 ? 'escala' : 'escalas'} para responder`;
+
+/** O dia de hoje, conferido quando a pessoa volta ao app: ele pode ficar aberto de um dia para o outro. */
+function useToday(): string {
+  const [today, setToday] = useState(() => todayLocal(new Date()));
+  useEffect(() => {
+    const check = () => setToday(todayLocal(new Date()));
+    document.addEventListener('visibilitychange', check);
+    return () => document.removeEventListener('visibilitychange', check);
+  }, []);
+  return today;
+}
 
 /** Ao vivo: aparece quando um admin escala a pessoa e some quando ela responde. */
 export function PendingSchedulesProvider({ children }: { children: ReactNode }) {
@@ -30,16 +43,25 @@ export function PendingSchedulesProvider({ children }: { children: ReactNode }) 
   const api = agenda?.api;
   const ministryId = agenda?.ministryId;
   const userId = agenda?.userId;
+  const today = useToday();
   const [count, setCount] = useState(0);
 
   useEffect(() => {
     if (!api || !ministryId || !userId) return;
-    // Só a leitura mais nova vale: as funções chegam depois da lista.
+    // Escala excluída pode deixar uma atribuição para trás: Minha Escala não a mostra.
+    const count = async (mine: MyAssignment[]) => {
+      const ids = pendingScheduleIds(mine, await api.listRoles(ministryId));
+      const found: (Schedule | null)[] = await Promise.all(
+        ids.map((id) => api.getSchedule(ministryId, id)),
+      );
+      return found.filter((s) => s !== null).length;
+    };
+    // Só a leitura mais nova vale: a contagem chega depois da lista.
     let turn = 0;
     const stop = api.watchMyAssignments(
       ministryId,
       userId,
-      todayLocal(new Date()),
+      today,
       (mine) => {
         turn += 1;
         const current = turn;
@@ -47,22 +69,25 @@ export function PendingSchedulesProvider({ children }: { children: ReactNode }) 
           setCount(0);
           return;
         }
-        api.listRoles(ministryId).then(
-          (roles) => {
-            if (current === turn) setCount(countPendingSchedules(mine, roles));
+        count(mine).then(
+          (total) => {
+            if (current === turn) setCount(total);
           },
           () => undefined,
         );
       },
       // É só um lembrete: sem ele, Minha Escala continua mostrando tudo.
-      () => setCount(0),
+      () => {
+        turn += 1;
+        setCount(0);
+      },
     );
     return () => {
       turn = -1;
       stop();
       setCount(0);
     };
-  }, [api, ministryId, userId]);
+  }, [api, ministryId, userId, today]);
 
   return (
     <PendingSchedulesContext.Provider value={count}>{children}</PendingSchedulesContext.Provider>

@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Push e indicação na aba Escala | pedido direto | pessoa, 30/12 |
 | Gatilho na criação da atribuição, com espera de 10 s; a última do momento avisa por todas | "Replicar no mês" mandaria um push por data; adicionar e remover por engano não pode avisar | orquestrador |
-| Marca por evento em `avisosEnviados` | a reentrega do mesmo evento não duplica; remover e escalar de novo avisa de novo | orquestrador |
+| Marca por atribuição em `avisosEnviados` | reentrega não duplica, e a última avisa pelas anteriores mesmo se ela própria foi removida; remover e escalar de novo avisa de novo | orquestrador |
 | Quem se escala não recebe push, mas vê o contador | mesmo critério do repertório novo; a resposta continua faltando | orquestrador |
 | Só aparelhos do app de produção | a atribuição não guarda a origem, e o site de teste usa os mesmos dados | orquestrador |
 | Contador ao vivo de escalas (não de funções) sem resposta, na barra e em Minha Escala | some sozinho quando a pessoa responde; funciona sem avisos ativos | orquestrador |

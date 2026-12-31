@@ -119,7 +119,7 @@ Leitura: membro do ministério (pelo documento do ministério) ou admin da app, 
 | `config/push` | `enabled` (interruptor dos avisos; sem o doc, liga; só o booleano `false` desliga, a string `"false"` não) | nenhuma; só Admin SDK e console |
 | `avisosEnviados/{setlistId}_novo` | `setlistId`, `tipo` (`novo`), `createdAt`, `expiresAt` (o maior valor entre agora + 60 dias e o `expiresAt` do repertório; marca do aviso de repertório novo) | nenhuma; só Functions |
 | `avisosEnviados/{setlistId}_{vespera\|dia\|perto}_{rehearsalAtMs}` | `setlistId`, `tipo` (`vespera`/`dia`/`perto`), `rehearsalAt`, `createdAt`, `expiresAt` (mesma regra do repertório novo); marca dos lembretes do ensaio (#102, #121) | nenhuma; só Functions |
-| `avisosEnviados/escala_{id do evento}` | `scheduleId`, `tipo` (`escala`), `createdAt`, `expiresAt` (60 dias); marca do aviso a quem foi escalado (#229) | nenhuma; só Functions |
+| `avisosEnviados/escala_{scheduleId}_{memberId}_{roleId}_{createdAtMs}` | `scheduleId`, `tipo` (`escala`), `createdAt`, `expiresAt` (60 dias); marca do aviso a quem foi escalado (#229) | nenhuma; só Functions |
 
 - `slug` do tom = tom com `#` trocado por `s` (id do documento). Um tom existe uma vez por música; quem gerar o mesmo tom depois recebe "já existe" e o sistema abre o existente.
 - Tom gerado exige que `derivedFromKey` seja um tom feito à mão da mesma música e do mesmo modo (maior/menor); `writer` gerado é sempre `overlay`.
@@ -181,7 +181,7 @@ Regra dos lembretes do ensaio:
 
 Regra do aviso a quem foi escalado (#229):
 
-- Espera 10 s depois de criada a atribuição. Se nesse tempo ela foi removida ou respondida, não avisa; se veio outra para a mesma pessoa no mesmo ministério, só a última avisa, por todas as do último minuto. Assim, "Replicar no mês" manda um aviso só.
+- Espera 10 s depois de criada a atribuição. Removida ou respondida nesse tempo, não entra no aviso; se veio outra para a mesma pessoa no mesmo ministério, só a última avisa, por todas as dos últimos 10 min ainda sem marca (uma marca por atribuição, então nenhuma é avisada duas vezes). Assim, "Replicar no mês" manda um aviso só.
 - Uma escala: "Você está na escala", com função, título, dia e hora, e abre a escala. Várias: "Você está em N escalas", com as datas, e abre Minha Escala.
 - Só escalas de hoje em diante, sem resposta e com função existente. Remover alguém da escala não avisa. Falha de envio só entra no log.
 - No app, com ou sem avisos ativos: o número de escalas sem resposta (de hoje em diante, no ministério atual) aparece ao vivo na aba Escala da barra inferior e em Minha Escala, e some quando a pessoa responde.

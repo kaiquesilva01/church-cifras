@@ -7,7 +7,7 @@ import { BottomNav } from '../ui/BottomNav';
 import { AgendaContext } from './AgendaContext';
 import type { AgendaApi } from './agendaApi';
 import { AgendaPage } from './AgendaPage';
-import { countPendingSchedules, pendingLabel, PendingSchedulesProvider } from './PendingSchedules';
+import { pendingLabel, pendingScheduleIds, PendingSchedulesProvider } from './PendingSchedules';
 import type { MyAssignment } from './presence';
 
 const mine = (scheduleId: string, extra: Partial<MyAssignment> = {}): MyAssignment => ({
@@ -19,10 +19,10 @@ const mine = (scheduleId: string, extra: Partial<MyAssignment> = {}): MyAssignme
 });
 const roles = [{ id: 'vocal' }, { id: 'baixo' }];
 
-describe('countPendingSchedules', () => {
+describe('pendingScheduleIds', () => {
   it('conta escalas, não funções; fora as respondidas e as de função excluída', () => {
     expect(
-      countPendingSchedules(
+      pendingScheduleIds(
         [
           mine('s1'),
           mine('s1', { roleId: 'baixo' }),
@@ -32,7 +32,7 @@ describe('countPendingSchedules', () => {
         ],
         roles,
       ),
-    ).toBe(2);
+    ).toEqual(['s1', 's4']);
   });
 
   it('texto no singular e no plural', () => {
@@ -55,6 +55,7 @@ describe('PendingSchedulesProvider', () => {
       watchMyAssignments,
       listRoles,
       listSchedules: vi.fn(async () => []),
+      getSchedule: vi.fn(async (_m: string, id: string) => (id === 'excluida' ? null : { id })),
     } as unknown as AgendaApi;
     const scope = { api, ministryId: 'm', userId: 'ana', isAdmin: false };
     const view = render(
@@ -95,6 +96,28 @@ describe('PendingSchedulesProvider', () => {
     await emit([mine('s1', { status: 'confirmed' }), mine('s2', { status: 'absent' })]);
     expect(aba('Escala')).toBeInTheDocument();
     expect(aba('Minha Escala')).toHaveTextContent(/^Minha Escala$/);
+  });
+
+  it('atribuição que sobrou de escala excluída não conta', async () => {
+    const { emit } = setup();
+    await emit([mine('s1'), mine('excluida')]);
+    expect(aba('Escala, 1 escala para responder')).toBeInTheDocument();
+  });
+
+  it('ao voltar ao app em outro dia, refaz a leitura a partir do novo dia', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-30T15:00:00Z') });
+    try {
+      const { stop, watchMyAssignments } = setup();
+      vi.setSystemTime(new Date('2026-12-31T15:00:00Z'));
+      act(() => void document.dispatchEvent(new Event('visibilitychange')));
+      expect(watchMyAssignments.mock.calls.map((call) => call[2])).toEqual([
+        '2026-12-30',
+        '2026-12-31',
+      ]);
+      expect(stop).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('mais de nove cabe no selo', async () => {

@@ -11,5 +11,5 @@ export const onAssignmentCreated = onDocumentCreated(
     region: 'southamerica-east1',
     retry: false,
   },
-  (event) => announceAssignment(deps, event.id, event.params.ministryId, event.data?.data()),
+  (event) => announceAssignment(deps, event.params.ministryId, event.data?.data()),
 );

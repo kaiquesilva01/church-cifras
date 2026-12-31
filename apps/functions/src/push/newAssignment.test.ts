@@ -40,8 +40,7 @@ function setup(stored: unknown[], fake: FakeOptions = people) {
       ]),
     wait,
   };
-  const announce = (data: unknown, eventId = 'e1') =>
-    announceAssignment(all, eventId, 'hajaluz', data);
+  const announce = (data: unknown) => announceAssignment(all, 'hajaluz', data);
   return { all, announce, calls, markers, listAssignmentsOf, wait };
 }
 
@@ -62,7 +61,10 @@ describe('announceAssignment', () => {
       link: 'https://louvor-hajaluz.web.app/agenda/s1',
       tag: 'escala-s1',
     });
-    expect(markers.get('escala_e1')).toMatchObject({ scheduleId: 's1', tipo: 'escala' });
+    expect(markers.get(`escala_s1_ana_baixo_${at(0).getTime()}`)).toMatchObject({
+      scheduleId: 's1',
+      tipo: 'escala',
+    });
   });
 
   it('replicar no mês: um aviso só, com todas as datas em ordem', async () => {
@@ -73,7 +75,7 @@ describe('announceAssignment', () => {
     ];
     const { announce, calls } = setup(stored);
     const results = [];
-    for (const [i, a] of stored.entries()) results.push(await announce(a, `e${i}`));
+    for (const a of stored) results.push(await announce(a));
     expect(results).toEqual(['sent', 'grouped', 'grouped']);
     expect(calls.flat()).toHaveLength(1);
     expect(calls[0]?.[0]?.message).toMatchObject({
@@ -86,8 +88,8 @@ describe('announceAssignment', () => {
   it('duas funções na mesma escala, gravadas no mesmo instante: um aviso com as duas', async () => {
     const stored = [assignment(), assignment({ roleId: 'vocal' })];
     const { announce, calls } = setup(stored);
-    expect(await announce(stored[0], 'e1')).toBe('grouped');
-    expect(await announce(stored[1], 'e2')).toBe('sent');
+    expect(await announce(stored[0])).toBe('grouped');
+    expect(await announce(stored[1])).toBe('sent');
     expect(calls[0]?.[0]?.message.body).toBe(
       'Baixista e Vocal · Culto de domingo · dom 22/11 às 19h30',
     );
@@ -104,12 +106,55 @@ describe('announceAssignment', () => {
     ['removida', []],
     ['já respondida', [assignment({ status: 'confirmed' })]],
     ['de função excluída', [assignment({ roleId: 'sumiu' })]],
-    ['removida e criada de novo (avisa a nova)', [assignment({ createdAt: at(5) })]],
   ])('%s durante a espera: não avisa', async (_name, stored) => {
     const { announce, calls } = setup(stored);
     const data = stored[0]?.roleId === 'sumiu' ? stored[0] : assignment();
     expect(await announce(data)).toBe('gone');
     expect(calls).toEqual([]);
+  });
+
+  it.each([
+    ['removida', []],
+    ['respondida', [assignment({ roleId: 'vocal', status: 'absent', createdAt: at(8) })]],
+  ])('a mais nova %s durante a espera avisa pela anterior', async (_name, later) => {
+    const second = assignment({ roleId: 'vocal', createdAt: at(8) });
+    const { all, announce, calls } = setup([assignment(), second]);
+    expect(await announce(assignment())).toBe('grouped');
+    all.listAssignmentsOf = async () => [assignment(), ...later];
+    expect(await announce(second)).toBe('sent');
+    expect(calls.flat()).toHaveLength(1);
+    expect(calls[0]?.[0]?.message.body).toContain('Baixista · Culto');
+  });
+
+  it('removida e criada de novo: avisa a nova', async () => {
+    const again = assignment({ createdAt: at(5) });
+    const { announce, calls } = setup([again]);
+    expect(await announce(assignment())).toBe('grouped');
+    expect(await announce(again)).toBe('sent');
+    expect(calls.flat()).toHaveLength(1);
+  });
+
+  it('escalas criadas uma a uma: cada aviso traz só o que ainda não foi avisado', async () => {
+    const first = assignment();
+    const second = assignment({ scheduleId: 's2', date: '2026-11-29', createdAt: at(30) });
+    const { all, announce, calls } = setup([first]);
+    await announce(first);
+    all.listAssignmentsOf = async () => [first, second];
+    await announce(second);
+    expect(calls.flat().map(({ message }) => message.title)).toEqual([
+      'Você está na escala',
+      'Você está na escala',
+    ]);
+  });
+
+  it('dois cultos no mesmo dia: a data aparece uma vez', async () => {
+    const night = assignment({ scheduleId: 's2', createdAt: at(1) });
+    const { announce, calls } = setup([assignment(), night]);
+    await announce(night);
+    expect(calls[0]?.[0]?.message).toMatchObject({
+      title: 'Você está em 2 escalas',
+      body: 'dom 22/11. Toque para responder.',
+    });
   });
 
   it('quem se escala não recebe, e nem espera', async () => {

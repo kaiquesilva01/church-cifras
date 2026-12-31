@@ -8,8 +8,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Espera antes de avisar: junta as datas de "Replicar no mês" e ignora quem saiu logo em seguida. */
 export const SETTLE_MS = 10_000;
-/** Atribuições criadas até este tempo antes da última entram no mesmo aviso. */
-export const BURST_MS = 60_000;
+/** Até onde a última olha para trás, atrás das que ainda não foram avisadas. */
+export const WINDOW_MS = 10 * 60_000;
 
 export type AssignmentRecord = {
   scheduleId: string;
@@ -63,6 +63,10 @@ const saoPauloDate = new Intl.DateTimeFormat('en-CA', {
 
 const keyOf = (a: AssignmentRecord) => `${a.scheduleId}/${a.roleId}`;
 
+/** Criada de novo (remover e desfazer), a atribuição tem outra marca. */
+const markerId = (a: AssignmentRecord) =>
+  `escala_${a.scheduleId}_${a.memberId}_${a.roleId}_${a.createdAt.getTime()}`;
+
 /** Ordem de criação; no mesmo lote o horário é igual e a chave desempata. */
 function isAfter(a: AssignmentRecord, b: AssignmentRecord): boolean {
   const diff = a.createdAt.getTime() - b.createdAt.getTime();
@@ -105,7 +109,7 @@ export function buildAssignmentMessage(
   return {
     ...base,
     title: `Você está em ${dateOf.size} escalas`,
-    body: `${joinNames(dates)}. Toque para responder.`,
+    body: `${joinNames([...new Set(dates)])}. Toque para responder.`,
     link: '/agenda?aba=minha-escala',
     tag: `escalas-${ministryId}`,
   };
@@ -114,7 +118,6 @@ export function buildAssignmentMessage(
 /** Avisa quem foi escalado. Só a última atribuição do momento envia, por todas as outras. */
 export async function announceAssignment(
   deps: NewAssignmentDeps,
-  eventId: string,
   ministryId: string,
   data: unknown,
 ): Promise<NewAssignmentResult> {
@@ -137,28 +140,33 @@ export async function announceAssignment(
         (a) =>
           a.status === 'pending' && a.createdBy !== a.memberId && Boolean(roleNames.get(a.roleId)),
       );
-    // Removida, respondida ou de data passada: não há o que avisar.
-    const still = pending.some(
-      (a) => keyOf(a) === keyOf(mine) && a.createdAt.getTime() === mine.createdAt.getTime(),
-    );
-    if (!still) return 'gone';
+    // Quem é mais nova avisa por esta também.
     if (pending.some((a) => isAfter(a, mine))) return 'grouped';
 
-    const since = mine.createdAt.getTime() - BURST_MS;
-    const fresh = pending.filter((a) => a.createdAt.getTime() >= since);
-    const schedule = await deps.getSchedule(ministryId, mine.scheduleId);
+    // Mesmo que esta tenha sido removida ou respondida, as anteriores deixaram o aviso para ela.
+    const since = mine.createdAt.getTime() - WINDOW_MS;
+    const recent = pending.filter((a) => a.createdAt.getTime() >= since);
+    if (recent.length === 0) return 'gone';
+
+    // Uma marca por atribuição, antes do envio: nem reentrega nem outro aviso repetem a mesma.
+    const claims = await Promise.all(
+      recent.map((a) =>
+        deps.claimMarker(markerId(a), {
+          scheduleId: a.scheduleId,
+          tipo: 'escala',
+          createdAt: now,
+          expiresAt: new Date(now.getTime() + NEW_SETLIST_TTL_DAYS * DAY_MS),
+        }),
+      ),
+    );
+    const fresh = recent.filter((_, i) => claims[i] === 'created');
+    const [first] = fresh;
+    if (first === undefined) return 'already-announced';
+
+    const schedule = await deps.getSchedule(ministryId, first.scheduleId);
     if (schedule === null) return 'gone';
     const input = buildAssignmentMessage(ministryId, mine.memberId, fresh, roleNames, schedule);
     if (input === null) return 'invalid';
-
-    // A marca vem antes do envio: a reentrega do mesmo evento não duplica o aviso.
-    const claim = await deps.claimMarker(`escala_${eventId}`, {
-      scheduleId: mine.scheduleId,
-      tipo: 'escala',
-      createdAt: now,
-      expiresAt: new Date(now.getTime() + NEW_SETLIST_TTL_DAYS * DAY_MS),
-    });
-    if (claim === 'exists') return 'already-announced';
 
     const outcome = await sendToDevices(deps, input);
     return outcome.blocked ? 'blocked' : 'sent';
