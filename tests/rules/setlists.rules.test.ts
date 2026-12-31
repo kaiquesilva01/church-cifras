@@ -15,6 +15,7 @@ import {
   setDoc,
   Timestamp,
   updateDoc,
+  writeBatch,
 } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 
@@ -423,6 +424,96 @@ describe('setlists rules: rehearsalAt e origin', () => {
         doc(editorDb(), SL('comEnsaio')),
         setlistData({ createdAt: at('2026-11-16T00:00:00Z') }),
       ),
+    );
+  });
+});
+
+describe('setlists rules: scheduleId (escala do repertório)', () => {
+  const DIA = '2026-11-22';
+  const linked = (over: Record<string, unknown> = {}) => setlistData({ scheduleId: 's1', ...over });
+  const touch = (over: Record<string, unknown> = {}) => ({
+    updatedBy: 'm2',
+    updatedAt: serverTimestamp(),
+    ...over,
+  });
+  const vinculado = (db: Db) => doc(db, SL('vinculado'));
+
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      const schedule = { title: 'Culto', time: '19:30', createdBy: 'm1', createdAt: new Date() };
+      const at = (path: string, date: string) => setDoc(doc(db, path), { ...schedule, date });
+      await at('ministries/hajaluz/schedules/s1', DIA);
+      await at('ministries/hajaluz/schedules/s2', DIA);
+      await at('ministries/hajaluz/schedules/futura', '2099-12-31');
+      await at('ministries/hajaluz/schedules/futura2', '2099-12-31');
+      await at('ministries/outro/schedules/alheia', DIA);
+      await setDoc(doc(db, SL('vinculado')), { ...seed, scheduleId: 'futura' });
+    });
+  });
+
+  it('continua opcional: cria sem scheduleId', async () => {
+    await assertSucceeds(setDoc(doc(editorDb(), SL('n1')), setlistData()));
+  });
+  it('membro cria com a escala do mesmo dia', async () => {
+    await assertSucceeds(
+      setDoc(doc(memberDb(), SL('n1')), linked({ createdBy: 'm2', updatedBy: 'm2' })),
+    );
+  });
+  it('cria a escala e o repertório dela no mesmo lote', async () => {
+    const db = editorDb();
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'ministries/hajaluz/schedules/nova'), {
+      title: 'Culto',
+      date: DIA,
+      time: '19:30',
+      createdBy: 'm1',
+      createdAt: serverTimestamp(),
+    });
+    batch.set(doc(db, SL('n1')), linked({ scheduleId: 'nova' }));
+    await assertSucceeds(batch.commit());
+  });
+  it.each([
+    ['escala que não existe', { scheduleId: 'sumiu' }],
+    ['escala de outro ministério', { scheduleId: 'alheia' }],
+    ['escala de outro dia', { scheduleId: 'futura' }],
+    ['valor que não é texto', { scheduleId: 1 }],
+    ['nulo', { scheduleId: null }],
+    ['texto vazio', { scheduleId: '' }],
+    ['caminho no lugar do id', { scheduleId: 's1/assignments/x' }],
+  ])('nega criar com %s', async (_name, over) => {
+    await assertFails(setDoc(doc(editorDb(), SL('n1')), linked(over)));
+  });
+
+  it('membro vincula um repertório que já existia', async () => {
+    await assertSucceeds(updateDoc(existing(memberDb()), touch({ scheduleId: 'futura' })));
+  });
+  it('nega vincular um repertório existente à escala de outro dia', async () => {
+    await assertFails(updateDoc(existing(memberDb()), touch({ scheduleId: 's1' })));
+  });
+  it('membro troca para outra escala do mesmo dia', async () => {
+    await assertSucceeds(updateDoc(vinculado(memberDb()), touch({ scheduleId: 'futura2' })));
+  });
+  it('membro desfaz o vínculo', async () => {
+    await assertSucceeds(updateDoc(vinculado(memberDb()), touch({ scheduleId: deleteField() })));
+  });
+  it('nega mudar a data e manter a escala do dia antigo', async () => {
+    await assertFails(updateDoc(vinculado(memberDb()), touch({ date: '2099-12-30' })));
+  });
+  it('muda a data junto com a escala', async () => {
+    await assertSucceeds(
+      updateDoc(vinculado(adminDb()), touch({ updatedBy: 'a1', date: DIA, scheduleId: 's1' })),
+    );
+  });
+  it('escala excluída: o repertório ainda aceita músicas', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await deleteDoc(doc(ctx.firestore(), 'ministries/hajaluz/schedules/futura'));
+    });
+    await assertSucceeds(updateDoc(vinculado(memberDb()), touch({ items: items(2) })));
+  });
+  it('nega quem não é do ministério', async () => {
+    await assertFails(
+      setDoc(doc(viewerDb(), SL('n1')), linked({ createdBy: 'v1', updatedBy: 'v1' })),
     );
   });
 });
