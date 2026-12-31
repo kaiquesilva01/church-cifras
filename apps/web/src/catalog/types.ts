@@ -12,13 +12,39 @@ export interface SongSummary {
   bpm?: number;
 }
 
-export interface ArrangementSummary {
+interface ArrangementBase {
   key: KeyName;
   source: 'handmade' | 'generated';
-  storagePath: string;
   derivedFromKey: KeyName | null;
   collisions: number;
 }
+
+/** Arranjo com PDF no Storage. `writer: 'upload'` é feito à mão; `'overlay'` é gerado. */
+export interface PdfArrangementSummary extends ArrangementBase {
+  writer: 'upload' | 'overlay';
+  storagePath: string;
+}
+
+/** Arranjo em texto (#214): feito à mão, sem PDF. */
+export interface TextArrangementSummary extends ArrangementBase {
+  source: 'handmade';
+  writer: 'text';
+  text: string;
+}
+
+export type ArrangementSummary = PdfArrangementSummary | TextArrangementSummary;
+
+/** Guarda: `true` só para arranjo com PDF. Use antes de ler `storagePath`. */
+export function isPdfArrangement<T extends ArrangementSummary>(
+  a: T,
+): a is Extract<T, PdfArrangementSummary> {
+  return a.writer !== 'text';
+}
+
+/** Resposta de `getArrangement`: texto não tem `storagePath`. */
+export type ArrangementRef =
+  | Pick<PdfArrangementSummary, 'source' | 'writer' | 'storagePath'>
+  | Pick<TextArrangementSummary, 'source' | 'writer'>;
 
 export interface ArtistSummary {
   id: string;
