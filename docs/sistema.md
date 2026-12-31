@@ -139,7 +139,7 @@ Todas exportadas por `apps/functions/src/index.ts` (algumas definidas em submód
 | `onUserCreated` | Auth (criação de usuário) | automático | Cria `users/{uid}` (`appAdmin`, nome, e-mail, foto, data) e define os claims `appAdmin`, `hasMinistry` e `canUploadSong`; `appAdmin` só para e-mail verificado em `ADMIN_EMAILS` no primeiro login; sem papel global |
 | `requestMinistryAccess`, `cancelMinistryRequest` | callable | logado (cancela só o próprio pedido) | Pede entrada num ministério; cancela o pedido |
 | `approveMinistryRequest`, `rejectMinistryRequest`, `setMinistryMemberRole`, `removeMinistryMember` | callable | admin do ministério ou da app | Aprova ou recusa pedidos; muda papel ou remove membro; não deixa o ministério sem admin |
-| `createMinistry`, `updateMinistry`, `setAppAdmin` | callable | admin da app | Cria e edita ministério; promove ou rebaixa admin da app |
+| `createMinistry`, `updateMinistry`, `setAppAdmin` | callable | admin da app | Cria e edita ministério (o novo já nasce com seis funções da escala: Ministro(a), Backing Vocal, Baixista, Baterista, Guitarrista e Tecladista; os que já existiam não mudam, #245); promove ou rebaixa admin da app |
 | `onArrangementWritten` | Firestore | automático | Mantém `songs.keys` e `handmadeKeys` sincronizados |
 | `replaceArrangement` | callable | admin do ministério ou da app (`requireUploader`) | Troca um tom gerado por um feito à mão recém-enviado; recusa se o existente é feito à mão |
 | `discardUpload` | callable | membro, admin | Apaga arquivo enviado e ainda não referenciado; só o autor do upload |
