@@ -987,6 +987,93 @@
   font-weight: 700;
 }
 
+/* Passo 1 da Nova escala (issue 253): só ele; o passo 2 usa .passo-equipe. */
+.passo-dados .passo-topo {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.passo-apoio {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
+/* O espaço entre os campos é o do formulário. */
+.passo-dados .field {
+  margin: 0;
+}
+
+.passo-dados .field > label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* minmax(0, …) e appearance: sem isto, os campos nativos do iPhone passam da largura da folha. */
+.passo-dia-hora {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.passo-dados .input {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 46px;
+  border-radius: 14px;
+  background: var(--color-elevated);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.passo-dados .input::placeholder {
+  color: var(--color-muted);
+}
+
+.passo-dados .input::-webkit-date-and-time-value {
+  text-align: left;
+}
+
+.passo-dados .input[aria-invalid='true'] {
+  background: var(--color-error-soft);
+}
+
+.passo-atalhos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 6px;
+  margin-top: 10px;
+}
+
+.passo-atalho {
+  position: relative;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: none;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Alvo de 44 px sem engordar a pílula. */
+.passo-atalho::after {
+  position: absolute;
+  inset: -5px 0;
+  content: '';
+}
+
+.passo-atalho[aria-pressed='true'] {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
 /* Aba Repertório da escala. */
 .escala-repertorio,
 .escala-repertorio-item {
