@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useAgendaScope } from '../agenda/AgendaContext';
+import { CalendarIcon, ClockIcon } from '../agenda/icons';
 import { NovaEscalaSheet } from '../agenda/NovaEscalaSheet';
 import { shortDate } from '../agenda/scheduleDate';
 import { compareSchedules } from '../agenda/schedules';
-import { Dialog } from '../viewer/Dialog';
+import { useFocusTrap } from '../viewer/useFocusTrap';
 import { defaultCultoDate, defaultLabel, isTooOld, todayLocal } from './dates';
 import {
+  describeRehearsal,
   isRehearsalDayInWindow,
   isValidHour,
   rehearsalInstant,
@@ -47,6 +49,14 @@ const TITLES = {
 const PARTIAL_MSG = 'Para ter ensaio, preencha o dia e a hora; ou limpe os dois.';
 const WINDOW_MSG = 'O ensaio precisa ser entre 7 dias antes do culto e o próprio dia do culto.';
 
+const REMINDERS_MSG = 'Quem ativou os avisos é lembrado na véspera, no dia e 1 hora antes.';
+
+function missingMessage(hasDay: boolean, hasHour: boolean): string {
+  if (hasDay) return 'Informe a hora do ensaio.';
+  if (hasHour) return 'Informe o dia do ensaio.';
+  return 'Informe o dia e a hora do ensaio.';
+}
+
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const labelFrom = (title: string) => title.slice(0, LABEL_MAX).trim();
@@ -58,6 +68,53 @@ function isValidDate(date: string): boolean {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
 }
 
+interface FormSheetProps {
+  title: string;
+  busy: boolean;
+  opener: HTMLElement | null;
+  onClose: () => void;
+  children: ReactNode;
+}
+
+/**
+ * A casca da folha. É um componente à parte para o foco e o Esc saírem de cena com ela enquanto a
+ * Nova escala está aberta. O toque no scrim não fecha: perderia o que já foi preenchido.
+ */
+function FormSheet({ title, busy, opener, onClose, children }: FormSheetProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(rootRef, { onEscape: onClose, busy, opener });
+  return (
+    <div className="sheet-scrim">
+      <div
+        ref={rootRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="setlist-form-title"
+        className="sheet rep-folha"
+      >
+        <span className="sheet-handle" aria-hidden="true" />
+        <div className="rep-topo">
+          <h2 id="setlist-form-title" className="sheet-title">
+            {title}
+          </h2>
+          <button
+            type="button"
+            className="dialog-close"
+            aria-label="Fechar"
+            disabled={busy}
+            onClick={onClose}
+          >
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Folha do repertório: cabeçalho e rodapé fixos, só os campos rolam. */
 export function SetlistFormDialog({
   mode,
   initial,
@@ -91,6 +148,11 @@ export function SetlistFormDialog({
     initial?.rehearsalAt ? rehearsalParts(initial.rehearsalAt).day === initial.date : false,
   );
   const dayInputRef = useRef<HTMLInputElement>(null);
+  const hourInputRef = useRef<HTMLInputElement>(null);
+  // Repertório novo nasce com ensaio; a edição segue opcional, para os que foram gravados sem ele.
+  const rehearsalRequired = mode !== 'edit';
+  // A falta do ensaio só vira erro depois de tentar salvar.
+  const [triedToSave, setTriedToSave] = useState(false);
   const agenda = useAgendaScope();
   const [scheduleId, setScheduleId] = useState(schedule?.id ?? initial?.scheduleId ?? null);
   const [schedules, setSchedules] = useState<ScheduleOption[] | null>(null);
@@ -98,7 +160,7 @@ export function SetlistFormDialog({
   const [attempt, setAttempt] = useState(0);
   const [creatingSchedule, setCreatingSchedule] = useState(false);
   const backFromSchedule = useRef(false);
-  // O diálogo sai da tela enquanto a escala é criada: quem o abriu é guardado aqui, na primeira vez.
+  // A folha sai da tela enquanto a escala é criada: quem o abriu é guardado aqui, na primeira vez.
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
 
   const choosing = agenda !== null && schedule === undefined;
@@ -150,7 +212,8 @@ export function SetlistFormDialog({
   // Par incompleto avisa por status (leitor de tela não interrompe ao escolher só o dia);
   // janela fora do intervalo é erro de verdade e segue como alert.
   // Sem culto válido não há janela nem par a cobrar: o erro da data já basta.
-  const partialRehearsal = dateValid && hasDay !== hasHour;
+  const partialRehearsal = !rehearsalRequired && dateValid && hasDay !== hasHour;
+  const missingRehearsal = rehearsalRequired && !(hasDay && hasHour);
   const windowError =
     !partialRehearsal && dateValid && hasDay && !isRehearsalDayInWindow(rehearsalDay, date);
   const canSave =
@@ -160,6 +223,17 @@ export function SetlistFormDialog({
     !partialRehearsal &&
     !windowError &&
     (!hasHour || isValidHour(rehearsalHour));
+  const missingError = missingRehearsal && triedToSave && !windowError;
+  const rehearsalAt =
+    dateValid && hasDay && isValidHour(rehearsalHour) && !windowError
+      ? rehearsalInstant(rehearsalDay, rehearsalHour)
+      : null;
+  const rehearsalText = rehearsalAt && describeRehearsal(rehearsalAt, new Date());
+  const summary =
+    rehearsalText &&
+    (rehearsalText.past
+      ? `${rehearsalText.text}.`
+      : `${rehearsalText.text}, com lembretes para quem ativou os avisos.`);
 
   const changeDate = (value: string): void => {
     // Campo travado (readOnly) não muda por evento algum; o React volta ao valor salvo.
@@ -198,7 +272,7 @@ export function SetlistFormDialog({
     setRehearsalDay('');
     setRehearsalHour('');
     setDayFollows(false);
-    // O ✕ some ao limpar; o foco volta ao campo Dia, como o × do campo de busca.
+    // O Limpar some; o foco volta ao campo Dia, como o × do campo de busca.
     dayInputRef.current?.focus();
   };
 
@@ -206,8 +280,24 @@ export function SetlistFormDialog({
   const describedBy = [
     'setlist-rehearsal-help',
     ...(partialRehearsal ? ['setlist-rehearsal-status'] : []),
-    ...(windowError ? ['setlist-rehearsal-err'] : []),
+    ...(windowError || missingError ? ['setlist-rehearsal-err'] : []),
   ].join(' ');
+
+  const submit = (e: FormEvent): void => {
+    e.preventDefault();
+    if (!canSave) return;
+    if (missingRehearsal) {
+      setTriedToSave(true);
+      (hasDay ? hourInputRef : dayInputRef).current?.focus();
+      return;
+    }
+    onSave({
+      date,
+      label: trimmed,
+      rehearsalAt,
+      ...(sendsSchedule ? { scheduleId } : {}),
+    });
+  };
 
   if (creatingSchedule && agenda) {
     return (
@@ -232,168 +322,182 @@ export function SetlistFormDialog({
   }
 
   return (
-    <Dialog titleId="setlist-form-title" onClose={onCancel} busy={busy} opener={opener}>
-      <h2 id="setlist-form-title" className="dialog-title">
-        {TITLES[mode]}
-      </h2>
-      <form
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!canSave) return;
-          onSave({
-            date,
-            label: trimmed,
-            rehearsalAt: hasDay && hasHour ? rehearsalInstant(rehearsalDay, rehearsalHour) : null,
-            ...(sendsSchedule ? { scheduleId } : {}),
-          });
-        }}
-      >
-        {schedule && (
-          <p className="setlist-escala-fixa">
-            <strong>Escala:</strong> {schedule.title} · {shortDate(schedule.date)} · {schedule.time}
-          </p>
-        )}
-        {choosing && (
-          <ScheduleField
-            schedules={schedules}
-            loadError={schedulesError}
-            onRetry={() => {
-              setSchedulesError(false);
-              setAttempt((n) => n + 1);
-            }}
-            value={scheduleId}
-            today={today}
-            onlyDate={dateLocked ? date : undefined}
-            disabled={busy}
-            onChange={chooseSchedule}
-            onNew={agenda.isAdmin && !dateLocked ? () => setCreatingSchedule(true) : undefined}
-          />
-        )}
-        <div className="field">
-          <label htmlFor="setlist-date">Data</label>
-          <input
-            id="setlist-date"
-            type="date"
-            className="input"
-            value={date}
-            // readOnly, e não disabled: o campo segue focável, então o apoio (aria-describedby)
-            // é lido ao chegar nele. Um campo desabilitado sai da ordem de Tab e some do leitor.
-            readOnly={dateFixed}
-            disabled={busy}
-            aria-invalid={tooOld ? true : undefined}
-            aria-describedby={
-              [dateFixed && 'setlist-date-help', tooOld && 'setlist-date-err']
-                .filter(Boolean)
-                .join(' ') || undefined
-            }
-            onChange={(e) => changeDate(e.target.value)}
-          />
-          {dateFixed && (
-            <p id="setlist-date-help" className="field-help">
-              {dateLocked
-                ? 'Repertório realizado: só o admin muda a data'
-                : 'A data é a mesma da escala.'}
+    <FormSheet title={TITLES[mode]} busy={busy} opener={opener} onClose={onCancel}>
+      <form className="rep-form" noValidate onSubmit={submit}>
+        <div className="rep-corpo">
+          {schedule && (
+            <p className="setlist-escala-fixa">
+              <strong>Escala:</strong> {schedule.title} · {shortDate(schedule.date)} ·{' '}
+              {schedule.time}
             </p>
           )}
-          {tooOld && (
-            <p id="setlist-date-err" role="alert" className="field-error">
-              Essa data é antiga demais: o repertório já expiraria.
-            </p>
+          {choosing && (
+            <ScheduleField
+              schedules={schedules}
+              loadError={schedulesError}
+              onRetry={() => {
+                setSchedulesError(false);
+                setAttempt((n) => n + 1);
+              }}
+              value={scheduleId}
+              today={today}
+              onlyDate={dateLocked ? date : undefined}
+              disabled={busy}
+              onChange={chooseSchedule}
+              onNew={agenda.isAdmin && !dateLocked ? () => setCreatingSchedule(true) : undefined}
+            />
           )}
-        </div>
-        <div className="field">
-          <label htmlFor="setlist-label">Rótulo</label>
-          <input
-            id="setlist-label"
-            className="input"
-            value={label}
-            maxLength={LABEL_MAX}
-            disabled={busy}
-            onChange={(e) => {
-              setLabel(e.target.value);
-              setLabelEdited(true);
-            }}
-          />
-        </div>
-        <fieldset className="rehearsal-group" disabled={busy}>
-          <legend>Hora do ensaio (opcional)</legend>
-          <div className="rehearsal-row">
-            <div className="rehearsal-day">
-              <label htmlFor="setlist-rehearsal-day">Dia</label>
+          <div className="field">
+            <label htmlFor="setlist-date">Data</label>
+            <div className="rep-controle">
               <input
-                ref={dayInputRef}
-                id="setlist-rehearsal-day"
+                id="setlist-date"
                 type="date"
                 className="input"
-                value={rehearsalDay}
-                min={range?.first}
-                max={range?.last}
-                aria-invalid={rehearsalInvalid ? true : undefined}
-                aria-describedby={describedBy}
-                onChange={(e) => changeDay(e.target.value)}
-              />
-            </div>
-            <div className="rehearsal-hour">
-              <label htmlFor="setlist-rehearsal-hour">Hora</label>
-              <input
-                id="setlist-rehearsal-hour"
-                type="time"
-                className="input"
-                value={rehearsalHour}
-                aria-invalid={rehearsalInvalid ? true : undefined}
-                aria-describedby={describedBy}
-                onChange={(e) => changeHour(e.target.value)}
-              />
-            </div>
-            {(hasDay || hasHour) && (
-              <button
-                type="button"
-                className="search-clear rehearsal-clear"
-                aria-label="Limpar dia e hora do ensaio"
+                value={date}
+                // readOnly, e não disabled: o campo segue focável, então o apoio (aria-describedby)
+                // é lido ao chegar nele. Um campo desabilitado sai da ordem de Tab e some do leitor.
+                readOnly={dateFixed}
                 disabled={busy}
-                onClick={clearRehearsal}
-              >
-                <span aria-hidden="true">×</span>
-              </button>
+                aria-invalid={tooOld ? true : undefined}
+                aria-describedby={
+                  [dateFixed && 'setlist-date-help', tooOld && 'setlist-date-err']
+                    .filter(Boolean)
+                    .join(' ') || undefined
+                }
+                onChange={(e) => changeDate(e.target.value)}
+              />
+              <CalendarIcon />
+            </div>
+            {dateFixed && (
+              <p id="setlist-date-help" className="field-help">
+                {dateLocked
+                  ? 'Repertório realizado: só o admin muda a data'
+                  : 'A data é a mesma da escala.'}
+              </p>
+            )}
+            {tooOld && (
+              <p id="setlist-date-err" role="alert" className="field-error">
+                Essa data é antiga demais: o repertório já expiraria.
+              </p>
             )}
           </div>
-          <p id="setlist-rehearsal-help" className="field-help">
-            Quem ativou os avisos é lembrado na véspera, no dia e 1 hora antes.
-          </p>
-          {/*
-            Sempre montada: a região de status precisa existir antes de o aviso entrar.
-            Vazia não ocupa espaço: a margem de field-error só vale com o aviso.
-          */}
-          <p
-            id="setlist-rehearsal-status"
-            role="status"
-            aria-live="polite"
-            className={partialRehearsal ? 'field-error' : undefined}
-            style={partialRehearsal ? undefined : { margin: 0 }}
-          >
-            {partialRehearsal ? PARTIAL_MSG : ''}
-          </p>
-          {windowError && (
-            <p id="setlist-rehearsal-err" role="alert" className="field-error">
-              {WINDOW_MSG}
+          <div className="field">
+            <label htmlFor="setlist-label">Rótulo</label>
+            <input
+              id="setlist-label"
+              className="input"
+              value={label}
+              maxLength={LABEL_MAX}
+              placeholder="Ex.: Culto, Domingo manhã"
+              disabled={busy}
+              onChange={(e) => {
+                setLabel(e.target.value);
+                setLabelEdited(true);
+              }}
+            />
+          </div>
+          <fieldset className="rehearsal-group" disabled={busy}>
+            <legend className="sr-only">
+              {rehearsalRequired ? 'Ensaio (obrigatório)' : 'Ensaio (opcional)'}
+            </legend>
+            <div className="rep-rotulo">
+              <span aria-hidden="true">Ensaio</span>
+              {rehearsalRequired || !(hasDay || hasHour) ? (
+                <span className="rep-nota" aria-hidden="true">
+                  {rehearsalRequired ? 'obrigatório' : 'opcional'}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className="rep-acao"
+                  aria-label="Limpar dia e hora do ensaio"
+                  onClick={clearRehearsal}
+                >
+                  Limpar
+                </button>
+              )}
+            </div>
+            <div className="rehearsal-row">
+              <div>
+                <label htmlFor="setlist-rehearsal-day">Dia</label>
+                <div className="rep-controle">
+                  <input
+                    ref={dayInputRef}
+                    id="setlist-rehearsal-day"
+                    type="date"
+                    className="input"
+                    value={rehearsalDay}
+                    min={range?.first}
+                    max={range?.last}
+                    required={rehearsalRequired}
+                    aria-invalid={rehearsalInvalid || (missingError && !hasDay) || undefined}
+                    aria-describedby={describedBy}
+                    onChange={(e) => changeDay(e.target.value)}
+                  />
+                  <CalendarIcon />
+                </div>
+              </div>
+              <div>
+                <label htmlFor="setlist-rehearsal-hour">Hora</label>
+                <div className="rep-controle">
+                  <input
+                    ref={hourInputRef}
+                    id="setlist-rehearsal-hour"
+                    type="time"
+                    className="input"
+                    value={rehearsalHour}
+                    required={rehearsalRequired}
+                    aria-invalid={rehearsalInvalid || (missingError && !hasHour) || undefined}
+                    aria-describedby={describedBy}
+                    onChange={(e) => changeHour(e.target.value)}
+                  />
+                  <ClockIcon />
+                </div>
+              </div>
+            </div>
+            {/*
+                Sempre montada: a região de status precisa existir antes de o aviso entrar.
+                Vazia não ocupa espaço: a margem de field-error só vale com o aviso.
+              */}
+            <p
+              id="setlist-rehearsal-status"
+              role="status"
+              aria-live="polite"
+              className={partialRehearsal ? 'field-error' : undefined}
+              style={partialRehearsal ? undefined : { margin: 0 }}
+            >
+              {partialRehearsal ? PARTIAL_MSG : ''}
+            </p>
+            {(windowError || missingError) && (
+              <p id="setlist-rehearsal-err" role="alert" className="field-error">
+                {windowError ? WINDOW_MSG : missingMessage(hasDay, hasHour)}
+              </p>
+            )}
+            <p
+              id="setlist-rehearsal-help"
+              className={summary ? 'field-help rep-ensaio-pronto' : 'field-help'}
+            >
+              {summary ?? REMINDERS_MSG}
+            </p>
+          </fieldset>
+        </div>
+        <div className="rep-rodape">
+          {error && (
+            <p role="alert" className="error-box">
+              {error}
             </p>
           )}
-        </fieldset>
-        {error && (
-          <p role="alert" className="error">
-            {error}
-          </p>
-        )}
-        <div className="dialog-actions">
-          <button type="button" className="btn" disabled={busy} onClick={onCancel}>
-            Cancelar
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={busy || !canSave}>
-            {busy ? 'Salvando…' : 'Salvar'}
-          </button>
+          <div className="sheet-actions rep-acoes">
+            <button type="button" className="btn" disabled={busy} onClick={onCancel}>
+              Cancelar
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={busy || !canSave}>
+              {busy ? 'Salvando…' : 'Salvar'}
+            </button>
+          </div>
         </div>
       </form>
-    </Dialog>
+    </FormSheet>
   );
 }

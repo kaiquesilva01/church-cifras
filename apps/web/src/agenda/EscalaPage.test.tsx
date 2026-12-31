@@ -799,6 +799,7 @@ describe('EscalaPage, aba Repertório', () => {
     expect(within(form).queryByRole('combobox')).toBeNull();
     expect(within(form).getByLabelText('Data')).toHaveValue(futuro.date);
     expect(within(form).getByLabelText('Data')).toHaveAttribute('readonly');
+    fireEvent.change(within(form).getByLabelText('Hora'), { target: { value: '18:30' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Salvar' }));
     expect(await screen.findByRole('link', { name: 'Editar repertório' })).toHaveAttribute(
       'href',
@@ -808,7 +809,7 @@ describe('EscalaPage, aba Repertório', () => {
       date: futuro.date,
       label: 'Culto de domingo',
       items: [],
-      rehearsalAt: null,
+      rehearsalAt: new Date(`${futuro.date}T18:30:00-03:00`),
       scheduleId: 's1',
     });
     await waitFor(() =>
