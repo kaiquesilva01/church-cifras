@@ -482,10 +482,11 @@
   font-weight: 700;
 }
 
+/* --color-warn: em letra tão pequena, o --color-accent-text não chega ao contraste AA no tema claro. */
 .rep-selo--obrigatorio {
   border-color: var(--color-accent-border);
   background: var(--color-accent-soft);
-  color: var(--color-accent-text);
+  color: var(--color-warn);
 }
 
 .rep-lembrete {
