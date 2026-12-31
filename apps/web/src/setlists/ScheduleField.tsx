@@ -1,6 +1,7 @@
 import { shortDate } from '../agenda/scheduleDate';
 import type { Schedule } from '../agenda/types';
 import { isTooOld } from './dates';
+import { UpDownIcon } from './icons';
 
 export type ScheduleOption = Pick<Schedule, 'id' | 'title' | 'date' | 'time'>;
 
@@ -48,31 +49,47 @@ export function ScheduleField({
       ? 'Carregando as escalas…'
       : usable.length === 0 && !missing
         ? onNew
-          ? 'Nenhuma escala para escolher. Crie uma em + Nova escala.'
+          ? 'Nenhuma escala para escolher.'
           : 'Nenhuma escala para escolher. Quem cria é o admin do ministério.'
         : null;
   return (
     <div className="field">
-      <label htmlFor="setlist-schedule">Escala</label>
-      <select
-        id="setlist-schedule"
-        className="input"
-        value={value ?? ''}
-        disabled={disabled || schedules === null}
-        aria-describedby={help ? 'setlist-schedule-help' : undefined}
-        onChange={(e) => onChange(usable.find((s) => s.id === e.target.value) ?? null)}
-      >
-        <option value="">Sem escala</option>
-        {/* Carregando ou excluída: continua escolhida até a pessoa trocar. */}
-        {value !== null && !usable.some((s) => s.id === value) && (
-          <option value={value}>{missing ? 'Escala não encontrada' : 'Carregando…'}</option>
+      <div className="rep-rotulo">
+        <label htmlFor="setlist-schedule">Escala</label>
+        {onNew && (
+          // Com escala escolhida não há o que criar: primeiro volta a "Sem escala".
+          <button
+            type="button"
+            className="rep-acao"
+            disabled={disabled || value !== null}
+            onClick={onNew}
+          >
+            + Nova escala
+          </button>
         )}
-        {[...next, ...past].map((s) => (
-          <option key={s.id} value={s.id}>
-            {optionLabel(s)}
-          </option>
-        ))}
-      </select>
+      </div>
+      <div className="rep-controle">
+        <select
+          id="setlist-schedule"
+          className="input"
+          value={value ?? ''}
+          disabled={disabled || schedules === null}
+          aria-describedby={help ? 'setlist-schedule-help' : undefined}
+          onChange={(e) => onChange(usable.find((s) => s.id === e.target.value) ?? null)}
+        >
+          <option value="">Sem escala</option>
+          {/* Carregando ou excluída: continua escolhida até a pessoa trocar. */}
+          {value !== null && !usable.some((s) => s.id === value) && (
+            <option value={value}>{missing ? 'Escala não encontrada' : 'Carregando…'}</option>
+          )}
+          {[...next, ...past].map((s) => (
+            <option key={s.id} value={s.id}>
+              {optionLabel(s)}
+            </option>
+          ))}
+        </select>
+        <UpDownIcon />
+      </div>
       {help && (
         <p id="setlist-schedule-help" className="field-help">
           {help}
@@ -85,16 +102,6 @@ export function ScheduleField({
             Tentar de novo
           </button>
         </p>
-      )}
-      {onNew && (
-        <button
-          type="button"
-          className="btn setlist-nova-escala"
-          disabled={disabled}
-          onClick={onNew}
-        >
-          + Nova escala
-        </button>
       )}
     </div>
   );

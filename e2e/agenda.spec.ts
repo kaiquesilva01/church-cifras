@@ -262,14 +262,45 @@ test('admin cria, abre, ajusta e exclui a escala; membro responde a presença e 
     ).toBeVisible();
     await expect(page.getByRole('link', { name: titulo })).toHaveCount(0);
 
-    // Indisponibilidade: o admin vê a da equipe, sem poder remover
+    // Indisponibilidade: o admin vê a da equipe, sem poder mudar o que a pessoa registrou
     await page.goto('/agenda/indisponibilidade');
     const equipe = page.getByRole('region', { name: 'Indisponibilidade da equipe' });
     const linha = equipe.getByRole('listitem').filter({ hasText: musico.name });
     await expect(linha).toContainText(DOMINGO_BR);
     await expect(linha).toContainText('Viagem');
-    await expect(equipe.getByRole('button')).toHaveCount(0);
+    await expect(linha.getByRole('button')).toHaveCount(0);
     await shot(page, testInfo, 'agenda-10-indisponibilidade');
+
+    // O admin registra para o membro: gerencia só esse cartão
+    await page.getByRole('button', { name: 'Nova indisponibilidade' }).click();
+    await page.getByLabel('Pessoa').selectOption({ label: musico.name });
+    await page.getByLabel('Data').fill('2030-01-03');
+    await shot(page, testInfo, 'agenda-10b-indisponibilidade-pessoa');
+    await page.getByRole('button', { name: 'Registrar' }).click();
+    const doAdmin = linha.filter({ hasText: 'Registrada por você' });
+    await expect(doAdmin).toContainText('Qui, 3 jan 2030');
+    await expect(linha).toHaveCount(2);
+    await expect(linha.getByRole('button')).toHaveCount(2);
+    await doAdmin.getByRole('button', { name: /^Editar/ }).click();
+    await page.getByLabel('Motivo (opcional)').fill('Trabalho');
+    await page.getByRole('button', { name: 'Salvar' }).click();
+    await expect(doAdmin).toContainText('Trabalho');
+    await doAdmin.scrollIntoViewIfNeeded();
+    await shot(page, testInfo, 'agenda-10c-indisponibilidade-do-admin');
+    await doAdmin.getByRole('button', { name: /^Remover/ }).click();
+    await expect(linha).toHaveCount(1);
+    await page.getByRole('button', { name: 'Desfazer' }).click();
+    await expect(linha).toHaveCount(2);
+
+    // A pessoa vê quem registrou e pode remover
+    await membro.page.goto('/agenda/indisponibilidade');
+    const recebida = membro.page.getByRole('listitem').filter({ hasText: 'Registrada pelo admin' });
+    await expect(recebida).toContainText('Trabalho');
+    await shot(membro.page, testInfo, 'agenda-10d-indisponibilidade-recebida');
+    await recebida.getByRole('button', { name: /^Remover/ }).click();
+    await expect(recebida).toHaveCount(0);
+    await page.reload();
+    await expect(linha).toHaveCount(1);
   } finally {
     await deleteRole(roleId);
     await membro.context.close();
@@ -407,6 +438,7 @@ test('repertório e escala: liga, cria um pelo outro e exclui junto', async ({ p
     await expect(form.getByLabel('Escala')).toContainText(outra);
     await expect(form.getByLabel('Rótulo')).toHaveValue(novo);
     await expect(form.getByLabel('Data')).toHaveValue(addDays(DOMINGO, 1));
+    await form.getByLabel('Hora', { exact: true }).fill('18:30');
     await shot(page, testInfo, 'agenda-18-repertorio-com-escala');
     await form.getByRole('button', { name: 'Salvar' }).click();
     await expect(page.getByRole('heading', { level: 1, name: novo })).toBeVisible();

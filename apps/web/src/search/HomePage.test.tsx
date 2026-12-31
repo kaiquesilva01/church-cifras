@@ -490,6 +490,7 @@ describe('HomePage', () => {
       const setlistApi = fakeSetlistApi();
       renderHome({ ministry: 'admin', path: '/?aba=repertorios', setlistApi });
       fireEvent.click(screen.getByRole('button', { name: '＋ Novo repertório' }));
+      fireEvent.change(screen.getByLabelText('Hora'), { target: { value: '18:30' } });
       fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
       await waitFor(() =>
         expect(screen.getByTestId('path')).toHaveTextContent('/repertorios/new-1'),
@@ -498,7 +499,7 @@ describe('HomePage', () => {
         date: '2026-11-19',
         label: 'Quinta',
         items: [],
-        rehearsalAt: null,
+        rehearsalAt: new Date('2026-11-19T21:30:00Z'),
       });
     });
 
@@ -508,6 +509,7 @@ describe('HomePage', () => {
       });
       renderHome({ ministry: 'admin', path: '/?aba=repertorios', setlistApi });
       fireEvent.click(screen.getByRole('button', { name: '＋ Novo repertório' }));
+      fireEvent.change(screen.getByLabelText('Hora'), { target: { value: '18:30' } });
       fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'Não foi possível criar o repertório.',

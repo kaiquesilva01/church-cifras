@@ -1289,6 +1289,12 @@
   appearance: none;
 }
 
+/* O seletor mantém a seta nativa, que diz que ali se escolhe. */
+.passo-dados select.input {
+  -webkit-appearance: auto;
+  appearance: auto;
+}
+
 .passo-dados .input::placeholder {
   color: var(--color-muted);
 }
@@ -1352,10 +1358,6 @@
   color: var(--color-text);
   font-size: 0.875rem;
   overflow-wrap: anywhere;
-}
-
-.setlist-nova-escala {
-  margin-top: 8px;
 }
 
 /* Replicar no mês: opção no passo 1, datas no passo 2 e na confirmação. */

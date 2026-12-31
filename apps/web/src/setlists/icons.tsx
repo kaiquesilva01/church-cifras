@@ -153,6 +153,15 @@ export function LayersIcon() {
   );
 }
 
+/** Setas do campo de escolha (select): 14 px, herda a cor do texto. */
+export function UpDownIcon() {
+  return (
+    <svg {...SVG_PROPS} width={14} height={14}>
+      <path d="M7 15l5 5 5-5M7 9l5-5 5 5" />
+    </svg>
+  );
+}
+
 /** Relógio da linha do ensaio: 14 px, traço 2.4, herda a cor do texto. */
 export function ClockIcon() {
   return (

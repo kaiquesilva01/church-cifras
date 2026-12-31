@@ -293,6 +293,15 @@ describe('createAgendaApi', () => {
     expect(batch?.commit).toHaveBeenCalledTimes(1);
   });
 
+  it('saveUnavailability para outra pessoa grava quem registrou', async () => {
+    await api().saveUnavailability('hajaluz', 'bia', { add: ['2026-12-22'], createdBy: 'ana' });
+    const [batch] = batches as unknown as Array<Record<string, ReturnType<typeof vi.fn>>>;
+    expect(batch?.set).toHaveBeenCalledWith(
+      { path: 'ministries/hajaluz/unavailability/bia_2026-12-22' },
+      { memberId: 'bia', date: '2026-12-22', createdBy: 'ana', createdAt: 'SERVER_TS' },
+    );
+  });
+
   it('saveUnavailability sem motivo: não grava a chave reason e a apaga de quem tinha', async () => {
     await api().saveUnavailability('hajaluz', 'ana', {
       add: ['2026-12-22'],
