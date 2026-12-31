@@ -105,6 +105,30 @@ export function NovaIndisponibilidadeSheet({
     ? memberName
     : (others.find((o) => o.id === who)?.name ?? 'Pessoa fora do ministério');
 
+  const onDates = duties?.schedules.filter((s) => wanted.includes(s.date)) ?? [];
+  // `duties` só traz a equipe das datas já registradas: para outra pessoa, lê a das datas escolhidas.
+  const teamsToLoad = isSelf ? '' : onDates.map((s) => s.id).join(',');
+  const [teamBusy, setTeamBusy] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    if (teamsToLoad === '') return;
+    let active = true;
+    void Promise.allSettled(
+      teamsToLoad
+        .split(',')
+        .map(async (id) =>
+          (await api.listAssignments(ministryId, id))
+            .filter((a) => a.status !== 'absent')
+            .map((a) => `${a.memberId}_${id}`),
+        ),
+    ).then((teams) => {
+      // Uma equipe que não carregou fica no aviso genérico, "Há escala nesse dia".
+      if (active) setTeamBusy(new Set(teams.flatMap((t) => ('value' in t ? t.value : []))));
+    });
+    return () => {
+      active = false;
+    };
+  }, [api, ministryId, teamsToLoad]);
+
   function onScrimClick(event: MouseEvent<HTMLDivElement>) {
     if (event.target === event.currentTarget && !busy) onClose();
   }
@@ -175,8 +199,9 @@ export function NovaIndisponibilidadeSheet({
     }
   }
 
-  const onDates = duties?.schedules.filter((s) => wanted.includes(s.date)) ?? [];
-  const assigned = onDates.filter((s) => duties?.busy.has(`${who}_${s.date}`));
+  const assigned = onDates.filter(
+    (s) => duties?.busy.has(`${who}_${s.date}`) || teamBusy.has(`${who}_${s.id}`),
+  );
   const titles = [...new Set((assigned.length > 0 ? assigned : onDates).map((s) => s.title))];
   const notices = [
     taken.length > 0 &&

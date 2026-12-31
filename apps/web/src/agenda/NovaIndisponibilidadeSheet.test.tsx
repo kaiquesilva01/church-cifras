@@ -16,7 +16,9 @@ function renderSheet({
   const onSaved = vi.fn();
   render(
     <NovaIndisponibilidadeSheet
-      api={{ saveUnavailability: save } as unknown as AgendaApi}
+      api={
+        { saveUnavailability: save, listAssignments: vi.fn(async () => []) } as unknown as AgendaApi
+      }
       ministryId="hajaluz"
       memberId="ana"
       memberName="Ana"

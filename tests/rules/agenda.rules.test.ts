@@ -386,6 +386,10 @@ describe('unavailability', () => {
       await assertFails(updateDoc(ref, { createdBy: MEMBER }));
       await assertSucceeds(deleteDoc(ref));
     });
+    it('admin não grava por cima do que a pessoa registrou', async () => {
+      await assertSucceeds(setDoc(doc(db(MEMBER), id), body()));
+      await assertFails(setDoc(doc(db(ADMIN), id), byAdmin({ reason: 'x' })));
+    });
     it('outro admin não muda nem remove', async () => {
       await assertSucceeds(setDoc(doc(db(ADMIN), id), byAdmin()));
       await assertFails(updateDoc(doc(db(OTHER_ADMIN), id), { reason: 'x' }));

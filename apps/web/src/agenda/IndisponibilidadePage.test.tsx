@@ -317,6 +317,24 @@ describe('IndisponibilidadePage do admin', () => {
     expect(fresh[0]).toHaveTextContent('Bia');
   });
 
+  it('avisa que a pessoa escolhida está na escala, mesmo em data sem nenhum registro', async () => {
+    renderPage(
+      {
+        ...adminApi(),
+        listSchedules: vi.fn(async () => [schedule('s1', '2026-12-21')]),
+        listAssignments: vi.fn(async () => [
+          { memberId: 'bia', roleId: 'voz', status: 'pending' as const },
+        ]),
+      },
+      true,
+    );
+    await press('Nova indisponibilidade');
+    fireEvent.change(screen.getByLabelText('Data'), { target: { value: '2026-12-21' } });
+    expect(await screen.findByText('Há escala nesse dia: Culto.')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Pessoa'), { target: { value: 'bia' } });
+    expect(await screen.findByText('Bia está na escala: Culto.')).toBeInTheDocument();
+  });
+
   it('edita, remove e desfaz só o que ele registrou para alguém', async () => {
     const { api } = renderPage(
       adminApi(
