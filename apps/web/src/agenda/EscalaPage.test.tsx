@@ -251,7 +251,9 @@ describe('EscalaPage, ajustes do admin', () => {
     await heading();
     expect(names('Vocal')).toEqual(['Saiu do ministério']);
     expect(names('Função excluída')).toEqual(['Bia']);
-    fireEvent.click(button('Remover de Vocal quem saiu do ministério'));
+    const remove = button('Remover de Vocal quem saiu do ministério');
+    remove.focus();
+    fireEvent.click(remove);
     await waitFor(() => expect(names('Vocal')).toEqual([]));
     expect(api.removeAssignment).toHaveBeenCalledWith('hajaluz', 's1', pair('saiu', 'vocal'));
     expect(screen.queryByRole('button', { name: 'Desfazer' })).toBeNull();
