@@ -222,7 +222,8 @@ Problema, quem ganha, como saberemos que deu certo.
   - **Só a interface muda**: Rules e Functions continuam as de produção, por isso o backend vai antes (§5.2).
   - Uma faixa "TESTE · #95" no topo, feita com tokens do design system, aparece só quando o build recebe `VITE_TEST_BANNER`.
   - Mostra uma entrega por vez. **A vez é marcada pela etiqueta `no-site-teste`**, que só um PR aberto pode ter. Quem encontra a etiqueta em outro PR espera na fila, e a seção mostra "na fila do site de teste, depois da #N". A etiqueta sai quando o PR entra na `develop` ou quando a entrega volta para correção [decisão minha]. A concorrência do GitHub Actions sozinha não basta, porque troca um disparo pendente pelo mais novo.
-- **Fluxo:**
+- **Atualização a cada mudança** [pedido da pessoa, 30/12/2026]: todo push de entrega que muda `apps/web/` ou `packages/` publica a branch no site de teste, sem pegar a etiqueta e sem segurar a entrega, a não ser que outro PR a tenha.
+- **Fluxo de quem espera o "ok":**
   1. A branch é atualizada com a `develop` e o CI passa.
   2. O orquestrador pega a vez (`no-site-teste`) e dispara o workflow do site de teste **sempre a partir da `main`** (`gh workflow run ... --ref main`), passando a branch e o número da issue como entradas. Assim o workflow que roda é o revisado, nunca uma versão alterada pela branch. Um job **sem segredos** faz o build da branch. Outro job, com a credencial, só publica esse build no Hosting do site de teste [decisão minha].
   3. A seção ganha o roteiro de 2 ou 3 passos, o status muda para "📱 Pronto para testar", a issue ganha `aguardando-voce` e sai um `PushNotification`.

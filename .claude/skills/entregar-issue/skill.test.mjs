@@ -202,6 +202,24 @@ test('janela do culto: limite de 16h30 a 23h59 e comandos para ler a hora', () =
   }
 });
 
+test('site de teste: atualizado a cada push que muda o app, sem segurar a entrega nem tirar quem espera o ok', () => {
+  assert.ok(sec('### Primeiro push').includes('Site de teste a cada mudança'), 'o push não leva ao site de teste');
+  const s = sec('## Site de teste a cada mudança');
+  for (const x of [
+    'gh workflow run site-teste.yml --ref main -f branch=<branch> -f issue=<n>',
+    'gh pr list --label no-site-teste --state open',
+    'depois de todo push',
+    'Não segura a entrega',
+    'subagentes não disparam',
+    'Se **outro** PR tem a etiqueta, a pessoa está testando aquela entrega: não dispare',
+    'não ponha `no-site-teste`',
+    '-- apps/web packages',
+    'usa os dados de produção: não crie, altere nem apague dados reais',
+  ]) {
+    assert.ok(s.includes(x), `site de teste sem "${x}"`);
+  }
+});
+
 test('teste no celular: site fixo, fila, pré-condição e aviso de dados de produção', () => {
   const t = sec('## Teste no celular');
   for (const x of [
