@@ -76,9 +76,9 @@ describe('redesign-agenda.css (issue 192)', () => {
     expect(code).not.toMatch(/\.role-/);
   });
 
-  it('o chip de músico é um alvo de 44 px e o indisponível usa os tokens de aviso', () => {
+  it('o chip de músico é um alvo de 44 px e o indisponível usa os tokens de erro', () => {
     expect(body('.escala-chip')).toMatch(/min-height:\s*44px/);
-    expect(body('.escala-chip--conflito')).toMatch(/background:\s*var\(--color-warn-soft\)/);
+    expect(body('.escala-chip--conflito')).toMatch(/background:\s*var\(--color-error-soft\)/);
     expect(body('.escala-aviso')).toMatch(/color:\s*var\(--color-warn\)/);
   });
 
@@ -104,6 +104,35 @@ describe('redesign-agenda.css (issue 192)', () => {
 
   it('o Desfazer com a nota da presença cresce em vez de cortar o texto', () => {
     expect(body('.undo-toast:has(.escala-desfazer-nota)')).toMatch(/height:\s*auto/);
+  });
+
+  it('voz em âmbar e banda em azul, no ícone da função e nas iniciais', () => {
+    for (const block of ['icone', 'avatar']) {
+      expect(code).toMatch(
+        new RegExp(`\\.equipe-${block}--voz[^}]*\\{[^}]*var\\(--color-accent-soft\\)`),
+      );
+      expect(code).toMatch(
+        new RegExp(`\\.equipe-${block}--banda[^}]*\\{[^}]*var\\(--color-info-soft\\)`),
+      );
+    }
+  });
+
+  it('na Nova escala só a lista rola; cabeçalho e rodapé ficam', () => {
+    expect(body('.passo-equipe')).toMatch(/overflow:\s*hidden/);
+    expect(body('.passo-lista')).toMatch(/overflow-y:\s*auto/);
+    expect(body('.passo-lista')).toMatch(/min-height:\s*0/);
+  });
+
+  it('ações novas são alvos de 44 px ou mais', () => {
+    expect(body('.equipe-add')).toMatch(/min-height:\s*44px/);
+    expect(body('.passo-editar')).toMatch(/height:\s*44px/);
+    expect(body('.passo-repetir')).toMatch(/min-height:\s*44px/);
+    expect(body('.seletor-pessoa')).toMatch(/min-height:\s*60px/);
+    expect(body('.funcao-opcao > span')).toMatch(/min-height:\s*46px/);
+  });
+
+  it('a opção de seção ou ícone mostra o foco do rádio escondido', () => {
+    expect(body('.funcao-opcao input:focus-visible + span')).toMatch(/outline:\s*2px solid/);
   });
 
   it('o main.tsx importa a folha', () => {

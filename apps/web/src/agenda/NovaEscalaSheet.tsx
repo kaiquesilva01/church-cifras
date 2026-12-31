@@ -3,13 +3,21 @@ import { useFocusTrap } from '../viewer/useFocusTrap';
 import type { AgendaApi } from './agendaApi';
 import type { AssignmentPair } from './assignments';
 import { EscalaTeamStep, type EscalaTeam } from './EscalaTeamStep';
+import { UndoToast } from '../ui/UndoToast';
+import { CalendarIcon, PencilIcon, RepeatIcon } from './icons';
+import { lastTeam } from './lastTeam';
 import { MemberPickerDialog } from './MemberPickerDialog';
+import { NovaFuncaoSheet } from './NovaFuncaoSheet';
+import { ScheduleCreatedDialog, type CreatedSchedule } from './ScheduleCreatedDialog';
+import { shortDate } from './scheduleDate';
 import {
   checkScheduleDate,
   checkScheduleTime,
   checkScheduleTitle,
   SCHEDULE_TITLE_MAX,
 } from './schedules';
+import { memberLabel } from './memberLabel';
+import { insertRole } from './roles';
 import type { Role } from './types';
 
 export interface NovaEscalaSheetProps {
@@ -18,8 +26,10 @@ export interface NovaEscalaSheetProps {
   createdBy: string;
   returnTo?: HTMLElement | null;
   onClose: () => void;
-  /** A página recarrega a lista; a folha fecha antes. */
+  /** Gravou: a página recarrega a lista. A confirmação continua aberta até `onClose` ou `onOpen`. */
   onCreated: () => void;
+  /** "Continuar editando": abre a escala criada. */
+  onOpen: (scheduleId: string) => void;
 }
 
 interface FieldErrors {
@@ -34,7 +44,10 @@ const TITLE_MESSAGES = {
 } as const;
 export const CREATE_FALLBACK = 'Não foi possível criar a escala. Tente de novo.';
 const OFFLINE = 'Sem conexão. Conecte-se à internet para criar a escala.';
+const REPEAT_FALLBACK = 'Não foi possível buscar a última equipe. Tente de novo.';
 const ignoreEscape = () => undefined;
+
+const people = (n: number) => `${n} ${n === 1 ? 'pessoa' : 'pessoas'}`;
 
 /** Folha Nova escala em dois passos: os dados da escala e quem vai servir. Só grava no fim. */
 export function NovaEscalaSheet({
@@ -44,6 +57,7 @@ export function NovaEscalaSheet({
   returnTo,
   onClose,
   onCreated,
+  onOpen,
 }: NovaEscalaSheetProps) {
   const base = useId();
   const titleId = `${base}-sheet-title`;
@@ -63,14 +77,23 @@ export function NovaEscalaSheet({
   const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState<AssignmentPair[]>([]);
   const [picker, setPicker] = useState<{ role: Role; opener: HTMLElement } | null>(null);
+  const [newRole, setNewRole] = useState<{ opener: HTMLElement } | null>(null);
+  const [repeating, setRepeating] = useState(false);
+  /** Resposta do Repetir quando ele não preenche nada. */
+  const [note, setNote] = useState<string | null>(null);
+  /** Última remoção ou preenchimento, com a equipe de antes. Some na mudança seguinte. */
+  const [undo, setUndo] = useState<{ message: string; before: AssignmentPair[] } | null>(null);
+  const [created, setCreated] = useState<CreatedSchedule | null>(null);
   /** Campo que recebe o foco no passo 1: Título ao abrir, Data ao voltar do passo 2. */
   const formFocusRef = useRef(titleRef);
 
-  // Com o seletor aberto por cima, Esc e Tab são dele.
+  // Com outra folha aberta por cima, Esc e Tab são dela.
+  const covered = picker !== null || newRole !== null || created !== null;
+  const locked = busy || repeating;
   useFocusTrap(rootRef, {
-    onEscape: picker ? ignoreEscape : onClose,
-    trap: picker === null,
-    busy,
+    onEscape: covered ? ignoreEscape : onClose,
+    trap: !covered,
+    busy: locked,
     opener: returnTo,
   });
   useEffect(() => {
@@ -100,6 +123,55 @@ export function NovaEscalaSheet({
     };
   }, [api, ministryId, date, step, attempt]);
 
+  // Na ordem da tela, e só quem ainda aparece nela (função ou pessoa pode ter saído no meio).
+  const pairs = !team
+    ? []
+    : team.roles.flatMap((role) =>
+        selected.filter(
+          (pair) => pair.roleId === role.id && team.members.some((m) => m.uid === pair.memberId),
+        ),
+      );
+  const filled = new Set(pairs.map((p) => p.roleId)).size;
+  const headcount = new Set(pairs.map((p) => p.memberId)).size;
+  const total = team?.roles.length ?? 0;
+
+  function changeTeam(next: AssignmentPair[], undoMessage?: string) {
+    setUndo(undoMessage ? { message: undoMessage, before: selected } : null);
+    setNote(null);
+    setSelected(next);
+  }
+
+  async function repeatLast() {
+    if (!team || locked) return;
+    const empty = team.roles.filter((role) => !pairs.some((p) => p.roleId === role.id));
+    if (empty.length === 0) {
+      setNote('Todas as funções já estão preenchidas.');
+      return;
+    }
+    setNote(null);
+    setRepeating(true);
+    try {
+      const last = await lastTeam(api, ministryId, { date, time });
+      const added = (last?.pairs ?? []).filter(
+        (p) =>
+          empty.some((role) => role.id === p.roleId) &&
+          team.members.some((m) => m.uid === p.memberId),
+      );
+      if (!last) setNote('Nenhuma escala anterior tem equipe para repetir.');
+      else if (added.length === 0) setNote('A última equipe não tem ninguém para o que falta.');
+      else {
+        changeTeam(
+          [...pairs, ...added],
+          `Equipe de “${last.schedule.title}” (${shortDate(last.schedule.date)}) repetida`,
+        );
+      }
+    } catch {
+      setNote(REPEAT_FALLBACK);
+    } finally {
+      setRepeating(false);
+    }
+  }
+
   function loadTeam() {
     setTeam(null);
     setLoadError(false);
@@ -109,7 +181,7 @@ export function NovaEscalaSheet({
 
   function onScrimClick(event: MouseEvent<HTMLDivElement>) {
     // Com alguém escolhido, um toque fora sem querer perderia a equipe.
-    if (event.target === event.currentTarget && !busy && selected.length === 0) onClose();
+    if (event.target === event.currentTarget && !locked && selected.length === 0) onClose();
   }
 
   function goToTeam(event: FormEvent<HTMLFormElement>) {
@@ -131,25 +203,23 @@ export function NovaEscalaSheet({
   }
 
   async function create() {
-    if (busy || !team) return;
+    if (locked || !team) return;
     if (!navigator.onLine) {
       setServerError(OFFLINE);
       return;
     }
-    // Na ordem da tela, e só quem ainda aparece nela (função ou pessoa pode ter saído no meio).
-    const pairs = team.roles.flatMap((role) =>
-      selected.filter(
-        (pair) => pair.roleId === role.id && team.members.some((m) => m.uid === pair.memberId),
-      ),
-    );
     setBusy(true);
+    setUndo(null);
     setServerError(null);
     try {
-      await api.createScheduleWithAssignments(
+      const schedule = { title: title.trim(), date, time };
+      const id = await api.createScheduleWithAssignments(
         ministryId,
-        { title: title.trim(), date, time, createdBy },
+        { ...schedule, createdBy },
         pairs,
       );
+      setBusy(false);
+      setCreated({ ...schedule, id, pairs });
       onCreated();
     } catch {
       setBusy(false);
@@ -157,6 +227,18 @@ export function NovaEscalaSheet({
       loadTeam();
       setServerError(CREATE_FALLBACK);
     }
+  }
+
+  if (created && team) {
+    return (
+      <ScheduleCreatedDialog
+        created={created}
+        team={team}
+        opener={returnTo ?? null}
+        onClose={onClose}
+        onOpen={() => onOpen(created.id)}
+      />
+    );
   }
 
   return (
@@ -168,14 +250,79 @@ export function NovaEscalaSheet({
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
-          className="sheet"
+          className={step === 1 ? 'sheet' : 'sheet passo-equipe'}
         >
           <span className="sheet-handle" aria-hidden="true" />
-          <div>
-            <p className="section-eyebrow">Passo {step} de 2</p>
-            <h2 id={titleId} className="sheet-title">
-              {step === 1 ? 'Nova escala' : 'Quem vai servir'}
-            </h2>
+          <div className="passo-topo">
+            <div className="passo-linha">
+              <span className="passo-barras" aria-hidden="true">
+                <span className="passo-barra passo-barra--feita" />
+                <span className={step === 2 ? 'passo-barra passo-barra--feita' : 'passo-barra'} />
+              </span>
+              <p className="section-eyebrow">Passo {step} de 2</p>
+              {step === 2 && (
+                <button
+                  type="button"
+                  className="dialog-close"
+                  aria-label="Fechar"
+                  onClick={onClose}
+                  disabled={locked}
+                >
+                  <span aria-hidden="true">×</span>
+                </button>
+              )}
+            </div>
+            <div className="passo-titulo">
+              <h2 id={titleId} className="sheet-title">
+                {step === 1 ? 'Nova escala' : 'Quem vai servir'}
+              </h2>
+              {step === 2 && total > 0 && (
+                <span className="equipe-contagem">
+                  {headcount === 0
+                    ? `${filled}/${total} funções`
+                    : `${filled}/${total} · ${people(headcount)}`}
+                </span>
+              )}
+            </div>
+            {step === 2 && (
+              <div className="passo-contexto">
+                <CalendarIcon />
+                <span className="passo-contexto-texto">
+                  {title.trim()} · {shortDate(date)} · {time}
+                </span>
+                <button
+                  type="button"
+                  className="passo-editar"
+                  aria-label="Editar título, data e horário"
+                  onClick={() => setStep(1)}
+                  disabled={locked}
+                >
+                  <PencilIcon />
+                </button>
+              </div>
+            )}
+            {step === 2 && total > 0 && (
+              <div className="passo-progresso">
+                <span className="passo-trilho" aria-hidden="true">
+                  <span style={{ width: `${Math.round((filled / total) * 100)}%` }} />
+                </span>
+                <button
+                  type="button"
+                  className="passo-repetir"
+                  onClick={() => void repeatLast()}
+                  disabled={locked}
+                  aria-busy={repeating}
+                >
+                  <RepeatIcon />
+                  Repetir última equipe
+                </button>
+              </div>
+            )}
+            {step === 2 && (
+              <p role="status" className={note ? 'passo-nota' : 'sr-only'}>
+                {note}
+              </p>
+            )}
           </div>
           {step === 1 ? (
             <form className="gestao-sheet-form" onSubmit={goToTeam} noValidate>
@@ -243,38 +390,89 @@ export function NovaEscalaSheet({
             </form>
           ) : (
             <>
-              <EscalaTeamStep
-                team={team}
-                loadError={loadError}
-                onRetry={() => {
-                  loadTeam();
-                  // O botão some: o foco fica na folha.
-                  rootRef.current?.focus();
-                }}
-                selected={selected}
-                disabled={busy}
-                onAdd={(role, opener) => setPicker({ role, opener })}
-                onRemove={(pair) => setSelected((prev) => prev.filter((p) => p !== pair))}
-              />
-              {serverError && (
-                <p role="alert" className="error-box">
-                  {serverError}
-                </p>
-              )}
-              <div className="sheet-actions">
-                <button type="button" className="btn" onClick={() => setStep(1)} disabled={busy}>
-                  Voltar
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-primary sheet-actions-primary"
-                  onClick={() => void create()}
-                  disabled={busy || loadError || !team}
-                  aria-busy={busy}
-                >
-                  Criar escala
-                </button>
+              <div className="passo-lista">
+                <EscalaTeamStep
+                  team={team}
+                  loadError={loadError}
+                  onRetry={() => {
+                    loadTeam();
+                    // O botão some: o foco fica na folha.
+                    rootRef.current?.focus();
+                  }}
+                  selected={selected}
+                  disabled={locked}
+                  onAdd={(role, opener) => setPicker({ role, opener })}
+                  onRemove={(pair) => {
+                    const person = team?.members.find((m) => m.uid === pair.memberId);
+                    changeTeam(
+                      selected.filter((p) => p !== pair),
+                      `${person ? memberLabel(person) : 'Integrante'} removido`,
+                    );
+                  }}
+                />
+                {team && (
+                  <button
+                    type="button"
+                    className="equipe-nova-funcao"
+                    disabled={locked}
+                    onClick={(event) => setNewRole({ opener: event.currentTarget })}
+                  >
+                    + Nova função
+                  </button>
+                )}
               </div>
+              <div className="passo-rodape">
+                {team && !serverError && (
+                  <p className="passo-resumo">
+                    {headcount === 0
+                      ? 'Você pode criar vazia e definir a equipe depois'
+                      : `${people(headcount)} em ${filled}/${total} funções`}
+                  </p>
+                )}
+                {serverError && (
+                  <p role="alert" className="error-box">
+                    {serverError}
+                  </p>
+                )}
+                <div className="sheet-actions">
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => setStep(1)}
+                    disabled={locked}
+                  >
+                    Voltar
+                  </button>
+                  <button
+                    type="button"
+                    className={
+                      team && headcount === 0
+                        ? 'btn sheet-actions-primary passo-criar-vazia'
+                        : 'btn btn-primary sheet-actions-primary'
+                    }
+                    onClick={() => void create()}
+                    disabled={locked || loadError || !team}
+                    aria-busy={busy}
+                  >
+                    {team && headcount === 0 ? 'Criar vazia' : 'Criar escala'}
+                  </button>
+                </div>
+              </div>
+              {undo && (
+                <UndoToast
+                  key={undo.message}
+                  message={undo.message}
+                  actionLabel="Desfazer"
+                  onAction={() => {
+                    changeTeam(undo.before);
+                    rootRef.current?.focus();
+                  }}
+                  onExpire={() => {
+                    if (document.activeElement?.closest('.undo-toast')) rootRef.current?.focus();
+                    setUndo(null);
+                  }}
+                />
+              )}
             </>
           )}
         </div>
@@ -282,17 +480,33 @@ export function NovaEscalaSheet({
       {picker && team && (
         <MemberPickerDialog
           role={picker.role}
+          roles={team.roles}
           members={team.members}
           away={team.away}
-          assignedIds={
-            new Set(selected.filter((p) => p.roleId === picker.role.id).map((p) => p.memberId))
-          }
+          assigned={selected}
           opener={picker.opener}
-          onPick={(memberId) => {
-            setSelected((prev) => [...prev, { memberId, roleId: picker.role.id }]);
+          onPick={(memberIds) => {
+            changeTeam([
+              ...selected,
+              ...memberIds.map((memberId) => ({ memberId, roleId: picker.role.id })),
+            ]);
             setPicker(null);
           }}
           onClose={() => setPicker(null)}
+        />
+      )}
+      {newRole && team && (
+        <NovaFuncaoSheet
+          api={api}
+          ministryId={ministryId}
+          createdBy={createdBy}
+          existingIds={new Set(team.roles.map((r) => r.id))}
+          returnTo={newRole.opener}
+          onClose={() => setNewRole(null)}
+          onCreated={(role) => {
+            setTeam({ ...team, roles: insertRole(team.roles, role) });
+            setNewRole(null);
+          }}
         />
       )}
     </>

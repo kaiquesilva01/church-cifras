@@ -44,3 +44,8 @@ export function roleSummary(memberRoles: readonly string[], roles: readonly Role
   const hasOrphan = memberRoles.some((id) => !roles.some((r) => r.id === id));
   return hasOrphan ? 'Função excluída' : 'Sem função';
 }
+
+/** Põe a função recém-criada no lugar dela, na ordem de `listRoles`. */
+export function insertRole(roles: readonly Role[], role: Role): Role[] {
+  return [...roles, role].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}

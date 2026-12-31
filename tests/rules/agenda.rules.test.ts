@@ -183,13 +183,50 @@ describe('roles', () => {
     );
   });
 
-  it('nega recriar função já existente (sem update)', async () => {
+  it('nega recriar função já existente', async () => {
     await assertFails(
       setDoc(doc(db(ADMIN), `${H}/roles/guitarra`), { ...novo(), name: 'Guitarra 2' }),
     );
   });
 
-  it('nega update de função mesmo para admin (renomear = excluir e criar)', async () => {
+  it('admin cria função com seção e ícone', async () => {
+    await assertSucceeds(
+      setDoc(doc(db(ADMIN), `${H}/roles/saxofonista`), {
+        ...novo(),
+        section: 'banda',
+        icon: 'sopro',
+      }),
+    );
+  });
+
+  it.each([
+    ['seção desconhecida', { section: 'palco' }],
+    ['ícone desconhecido', { icon: 'https://exemplo/x.svg' }],
+    ['ícone que não é texto', { icon: 7 }],
+  ])('nega %s, ao criar e ao mudar', async (_nome, look) => {
+    await assertFails(setDoc(doc(db(ADMIN), `${H}/roles/saxofonista`), { ...novo(), ...look }));
+    await assertFails(updateDoc(doc(db(ADMIN), `${H}/roles/guitarra`), look));
+  });
+
+  it('admin muda seção e ícone de função criada antes dos campos', async () => {
+    await assertSucceeds(
+      updateDoc(doc(db(ADMIN), `${H}/roles/guitarra`), { section: 'banda', icon: 'violao' }),
+    );
+  });
+
+  it('nega mudar o nome junto com o ícone', async () => {
+    await assertFails(
+      updateDoc(doc(db(ADMIN), `${H}/roles/guitarra`), { icon: 'violao', name: 'Violão' }),
+    );
+  });
+
+  it('nega membro e pessoa de outro ministério mudando o ícone', async () => {
+    for (const uid of [MEMBER, OUTSIDER]) {
+      await assertFails(updateDoc(doc(db(uid), `${H}/roles/guitarra`), { icon: 'violao' }));
+    }
+  });
+
+  it('nega mudar o nome da função mesmo para admin (renomear = excluir e criar)', async () => {
     await assertFails(updateDoc(doc(db(ADMIN), `${H}/roles/guitarra`), { name: 'Violão' }));
   });
 

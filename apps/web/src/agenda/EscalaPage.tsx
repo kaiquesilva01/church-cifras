@@ -1,17 +1,25 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { todayLocal } from '../setlists/dates';
 import { BackChevronIcon } from '../setlists/icons';
-import { dayMonthLabel, weekdayName } from '../ui/screenDate';
+import { TrashIcon } from '../ui/menuIcons';
 import { UndoToast } from '../ui/UndoToast';
 import { ConfirmDialog } from '../viewer/ConfirmDialog';
 import type { AgendaApi, MemberEntry } from './agendaApi';
 import { assignmentId, type AssignmentPair } from './assignments';
+import { CalendarIcon, ClockIcon, RoleGlyph, RoleTile, ShareIcon } from './icons';
 import { MemberPickerDialog } from './MemberPickerDialog';
 import { memberLabel } from './memberLabel';
+import { NovaFuncaoSheet } from './NovaFuncaoSheet';
+import { PersonAvatar } from './PersonAvatar';
 import { refusedText, type PresenceAnswer, type TeamEntry } from './presence';
 import { PresenceBadge } from './PresenceBadge';
 import { PresenceHint, PresenceRow, RefusedNotice } from './PresenceRow';
+import { iconOf, rolesBySection, sectionOf, type RoleSectionGroup } from './roleLook';
+import { insertRole } from './roles';
+import { shortDate } from './scheduleDate';
+import { scheduleText } from './scheduleText';
+import { ShareScheduleDialog } from './ShareScheduleDialog';
 import { teamGroups, type TeamRow } from './team';
 import type { Role, Schedule } from './types';
 
@@ -52,14 +60,9 @@ async function loadSchedule(
   return schedule && { schedule, pairs, roles, members };
 }
 
-/** `27 Dez`, com o ano quando não é o atual. */
-function shortDay(date: string): string {
-  const { day, month } = dayMonthLabel(date);
-  const year = date.slice(0, 4);
-  return year === String(new Date().getFullYear()) ? `${day} ${month}` : `${day} ${month} ${year}`;
-}
+const names = new Intl.ListFormat('pt-BR', { type: 'conjunction' });
 
-/** Tela de uma escala: a equipe por função. O admin ajusta a equipe e exclui a escala. */
+/** Tela de uma escala: a equipe por seção. O admin toca em Editar para ajustar a equipe ou excluir. */
 export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: EscalaPageProps) {
   const navigate = useNavigate();
   const base = useId();
@@ -80,6 +83,13 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
   const [undo, setUndo] = useState<{ pair: TeamEntry; name: string; role: Role } | null>(null);
   const [announce, setAnnounce] = useState('');
   const [refused, setRefused] = useState<string | null>(null);
+  /** Quem acabou de criar e tocou em "Continuar editando" já chega editando. */
+  const { state } = useLocation();
+  const [editing, setEditing] = useState(
+    () => (state as { editing?: boolean } | null)?.editing === true,
+  );
+  const [sharing, setSharing] = useState<HTMLElement | null>(null);
+  const [newRole, setNewRole] = useState<HTMLElement | null>(null);
   const [confirming, setConfirming] = useState<HTMLElement | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -171,7 +181,8 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
   }
 
   const { schedule, pairs, roles, members } = data;
-  const day = `${weekdayName(schedule.date)} · ${shortDay(schedule.date)}`;
+  const day = shortDate(schedule.date);
+  const isEditing = isAdmin && editing;
   const allGroups = teamGroups(pairs, roles, members);
   // O membro só vê gente: função vazia e atribuição órfã são assunto do admin.
   const groups = isAdmin
@@ -180,7 +191,10 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
         .filter((g) => g.role !== null)
         .map((g) => ({ ...g, rows: g.rows.filter((row) => row.member !== null) }))
         .filter((g) => g.rows.length > 0);
-  const isEmpty = groups.every((g) => g.rows.length === 0);
+  const rowsOf = (role: Role) => groups.find((g) => g.role?.id === role.id)?.rows ?? [];
+  const orphans = groups.find((g) => g.role === null)?.rows ?? [];
+  const headcount = new Set(groups.flatMap((g) => g.rows.map((row) => row.pair.memberId))).size;
+  const sections = rolesBySection(roles);
   const mine = roles.flatMap((role) =>
     pairs
       .filter((p) => p.memberId === userId && p.roleId === role.id)
@@ -246,11 +260,17 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
     }
   }
 
-  async function add(pair: AssignmentPair, message: string): Promise<boolean> {
-    const ok = await save(pair.roleId, () => api.addAssignment(ministryId, schedule, userId, pair));
+  async function add(role: Role, memberIds: readonly string[], message: string) {
+    const added = memberIds.map((memberId) => ({ memberId, roleId: role.id }));
+    const ok = await save(role.id, async () => {
+      for (const pair of added) await api.addAssignment(ministryId, schedule, userId, pair);
+    });
     if (!ok) return false;
     setUndo(null);
-    setPairs((prev) => [...prev.filter((p) => !samePair(p, pair)), { ...pair, status: 'pending' }]);
+    setPairs((prev) => [
+      ...prev.filter((p) => !added.some((pair) => samePair(p, pair))),
+      ...added.map((pair) => ({ ...pair, status: 'pending' as const })),
+    ]);
     setAnnounce(message);
     return true;
   }
@@ -291,14 +311,177 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
     }
   }
 
+  /** Quem está na escala, com a mesma informação na leitura e na edição. */
+  function personText({ pair, member }: TeamRow, roleName: string | null) {
+    const reason = away?.get(pair.memberId);
+    return (
+      <div className="equipe-pessoa-texto">
+        {roleName !== null && <span className="equipe-pessoa-funcao">{roleName}</span>}
+        <span className={member ? 'equipe-pessoa-nome' : 'equipe-pessoa-nome escala-saiu'}>
+          {member ? memberLabel(member) : 'Saiu do ministério'}
+          {pair.memberId === userId && ' (você)'}
+        </span>
+        <span className="escala-selos">
+          <PresenceBadge status={pair.status} />
+          {away?.has(pair.memberId) && (
+            <span className="pill pill-red">Indisponível nessa data</span>
+          )}
+        </span>
+        {reason && <span className="indisp-reason">{reason}</span>}
+      </div>
+    );
+  }
+  const nameOf = ({ member }: TeamRow) => (member ? memberLabel(member) : '?');
+
+  function readRow(row: TeamRow, role: Role | null) {
+    return (
+      <li key={assignmentId(row.pair)} className="equipe-pessoa">
+        <PersonAvatar name={nameOf(row)} tone={role ? sectionOf(role) : undefined} />
+        {personText(row, role?.name ?? 'Função excluída')}
+        {role && (
+          <span className="equipe-pessoa-icone">
+            <RoleGlyph icon={iconOf(role)} />
+          </span>
+        )}
+      </li>
+    );
+  }
+
+  function editRow(row: TeamRow, role: Role | null) {
+    const { pair, member } = row;
+    const from = role?.name ?? 'função excluída';
+    const isAway = away?.has(pair.memberId) ?? false;
+    return (
+      <li key={assignmentId(pair)} className="equipe-pessoa">
+        <PersonAvatar name={nameOf(row)} tone={role ? sectionOf(role) : undefined} size="md" />
+        {personText(row, null)}
+        <button
+          type="button"
+          className="funcao-trash escala-remover"
+          aria-label={
+            member
+              ? `Remover ${memberLabel(member)} de ${from}${isAway ? ', indisponível nessa data' : ''}`
+              : `Remover de ${from} quem saiu do ministério`
+          }
+          aria-disabled={saving}
+          onClick={() => void remove(row, role)}
+        >
+          <TrashIcon />
+        </button>
+      </li>
+    );
+  }
+
+  /** Cartão de uma função na edição; `null` junta quem está em função excluída. */
+  function editCard(role: Role | null, rows: readonly TeamRow[]) {
+    const id = `${base}-${role?.id ?? 'excluida'}`;
+    return (
+      <div key={id} role="group" aria-labelledby={id} className="equipe-funcao">
+        <div className="equipe-funcao-topo">
+          {role && <RoleTile role={role} />}
+          <h4 id={id} className="equipe-funcao-nome">
+            {role?.name ?? 'Função excluída'}
+          </h4>
+          <span className="equipe-funcao-total">({rows.length})</span>
+          {role && (
+            <button
+              type="button"
+              ref={(el) => {
+                if (el) addButtons.current.set(role.id, el);
+                else addButtons.current.delete(role.id);
+              }}
+              className="equipe-add equipe-add--destaque"
+              aria-label={`Adicionar em ${role.name}`}
+              disabled={away === null}
+              aria-disabled={saving}
+              onClick={(event) => {
+                if (!saving) setPicker({ role, opener: event.currentTarget });
+              }}
+            >
+              + Adicionar
+            </button>
+          )}
+        </div>
+        {rows.length > 0 ? (
+          <ul className="equipe-lista">{rows.map((row) => editRow(row, role))}</ul>
+        ) : (
+          <p className="equipe-vazia">Nenhum integrante nesta função.</p>
+        )}
+        {failure && failedIn(role) && (
+          <p role="alert" className="error-box">
+            {failure.text}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  function readSection({ section, label, roles: inSection }: RoleSectionGroup) {
+    const rows = inSection.flatMap((role) => rowsOf(role).map((row) => readRow(row, role)));
+    if (rows.length === 0) return null;
+    return (
+      <section key={section} aria-labelledby={`${base}-${section}`}>
+        <div className="equipe-secao-topo">
+          <h3 id={`${base}-${section}`} className="section-eyebrow">
+            {label}
+          </h3>
+          <span className="equipe-secao-total">{rows.length}</span>
+        </div>
+        <ul className="equipe-funcao equipe-lista">{rows}</ul>
+      </section>
+    );
+  }
+
+  const lines = sections
+    .flatMap((group) => group.roles)
+    .map((role) => ({
+      role: role.name,
+      names: rowsOf(role).flatMap(({ member }) => (member ? [memberLabel(member)] : [])),
+    }));
+
   return (
     <section className="setlist-page">
-      <BackLink />
+      <div className="setlist-header">
+        <BackLink />
+        <div className="setlist-header-actions">
+          <button
+            type="button"
+            className="escala-topo-btn escala-topo-btn--icone"
+            aria-label="Compartilhar escala"
+            onClick={(event) => setSharing(event.currentTarget)}
+          >
+            <ShareIcon />
+          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              className={
+                isEditing ? 'escala-topo-btn escala-topo-btn--concluir' : 'escala-topo-btn'
+              }
+              onClick={() => {
+                setFailure(null);
+                setEditing(!isEditing);
+              }}
+            >
+              {isEditing ? 'Concluir' : 'Editar'}
+            </button>
+          )}
+        </div>
+      </div>
       <div className="setlist-head">
-        <p className="setlist-eyebrow">{`${day} · ${schedule.time}`}</p>
         <h1 ref={titleRef} tabIndex={-1} className="page-title">
           {schedule.title}
         </h1>
+        <p className="escala-quando">
+          <span>
+            <CalendarIcon />
+            {day}
+          </span>
+          <span>
+            <ClockIcon />
+            {schedule.time}
+          </span>
+        </p>
       </div>
       <p role="status" className="sr-only">
         {announce}
@@ -323,9 +506,14 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
         </section>
       )}
 
-      <h2 className="section-eyebrow">Equipe</h2>
+      <div className="equipe-secao-topo">
+        <h2 className="section-eyebrow">Equipe</h2>
+        <span className="equipe-contagem">
+          {headcount} {headcount === 1 ? 'escalado' : 'escalados'}
+        </span>
+      </div>
       {/* A função em que se mexia pode ter sido excluída por outro admin: o aviso não some com ela. */}
-      {failure && !groups.some((g) => failedIn(g.role)) && (
+      {failure && (!isEditing || !groups.some((g) => failedIn(g.role))) && (
         <p role="alert" className="error-box">
           {failure.text}
         </p>
@@ -355,130 +543,117 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
           </Link>
         </div>
       ) : (
-        isEmpty && (
+        headcount === 0 &&
+        !isEditing && (
           <div className="empty-card">
             <p className="empty-card-title">Ninguém na escala ainda.</p>
             <p className="empty-card-text">
               {isAdmin
-                ? 'Toque em + Adicionar para escolher quem vai servir.'
+                ? 'Toque em Editar para escolher quem vai servir.'
                 : 'A equipe aparece aqui quando for montada.'}
             </p>
           </div>
         )
       )}
 
-      <div className="escala-funcoes">
-        {groups.map(({ role, rows }) => {
-          const groupId = `${base}-${role?.id ?? 'excluida'}`;
-          return (
-            <div key={groupId} role="group" aria-labelledby={groupId} className="escala-funcao">
-              <h3 id={groupId} className="escala-funcao-nome">
-                {role?.name ?? 'Função excluída'}
-              </h3>
-              {rows.length > 0 && (
-                <ul className="funcao-list">
-                  {rows.map((row) => {
-                    const { pair, member } = row;
-                    const isAway = away?.has(pair.memberId) ?? false;
-                    const reason = away?.get(pair.memberId);
-                    const from = role?.name ?? 'função excluída';
-                    return (
-                      <li key={assignmentId(pair)} className="funcao-row">
-                        <div className="indisp-row-text">
-                          <span
-                            className={member ? 'funcao-row-name' : 'funcao-row-name escala-saiu'}
-                          >
-                            {member ? memberLabel(member) : 'Saiu do ministério'}
-                            {pair.memberId === userId && ' (você)'}
-                          </span>
-                          <span className="escala-selos">
-                            <PresenceBadge status={pair.status} />
-                            {isAway && (
-                              <span className="pill pill-amber">Indisponível nessa data</span>
-                            )}
-                          </span>
-                          {reason && <span className="indisp-reason">{reason}</span>}
-                        </div>
-                        {isAdmin && (
-                          <button
-                            type="button"
-                            className="funcao-trash escala-remover"
-                            aria-label={
-                              member
-                                ? `Remover ${memberLabel(member)} de ${from}${isAway ? ', indisponível nessa data' : ''}`
-                                : `Remover de ${from} quem saiu do ministério`
-                            }
-                            aria-disabled={saving}
-                            onClick={() => void remove(row, role)}
-                          >
-                            <span aria-hidden="true">✕</span>
-                          </button>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-              {failure && failedIn(role) && (
-                <p role="alert" className="error-box">
-                  {failure.text}
-                </p>
-              )}
-              {isAdmin && role && (
-                <button
-                  type="button"
-                  ref={(el) => {
-                    if (el) addButtons.current.set(role.id, el);
-                    else addButtons.current.delete(role.id);
-                  }}
-                  className="funcao-add"
-                  aria-label={`Adicionar em ${role.name}`}
-                  disabled={away === null}
-                  aria-disabled={saving}
-                  onClick={(event) => {
-                    if (!saving) setPicker({ role, opener: event.currentTarget });
-                  }}
-                >
-                  + Adicionar
-                </button>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      {isAdmin && (
-        <button
-          type="button"
-          className="btn escala-excluir"
-          onClick={(event) => {
-            setDeleteError(null);
-            setConfirming(event.currentTarget);
-          }}
-        >
-          Excluir escala
-        </button>
+      {isEditing ? (
+        <div className="equipe-secoes">
+          {sections.map(({ section, label, roles: inSection }) => (
+            <section key={section} aria-labelledby={`${base}-${section}`}>
+              <div className="equipe-secao-topo">
+                <h3 id={`${base}-${section}`} className="section-eyebrow">
+                  {label}
+                </h3>
+              </div>
+              <div className="equipe-funcoes">
+                {inSection.map((role) => editCard(role, rowsOf(role)))}
+              </div>
+            </section>
+          ))}
+          {orphans.length > 0 && editCard(null, orphans)}
+          <button
+            type="button"
+            className="equipe-nova-funcao"
+            onClick={(event) => setNewRole(event.currentTarget)}
+          >
+            + Nova função
+          </button>
+          <button
+            type="button"
+            className="btn escala-excluir"
+            onClick={(event) => {
+              setDeleteError(null);
+              setConfirming(event.currentTarget);
+            }}
+          >
+            Excluir escala
+          </button>
+        </div>
+      ) : (
+        <div className="equipe-secoes">
+          {sections.map(readSection)}
+          {orphans.length > 0 && (
+            <section aria-labelledby={`${base}-orfas`}>
+              <div className="equipe-secao-topo">
+                <h3 id={`${base}-orfas`} className="section-eyebrow">
+                  Função excluída
+                </h3>
+              </div>
+              <ul className="equipe-funcao equipe-lista">
+                {orphans.map((row) => readRow(row, null))}
+              </ul>
+            </section>
+          )}
+          {isAdmin && headcount > 0 && (
+            <p className="equipe-dica">
+              Toque em <strong>Editar</strong> para gerenciar integrantes ou adicionar mais de uma
+              pessoa por função.
+            </p>
+          )}
+        </div>
       )}
 
+      {sharing && (
+        <ShareScheduleDialog
+          text={scheduleText(schedule, lines)}
+          opener={sharing}
+          onClose={() => setSharing(null)}
+        />
+      )}
+      {newRole && (
+        <NovaFuncaoSheet
+          api={api}
+          ministryId={ministryId}
+          createdBy={userId}
+          existingIds={new Set(roles.map((r) => r.id))}
+          returnTo={newRole}
+          onClose={() => setNewRole(null)}
+          onCreated={(role) => {
+            setData((prev) => prev && { ...prev, roles: insertRole(prev.roles, role) });
+            setNewRole(null);
+          }}
+        />
+      )}
       {picker && away && (
         <MemberPickerDialog
           role={picker.role}
+          roles={roles}
           members={members}
           away={away}
-          assignedIds={
-            new Set(pairs.filter((p) => p.roleId === picker.role.id).map((p) => p.memberId))
-          }
+          assigned={pairs}
           opener={picker.opener}
-          onPick={(memberId) => {
+          onPick={(memberIds) => {
             const { role } = picker;
-            const person = members.find((m) => m.uid === memberId);
+            const who = memberIds.flatMap((id) => {
+              const person = members.find((m) => m.uid === id);
+              return person ? [memberLabel(person)] : [];
+            });
             setPicker(null);
-            if (person) {
-              void add(
-                { memberId, roleId: role.id },
-                `${memberLabel(person)} entrou em ${role.name}.`,
-              );
-            }
+            void add(
+              role,
+              memberIds,
+              `${names.format(who)} ${who.length === 1 ? 'entrou' : 'entraram'} em ${role.name}.`,
+            );
           }}
           onClose={() => setPicker(null)}
         />
@@ -506,11 +681,12 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
             // Com outra gravação em curso, o toque não pode fechar o aviso sem desfazer.
             if (savingRef.current) return;
             const { pair, name, role } = undo;
-            const { memberId, roleId, status } = pair;
+            const { memberId, status } = pair;
             setUndo(null);
             focusAdd(role.id);
             void add(
-              { memberId, roleId },
+              role,
+              [memberId],
               status === 'pending'
                 ? `${name} voltou para ${role.name}.`
                 : `${name} voltou para ${role.name}, com a presença pendente.`,

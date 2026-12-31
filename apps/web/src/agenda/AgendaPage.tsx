@@ -187,10 +187,8 @@ export function AgendaPage({ api, ministryId, userId, isAdmin }: AgendaPageProps
           createdBy={userId}
           returnTo={opener}
           onClose={() => setCreating(false)}
-          onCreated={() => {
-            setCreating(false);
-            reload();
-          }}
+          onCreated={reload}
+          onOpen={(id) => void navigate(`/agenda/${id}`, { state: { editing: true } })}
         />
       )}
     </section>

@@ -101,6 +101,35 @@ describe('FuncoesPage', () => {
     expect(screen.queryByRole('button', { name: 'Guitarra' })).toBeNull();
   });
 
+  it('tocar na função muda a seção e o ícone', async () => {
+    const updateRoleLook = vi.fn(async () => undefined);
+    const api = fakeApi({ updateRoleLook });
+    renderPage(api);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Mudar seção e ícone de Backing Vocal' }),
+    );
+    const sheet = screen.getByRole('dialog', { name: 'Backing Vocal' });
+    expect(within(sheet).getByRole('radio', { name: 'Voz & Liderança' })).toBeChecked();
+    fireEvent.click(within(sheet).getByRole('radio', { name: 'Coral' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(updateRoleLook).toHaveBeenCalledWith('hajaluz', 'backing-vocal', {
+      section: 'voz',
+      icon: 'coral',
+    });
+    await waitFor(() => expect(api.listRoles).toHaveBeenCalledTimes(2));
+  });
+
+  it('erro ao mudar o ícone: avisa e a folha continua aberta', async () => {
+    renderPage(fakeApi({ updateRoleLook: vi.fn(async () => Promise.reject(new Error('rede'))) }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Mudar seção e ícone de Backing Vocal' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível salvar.');
+    expect(screen.getByRole('button', { name: 'Salvar' })).toBeEnabled();
+  });
+
   it('erro ao carregar: alerta e Tentar de novo recarrega', async () => {
     const listRoles = vi
       .fn<() => Promise<Role[]>>()
