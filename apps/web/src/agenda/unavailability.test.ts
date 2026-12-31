@@ -61,12 +61,24 @@ describe('groupPeriods', () => {
       item('2027-01-01', 'Viagem', 'bia'),
     ]);
     expect(periods).toEqual([
-      { memberId: 'ana', dates: ['2026-12-31', '2027-01-01'], reason: 'Viagem' },
-      { memberId: 'ana', dates: ['2027-01-02'], reason: 'Saúde' },
-      { memberId: 'ana', dates: ['2027-01-04'], reason: 'Saúde' },
-      { memberId: 'bia', dates: ['2027-01-01'], reason: 'Viagem' },
+      { memberId: 'ana', createdBy: 'ana', dates: ['2026-12-31', '2027-01-01'], reason: 'Viagem' },
+      { memberId: 'ana', createdBy: 'ana', dates: ['2027-01-02'], reason: 'Saúde' },
+      { memberId: 'ana', createdBy: 'ana', dates: ['2027-01-04'], reason: 'Saúde' },
+      { memberId: 'bia', createdBy: 'bia', dates: ['2027-01-01'], reason: 'Viagem' },
     ]);
   });
+});
+
+it('groupPeriods separa o que a pessoa registrou do que o admin registrou', () => {
+  const periods = groupPeriods([
+    item('2026-12-21'),
+    { ...item('2026-12-22'), createdBy: 'adm' },
+    { ...item('2026-12-23'), createdBy: 'adm' },
+  ]);
+  expect(periods.map((p) => [p.createdBy, p.dates.length])).toEqual([
+    ['ana', 1],
+    ['adm', 2],
+  ]);
 });
 
 it('groupPeriods abre outro cartão a cada 31 dias, para dar para editar', () => {
@@ -109,7 +121,7 @@ describe('datesBetween', () => {
 });
 
 describe('rótulos', () => {
-  const period = (...dates: string[]) => ({ memberId: 'ana', dates });
+  const period = (...dates: string[]) => ({ memberId: 'ana', createdBy: 'ana', dates });
 
   it('periodLabel: um dia, mesmo mês, mesmo ano e virada do ano', () => {
     expect(periodLabel(period('2026-12-31'))).toBe('Qui, 31 dez 2026');

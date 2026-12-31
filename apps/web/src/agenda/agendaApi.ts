@@ -48,6 +48,8 @@ export interface UnavailabilityChange {
   remove?: string[];
   /** Vazio ou ausente: sem motivo. */
   reason?: string;
+  /** Uid de quem registra as datas novas, quando não é a própria pessoa (o admin). */
+  createdBy?: string;
 }
 
 export interface RoleLook {
@@ -297,18 +299,22 @@ export function createAgendaApi({ db }: Pick<FirebaseServices, 'db'>): AgendaApi
       return snap.docs.map((d) => toUnavailability(d.id, d.data()));
     },
 
-    async saveUnavailability(ministryId, memberId, { add = [], update = [], remove = [], reason }) {
+    async saveUnavailability(
+      ministryId,
+      memberId,
+      { add = [], update = [], remove = [], reason, createdBy = memberId },
+    ) {
       const refOf = (date: string) =>
         doc(db, 'ministries', ministryId, 'unavailability', unavailabilityId(memberId, date));
       const batch = writeBatch(db);
       for (const date of remove) batch.delete(refOf(date));
       for (const date of update) batch.update(refOf(date), { reason: reason || deleteField() });
-      // createdBy é o próprio memberId: a Rule exige createdBy == memberId == request.auth.uid.
+      // A Rule exige createdBy == request.auth.uid: a própria pessoa ou o admin.
       for (const date of add) {
         batch.set(refOf(date), {
           memberId,
           date,
-          createdBy: memberId,
+          createdBy,
           createdAt: serverTimestamp(),
           ...(reason ? { reason } : {}),
         });

@@ -1288,6 +1288,12 @@
   appearance: none;
 }
 
+/* O seletor mantém a seta nativa, que diz que ali se escolhe. */
+.passo-dados select.input {
+  -webkit-appearance: auto;
+  appearance: auto;
+}
+
 .passo-dados .input::placeholder {
   color: var(--color-muted);
 }
