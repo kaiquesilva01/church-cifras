@@ -2,6 +2,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDocFromServer,
   getDocs,
   getDocsFromServer,
   query,
@@ -15,7 +16,7 @@ import {
 import type { FirebaseServices } from '../lib/firebase';
 import { assignmentId, splitAssignments, type AssignmentPair } from './assignments';
 import { compareSchedules } from './schedules';
-import type { Role, Schedule, Unavailability } from './types';
+import type { AssignmentStatus, Role, Schedule, Unavailability } from './types';
 
 export interface MemberEntry {
   uid: string;
@@ -27,8 +28,9 @@ export interface MemberEntry {
 }
 
 export interface AgendaApi {
-  listRoles(ministryId: string): Promise<Role[]>;
-  listMembers(ministryId: string): Promise<MemberEntry[]>;
+  /** Com `'server'`, falta de conexão vira erro em vez de lista vazia ou antiga do cache. */
+  listRoles(ministryId: string, source?: 'server'): Promise<Role[]>;
+  listMembers(ministryId: string, source?: 'server'): Promise<MemberEntry[]>;
   createRole(
     ministryId: string,
     input: { id: string; name: string; createdBy: string },
@@ -46,6 +48,18 @@ export interface AgendaApi {
   ): Promise<void>;
   deleteUnavailability(ministryId: string, id: string): Promise<void>;
   listSchedules(ministryId: string): Promise<Schedule[]>;
+  /** Do servidor, como `listAssignments`. `null` quando a escala não existe (ou já foi excluída). */
+  getSchedule(ministryId: string, scheduleId: string): Promise<Schedule | null>;
+  listAssignments(ministryId: string, scheduleId: string): Promise<AssignmentPair[]>;
+  addAssignment(
+    ministryId: string,
+    schedule: Pick<Schedule, 'id' | 'date'>,
+    createdBy: string,
+    pair: AssignmentPair,
+  ): Promise<void>;
+  removeAssignment(ministryId: string, scheduleId: string, pair: AssignmentPair): Promise<void>;
+  /** Exclui a escala e todas as atribuições dela. */
+  deleteSchedule(ministryId: string, scheduleId: string): Promise<void>;
   /** Cria a escala com quem vai servir. Se o servidor recusa uma parte, desfaz o que gravou e repassa o erro. */
   createScheduleWithAssignments(
     ministryId: string,
@@ -93,21 +107,48 @@ function toSchedule(id: string, data: DocumentData): Schedule {
   };
 }
 
+/** Atribuição nova, com as cópias da escala que a Rule confere. */
+function newAssignment(
+  ministryId: string,
+  schedule: Pick<Schedule, 'id' | 'date'>,
+  createdBy: string,
+  { memberId, roleId }: AssignmentPair,
+) {
+  return {
+    memberId,
+    roleId,
+    ministryId,
+    scheduleId: schedule.id,
+    date: schedule.date,
+    status: 'pending' satisfies AssignmentStatus,
+    createdBy,
+    createdAt: serverTimestamp(),
+  };
+}
+
 /** Leituras e escritas pelo SDK; as Rules fazem a checagem (sem Cloud Function). */
 export function createAgendaApi({ db }: Pick<FirebaseServices, 'db'>): AgendaApi {
   const roleDoc = (ministryId: string, roleId: string) =>
     doc(db, 'ministries', ministryId, 'roles', roleId);
+  const scheduleDoc = (ministryId: string, scheduleId: string) =>
+    doc(db, 'ministries', ministryId, 'schedules', scheduleId);
+  const assignmentsOf = (ministryId: string, scheduleId: string) =>
+    collection(db, 'ministries', ministryId, 'schedules', scheduleId, 'assignments');
+  const assignmentDoc = (ministryId: string, scheduleId: string, pair: AssignmentPair) =>
+    doc(db, 'ministries', ministryId, 'schedules', scheduleId, 'assignments', assignmentId(pair));
 
   return {
-    async listRoles(ministryId) {
-      const snap = await getDocs(collection(db, 'ministries', ministryId, 'roles'));
+    async listRoles(ministryId, source) {
+      const read = source === 'server' ? getDocsFromServer : getDocs;
+      const snap = await read(collection(db, 'ministries', ministryId, 'roles'));
       return snap.docs
         .map((d) => toRole(d.id, d.data()))
         .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
     },
 
-    async listMembers(ministryId) {
-      const snap = await getDocs(collection(db, 'ministries', ministryId, 'members'));
+    async listMembers(ministryId, source) {
+      const read = source === 'server' ? getDocsFromServer : getDocs;
+      const snap = await read(collection(db, 'ministries', ministryId, 'members'));
       return snap.docs
         .map((d) => {
           const data = d.data();
@@ -190,19 +231,54 @@ export function createAgendaApi({ db }: Pick<FirebaseServices, 'db'>): AgendaApi
       return snap.docs.map((d) => toSchedule(d.id, d.data())).sort(compareSchedules);
     },
 
+    async getSchedule(ministryId, scheduleId) {
+      const snap = await getDocFromServer(scheduleDoc(ministryId, scheduleId));
+      return snap.exists() ? toSchedule(snap.id, snap.data()) : null;
+    },
+
+    async listAssignments(ministryId, scheduleId) {
+      // Do servidor: sem conexão, o cache diria que não há ninguém na escala em vez de dar erro.
+      const snap = await getDocsFromServer(assignmentsOf(ministryId, scheduleId));
+      return snap.docs.map((d) => {
+        const data = d.data();
+        return { memberId: text(data.memberId) ?? '', roleId: text(data.roleId) ?? '' };
+      });
+    },
+
+    async addAssignment(ministryId, schedule, createdBy, pair) {
+      await setDoc(
+        assignmentDoc(ministryId, schedule.id, pair),
+        newAssignment(ministryId, schedule, createdBy, pair),
+      );
+    },
+
+    async removeAssignment(ministryId, scheduleId, pair) {
+      await deleteDoc(assignmentDoc(ministryId, scheduleId, pair));
+    },
+
+    async deleteSchedule(ministryId, scheduleId) {
+      // Do servidor: o cache pode não ter quem outro admin escalou, e sobraria atribuição sem escala.
+      const team = await getDocsFromServer(assignmentsOf(ministryId, scheduleId));
+      const batch = writeBatch(db);
+      batch.delete(scheduleDoc(ministryId, scheduleId));
+      for (const d of team.docs) batch.delete(d.ref);
+      await batch.commit();
+      // Quem foi escalado entre a leitura e o lote. Com a escala apagada, a Rule nega atribuição nova.
+      // A exclusão já valeu: uma falha aqui não vira erro para a pessoa.
+      try {
+        const late = await getDocsFromServer(assignmentsOf(ministryId, scheduleId));
+        if (late.docs.length === 0) return;
+        const cleanup = writeBatch(db);
+        for (const d of late.docs) cleanup.delete(d.ref);
+        await cleanup.commit();
+      } catch {
+        // Sobra no máximo uma atribuição sem escala, que nenhuma tela mostra.
+      }
+    },
+
     async createScheduleWithAssignments(ministryId, schedule, assignments) {
       // Id automático (D3): a Rule não restringe o id do documento.
       const scheduleRef = doc(collection(db, 'ministries', ministryId, 'schedules'));
-      const assignmentRef = (pair: AssignmentPair) =>
-        doc(
-          db,
-          'ministries',
-          ministryId,
-          'schedules',
-          scheduleRef.id,
-          'assignments',
-          assignmentId(pair),
-        );
       const { title, date, time, createdBy } = schedule;
       const [first = [], ...rest] = splitAssignments(assignments);
 
@@ -212,16 +288,10 @@ export function createAgendaApi({ db }: Pick<FirebaseServices, 'db'>): AgendaApi
           batch.set(scheduleRef, { title, date, time, createdBy, createdAt: serverTimestamp() });
         }
         for (const pair of pairs) {
-          batch.set(assignmentRef(pair), {
-            memberId: pair.memberId,
-            roleId: pair.roleId,
-            ministryId,
-            scheduleId: scheduleRef.id,
-            date,
-            status: 'pending',
-            createdBy,
-            createdAt: serverTimestamp(),
-          });
+          batch.set(
+            assignmentDoc(ministryId, scheduleRef.id, pair),
+            newAssignment(ministryId, { id: scheduleRef.id, date }, createdBy, pair),
+          );
         }
         return batch.commit();
       };
@@ -232,7 +302,9 @@ export function createAgendaApi({ db }: Pick<FirebaseServices, 'db'>): AgendaApi
       } catch (error) {
         // Apaga todas, não só as confirmadas: um lote pode ter gravado sem a resposta chegar.
         const undo = writeBatch(db);
-        for (const pair of [first, ...rest].flat()) undo.delete(assignmentRef(pair));
+        for (const pair of [first, ...rest].flat()) {
+          undo.delete(assignmentDoc(ministryId, scheduleRef.id, pair));
+        }
         undo.delete(scheduleRef);
         await undo.commit().catch(() => undefined);
         throw error;

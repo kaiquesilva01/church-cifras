@@ -416,21 +416,18 @@ export async function deleteRole(id: string): Promise<void> {
 
 type FirestoreDoc = { name: string; fields: Record<string, { stringValue?: string }> };
 
-/** Atribuições gravadas na escala com esse título (nenhuma tela as mostra até a #198). */
+/** Atribuições gravadas de uma escala, direto do emulador (também de uma escala já excluída). */
 export async function assignmentsOf(
-  title: string,
+  scheduleId: string,
 ): Promise<Array<{ roleId?: string; date?: string; status?: string }>> {
-  const list = async (path: string): Promise<FirestoreDoc[]> => {
-    const response = await ok(
-      await fetch(`http://localhost:8080/v1/${path}?pageSize=300`, { headers: OWNER }),
-      `list ${path}`,
-    );
-    return ((await response.json()) as { documents?: FirestoreDoc[] }).documents ?? [];
-  };
-  const schedules = await list(`${DOC_ROOT}/ministries/${HAJALUZ}/schedules`);
-  const schedule = schedules.find((d) => d.fields.title?.stringValue === title);
-  if (!schedule) throw new Error(`schedule ${title} not found`);
-  return (await list(`${schedule.name}/assignments`)).map(({ fields }) => ({
+  const response = await ok(
+    await fetch(`${DOCS}/ministries/${HAJALUZ}/schedules/${scheduleId}/assignments?pageSize=300`, {
+      headers: OWNER,
+    }),
+    `list assignments of ${scheduleId}`,
+  );
+  const { documents = [] } = (await response.json()) as { documents?: FirestoreDoc[] };
+  return documents.map(({ fields }) => ({
     roleId: fields.roleId?.stringValue,
     date: fields.date?.stringValue,
     status: fields.status?.stringValue,

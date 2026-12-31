@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { dayEyebrow } from '../ui/screenDate';
 import type { AgendaApi } from './agendaApi';
@@ -25,6 +25,19 @@ export function AgendaPage({ api, ministryId, createdBy, isAdmin }: AgendaPagePr
   const [attempt, setAttempt] = useState(0);
   const [creating, setCreating] = useState(false);
   const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const navigate = useNavigate();
+  const { state } = useLocation();
+  /** Aviso de quem volta para cá (ex.: "Escala excluída."), uma vez só. */
+  const [notice] = useState(() => (state as { notice?: string } | null)?.notice ?? null);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (notice === null) return;
+    noticeRef.current?.focus();
+    // Tira do histórico: recarregar ou voltar não repete o aviso.
+    void navigate('.', { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao chegar.
+  }, []);
 
   useEffect(() => {
     // A aba Minha Escala não lê nada nesta entrega (#197 traz a lista e a presença).
@@ -60,6 +73,11 @@ export function AgendaPage({ api, ministryId, createdBy, isAdmin }: AgendaPagePr
           </>
         }
       />
+      {notice && !minhaEscala && (
+        <p ref={noticeRef} tabIndex={-1} role="status" className="notice">
+          {notice}
+        </p>
+      )}
       <nav aria-label="Seções" className="tabs">
         <Link to="/agenda" className="tab" aria-current={minhaEscala ? undefined : 'page'}>
           Agenda
@@ -75,8 +93,8 @@ export function AgendaPage({ api, ministryId, createdBy, isAdmin }: AgendaPagePr
 
       {minhaEscala ? (
         <div className="empty-card">
-          <p className="empty-card-title">Nenhuma escala ainda.</p>
-          <p className="empty-card-text">Quando você for escalado, aparece aqui.</p>
+          <p className="empty-card-title">Em breve: suas escalas aqui</p>
+          <p className="empty-card-text">Para ver a equipe, abra a aba Agenda e toque na escala.</p>
         </div>
       ) : (
         <div>

@@ -1,0 +1,427 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { AgendaApi, MemberEntry } from './agendaApi';
+import { EscalaPage } from './EscalaPage';
+import type { Role, Schedule, Unavailability } from './types';
+
+const role = (id: string, name: string): Role => ({ id, name, createdAt: null, createdBy: 'u' });
+const member = (uid: string, displayName: string): MemberEntry => ({
+  uid,
+  displayName,
+  email: null,
+  photoURL: null,
+  roles: [],
+});
+const culto: Schedule = {
+  id: 's1',
+  title: 'Culto de domingo',
+  date: '2026-12-27',
+  time: '19:30',
+  createdAt: null,
+  createdBy: 'uid-admin',
+};
+const pair = (memberId: string, roleId: string) => ({ memberId, roleId });
+const biaViaja: Unavailability = {
+  id: 'bia_2026-12-27',
+  memberId: 'bia',
+  date: '2026-12-27',
+  reason: 'Viagem',
+  createdAt: null,
+  createdBy: 'bia',
+};
+
+function Agenda() {
+  const state = useLocation().state as { notice?: string } | null;
+  return <p>Agenda: {state?.notice}</p>;
+}
+
+function renderPage(overrides: Partial<AgendaApi> = {}, { isAdmin = true, userId = 'ana' } = {}) {
+  const api = {
+    getSchedule: vi.fn(async () => culto),
+    listAssignments: vi.fn(async () => [pair('bia', 'vocal'), pair('ana', 'vocal')]),
+    listRoles: vi.fn(async () => [role('guitarra', 'Guitarra'), role('vocal', 'Vocal')]),
+    listMembers: vi.fn(async () => [
+      member('ana', 'Ana'),
+      member('bia', 'Bia'),
+      member('caio', 'Caio'),
+    ]),
+    listUnavailabilityOn: vi.fn(async () => [biaViaja]),
+    addAssignment: vi.fn(async () => undefined),
+    removeAssignment: vi.fn(async () => undefined),
+    deleteSchedule: vi.fn(async () => undefined),
+    ...overrides,
+  };
+  render(
+    <MemoryRouter initialEntries={['/agenda/s1']}>
+      <Routes>
+        <Route path="/agenda" element={<Agenda />} />
+        <Route
+          path="/agenda/:id"
+          element={
+            <EscalaPage
+              api={api as unknown as AgendaApi}
+              ministryId="hajaluz"
+              scheduleId="s1"
+              userId={userId}
+              isAdmin={isAdmin}
+            />
+          }
+        />
+      </Routes>
+    </MemoryRouter>,
+  );
+  return api;
+}
+
+const heading = () => screen.findByRole('heading', { level: 1, name: 'Culto de domingo' });
+const group = (name: string) => screen.getByRole('group', { name });
+const names = (groupName: string) =>
+  within(group(groupName))
+    .queryAllByRole('listitem')
+    .map((li) => li.querySelector('.funcao-row-name')?.textContent);
+const button = (name: string) => screen.getByRole('button', { name });
+/** O admin só adiciona depois que a indisponibilidade da data carrega. */
+const ready = () => waitFor(() => expect(button('Adicionar em Vocal')).toBeEnabled());
+
+async function add(person: string, roleName = 'Vocal') {
+  await ready();
+  fireEvent.click(button(`Adicionar em ${roleName}`));
+  const picker = screen.getByRole('dialog', { name: `Escalar em ${roleName}` });
+  fireEvent.click(within(picker).getByRole('button', { name: new RegExp(`^${person}`) }));
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('EscalaPage, para qualquer membro', () => {
+  it('mostra título, dia, data e horário, e foca o título', async () => {
+    renderPage({}, { isAdmin: false });
+    const h1 = await heading();
+    await waitFor(() => expect(h1).toHaveFocus());
+    expect(screen.getByText(/^Domingo · 27 Dez.* · 19:30$/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Voltar' })).toHaveAttribute('href', '/agenda');
+  });
+
+  it('o membro vê a equipe por nome, só das funções com gente, e nada para mudar', async () => {
+    const api = renderPage({}, { isAdmin: false });
+    await heading();
+    expect(names('Vocal')).toEqual(['Ana (você)', 'Bia']);
+    expect(screen.queryByRole('group', { name: 'Guitarra' })).toBeNull();
+    expect(screen.queryAllByRole('button')).toEqual([]);
+    expect(screen.queryByText(/Indisponível/)).toBeNull();
+    expect(api.listUnavailabilityOn).not.toHaveBeenCalled();
+  });
+
+  it('Sua participação cita as funções da pessoa; quem não está na escala não vê o cartão', async () => {
+    renderPage(
+      { listAssignments: vi.fn(async () => [pair('ana', 'vocal'), pair('ana', 'guitarra')]) },
+      { isAdmin: false },
+    );
+    await heading();
+    expect(screen.getByRole('region', { name: 'Sua participação' })).toHaveTextContent(
+      'Você está nesta escala: Guitarra e Vocal.',
+    );
+  });
+
+  it('sem participação, sem cartão', async () => {
+    renderPage({}, { isAdmin: false, userId: 'caio' });
+    await heading();
+    expect(screen.queryByRole('region', { name: 'Sua participação' })).toBeNull();
+  });
+
+  it('atribuição órfã não aparece para o membro', async () => {
+    renderPage(
+      { listAssignments: vi.fn(async () => [pair('saiu', 'vocal'), pair('bia', 'teclado')]) },
+      { isAdmin: false },
+    );
+    await heading();
+    expect(screen.getByText('Ninguém na escala ainda.')).toBeInTheDocument();
+    expect(screen.getByText('A equipe aparece aqui quando for montada.')).toBeInTheDocument();
+  });
+
+  it('a única função da pessoa foi excluída: não diz que ela está na escala', async () => {
+    renderPage(
+      { listAssignments: vi.fn(async () => [pair('ana', 'teclado')]) },
+      { isAdmin: false },
+    );
+    await heading();
+    expect(screen.getByText('Ninguém na escala ainda.')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Sua participação' })).toBeNull();
+  });
+
+  it('sem conexão para ler a equipe: dá erro, não diz que está vazia', async () => {
+    const api = renderPage({ listAssignments: vi.fn(async () => Promise.reject(new Error())) });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar');
+    expect(screen.queryByText('Ninguém na escala ainda.')).toBeNull();
+    expect(api.listRoles).toHaveBeenCalledWith('hajaluz', 'server');
+    expect(api.listMembers).toHaveBeenCalledWith('hajaluz', 'server');
+  });
+
+  it('enquanto carrega, mostra o esqueleto e não diz que está vazia', () => {
+    renderPage({ listAssignments: vi.fn(() => new Promise<never>(() => {})) });
+    expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(screen.queryByText('Ninguém na escala ainda.')).toBeNull();
+  });
+
+  it('erro de carga: Tentar de novo recarrega', async () => {
+    const getSchedule = vi
+      .fn<AgendaApi['getSchedule']>()
+      .mockRejectedValueOnce(new Error('rede'))
+      .mockResolvedValue(culto);
+    renderPage({ getSchedule });
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível carregar a escala. Tente de novo.',
+    );
+    fireEvent.click(button('Tentar de novo'));
+    expect(await heading()).toBeInTheDocument();
+  });
+
+  it('escala inexistente: avisa e leva às escalas', async () => {
+    renderPage({ getSchedule: vi.fn(async () => null) });
+    const h1 = await screen.findByRole('heading', { level: 1, name: 'Escala não encontrada' });
+    await waitFor(() => expect(h1).toHaveFocus());
+    fireEvent.click(screen.getByRole('link', { name: 'Ver escalas' }));
+    expect(screen.getByText(/^Agenda:/)).toBeInTheDocument();
+  });
+});
+
+describe('EscalaPage, ajustes do admin', () => {
+  it('vê todas as funções e quem está indisponível, com o motivo', async () => {
+    renderPage();
+    await heading();
+    expect(names('Guitarra')).toEqual([]);
+    await ready();
+    const bia = within(group('Vocal')).getAllByRole('listitem')[1]!;
+    expect(bia).toHaveTextContent('Indisponível nessa data');
+    expect(bia).toHaveTextContent('Viagem');
+  });
+
+  it('adiciona na hora, anuncia e devolve o foco a + Adicionar', async () => {
+    const api = renderPage();
+    await heading();
+    await add('Caio');
+    await waitFor(() => expect(names('Vocal')).toEqual(['Ana (você)', 'Bia', 'Caio']));
+    expect(api.addAssignment).toHaveBeenCalledWith('hajaluz', culto, 'ana', pair('caio', 'vocal'));
+    expect(screen.getByText('Caio entrou em Vocal.')).toBeInTheDocument();
+    await waitFor(() => expect(button('Adicionar em Vocal')).toHaveFocus());
+  });
+
+  it('pode escalar quem está indisponível; quem já está na função fica bloqueado', async () => {
+    const api = renderPage({ listAssignments: vi.fn(async () => [pair('ana', 'vocal')]) });
+    await heading();
+    await ready();
+    fireEvent.click(button('Adicionar em Vocal'));
+    const picker = screen.getByRole('dialog', { name: 'Escalar em Vocal' });
+    expect(within(picker).getByRole('button', { name: /^Ana/ })).toBeDisabled();
+    fireEvent.click(within(picker).getByRole('button', { name: /^Bia/ }));
+    await waitFor(() => expect(names('Vocal')).toEqual(['Ana (você)', 'Bia']));
+    expect(api.addAssignment).toHaveBeenCalledTimes(1);
+  });
+
+  it('remove só aquele par, foca Desfazer, e desfazer põe de volta', async () => {
+    const api = renderPage();
+    await heading();
+    await ready();
+    fireEvent.click(button('Remover Bia de Vocal, indisponível nessa data'));
+    await waitFor(() => expect(names('Vocal')).toEqual(['Ana (você)']));
+    expect(api.removeAssignment).toHaveBeenCalledWith('hajaluz', 's1', pair('bia', 'vocal'));
+    // O foco chega num efeito, depois de o aviso aparecer.
+    await waitFor(() => expect(button('Desfazer')).toHaveFocus());
+    fireEvent.click(button('Desfazer'));
+    await waitFor(() => expect(names('Vocal')).toEqual(['Ana (você)', 'Bia']));
+    expect(screen.getByText('Bia voltou para Vocal.')).toBeInTheDocument();
+    await waitFor(() => expect(button('Adicionar em Vocal')).toHaveFocus());
+  });
+
+  it('toque duplo em remover grava uma vez', async () => {
+    const api = renderPage({ removeAssignment: vi.fn(() => new Promise<never>(() => {})) });
+    await heading();
+    const remove = button('Remover Ana de Vocal');
+    fireEvent.click(remove);
+    fireEvent.click(remove);
+    expect(api.removeAssignment).toHaveBeenCalledTimes(1);
+  });
+
+  it('órfãs aparecem com rótulo e podem ser removidas, sem Desfazer', async () => {
+    const api = renderPage({
+      listAssignments: vi.fn(async () => [pair('saiu', 'vocal'), pair('bia', 'teclado')]),
+    });
+    await heading();
+    expect(names('Vocal')).toEqual(['Saiu do ministério']);
+    expect(names('Função excluída')).toEqual(['Bia']);
+    const remove = button('Remover de Vocal quem saiu do ministério');
+    remove.focus();
+    fireEvent.click(remove);
+    await waitFor(() => expect(names('Vocal')).toEqual([]));
+    expect(api.removeAssignment).toHaveBeenCalledWith('hajaluz', 's1', pair('saiu', 'vocal'));
+    expect(screen.queryByRole('button', { name: 'Desfazer' })).toBeNull();
+    const h1 = await heading();
+    await waitFor(() => expect(h1).toHaveFocus());
+  });
+
+  it('falha ao gravar: avisa na função e mostra a equipe real', async () => {
+    const listAssignments = vi
+      .fn<AgendaApi['listAssignments']>()
+      .mockResolvedValueOnce([pair('ana', 'vocal')])
+      .mockResolvedValue([pair('ana', 'vocal'), pair('bia', 'vocal')]);
+    renderPage({ listAssignments, addAssignment: vi.fn(async () => Promise.reject(new Error())) });
+    await heading();
+    await add('Caio');
+    expect(await within(group('Vocal')).findByRole('alert')).toHaveTextContent(
+      'Não foi possível salvar. Tente de novo.',
+    );
+    await waitFor(() => expect(names('Vocal')).toEqual(['Ana (você)', 'Bia']));
+  });
+
+  it('falha porque outro admin excluiu a escala: vira Escala não encontrada', async () => {
+    const getSchedule = vi
+      .fn<AgendaApi['getSchedule']>()
+      .mockResolvedValueOnce(culto)
+      .mockResolvedValue(null);
+    renderPage({ getSchedule, addAssignment: vi.fn(async () => Promise.reject(new Error())) });
+    await heading();
+    await add('Caio');
+    expect(
+      await screen.findByRole('heading', { name: 'Escala não encontrada' }),
+    ).toBeInTheDocument();
+  });
+
+  it('falha porque a função foi excluída por outro admin: o aviso aparece mesmo sem o grupo', async () => {
+    const listRoles = vi
+      .fn<AgendaApi['listRoles']>()
+      .mockResolvedValueOnce([role('guitarra', 'Guitarra'), role('vocal', 'Vocal')])
+      .mockResolvedValue([role('vocal', 'Vocal')]);
+    renderPage({ listRoles, addAssignment: vi.fn(async () => Promise.reject(new Error())) });
+    await heading();
+    await add('Caio', 'Guitarra');
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Guitarra' })).toBeNull());
+    expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível salvar.');
+  });
+
+  it('desfazer que falha continua disponível', async () => {
+    const api = renderPage();
+    await heading();
+    await ready();
+    fireEvent.click(button('Remover Ana de Vocal'));
+    await waitFor(() => expect(button('Desfazer')).toHaveFocus());
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    fireEvent.click(button('Desfazer'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sem conexão.');
+    expect(button('Desfazer')).toBeInTheDocument();
+    onLine.mockReturnValue(true);
+    fireEvent.click(button('Desfazer'));
+    await waitFor(() => expect(names('Vocal')).toEqual(['Ana (você)', 'Bia']));
+    expect(api.addAssignment).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Desfazer' })).toBeNull();
+  });
+
+  it('desfazer durante outra gravação não fecha o aviso nem grava', async () => {
+    const removeAssignment = vi
+      .fn<AgendaApi['removeAssignment']>()
+      .mockResolvedValueOnce(undefined)
+      .mockReturnValue(new Promise<never>(() => {}));
+    const api = renderPage({ removeAssignment });
+    await heading();
+    await ready();
+    fireEvent.click(button('Remover Ana de Vocal'));
+    const undo = await screen.findByRole('button', { name: 'Desfazer' });
+    fireEvent.click(button('Remover Bia de Vocal, indisponível nessa data'));
+    fireEvent.click(undo);
+    expect(undo).toBeInTheDocument();
+    expect(undo).toHaveFocus();
+    expect(api.addAssignment).not.toHaveBeenCalled();
+  });
+
+  it('com + Adicionar desabilitado, desfazer leva o foco ao título', async () => {
+    renderPage({ listUnavailabilityOn: vi.fn(async () => Promise.reject(new Error())) });
+    const h1 = await heading();
+    fireEvent.click(button('Remover Ana de Vocal'));
+    await waitFor(() => expect(button('Desfazer')).toHaveFocus());
+    fireEvent.click(button('Desfazer'));
+    await waitFor(() => expect(names('Vocal')).toEqual(['Ana (você)', 'Bia']));
+    await waitFor(() => expect(h1).toHaveFocus());
+  });
+
+  it('sem conexão: avisa e não tenta gravar', async () => {
+    const api = renderPage();
+    await heading();
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    fireEvent.click(button('Remover Ana de Vocal'));
+    expect(within(group('Vocal')).getByRole('alert')).toHaveTextContent(
+      'Sem conexão. Conecte-se à internet para mudar a escala.',
+    );
+    expect(api.removeAssignment).not.toHaveBeenCalled();
+  });
+
+  it('sem ler a indisponibilidade, a equipe aparece e adicionar espera por Tentar de novo', async () => {
+    const listUnavailabilityOn = vi
+      .fn<AgendaApi['listUnavailabilityOn']>()
+      .mockRejectedValueOnce(new Error('rede'))
+      .mockResolvedValue([]);
+    renderPage({ listUnavailabilityOn });
+    expect(
+      await screen.findByText('Não foi possível ver quem está indisponível.'),
+    ).toBeInTheDocument();
+    expect(names('Vocal')).toEqual(['Ana (você)', 'Bia']);
+    expect(button('Adicionar em Vocal')).toBeDisabled();
+    fireEvent.click(button('Tentar de novo'));
+    await ready();
+  });
+
+  it('equipe vazia convida a adicionar; sem função, leva a cadastrar', async () => {
+    renderPage({ listAssignments: vi.fn(async () => []), listRoles: vi.fn(async () => []) });
+    expect(await screen.findByText('Nenhuma função cadastrada')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Cadastrar funções' })).toHaveAttribute(
+      'href',
+      '/agenda/funcoes',
+    );
+  });
+
+  it('equipe vazia com funções', async () => {
+    renderPage({ listAssignments: vi.fn(async () => []) });
+    expect(await screen.findByText('Ninguém na escala ainda.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Toque em + Adicionar para escolher quem vai servir.'),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('EscalaPage, excluir', () => {
+  const openConfirm = async () => {
+    await heading();
+    fireEvent.click(button('Excluir escala'));
+    return screen.getByRole('dialog', { name: 'Excluir escala' });
+  };
+
+  it('a confirmação cita a escala, a equipe e que não dá para desfazer; cancelar não apaga', async () => {
+    const api = renderPage();
+    const dialog = await openConfirm();
+    expect(dialog).toHaveTextContent('Culto de domingo');
+    expect(dialog).toHaveTextContent('27 Dez');
+    expect(dialog).toHaveTextContent('A equipe desta escala também é removida.');
+    expect(dialog).toHaveTextContent('Não dá para desfazer.');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    expect(api.deleteSchedule).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('confirmar apaga e volta à Agenda com o aviso', async () => {
+    const api = renderPage();
+    const dialog = await openConfirm();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Excluir' }));
+    expect(await screen.findByText('Agenda: Escala excluída.')).toBeInTheDocument();
+    expect(api.deleteSchedule).toHaveBeenCalledWith('hajaluz', 's1');
+  });
+
+  it('falha: o erro fica no diálogo e dá para tentar de novo', async () => {
+    renderPage({ deleteSchedule: vi.fn(async () => Promise.reject(new Error('rede'))) });
+    const dialog = await openConfirm();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Excluir' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Não foi possível excluir a escala. Tente de novo.',
+    );
+    expect(within(dialog).getByRole('button', { name: 'Excluir' })).toBeEnabled();
+  });
+});

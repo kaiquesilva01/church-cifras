@@ -134,8 +134,10 @@ describe('AgendaPage', () => {
   it('a aba Minha Escala mostra o estado fixo e não lê as escalas', () => {
     const listSchedules = vi.fn(async () => [] as Schedule[]);
     renderPage(fakeApi({ listSchedules }), { role: 'admin', path: '/agenda?aba=minha-escala' });
-    expect(screen.getByText('Nenhuma escala ainda.')).toBeInTheDocument();
-    expect(screen.getByText('Quando você for escalado, aparece aqui.')).toBeInTheDocument();
+    expect(screen.getByText('Em breve: suas escalas aqui')).toBeInTheDocument();
+    expect(
+      screen.getByText('Para ver a equipe, abra a aba Agenda e toque na escala.'),
+    ).toBeInTheDocument();
     expect(listSchedules).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: '＋ Nova escala' })).toBeNull();
   });
@@ -169,5 +171,21 @@ describe('AgendaPage', () => {
       'aria-current',
       'page',
     );
+  });
+
+  it('depois de excluir uma escala, mostra o aviso com foco', async () => {
+    render(
+      <AuthContext.Provider value={authStateFor('admin')}>
+        <MemoryRouter
+          initialEntries={[{ pathname: '/agenda', state: { notice: 'Escala excluída.' } }]}
+        >
+          <AgendaPage api={fakeApi()} ministryId="hajaluz" createdBy="uid-admin" isAdmin />
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    );
+    const notice = screen.getByText('Escala excluída.');
+    expect(notice).toHaveFocus();
+    await screen.findByText('Nenhuma escala ainda.');
+    expect(notice).toBeInTheDocument();
   });
 });
