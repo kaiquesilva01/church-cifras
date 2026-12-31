@@ -8,6 +8,15 @@ import { CalendarIcon, PencilIcon, RepeatIcon } from './icons';
 import { lastTeam } from './lastTeam';
 import { MemberPickerDialog } from './MemberPickerDialog';
 import { NovaFuncaoSheet } from './NovaFuncaoSheet';
+import { OccurrenceList } from './OccurrenceList';
+import {
+  createReplicated,
+  datesSummary,
+  occurrencesFor,
+  repeatDates,
+  repeatLabel,
+  ReplicationLeftoverError,
+} from './replication';
 import { ScheduleCreatedDialog, type CreatedSchedule } from './ScheduleCreatedDialog';
 import { shortDate } from './scheduleDate';
 import {
@@ -43,6 +52,7 @@ const TITLE_MESSAGES = {
   'too-long': `Use até ${SCHEDULE_TITLE_MAX} caracteres.`,
 } as const;
 export const CREATE_FALLBACK = 'Não foi possível criar a escala. Tente de novo.';
+const CREATE_MANY_FALLBACK = 'Não foi possível criar as escalas. Tente de novo.';
 const OFFLINE = 'Sem conexão. Conecte-se à internet para criar a escala.';
 const REPEAT_FALLBACK = 'Não foi possível buscar a última equipe. Tente de novo.';
 const ignoreEscape = () => undefined;
@@ -68,11 +78,14 @@ export function NovaEscalaSheet({
   const [title, setTitle] = useState('');
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
+  const [replicate, setReplicate] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState<1 | 2>(1);
   const [team, setTeam] = useState<EscalaTeam | null>(null);
+  /** Quem está indisponível em cada data replicada; vazio quando não replica. */
+  const [awayOn, setAwayOn] = useState<ReadonlyMap<string, ReadonlySet<string>>>(new Map());
   const [loadError, setLoadError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState<AssignmentPair[]>([]);
@@ -110,13 +123,23 @@ export function NovaEscalaSheet({
   useEffect(() => {
     if (step !== 2) return;
     let active = true;
+    const later = replicate ? repeatDates(date) : [];
     Promise.all([
       api.listRoles(ministryId),
       api.listMembers(ministryId),
       api.listUnavailabilityOn(ministryId, date),
+      Promise.all(later.map((day) => api.listUnavailabilityOn(ministryId, day))),
     ]).then(
-      ([roles, members, unavailability]) => {
+      ([roles, members, unavailability, laterUnavailability]) => {
         if (!active) return;
+        setAwayOn(
+          new Map(
+            later.map((day, i) => [
+              day,
+              new Set(laterUnavailability[i]?.map((item) => item.memberId)),
+            ]),
+          ),
+        );
         const away = new Map(unavailability.map((item) => [item.memberId, item.reason ?? null]));
         setTeam({ roles, members, away });
       },
@@ -127,7 +150,7 @@ export function NovaEscalaSheet({
     return () => {
       active = false;
     };
-  }, [api, ministryId, date, step, attempt]);
+  }, [api, ministryId, date, replicate, step, attempt]);
 
   // Na ordem da tela, e só quem ainda aparece nela (função ou pessoa pode ter saído no meio).
   const pairs = !team
@@ -140,6 +163,10 @@ export function NovaEscalaSheet({
   const filled = new Set(pairs.map((p) => p.roleId)).size;
   const headcount = new Set(pairs.map((p) => p.memberId)).size;
   const total = team?.roles.length ?? 0;
+  const later = repeatDates(date);
+  const occurrences = team ? occurrencesFor(pairs, awayOn) : [];
+  const incomplete = occurrences.filter(({ skipped }) => skipped.length > 0).length;
+  const scheduleCount = 1 + occurrences.length;
 
   function changeTeam(next: AssignmentPair[], undoMessage?: string) {
     setUndo(
@@ -224,22 +251,34 @@ export function NovaEscalaSheet({
     setUndo(null);
     setServerError(null);
     try {
-      const schedule = { title: title.trim(), date, time };
-      const id = await api.createScheduleWithAssignments(
-        ministryId,
-        { ...schedule, createdBy },
-        pairs,
-      );
+      const schedule = { title: title.trim(), time };
+      const id = await createReplicated(api, ministryId, { ...schedule, createdBy }, [
+        { date, pairs },
+        ...occurrences,
+      ]);
       setBusy(false);
-      setCreated({ ...schedule, id, pairs });
+      setCreated({ ...schedule, date, id, pairs, occurrences });
       onCreated();
-    } catch {
+    } catch (error) {
       setBusy(false);
       // A recusa pode ser função excluída ou pessoa que saiu: a equipe atual tira quem sumiu.
       loadTeam();
-      setServerError(CREATE_FALLBACK);
+      if (error instanceof ReplicationLeftoverError) {
+        setServerError(
+          `A criação falhou no meio e ficou escala criada em ${datesSummary(error.dates)}. Exclua na Agenda antes de tentar de novo.`,
+        );
+        onCreated();
+      } else setServerError(occurrences.length > 0 ? CREATE_MANY_FALLBACK : CREATE_FALLBACK);
     }
   }
+
+  const empty = team !== null && headcount === 0;
+  const createLabel =
+    scheduleCount > 1
+      ? `Criar ${scheduleCount} ${empty ? 'vazias' : 'escalas'}`
+      : empty
+        ? 'Criar vazia'
+        : 'Criar escala';
 
   if (created && team) {
     return (
@@ -391,6 +430,28 @@ export function NovaEscalaSheet({
                   </p>
                 )}
               </div>
+              {later.length > 0 && (
+                <div className="replica-opcao">
+                  <label className="replica-rotulo">
+                    <input
+                      type="checkbox"
+                      checked={replicate}
+                      onChange={(e) => setReplicate(e.target.checked)}
+                      aria-describedby={replicate ? `${base}-replica` : undefined}
+                    />
+                    {repeatLabel(date)}
+                  </label>
+                  <div role="status">
+                    {replicate && (
+                      <p id={`${base}-replica`} className="replica-previa">
+                        Serão {1 + later.length} escalas no mesmo horário:{' '}
+                        <strong>{datesSummary([date, ...later])}</strong>. Quem estiver indisponível
+                        em uma das outras datas fica fora só dela.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
               <div className="sheet-actions">
                 <button type="button" className="btn" onClick={onClose}>
                   Cancelar
@@ -421,7 +482,18 @@ export function NovaEscalaSheet({
                       `${person ? memberLabel(person) : 'Integrante'} removido`,
                     );
                   }}
-                />
+                >
+                  {occurrences.length > 0 && team && (
+                    <section className="replica-resumo" aria-labelledby={`${base}-replica-titulo`}>
+                      <h3 id={`${base}-replica-titulo`} className="section-eyebrow">
+                        Também nestas datas
+                      </h3>
+                      <div role="status">
+                        <OccurrenceList occurrences={occurrences} members={team.members} />
+                      </div>
+                    </section>
+                  )}
+                </EscalaTeamStep>
                 {team && (
                   <button
                     type="button"
@@ -439,6 +511,9 @@ export function NovaEscalaSheet({
                     {headcount === 0
                       ? 'Você pode criar vazia e definir a equipe depois'
                       : `${people(headcount)} em ${filled}/${total} funções`}
+                    {scheduleCount > 1 && ` · ${scheduleCount} escalas`}
+                    {incomplete > 0 &&
+                      ` · equipe incompleta em ${incomplete} ${incomplete === 1 ? 'data' : 'datas'}`}
                   </p>
                 )}
                 {serverError && (
@@ -458,7 +533,7 @@ export function NovaEscalaSheet({
                   <button
                     type="button"
                     className={
-                      team && headcount === 0
+                      empty
                         ? 'btn sheet-actions-primary passo-criar-vazia'
                         : 'btn btn-primary sheet-actions-primary'
                     }
@@ -466,7 +541,7 @@ export function NovaEscalaSheet({
                     disabled={locked || loadError || !team}
                     aria-busy={busy}
                   >
-                    {team && headcount === 0 ? 'Criar vazia' : 'Criar escala'}
+                    {createLabel}
                   </button>
                 </div>
               </div>

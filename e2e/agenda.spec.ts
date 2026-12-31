@@ -12,6 +12,7 @@ import {
   addDays,
   assignmentsOf,
   deleteRole,
+  deleteSchedulesTitled,
   seedRole,
   TEAM,
   todayInSaoPaulo,
@@ -226,6 +227,79 @@ test('admin cria, abre, ajusta e exclui a escala; membro responde a presença e 
     await expect(equipe.getByRole('button')).toHaveCount(0);
     await shot(page, testInfo, 'agenda-10-indisponibilidade');
   } finally {
+    await deleteRole(roleId);
+    await membro.context.close();
+  }
+});
+
+// O primeiro domingo do mês que vem: sempre há mais três ou quatro no mesmo mês.
+const [ano, mes] = hoje.split('-').map(Number) as [number, number];
+const PRIMEIRO = new Date(Date.UTC(ano, mes, 1)).toISOString().slice(0, 10);
+const BASE = addDays(PRIMEIRO, (7 - new Date(`${PRIMEIRO}T12:00:00Z`).getUTCDay()) % 7);
+const DOMINGOS = [0, 7, 14, 21, 28]
+  .map((days) => addDays(BASE, days))
+  .filter((date) => date.slice(0, 7) === BASE.slice(0, 7));
+
+test('admin replica a escala no mês; quem não pode fica fora só daquela data', async ({
+  page,
+  browser,
+}, testInfo) => {
+  test.slow();
+  const musico = await registerVisitor('musico');
+  await promoteToMember(browser, testInfo, musico);
+  const tag = lettersTag();
+  const titulo = `Culto mensal ${tag}`;
+  const funcao = `Vocal ${tag}`;
+  const roleId = `vocal-${tag.toLowerCase()}`;
+  await seedRole(roleId, funcao);
+  const membro = await openSession(browser, testInfo);
+  try {
+    await signInWithPopup(membro.page, musico);
+    await membro.page.goto('/agenda/indisponibilidade');
+    await membro.page.getByRole('button', { name: '+ Nova indisponibilidade' }).click();
+    await membro.page.getByLabel('Data').fill(DOMINGOS[1]!);
+    await membro.page.getByRole('button', { name: 'Registrar' }).click();
+    await expect(membro.page.getByText(DOMINGOS[1]!.split('-').reverse().join('/'))).toBeVisible();
+
+    await signInAs(page, 'admin');
+    await page.goto('/agenda');
+    await page.getByRole('button', { name: '＋ Nova escala' }).click();
+    await page.getByLabel('Título').fill(titulo);
+    await page.getByLabel('Data').fill(BASE);
+    await page.getByLabel('Horário').fill('19:30');
+    await page.getByLabel('Replicar para todos os domingos deste mês').check();
+    await expect(page.getByText(`Serão ${DOMINGOS.length} escalas`)).toBeVisible();
+    await shot(page, testInfo, 'agenda-13-replicar');
+    await page.getByRole('button', { name: 'Continuar' }).click();
+
+    await page.getByRole('button', { name: `Adicionar em ${funcao}` }).click();
+    const seletor = page.getByRole('dialog', { name: `Adicionar em ${funcao}` });
+    for (const nome of [musico.name, TEAM.admin.name]) {
+      await seletor.getByRole('button', { name: new RegExp(`^${nome}`) }).click();
+    }
+    await seletor.getByRole('button', { name: 'Concluir' }).click();
+    const datas = page.getByRole('region', { name: 'Também nestas datas' }).getByRole('listitem');
+    await expect(datas).toHaveCount(DOMINGOS.length - 1);
+    await expect(datas.nth(0)).toContainText(`sem ${musico.name} (indisponível)`);
+    await expect(datas.nth(1)).not.toContainText('sem');
+    await datas.nth(0).scrollIntoViewIfNeeded();
+    await shot(page, testInfo, 'agenda-14-replicar-equipe');
+    await page.getByRole('button', { name: `Criar ${DOMINGOS.length} escalas` }).click();
+    const criadas = page.getByRole('dialog', { name: `${DOMINGOS.length} escalas criadas!` });
+    await expect(criadas).toContainText(`sem ${musico.name} (indisponível)`);
+    await shot(page, testInfo, 'agenda-15-escalas-criadas');
+    await criadas.getByRole('button', { name: 'Fechar' }).click();
+
+    const cards = page.locator('.agenda-card').filter({ hasText: titulo });
+    await expect(cards).toHaveCount(DOMINGOS.length);
+    const equipes: number[] = [];
+    for (const card of await cards.getByRole('link', { name: titulo }).all()) {
+      const id = (await card.getAttribute('href'))!.split('/').pop()!;
+      equipes.push((await assignmentsOf(id)).length);
+    }
+    expect(equipes).toEqual(DOMINGOS.map((_, i) => (i === 1 ? 1 : 2)));
+  } finally {
+    await deleteSchedulesTitled(titulo);
     await deleteRole(roleId);
     await membro.context.close();
   }

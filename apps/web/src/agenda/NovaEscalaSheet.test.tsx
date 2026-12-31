@@ -41,6 +41,7 @@ function renderSheet(overrides: Partial<AgendaApi> = {}) {
     listAssignments: vi.fn(async () => [] as TeamEntry[]),
     createRole: vi.fn(async () => undefined),
     createScheduleWithAssignments: vi.fn(async () => 's9'),
+    deleteSchedule: vi.fn(async () => undefined),
     ...overrides,
   };
   const onClose = vi.fn();
@@ -463,6 +464,123 @@ describe('NovaEscalaSheet, passo 2', () => {
       'hajaluz',
       expect.objectContaining({ id: 'teclado', section: 'banda', icon: 'teclado' }),
     );
+  });
+
+  describe('Replicar no mês', () => {
+    // Domingos de janeiro de 2027 a partir do dia 17: 17, 24 e 31. Bia não pode no 24.
+    const BASE = '2027-01-17';
+    const listUnavailabilityOn = vi.fn(async (_mid: string, date: string) =>
+      date === '2027-01-24' ? [away('bia', date, 'Viagem')] : [],
+    );
+    const checkbox = () =>
+      screen.getByRole('checkbox', { name: 'Replicar para todos os domingos deste mês' });
+
+    async function goReplicated(overrides: Partial<AgendaApi> = {}) {
+      const view = renderSheet({ listUnavailabilityOn, ...overrides });
+      fillSchedule(BASE);
+      fireEvent.click(checkbox());
+      press('Continuar');
+      await screen.findByRole('button', { name: 'Adicionar em Vocal' });
+      return view;
+    }
+
+    it('só aparece com data que se repete no mês, e a prévia traz quantidade e dias', () => {
+      renderSheet();
+      expect(screen.queryByRole('checkbox')).toBeNull();
+      fill('Data', DOMINGO);
+      expect(screen.queryByRole('checkbox')).toBeNull();
+      fill('Data', BASE);
+      expect(checkbox()).not.toBeChecked();
+      expect(screen.queryByText(/^Serão/)).toBeNull();
+      fireEvent.click(checkbox());
+      expect(checkbox()).toHaveAccessibleDescription(
+        /Serão 3 escalas no mesmo horário: 17, 24 e 31 jan\./,
+      );
+    });
+
+    it('avisa quem fica fora em cada data e cria uma escala por data', async () => {
+      const { api, onCreated, onOpen } = await goReplicated();
+      assign('Vocal', 'Ana', 'Bia');
+      const dates = within(screen.getByRole('region', { name: 'Também nestas datas' }));
+      expect(dates.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+        expect.stringMatching(/^Dom, 24 jan.* sem Bia \(indisponível\)$/),
+        expect.stringMatching(/^Dom, 31 jan[^a-z]*$/),
+      ]);
+      expect(
+        screen.getByText(/2 pessoas em 1\/2 funções · 3 escalas · equipe incompleta em 1 data/),
+      ).toBeInTheDocument();
+      press('Criar 3 escalas');
+      const dialog = await screen.findByRole('dialog', { name: '3 escalas criadas!' });
+      expect(dialog).toHaveTextContent(/24 jan.* sem Bia \(indisponível\)/);
+      const ana = { memberId: 'ana', roleId: 'vocal' };
+      const bia = { memberId: 'bia', roleId: 'vocal' };
+      const schedule = { title: 'Culto de domingo', time: '19:30', createdBy: 'uid-admin' };
+      expect(vi.mocked(api.createScheduleWithAssignments).mock.calls).toEqual([
+        ['hajaluz', { ...schedule, date: BASE }, [bia, ana]],
+        ['hajaluz', { ...schedule, date: '2027-01-24' }, [ana]],
+        ['hajaluz', { ...schedule, date: '2027-01-31' }, [bia, ana]],
+      ]);
+      expect(onCreated).toHaveBeenCalledTimes(1);
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Continuar editando' }));
+      expect(onOpen).toHaveBeenCalledWith('s9');
+    });
+
+    it('data em que ninguém pode: diz que fica sem equipe', async () => {
+      await goReplicated();
+      assign('Vocal', 'Bia');
+      expect(screen.getByText(/sem Bia \(indisponível\) · fica sem equipe/)).toBeInTheDocument();
+    });
+
+    it('o aviso de conflito da data escolhida fica acima das outras datas', async () => {
+      await goReplicated({
+        listUnavailabilityOn: vi.fn(async (_mid: string, date: string) => [away('bia', date)]),
+      });
+      assign('Vocal', 'Bia');
+      const dates = screen.getByRole('region', { name: 'Também nestas datas' });
+      expect(
+        screen.getByRole('alert').compareDocumentPosition(dates) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it('desmarcar volta a criar uma só', async () => {
+      const { api } = await goReplicated();
+      press('Voltar');
+      fireEvent.click(checkbox());
+      press('Continuar');
+      await screen.findByRole('button', { name: 'Adicionar em Vocal' });
+      expect(screen.queryByRole('region', { name: 'Também nestas datas' })).toBeNull();
+      press('Criar vazia');
+      await screen.findByRole('dialog', { name: 'Escala criada!' });
+      expect(api.createScheduleWithAssignments).toHaveBeenCalledTimes(1);
+    });
+
+    it('falha no meio: desfaz as criadas e avisa', async () => {
+      const { api, onCreated } = await goReplicated({
+        createScheduleWithAssignments: vi
+          .fn<AgendaApi['createScheduleWithAssignments']>()
+          .mockResolvedValueOnce('s1')
+          .mockRejectedValueOnce(new Error('rede')),
+      });
+      press('Criar 3 vazias');
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Não foi possível criar as escalas. Tente de novo.',
+      );
+      expect(api.deleteSchedule).toHaveBeenCalledWith('hajaluz', 's1');
+      expect(onCreated).not.toHaveBeenCalled();
+    });
+
+    it('falha no meio sem conseguir desfazer: diz a data que ficou', async () => {
+      const { onCreated } = await goReplicated({
+        createScheduleWithAssignments: vi
+          .fn<AgendaApi['createScheduleWithAssignments']>()
+          .mockResolvedValueOnce('s1')
+          .mockRejectedValueOnce(new Error('rede')),
+        deleteSchedule: vi.fn(async () => Promise.reject(new Error('rede'))),
+      });
+      press('Criar 3 vazias');
+      expect(await screen.findByRole('alert')).toHaveTextContent('ficou escala criada em 17 jan');
+      expect(onCreated).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('Repetir última equipe', () => {
