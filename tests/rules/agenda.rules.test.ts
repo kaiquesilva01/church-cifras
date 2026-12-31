@@ -7,6 +7,7 @@ import {
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
+  collection,
   collectionGroup,
   deleteDoc,
   doc,
@@ -258,6 +259,46 @@ describe('unavailability', () => {
     ...over,
   });
 
+  // As mesmas consultas da tela: a própria (por memberId), a da equipe inteira e a de uma data.
+  describe('leitura (#207)', () => {
+    const own = (uid: string, who = uid) =>
+      getDocs(query(collection(db(uid), `${H}/unavailability`), where('memberId', '==', who)));
+    const all = (uid: string) => getDocs(collection(db(uid), `${H}/unavailability`));
+    const onDate = (uid: string) =>
+      getDocs(query(collection(db(uid), `${H}/unavailability`), where('date', '==', '2099-12-31')));
+    beforeEach(async () => {
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        for (const uid of [ADMIN, MEMBER]) {
+          await setDoc(
+            doc(ctx.firestore(), path(`${uid}_2099-12-31`)),
+            body({ memberId: uid, createdBy: uid, reason: 'Viagem' }),
+          );
+        }
+      });
+    });
+
+    it('a pessoa lê a própria, por documento e pela lista', async () => {
+      await assertSucceeds(getDoc(doc(db(MEMBER), path(`${MEMBER}_2099-12-31`))));
+      expect((await assertSucceeds(own(MEMBER))).size).toBe(1);
+    });
+    it('membro não lê a de outra pessoa, por nenhuma consulta', async () => {
+      await assertFails(getDoc(doc(db(MEMBER), path(`${ADMIN}_2099-12-31`))));
+      await assertFails(own(MEMBER, ADMIN));
+      await assertFails(all(MEMBER));
+      await assertFails(onDate(MEMBER));
+    });
+    it('admin do ministério lê a de todos, inteira e por data', async () => {
+      await assertSucceeds(getDoc(doc(db(ADMIN), path(`${MEMBER}_2099-12-31`))));
+      expect((await assertSucceeds(all(ADMIN))).size).toBe(2);
+      expect((await assertSucceeds(onDate(ADMIN))).size).toBe(2);
+    });
+    it('quem é de outro ministério não lê nada', async () => {
+      await assertFails(getDoc(doc(db(OUTSIDER), path(`${MEMBER}_2099-12-31`))));
+      await assertFails(all(OUTSIDER));
+      await assertFails(own(OUTSIDER));
+    });
+  });
+
   it('membro registra a própria indisponibilidade (id = memberId_date)', async () => {
     await assertSucceeds(setDoc(doc(db(MEMBER), path(`${MEMBER}_2099-12-31`)), body()));
   });
@@ -336,17 +377,6 @@ describe('unavailability', () => {
       });
     });
     await assertFails(deleteDoc(doc(db(ADMIN), path(`${MEMBER}_2099-12-31`))));
-  });
-  it('membro do ministério lê as indisponibilidades', async () => {
-    await env.withSecurityRulesDisabled(async (ctx) => {
-      await setDoc(doc(ctx.firestore(), path(`${ADMIN}_2099-12-30`)), {
-        memberId: ADMIN,
-        date: '2099-12-30',
-        createdBy: ADMIN,
-        createdAt: Timestamp.now(),
-      });
-    });
-    await assertSucceeds(getDoc(doc(db(MEMBER), path(`${ADMIN}_2099-12-30`))));
   });
   it('nega leitura de outro ministério', async () => {
     await assertFails(getDoc(doc(db(OUTSIDER), path(`${MEMBER}_2099-12-31`))));

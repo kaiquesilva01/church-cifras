@@ -313,7 +313,9 @@ service cloud.firestore {
       }
 
       match /unavailability/{unavailabilityId} {
-        allow read: if isMemberOf(mid);
+        // Dado sensível (data e motivo): só a própria pessoa e o admin do ministério, que monta a escala.
+        allow read: if isMinistryAdmin(mid)
+          || (isMemberOf(mid) && resource.data.memberId == request.auth.uid);
         // Só a própria pessoa registra e remove a própria indisponibilidade. Sem update.
         allow create: if isMemberOf(mid)
           && request.resource.data.memberId == request.auth.uid
