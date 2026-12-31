@@ -210,52 +210,178 @@
   font-weight: 700;
 }
 
-/* Hora do ensaio (diálogo do repertório): Dia e Hora lado a lado; o ✕ é o .search-clear de redesign.css, só sai do posicionamento absoluto. */
+/* Folha do repertório (issue 257): cabeçalho e rodapé fixos, os campos rolam no meio.
+   Classe repetida de propósito: vence a base da folha, que vem depois (redesign-ministries.css). */
+.rep-folha.rep-folha {
+  gap: 0;
+  max-width: 560px;
+  max-height: 94vh;
+  max-height: 94dvh;
+  margin: 0 auto;
+  padding: 12px 0 0;
+  overflow: hidden;
+}
+
+.rep-folha:focus {
+  outline: none;
+}
+
+.rep-folha > :not(.rep-form),
+.rep-rodape {
+  flex-shrink: 0;
+}
+
+.rep-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 20px;
+}
+
+.rep-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+}
+
+.rep-corpo {
+  padding: 4px 20px 16px;
+  overflow-y: auto;
+}
+
+.rep-rodape {
+  display: grid;
+  gap: 12px;
+  padding: 12px 20px calc(16px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--color-border);
+}
+
+.rep-rodape > p {
+  margin: 0;
+}
+
+.rep-rodape > .rep-acoes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.rep-rotulo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.rep-nota {
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+/* Alvo de 44 px sem aumentar a linha do rótulo. */
+.rep-acao {
+  min-width: 44px;
+  min-height: 44px;
+  margin: -14px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-weight: 700;
+  text-align: right;
+  cursor: pointer;
+}
+
+.rep-acao:disabled {
+  color: var(--color-muted);
+  opacity: 0.5;
+  cursor: default;
+}
+
+.rep-controle {
+  position: relative;
+}
+
+/* appearance e min-width: sem isto, os campos nativos do iPhone passam da largura da folha. */
+.rep-folha .input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  background-color: var(--color-elevated);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.rep-folha .input::placeholder {
+  color: var(--color-muted);
+}
+
+.rep-folha .input[aria-invalid='true'] {
+  background-color: var(--color-error-soft);
+}
+
+.rep-controle > .input {
+  padding-right: 34px;
+}
+
+.rep-controle > svg {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
+  color: var(--color-muted);
+  pointer-events: none;
+}
+
+.rep-folha .input::-webkit-date-and-time-value {
+  text-align: left;
+}
+
+/* O ícone é o nosso; o do navegador fica invisível por cima dele e continua abrindo o seletor. */
+.rep-folha .input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 40px;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
 .rehearsal-group {
   min-width: 0;
-  margin: 0 0 12px;
+  margin: 0;
   padding: 0;
   border: 0;
 }
-.rehearsal-group legend {
-  padding: 0;
-  margin: 0 0 6px;
-  color: var(--color-muted);
-  font-size: 0.8125rem;
-  font-weight: 600;
-}
+
 .rehearsal-row {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 10px;
 }
-.rehearsal-day {
-  flex: 3 1 0;
-  min-width: 0;
-}
-.rehearsal-hour {
-  flex: 2 1 0;
-  min-width: 0;
-}
-.rehearsal-day > label,
-.rehearsal-hour > label {
+
+.rehearsal-row label {
   display: block;
   margin-bottom: 6px;
   color: var(--color-muted);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
-.rehearsal-row .input {
-  width: 100%;
-  min-width: 0;
+
+.field-help.rep-ensaio-pronto {
+  color: var(--color-success);
 }
-.rehearsal-row .rehearsal-clear {
-  position: static;
-  top: auto;
-  right: auto;
-  transform: none;
-  flex: none;
-}
+
 .field-help {
   margin: 6px 0 0;
   color: var(--color-muted);

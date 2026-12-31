@@ -1006,10 +1006,6 @@
   overflow-wrap: anywhere;
 }
 
-.setlist-nova-escala {
-  margin-top: 8px;
-}
-
 /* Replicar no mês: opção no passo 1, datas no passo 2 e na confirmação. */
 .replica-opcao {
   display: flex;
