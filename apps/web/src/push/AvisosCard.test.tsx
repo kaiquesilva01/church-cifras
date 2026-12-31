@@ -149,7 +149,7 @@ describe('AvisosCard', () => {
     ['blocked', 0],
     ['available', 0],
   ] as const)(
-    'sair da aba durante "Ativando…" com desfecho "%s": a sessão fecha e saem %i avisos de teste (#275)',
+    'sair da aba durante "Ativando…" com desfecho "%s": avisos de teste enviados: %i (#275)',
     async (outcome, tests) => {
       let answer: (status: AvisosStatus) => void = () => {};
       const service = fakePushService({
@@ -160,12 +160,29 @@ describe('AvisosCard', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Ativar' }));
       expect(screen.getByRole('button', { name: 'Ativando…' })).toBeInTheDocument();
       unmount();
-      expect(session.isClosed()).toBe(false);
       await act(async () => answer(outcome));
       expect(session.isClosed()).toBe(true);
       expect(service.sendTest).toHaveBeenCalledTimes(tests);
     },
   );
+
+  it('voltar à aba antes de a ativação terminar: o convite não reaparece e sai um só aviso de teste (#275)', async () => {
+    let answer: (status: AvisosStatus) => void = () => {};
+    const service = fakePushService({
+      enable: vi.fn(() => new Promise<AvisosStatus>((resolve) => (answer = resolve))),
+    });
+    const session = createAvisosSession();
+    const { unmount } = renderCard(service, 'member', session);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ativar' }));
+    unmount();
+
+    renderCard(service, 'member', session);
+    await act(async () => {});
+    expect(screen.queryByRole('region')).not.toBeInTheDocument();
+    await act(async () => answer('active'));
+    expect(service.enable).toHaveBeenCalledTimes(1);
+    expect(service.sendTest).toHaveBeenCalledTimes(1);
+  });
 
   it('sair da aba durante "Ativando…" e a ativação falhar: a sessão fecha, sem aviso de teste (#275)', async () => {
     let fail: (reason: Error) => void = () => {};

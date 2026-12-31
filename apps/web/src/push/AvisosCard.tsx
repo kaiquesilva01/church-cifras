@@ -53,7 +53,6 @@ function AvisosOffer({ service, session, storage }: AvisosOfferProps) {
   // "Ativando…" (#275) ou tocar antes de os efeitos do cartão rodarem (#270).
   const { status, enable } = usePushAvisos(service, {
     onEnableSettled: (outcome) => {
-      session.close();
       // O cartão já saiu: não há onde mostrar o resultado do aviso de teste.
       if (outcome === 'active') service.sendTest().catch(() => undefined);
     },
@@ -94,6 +93,9 @@ function AvisosOffer({ service, session, storage }: AvisosOfferProps) {
         onClick: () => {
           // Sem await antes: o SDK pede a permissão dentro deste toque. O guarda impede o segundo pedido.
           if (status !== 'available') return;
+          // Todo desfecho encerra o convite na sessão. Já no toque, para ele não reaparecer se a pessoa
+          // sair da aba e voltar antes do fim (#275).
+          session.close();
           enable();
         },
       }}
