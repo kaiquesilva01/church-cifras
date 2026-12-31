@@ -9,6 +9,7 @@ import { FuncoesGearLink } from './FuncoesGearLink';
 import { IndisponibilidadeLink } from './IndisponibilidadeLink';
 import { MinhaEscala } from './MinhaEscala';
 import { NovaEscalaSheet } from './NovaEscalaSheet';
+import { PendingCount, pendingLabel, usePendingSchedules } from './PendingSchedules';
 import { countPresence, type PresenceCounts } from './presence';
 import { ScheduleList } from './ScheduleList';
 import type { Schedule } from './types';
@@ -98,6 +99,7 @@ export function AgendaPage({ api, ministryId, userId, isAdmin, setlists = null }
     };
   }, [api, ministryId, schedules, today]);
 
+  const pending = usePendingSchedules();
   const reload = () => setAttempt((n) => n + 1);
 
   return (
@@ -125,8 +127,10 @@ export function AgendaPage({ api, ministryId, userId, isAdmin, setlists = null }
           to="/agenda?aba=minha-escala"
           className="tab"
           aria-current={minhaEscala ? 'page' : undefined}
+          aria-label={pending > 0 ? `Minha Escala, ${pendingLabel(pending)}` : undefined}
         >
           Minha Escala
+          {pending > 0 && <PendingCount count={pending} />}
         </Link>
       </nav>
 

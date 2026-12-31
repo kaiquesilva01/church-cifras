@@ -87,7 +87,9 @@ describe('AvisosCard', () => {
     expect(screen.queryByRole('region')).not.toBeInTheDocument();
     await act(async () => answer('available'));
     expect(screen.getByRole('region', { name: 'Ative os avisos' })).toBeInTheDocument();
-    expect(screen.getByText('Repertório novo e lembrete do ensaio')).toBeInTheDocument();
+    expect(
+      screen.getByText('Repertório novo, lembrete do ensaio e sua escala'),
+    ).toBeInTheDocument();
   });
 
   it('o toque chama enable na mesma chamada, e o segundo toque não pede de novo', async () => {

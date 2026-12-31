@@ -20,6 +20,7 @@ vi.mock('./agenda/agendaApi', () => ({
 
 function fakeAgendaApi() {
   return {
+    watchMyAssignments: () => () => undefined,
     listRoles: async () => [],
     listMembers: async () => [],
     createRole: async () => {},
@@ -27,8 +28,9 @@ function fakeAgendaApi() {
     setMemberRoles: async () => {},
     listUnavailability: async () => [],
     listAllUnavailability: async () => [],
-    createUnavailability: async () => {},
-    deleteUnavailability: async () => {},
+    saveUnavailability: async () => {},
+    listSchedules: async () => [],
+    listMyAssignments: async () => [],
   };
 }
 

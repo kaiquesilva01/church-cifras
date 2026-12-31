@@ -109,6 +109,33 @@ describe('NovaEscalaSheet, passo 1', () => {
     expect(api.listRoles).not.toHaveBeenCalled();
   });
 
+  it('Fechar no canto fecha sem criar', () => {
+    const { api, onClose } = renderSheet();
+    press('Fechar');
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(api.createScheduleWithAssignments).not.toHaveBeenCalled();
+  });
+
+  it('sugestões só no Título: preenchem o campo e ficam marcadas', () => {
+    renderSheet();
+    press('Santa Ceia');
+    expect(screen.getByLabelText('Título')).toHaveValue('Santa Ceia');
+    expect(button('Santa Ceia')).toHaveAttribute('aria-pressed', 'true');
+    expect(button('Culto de Quinta')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByRole('button', { name: 'Hoje' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '19:30' })).toBeNull();
+  });
+
+  it('preencher um campo tira só o erro dele', () => {
+    renderSheet();
+    press('Continuar');
+    press('Domingo Noite');
+    expect(screen.queryByText('Digite o título da escala.')).toBeNull();
+    expect(screen.getByText('Escolha a data.')).toBeInTheDocument();
+    fill('Horário', '20:00');
+    expect(screen.queryByText('Escolha o horário.')).toBeNull();
+  });
+
   it('título com mais de 80 caracteres: erro no campo', () => {
     renderSheet();
     fillSchedule();

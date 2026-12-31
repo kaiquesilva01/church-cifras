@@ -9,6 +9,14 @@ vi.mock('./setlists/setlistApi', async (importOriginal) => ({
   createSetlistApi: vi.fn(() => fakeSetlistApi()),
 }));
 
+vi.mock('./agenda/agendaApi', () => ({
+  createAgendaApi: () => ({
+    listSchedules: async () => [],
+    listRoles: async () => [],
+    watchMyAssignments: () => () => undefined,
+  }),
+}));
+
 const services = {} as FirebaseServices;
 import { fakeCatalogApi } from './test/fakeCatalogApi';
 import { createFakeGateway } from './test/fakeGateway';

@@ -49,10 +49,15 @@ describe('redesign-agenda.css (issue 192)', () => {
     );
   });
 
-  it('a linha de indisponibilidade empilha data e motivo em coluna, com o motivo em --color-muted', () => {
-    expect(body('.indisp-row-text')).toMatch(/display:\s*flex/);
-    expect(body('.indisp-row-text')).toMatch(/flex-direction:\s*column/);
+  it('o cartão de indisponibilidade tem ações de 44 px e o motivo longo quebra linha', () => {
+    expect(body('.indisp-acao')).toMatch(/width:\s*44px;\s*height:\s*44px/);
+    expect(body('.indisp-acao--remover')).toMatch(/var\(--color-error\)/);
+    expect(body('.indisp-selos .indisp-motivo')).toMatch(/white-space:\s*normal/);
+  });
+
+  it('o motivo na escala e no seletor é discreto e quebra linha', () => {
     expect(body('.indisp-reason')).toMatch(/var\(--color-muted\)/);
+    expect(body('.indisp-reason')).toMatch(/overflow-wrap:\s*anywhere/);
   });
 
   it('o cartão de escala separa o bloco de data do corpo, com borda inferior em --color-border', () => {
