@@ -190,7 +190,7 @@ A seção fica abaixo do texto original. Tudo depois do marcador é reescrito a 
 2. CI verde no head: `gh pr checks <n> --watch`.
 3. Etiquetas, só nestes casos: `revisado` com o relatório final do `code-reviewer` sem pendência crítica nem importante aberta; `qa-ok` com QA verde; `teste-celular-ok` (§ Teste no celular) só depois do "ok" explícito da pessoa. Agentes nunca põem essas etiquetas de outro modo.
 4. `gh pr ready <n>`: o PR sai do rascunho.
-5. Se a entrega é do site de teste, tire `no-site-teste`: `gh pr edit <n> --remove-label no-site-teste`.
+5. Se o PR tem `no-site-teste`, tire-a: `gh pr edit <n> --remove-label no-site-teste`.
 6. Merge: `gh pr merge <n> --squash --delete-branch`. Exceção: `chore/merge-main-into-develop` (trazer a `main` para a `develop`) usa `gh pr merge <n> --merge`, sem squash (AGENTS.md). Se o comando falhar, confira com `gh pr view <n> --json state -q .state`: `MERGED` quer dizer que o merge remoto aconteceu (o `--delete-branch` pode falhar ao limpar a branch que a worktree ainda usa). Então remova a worktree (`git worktree remove ../<n>-<slug>`) e a branch local.
 
 O hook recusa o merge sem CI verde, sem `revisado` e `qa-ok`, ou sem `teste-celular-ok` quando o PR mexe em viewer, setlists ou pad. Se o PR mexe nas travas (§ Gatilhos, item 7), não faça o merge: marque `aguardando-voce` e avise.
@@ -220,11 +220,11 @@ Depois que as entregas estão na develop:
 
 Pedido da pessoa em 30/12/2026: o site de teste mostra sempre a última mudança implementada, sem ela precisar pedir.
 
-- **Quando:** depois de todo push de uma entrega que muda `apps/web/` ou `packages/`: o primeiro, cada correção de revisão ou QA e a atualização com a develop. Confira com `git diff --name-only origin/develop...HEAD -- apps/web packages`. Sem nada nessa lista (só docs, testes, harness, Rules ou Functions), não dispare e registre "sem mudança de interface".
-- **Antes:** `gh pr list --label no-site-teste --state open`. Se **outro** PR tem a etiqueta, a pessoa está testando aquela entrega: não dispare. Registre "site de teste ocupado pela #N" e dispare quando ele a soltar, se a sua branch ainda existir.
+- **Quando:** depois de todo push de uma entrega que muda `apps/web/` ou `packages/`: o primeiro, cada correção de revisão ou QA e a atualização com a develop. Confira com `git diff --name-only origin/develop...HEAD -- apps/web packages ':(exclude,glob)**/*.test.*' ':(exclude)apps/web/src/test'`. Sem nada nessa lista (só docs, testes, harness, Rules ou Functions), não dispare e registre "sem mudança de interface".
+- **Antes:** `gh pr list --label no-site-teste --state open`. Se **outro** PR tem a etiqueta, a pessoa está testando aquela entrega: não dispare. Registre "site de teste ocupado pela #N" e dispare quando ele a soltar, se a sua branch ainda existir. Quem tira a etiqueta procura as Análises abertas com esse registro e dispara a mais recente.
 - **Comando:** `gh workflow run site-teste.yml --ref main -f branch=<branch> -f issue=<n>`, na sessão principal; subagentes não disparam. Não espere o CI nem peça autorização.
-- **Não segura a entrega:** não ponha `no-site-teste` nem `aguardando-voce` por causa desta publicação. Acompanhe com `gh run watch <id>` em segundo plano e siga. Se falhar, leia o log, corrija ou registre a causa na Análise e avise a pessoa.
-- **Aviso:** quando publicar, diga à pessoa que a #N está em `https://louvor-hajaluz-teste.web.app`. Se a entrega muda Rules ou Functions, diga também o que só funciona depois do release.
+- **Não segura a entrega:** não ponha `no-site-teste` nem `aguardando-voce` por causa desta publicação. O próprio `gh workflow run` devolve o endereço da execução: use o id dele em `gh run watch <id>`, em segundo plano, e siga. "Cancelada" quer dizer substituída por outra mais nova. Se falhar, leia o log, corrija ou registre a causa na Análise e avise a pessoa.
+- **Aviso:** quando publicar, diga à pessoa que a #N está em `https://louvor-hajaluz-teste.web.app`, se ela ainda não passou por QA e revisão, e que o site usa os dados de produção: não crie, altere nem apague dados reais. Se a entrega muda Rules ou Functions, diga também o que só funciona depois do release.
 
 ## Teste no celular (§5.6)
 
@@ -235,7 +235,7 @@ Pedido da pessoa em 30/12/2026: o site de teste mostra sempre a última mudança
 - **Fluxo:**
   1. A branch está atualizada com a develop e o CI passou.
   2. Pré-condição: `gh workflow view site-teste.yml` precisa achar o workflow no `main`. Se não achar, ou a execução falhar porque o site ou o domínio não estão configurados, registre "passo manual seu" (gatilho 4) com os passos do site de teste em `docs/deploy.md` (se a seção ainda não existir, os passos da §6 do spec), marque `aguardando-voce` e avise com `PushNotification`.
-  3. Pegue a vez (`gh pr edit <n> --add-label no-site-teste`) e dispare **sempre a partir da `main`**: `gh workflow run site-teste.yml --ref main -f branch=<branch> -f issue=<n>`. Um job sem segredos faz o build da branch; outro só publica no Hosting do site de teste. Acompanhe com `gh run list --workflow site-teste.yml --limit 1` e `gh run watch <id>`.
+  3. Pegue a vez (`gh pr edit <n> --add-label no-site-teste`) e dispare **sempre a partir da `main`**: `gh workflow run site-teste.yml --ref main -f branch=<branch> -f issue=<n>`. Um job sem segredos faz o build da branch; outro só publica no Hosting do site de teste. Acompanhe com `gh run watch <id>`, com o id que o disparo devolve.
   4. A seção ganha o roteiro, o status vira "📱 Pronto para testar", a issue ganha `aguardando-voce` e sai um `PushNotification`.
   5. "ok" da pessoa: registre em "Decisões", na Análise, com a data e "quem: você", e só depois `gh pr edit <n> --add-label teste-celular-ok`. Problema descrito: tire `no-site-teste` (`--remove-label`), volte a entrega para correção (etapa 4) e refaça o fluxo a partir do passo 1, para novo deploy no site de teste.
 - **O roteiro que a pessoa recebe começa com esta frase, sem mudança:**

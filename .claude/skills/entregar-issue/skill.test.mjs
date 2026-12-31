@@ -211,6 +211,10 @@ test('site de teste: atualizado a cada push que muda o app, sem segurar a entreg
     'depois de todo push',
     'Não segura a entrega',
     'subagentes não disparam',
+    'Se **outro** PR tem a etiqueta, a pessoa está testando aquela entrega: não dispare',
+    'não ponha `no-site-teste`',
+    '-- apps/web packages',
+    'usa os dados de produção: não crie, altere nem apague dados reais',
   ]) {
     assert.ok(s.includes(x), `site de teste sem "${x}"`);
   }
