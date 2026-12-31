@@ -4,7 +4,7 @@
 
 **Goal:** permitir que `songs/{songId}/arrangements/{slug}` guarde um arranjo **em texto** (`writer: 'text'`, campo `text`, sem `storagePath`), reescrever as Rules e as guardas de todos os consumidores que assumem PDF, dar um caminho próprio de `songLyrics` para o texto e ajustar `lyrics:backfill` para tratar arranjo de texto como "sem PDF". Esta entrega **não cria tela** de cadastro de texto (isso é a #215) e **não grava** arranjo de texto por nenhuma interface: só deixa o schema, as Rules e as guardas prontos.
 
-**Architecture:** o arranjo de texto é um `handmade` sem PDF. Quem decide se um arranjo é PDF ou texto é o campo `writer`. O formato tem nove campos nos dois casos; o que muda é `storagePath` (só PDF) por `text` (só texto). A função pura de texto (`cifraTextStats`) mora em `packages/chords` e é usada pelo cliente para calcular `chordCount` e a letra. A letra de texto é gravada na mesma batch do arranjo, pelo cliente, como já se faz no upload de PDF. Nenhuma Function nova.
+**Architecture:** o arranjo de texto é um `handmade` sem PDF. Quem decide se um arranjo é texto é o campo `writer`; quem decide se tem PDF é `storagePath` (não nulo), que as Rules tornam exclusivo de arranjo com PDF. O formato tem nove campos nos dois casos; o que muda é `storagePath` (só PDF) por `text` (só texto). A função pura de texto (`cifraTextStats`) mora em `packages/chords` e é usada pelo cliente para calcular `chordCount` e a letra. A letra de texto é gravada na mesma batch do arranjo, pelo cliente, como já se faz no upload de PDF. Nenhuma Function nova.
 
 **Tech Stack:** TypeScript `strict`, Vitest, `@firebase/rules-unit-testing` (emulador do Firestore), Firebase Functions Node, React + Vite. Nenhuma dependência nova. Nenhum índice novo (a consulta de `lyrics:backfill` usa `source == 'handmade'`, que já tem índice de campo único).
 
@@ -44,46 +44,48 @@ Resultado de cada um, conferido contra o código e o spec. Nenhum dispara uma pa
 | D6 | **Limite do texto: 1 a 20.000 caracteres** (o mesmo teto de `songLyrics`, `MAX_LYRICS_CHARS`). Acima disso, **recusa**, não corta. | Cortar uma cifra em silêncio gera música errada. As Rules e o cliente recusam o mesmo limite. |
 | D7 | **Capotraste não entra no schema desta entrega.** | Não está no que a issue pede. Se a #215 precisar guardar o capotraste de um texto, é campo **opcional e aditivo**, com as Rules atualizadas na mesma entrega dela. |
 | D8 | **`songLyrics` de arranjo de texto é preenchido pelo cliente, na mesma batch do arranjo, a partir das linhas de letra do próprio texto** (`cifraTextStats(text).lyrics`). Só grava se `songLyrics/{songId}` ainda não existe (leitura antes da batch). | `songLyrics` é create-only nas Rules e o upload de PDF já grava letra na mesma batch. Uma Function separada teria callable, custo e um ponto a mais de falha sem ganho. A checagem antes da batch evita que a regra de create negue a batch inteira quando a música já tem letra vinda do PDF. |
-| D9 | **O viewer não exibe arranjo de texto nesta entrega.** `ViewerPage` filtra para PDF (`isPdfArrangement`). | A tela de texto é a #215. Texto não tem PDF: abri-lo daria tela vazia. Hoje nenhum texto existe no banco (quem grava é a #215), então o comportamento de quem usa o app não muda. Um tom de texto na URL cai no fallback que já existe para tom inexistente. |
+| D9 | **O viewer não exibe arranjo de texto nesta entrega.** A lista de tons que o viewer **mostra e usa como fonte** (`arrangements`) é filtrada por `isPdfArrangement`. Existência de tom e "já salvo" usam a **lista completa** (`allArrangements`), §4.5. | A tela de texto é a #215. Texto não tem PDF: abri-lo daria tela vazia. Mas texto **ocupa o tom**: a Rule nega gerar por cima. Por isso a existência conta texto; senão o viewer tentaria gerar e travaria. Hoje nenhum texto existe no banco (quem grava é a #215), então o comportamento de quem usa o app não muda. |
 | D10 | **`pickTransposeSource` escolhe só entre PDFs feitos à mão.** | A sobreposição (`overlay`) precisa de PDF de origem. Hoje ele escolhe qualquer `handmade`, e texto é `handmade`. |
 | D11 | **`ArrangementView` = `ArrangementSummary & { slug }`.** `toView` não inventa `storagePath`. | O tipo passa a dizer a verdade: texto não tem caminho. |
-| D12 | **`toArrangement` aceita `writer: 'text'`.** Documento sem `writer` com `storagePath` vira `upload` (compatibilidade com documentos antigos). | Hoje `toArrangement` devolve `null` para quem não tem `storagePath`. Sem essa mudança, o arranjo de texto **sumiria da lista sem erro**. |
+| D12 | **`toArrangement` e `getArrangement` aceitam `writer: 'text'`, por um helper de leitura único.** Documento sem `writer` com `storagePath` vira `upload` nos dois (compatibilidade com documentos antigos). | Hoje `toArrangement` devolve `null` para quem não tem `storagePath`. Sem essa mudança, o arranjo de texto **sumiria da lista sem erro**. `getArrangement` precisa do mesmo tratamento: `useNextPreload` e `saveGenerated` leem dele, e veriam um tom que a lista mostra e a leitura não. |
 | D13 | **`padPrefetch` não é consumidor de arranjo: nenhuma mudança.** | A issue o listou, mas `padPrefetch.ts` só lê `PAD_SAMPLES[note].storagePath` (amostra de áudio do pad, `padNotes.ts`). Não há relação com `arrangements`. Fica registrado para a pessoa; não gera tarefa. |
-| D14 | **`saveGenerated`, `replaceArrangement` (web) e `UploadPage`/`decideUpload`: nenhuma mudança de código.** Recebem teste de regressão. | Nenhum deles lê `storagePath` de arranjo **existente**. `decideUpload` só lê `source`, e tom de texto é `handmade`, então vira `blocked`, que é o certo. |
+| D14 | **`saveGenerated`, `replaceArrangement` (web) e `UploadPage`/`decideUpload`: nenhuma mudança de código.** Recebem teste de regressão e, em `UploadPage.test.tsx`, só ajuste de fixture. | Nenhum deles lê `storagePath` de arranjo **existente**. `decideUpload` só lê `source`, e tom de texto é `handmade`, então vira `blocked`, que é o certo. |
 | D15 | **Backend: `arrangementInfo()` devolve `storagePath: null` para texto; `deleteArrangement` e `deleteSong` pulam a remoção de arquivo quando é `null`.** | Achado fora da lista: os adaptadores de `index.ts` fazem `String(d.data().storagePath ?? '')`, o que vira `deleteFile('')` para texto. |
-| D16 | **`lyrics:backfill`: arranjo de texto não é PDF.** `pickHandmadeSource` separa três casos: PDF (`{ storagePath }`), só texto (`'text-only'`) e nenhum (`null`). O relatório mostra `textOnly` separado de `noPdf`. | Pedido da issue: pular arranjos sem `storagePath`. Separar o caso dá um número honesto no relatório. O backfill **não** grava letra de texto: ela já sai do cadastro (D8). |
+| D16 | **`lyrics:backfill`: arranjo de texto não é PDF.** `pickHandmadeSource` separa três casos: PDF (`{ storagePath }`), só texto (`'text-only'`) e nenhum (`null`). PDF é `storagePath` string não vazia, sem olhar `writer` (como em D23); texto é `writer === 'text'`. O relatório mostra `textOnly` separado de `noPdf`. | Pedido da issue: pular arranjos sem `storagePath`. Separar o caso dá um número honesto no relatório. O backfill **não** grava letra de texto: ela já sai do cadastro (D8). |
 | D17 | **Rules de `songLyrics`: sem mudança.** | A regra atual já cobre o caso (`canUploadSong`, música existente na mesma operação). |
 | D18 | **`docs/sistema.md` e o spec ficam sem alteração nesta entrega.** | A pessoa respondeu na #213 que a atualização de spec e `sistema.md` fica para depois da validação no site de teste. Isso vale para o texto como um todo. **Conflito com o `AGENTS.md`** (cada PR de entrega atualiza `sistema.md` quando muda modelo): a decisão específica da pessoa vence a regra geral, mas registro para ela confirmar (§9). |
 | D19 | **`getStats` (admin) passa a contar texto como "feito à mão"** (`handmadeCount`). Mantido. | Texto é conteúdo original. Sem efeito enquanto ninguém gravar texto (a #215 grava). |
 | D20 | **Pendências que ficam para a #215, sem mudança aqui:** `setlists/items.ts` (default `handmadeKeys[0] ?? keys[0]`) pode apontar para um tom de texto; o viewer já cai no fallback, mas o item do repertório fica com o tom errado. | Fora do que a issue pede. Registro em §9. |
 | D21 | **Gramática de acorde (`CHORD_PATTERN`) continua sem `♯`/`♭`** (D16 da #213). | Texto digitado com `F♯m` cai como `lyric`: `chordCount` sai menor e a linha de acorde vira letra no `songLyrics`. Mudar `packages/chords/src/chord.ts` é outra entrega. Registro em §9 como risco da #215. |
 | D22 | **Base e PR:** `origin/main`, PR direto para `main` (exceção da #205). Espera `teste-celular-ok`. | Decisão já tomada e registrada (#205, #209-#213). |
+| D23 | **A guarda de `deleteArrangement` conta só PDF como fonte alternativa.** Ao apagar um `handmade`, outro `handmade` só serve de alternativa se **tiver PDF** (`storagePath !== null`). Texto nunca conta. | Hoje a guarda (`adminSongs.ts:117-126`) conta qualquer `handmade`. Com texto na música, apagar o PDF C de um tom gerado E, tendo também um texto T, passaria e deixaria E sem PDF de origem. As Rules já garantem que texto não tem `storagePath`, então o critério é o mesmo que separa PDF de texto no resto do código (D15, D16), sem um segundo conceito. `writer` não entra em `ArrangementInfo`. O teste novo reproduz o cenário; a verificação de smoke em `scripts/smoke/upload.mjs:546-551` continua valendo para o caso só-PDF. |
 
 ---
 
 ## 2. Contexto verificado (lido no código)
 
-- `firestore.rules:147-175`: `validArrangement` exige os nove campos atuais (com `storagePath`), `writer` em `upload`/`overlay` (ramo `handmade` aceita só `upload`), `storagePath` com padrão `songs/{songId}/{slug}-[A-Za-z0-9_-]+[.]pdf`, `chordCount >= 1`, `collisions >= 0`. `validGeneratedSource` (178-182) só confere `source == 'handmade'` e o modo maior/menor.
+- `firestore.rules:147-175`: `validArrangement` exige os nove campos atuais (com `storagePath`), `writer` em `upload` (ramo `handmade`) ou `overlay` (gerado), `storagePath` com padrão `songs/{songId}/{slug}-[A-Za-z0-9_-]+[.]pdf`, `chordCount >= 1`, `collisions >= 0`. `validGeneratedSource` (178-182) só confere `source == 'handmade'` e o modo maior/menor.
+- A ramificação `handmade` de `validArrangement` já exige `writer == 'upload'` desde o commit `6edadcd` (#5), e `hasAll` lista `writer` em todo arranjo. Logo nenhum cliente cria `handmade` sem `writer`. A exigência nova de D5 (`writer == 'upload'` na fonte) não quebra dado existente. A compatibilidade de documento sem `writer` fica só na leitura (D12, D16).
 - `firestore.rules:257-265`: `match /arrangements/{slug}`: create por `canUploadSong()` (handmade) ou `canContributeCatalog()` (generated), com `existsAfter` na música. Sem update e sem delete.
 - `firestore.rules:267-273`: `songLyrics`: create por `canUploadSong()`, com `existsAfter` da música e `validLyrics`. Sem update e sem delete.
-- `tests/rules/firestore.rules.test.ts`: `arrData` (linha 72) e `generatedData` (linha 276) são as fixtures de PDF; `describe('songLyrics rules')` na linha 609.
-- `apps/functions/src/songs/adminSongs.ts`: `ArrangementInfo.storagePath: string` (linha 11); `deleteArrangement` (linha 133) e `deleteSong` (linha 149) chamam `removeFile(storagePath)`.
-- `apps/functions/src/index.ts:171,185`: adaptadores `listArrangements` e `deleteArrangementGuarded` com `storagePath: String(d.data().storagePath ?? '')`.
+- `tests/rules/firestore.rules.test.ts`: `arrData` (linha 72) é a fixture de PDF; `generatedData` (linha 163) é a fixture de gerado `overlay`; `seedArrangement` (linha 158); `describe('songLyrics rules')` na linha 609.
+- `apps/functions/src/songs/adminSongs.ts`: `ArrangementInfo.storagePath: string` (linha 11); `deleteArrangement` (linha 104; guarda de tom feito à mão nas linhas 117-126; `removeFile` na linha 132) e `deleteSong` (linha 136; `removeFile` na linha 144).
+- `apps/functions/src/index.ts`: adaptadores `listArrangements` (linha ~171) e `deleteArrangementGuarded` (linha ~185) com `storagePath: String(d.data().storagePath ?? '')`. `isReferenced` (linhas 143-145) compara `data?.storagePath === path`: em texto o campo não existe, então dá `false`. **Seguro sem mudança** (o `discardUpload` só apaga arquivo de upload que nenhum arranjo referencia).
 - `apps/functions/src/songs/keys.ts`: `summarizeArrangements` põe em `handmadeKeys` todo `source == 'handmade'`. Texto entra sem mudança.
 - `apps/functions/src/songs/replaceArrangement.ts:61-68` e `index.ts:103-114`: a troca só aceita `generated`; `handmade` (inclui texto) volta como `'handmade'`, e `current.storagePath` só é lido depois desse teste.
-- `apps/functions/src/lyrics/backfill.ts`: `BackfillDeps.handmadeStoragePath` devolve `string | null`; `noPdf` recebe o `null`. `backfillCli.ts:58-65` consulta `where source == 'handmade'` e passa `storagePath` por `pickHandmadePath` (`handmadePath.ts`), que já ignora valor não-string.
+- `apps/functions/src/lyrics/backfill.ts`: `BackfillDeps.handmadeStoragePath` (linha 13) devolve `string | null`; a chamada é na linha 56 e `noPdf` recebe o `null` (linhas 57-59). `backfillCli.ts:58-63` consulta `where source == 'handmade'` e passa `storagePath` por `pickHandmadePath` (`handmadePath.ts`, linha 2), que já ignora valor não-string.
 - `apps/web/src/catalog/types.ts`: `ArrangementSummary` (linha 15) tem `storagePath: string` obrigatório, sem `writer`.
 - `apps/web/src/catalog/catalogApi.ts`: `toArrangement` (94-105) devolve `null` sem `storagePath` (D12). `getArrangement` (201-208) devolve `{source, storagePath}` ou `null`. `arrangementData` (145-155) grava PDF `upload`. `createGeneratedArrangement` (275-289) grava `overlay`.
-- Quem chama `getArrangement`: `useNextPreload.ts:36` (lê `storagePath`), `saveGenerated.ts:39` (só existência), `catalogApi.ts:335` (`saveUpload`, só existência), `UploadPage.tsx:90` (via `decideUpload`, lê `source`).
+- Quem chama `getArrangement`: `useNextPreload.ts:36` (chama `getArrangement`; lê `storagePath` nas linhas 37, 38 e 41), `saveGenerated.ts:39` (só existência), `catalogApi.ts:335` (`saveUpload`, só existência), `UploadPage.tsx:90` (via `decideUpload`, lê `source`).
 - Quem chama `subscribeArrangements`: só `useSongArrangements.ts:36`, usado só por `ViewerPage.tsx:170`.
 - `apps/web/src/viewer/transposeSource.ts`: `pickTransposeSource` escolhe `source === 'handmade'` (D10).
-- `apps/web/src/viewer/ViewerPage.tsx`: `selected` (176-178) e `pickTransposeSource` (194) escolhem `handmade`; `path = displayed?.storagePath ?? null` (201); `confirm` (377) abre `target` se já existe na lista.
-- `apps/web/src/viewer/useSongArrangements.ts`: a interface `ArrangementView` (6-13) é o que a issue chama de `ArrangementView`. Não há componente com esse nome.
+- `apps/web/src/viewer/ViewerPage.tsx`: `arrangements` (170), `selected` (176-178), `arrangementKeys` do repertório (189), `pickTransposeSource` (194), `path = displayed?.storagePath ?? null` (201), checagem de tom sumido (331), `confirm` (377) abre `target` se já existe na lista, próximo tom após apagar (515), `savedKeys` (546, para o `KeyPanel`), `KeyChips` com fallback para `song.keys` (597).
+- `apps/web/src/viewer/useSongArrangements.ts`: a interface `ArrangementView` (6-13) é o que a issue chama de `ArrangementView`. Não há componente com esse nome. `useViewerSetlist.ts:67` usa `arrangementKeys` para decidir se o tom do item do repertório existe.
 - `apps/web/src/viewer/saveGenerated.ts:39`: lê o existente só para devolver `status: 'existing'`.
 - `apps/web/src/pad/padPrefetch.ts:16`: `PAD_SAMPLES[note].storagePath` (D13).
 - `apps/web/src/upload/decideUpload.ts:6-10`: `arrangement: { source: string } | null`; só `source`.
-- `apps/web/src/test/fakeCatalogApi.ts:56-65`: monta `ArrangementSummary` com `storagePath` (vai quebrar o tipo sem `writer`).
-- `packages/chords/src/cifraclubLines.ts`: `classifyBody`, `classifyLine` (exportados), `stripBrackets` (privado, linha 20). Os tipos de linha são `blank | section | chords | label | lyric`.
+- `apps/web/src/test/fakeCatalogApi.ts`: `fakeCatalogApi(songs, overrides)`; `subscribeArrangements` (56-64) monta `ArrangementSummary` com `storagePath`; `getArrangement` (73-75) devolve `{source, storagePath}`.
+- `packages/chords/src/cifraclubLines.ts`: `classifyBody`, `classifyLine` (exportados), `stripBrackets` (privado, linha 22), `AMBIGUOUS_CHORDS = {'A', 'E'}` (linha 13). Os tipos de linha são `blank | section | chords | label | lyric`.
 - `packages/chords/src/chord.ts:15`: `parseChord(token)`, exportado.
 - `apps/functions/src/stats/getStats.ts:99`: `handmadeCount` (D19).
 - `sistema.md`: 308 linhas; `sistema.test.mjs` exige no máximo 350. Esta entrega não o altera (D18).
@@ -108,7 +110,8 @@ Resultado de cada um, conferido contra o código e o spec. Nenhum dispara uma pa
 }
 ```
 
-- **Presentes:** `key`, `source` (sempre `handmade`), `derivedFromKey` (sempre `null`), `writer` (sempre `text`), `text` (1 a 20.000 caracteres, sem `\r`), `chordCount` (inteiro `>= 1`), `collisions` (sempre `0`), `createdBy` (== uid), `createdAt` (== `request.time`).
+- **Presentes:** `key`, `source` (sempre `handmade`), `derivedFromKey` (sempre `null`), `writer` (sempre `text`), `text` (1 a 20.000 caracteres), `chordCount` (inteiro `>= 1`), `collisions` (sempre `0`), `createdBy` (== uid), `createdAt` (== `request.time`).
+- **Quebra de linha:** a Rule **não** confere `\r`. O cliente normaliza CRLF→LF antes de gravar (§4.3), e `cifraTextStats` aceita `\r\n`. Não é invariante de segurança nem de integridade, então não entra na Rule e não tem caso de teste.
 - **Ausentes:** `storagePath`. Não existe PDF.
 - **Slug:** `slug == key.replace('#', 's')`, como hoje.
 
@@ -200,7 +203,7 @@ export interface CifraTextStats {
 export function cifraTextStats(text: string): CifraTextStats;
 ```
 
-Regras: a entrada é o corpo (sem cabeçalho de título, tom ou capotraste). Quebra de linha `\r\n` e `\n` aceitas. `chordCount` conta só em `kind === 'chords'` (uma palavra solta "A" de letra não entra). Tokens de acorde: `parseChord(stripBrackets(token)) !== null`.
+Regras: a entrada é o corpo (sem cabeçalho de título, tom ou capotraste). Quebra de linha `\r\n` e `\n` aceitas. `chordCount` conta só em `kind === 'chords'`. Tokens de acorde: `parseChord(stripBrackets(token)) !== null`. A classificação de linha vem de `classifyBody` (§A1), que resolve as ambíguas `A` e `E`.
 
 ### 4.2 `apps/web/src/catalog/types.ts` (dono: frontend-dev)
 
@@ -287,24 +290,39 @@ export interface NewSongWithTextInput extends NewTextArrangementInput {
 }
 ```
 
-`getArrangement` passa a devolver `ArrangementRef | null`. `subscribeArrangements` passa a devolver `ArrangementSummary[]`.
+`getArrangement` passa a devolver `ArrangementRef | null` (§B2). `subscribeArrangements` passa a devolver `ArrangementSummary[]`.
 
 ### 4.5 `apps/web/src/viewer` (dono: frontend-dev)
 
 ```ts
 // useSongArrangements.ts
 export type ArrangementView = ArrangementSummary & { slug: string };
+/** Só arranjo com PDF: o que o viewer mostra e usa como fonte. */
+export type PdfArrangementView = Extract<ArrangementView, PdfArrangementSummary>;
 ```
 
-`toView` vira `(a) => ({ ...a, slug: keySlug(a.key) })`. Sem `storagePath` fabricado.
+`toView` vira `(a) => ({ ...a, slug: keySlug(a.key) })`. Sem `storagePath` fabricado. `useSongArrangements` continua devolvendo **a lista completa** (PDF e texto).
 
 ```ts
 // transposeSource.ts
 export function pickTransposeSource(arrangements: ArrangementView[], openKey: KeyName | null): PdfArrangementView | null;
 ```
-Candidatos: só `isPdfArrangement` e `source === 'handmade'`.
 
-`ViewerPage.tsx`: `const arrangements = useMemo(() => allArrangements.filter(isPdfArrangement), [allArrangements]);` e o resto do arquivo continua usando `arrangements` como hoje. É a única mudança do viewer (D9).
+Primeira linha da função: `const pdf = arrangements.filter(isPdfArrangement)`. Todo o resto usa `pdf`, **inclusive** a busca de `openKey`: um tom de texto aberto não vira fonte; cai no PDF feito à mão de menor tom (como hoje). Candidatos: `isPdfArrangement` e `source === 'handmade'`.
+
+`ViewerPage.tsx` (é a única tela que muda, e só nas listas abaixo; D9):
+
+- `allArrangements` = retorno de `useSongArrangements` (completa).
+- `arrangements` = `useMemo(() => allArrangements.filter(isPdfArrangement), [allArrangements])`. **Só PDF.** Usada em:
+  - `selected` (176-178): o tom da URL, se for de texto, cai no fallback de PDF;
+  - `arrangementKeys` do repertório (189): `useViewerSetlist` decide se o tom do item existe; tom de texto aqui cairia como tom inexistente;
+  - `pickTransposeSource` (194);
+  - próximo tom após apagar (515): navega só para PDF.
+- `allArrangements` usada em:
+  - checagem de tom sumido (331): "o tom que estava sendo apagado sumiu" vale para qualquer arranjo;
+  - `confirm` (377): se o alvo já existe (inclusive texto), abre; com texto, o `selected` cai no PDF feito à mão, sem tentar gerar, sem erro;
+  - `savedKeys` (546): marca "já salvo" no `KeyPanel`;
+  - fallback dos chips (597): `keys={arrangements.length > 0 ? arrangements.map((a) => a.key) : song.keys.filter((k) => !allArrangements.some((a) => a.key === k))}`. Quando não há PDF, `song.keys` menos os tons de texto: texto nunca vira chip nem tom "não salvo".
 
 ### 4.6 `apps/functions/src/songs/arrangementInfo.ts` (novo; dono: backend-dev)
 
@@ -312,18 +330,22 @@ Candidatos: só `isPdfArrangement` e `source === 'handmade'`.
 export type ArrangementInfo = { slug: string; key: string; source: string; storagePath: string | null };
 export function arrangementInfo(slug: string, data: Record<string, unknown>): ArrangementInfo;
 ```
-`storagePath` vira `null` quando o campo não é string não vazia. `adminSongs.ts` usa `ArrangementInfo` de lá. `index.ts` usa `arrangementInfo(d.id, d.data())` nos dois adaptadores.
+
+`storagePath` vira `null` quando o campo não é string não vazia (caso de texto). `adminSongs.ts` **importa** o tipo de `arrangementInfo.ts` e **não reexporta**; `adminSongs.test.ts` troca o import de `ArrangementInfo` (linhas 2-9, `type ArrangementInfo`) para `./arrangementInfo`. Um caminho só. Guarda de `deleteArrangement` (D23): `others.some((a) => a.source === 'handmade' && a.storagePath !== null)`. `writer` **não** entra em `ArrangementInfo`. Os adaptadores de `index.ts` (linhas ~171 e ~185) passam a usar `arrangementInfo(d.id, d.data())`. Nenhum outro arquivo importa o tipo.
 
 ### 4.7 `apps/functions/src/lyrics/handmadePath.ts` e `backfill.ts` (dono: backend-dev)
 
 ```ts
 // handmadePath.ts
 export type HandmadeSource = { storagePath: string } | 'text-only' | null;
-/** Dos arranjos feitos à mão da música: o primeiro com PDF; 'text-only' se só há texto; null se não há nenhum. */
+/**
+ * Dos arranjos feitos à mão da música: o primeiro com PDF (storagePath string não vazia, sem olhar writer);
+ * 'text-only' se só há texto (writer 'text'); null se não há nenhum dos dois.
+ */
 export function pickHandmadeSource(arrangements: Array<{ writer?: unknown; storagePath?: unknown }>): HandmadeSource;
 ```
 
-`BackfillDeps.handmadeStoragePath` vira `handmadeSource(songId): Promise<HandmadeSource>`. `BackfillReport` ganha `textOnly: string[]`. `backfillCli.ts` usa `pickHandmadeSource` no `realDeps` e imprime a linha de `textOnly`.
+`pickHandmadePath` é **substituída** por `pickHandmadeSource` no mesmo arquivo: sem alias, e o arquivo `handmadePath.ts` não é renomeado. `BackfillDeps.handmadeStoragePath` vira `handmadeSource(songId): Promise<HandmadeSource>`. `BackfillReport` ganha `textOnly: string[]`. `backfillCli.ts` passa `snap.docs.map((d) => d.data())` para `pickHandmadeSource` no `realDeps` e imprime a linha de `textOnly` (mesma formatação de `noPdf`).
 
 ---
 
@@ -336,16 +358,16 @@ Todas as guardas abaixo têm teste de regressão ou de caso novo (ver §6).
 | 1 | `useSongArrangements` (`apps/web/src/viewer/useSongArrangements.ts`) | `storagePath` em todo arranjo | Tipo unido; `toView` sem `storagePath` fabricado | `useSongArrangements.test.tsx`: arranjo de texto chega com `writer: 'text'` e sem caminho |
 | 2 | `ArrangementView` (mesmo arquivo, a interface) | `storagePath: string` | `ArrangementSummary & { slug }` | cobertura pelo item 1 (tipo) |
 | 3 | `transposeSource` (`apps/web/src/viewer/transposeSource.ts`) | qualquer `handmade` é fonte | Só `isPdfArrangement` entra; `openKey` de texto não é fonte | `transposeSource.test.ts`: texto nunca é fonte, mesmo aberto |
-| 4 | `ViewerPage` (`apps/web/src/viewer/ViewerPage.tsx`) | `displayed.storagePath` e lista de tons só com PDF | `arrangements` filtrado por `isPdfArrangement` (D9) | `ViewerPage.test.tsx`: tom de texto não aparece no painel; `?tom=` de texto cai no fallback |
-| 5 | `useNextPreload` (`apps/web/src/viewer/useNextPreload.ts`) | `arrangement.storagePath` do próximo item | Retorna cedo se `writer === 'text'` (não baixa nada) | `useNextPreload.test.tsx` (novo): próximo de texto não chama `getPdfBytes` |
+| 4 | `ViewerPage` (`apps/web/src/viewer/ViewerPage.tsx`) | `displayed.storagePath` e lista de tons só com PDF | Lista de PDF para mostrar e usar como fonte; lista completa para existência, "já salvo" e fallback (D9, §4.5) | `ViewerPage.test.tsx`: tom de texto não aparece no painel; `?tom=` de texto cai no fallback de PDF; gerar um tom que é texto abre o existente e não chama `createGeneratedArrangement` |
+| 5 | `useNextPreload` (`apps/web/src/viewer/useNextPreload.ts`) | `arrangement.storagePath` do próximo item | Retorna cedo se `writer === 'text'` (não baixa nada) | `useNextPreload.test.tsx` (novo): próximo de texto não chama `getPdfBytes`; PDF continua baixando |
 | 6 | `saveGenerated` (`apps/web/src/viewer/saveGenerated.ts`) | só existência | Sem mudança de código; o existente de texto conta como `existing` | `saveGenerated.test.ts`: existente de texto → `status: 'existing'` e arquivo recém-subido é apagado |
 | 7 | `padPrefetch` (`apps/web/src/pad/padPrefetch.ts`) | **não é consumidor** (D13) | Nenhuma | — |
-| 8 | `catalogApi` (`apps/web/src/catalog/catalogApi.ts`) | `toArrangement` descarta sem `storagePath`; `getArrangement` com `storagePath` | `toArrangement` aceita texto (D12); `getArrangement` devolve `ArrangementRef` | `catalogApi.test.ts` (mock) e `catalogApi.firebase.test.ts` (emulador): texto aparece na lista e em `getArrangement` |
+| 8 | `catalogApi` (`apps/web/src/catalog/catalogApi.ts`) | `toArrangement` descarta sem `storagePath`; `getArrangement` com `storagePath` | `toArrangement` e `getArrangement` usam um helper de leitura que aceita texto (D12); `getArrangement` devolve `ArrangementRef` | `catalogApi.test.ts` (mock) e `catalogApi.firebase.test.ts` (emulador): texto aparece na lista e em `getArrangement` |
 | 9 | `replaceArrangement`: web `catalogApi.replaceArrangement` + `saveUpload` (`replace-generated`), e Function `apps/functions/src/songs/replaceArrangement.ts` | lê `storagePath` do existente | Web: a entrada é PDF por construção, sem leitura de existente. Function: `handmade` (texto incluso) vira `failed-precondition` antes de ler o caminho | `replaceArrangement.test.ts`: caso com `writer: 'text'` (além do `handmade` que já existe) |
-| 10 | `decideUpload` / `UploadPage` (`apps/web/src/upload/`) | `source` | Sem mudança (D14). Texto é `handmade`: `blocked` | `decideUpload.test.ts`: caso de texto → `blocked` |
-| 11 | `deleteArrangement` e `deleteSong` (`apps/functions/src/songs/adminSongs.ts`) | `removeFile(storagePath)` com caminho sempre presente | `arrangementInfo` + só remove arquivo se houver caminho (D15). **Achado fora da lista** | `adminSongs.test.ts`: apagar texto não chama `deleteFile`; apagar PDF chama |
+| 10 | `decideUpload` / `UploadPage` (`apps/web/src/upload/`) | `source` | Sem mudança de código (D14). Texto é `handmade`: `blocked` | `decideUpload.test.ts`: caso de texto → `blocked` |
+| 11 | `deleteArrangement` e `deleteSong` (`apps/functions/src/songs/adminSongs.ts`) | `removeFile(storagePath)` com caminho sempre presente; guarda contava qualquer `handmade` | `arrangementInfo` + só remove arquivo se houver caminho (D15). Guarda conta só `handmade` com PDF (D23). **Achado fora da lista** | `adminSongs.test.ts`: apagar texto não chama `deleteFile`; apagar PDF chama; PDF + gerado + texto: apagar o PDF é negado (D23) |
 | 12 | Adaptadores de `index.ts` (`listArrangements`, `deleteArrangementGuarded`) | `String(... ?? '')` | `arrangementInfo` (D15). **Achado fora da lista** | `arrangementInfo.test.ts` |
-| 13 | `lyrics:backfill` (`apps/functions/src/lyrics/*.ts`) | arranjo sem `storagePath` caía em `noPdf` | `pickHandmadeSource` → `'text-only'` vira `textOnly` (D16) | `handmadePath.test.ts`, `backfill.test.ts` |
+| 13 | `lyrics:backfill` (`apps/functions/src/lyrics/*.ts`) | arranjo sem `storagePath` caía em `noPdf` | `pickHandmadeSource` → `'text-only'` vira `textOnly` (D16) | `handmadePath.test.ts`, `backfill.test.ts` (inclui o `toEqual` do relatório, linha 52) |
 | 14 | `songLyrics` na criação de arranjo de texto (`catalogApi`) | letra vinha do PDF (`readPdfSuggestion`) | `createSongWithTextArrangement` e `addTextArrangement` gravam a letra do próprio texto (D8) | `catalogApi.firebase.test.ts`: letra gravada; letra existente não é sobrescrita |
 | 15 | `getStats` (`apps/functions/src/stats/getStats.ts`) | conta `handmade` | Sem mudança (D19) | — |
 | 16 | `setlists/items.ts` (`apps/web/src/setlists/items.ts`) | default de tom = `handmadeKeys[0]` (pode ser texto) | **Sem mudança aqui** (D20): o viewer cai no fallback | — (pendência §9) |
@@ -360,23 +382,28 @@ Todas as guardas abaixo têm teste de regressão ou de caso novo (ver §6).
 **Grafo de dependências:**
 
 ```
-A0 ─┬─ A1 (packages/chords) ──────────────┐
-    ├─ A2 (Rules) ─┐                      │
-    ├─ A3 (Functions) ──── independente   │
-    ├─ A4 (backfill) ──── independente    │
-    ├─ B1 (tipos web) ─ B2 (catalogApi leitura) ─ B3 (texto: catalogApi escrita + textArrangement.ts) ←┘
-    └─ B4 (viewer: useSongArrangements, transposeSource, ViewerPage, useNextPreload)
+A0 ─┬─ A1 (packages/chords) ─────────────────────────┐
+    ├─ A2 (Rules) ─┐                                 │
+    ├─ A3 (Functions) ──── independente              │
+    ├─ A4 (backfill) ──── independente               │
+    ├─ B1 (tipos web) ─ B2 (catalogApi leitura) ─┬─ B3 (texto: catalogApi escrita + textArrangement.ts) ←┘ (depende de A1)
+    │                                           └─ B4 (viewer: useSongArrangements, transposeSource, useNextPreload, ViewerPage)
 C (fechamento) depois de A2, A3, A4, B3 e B4.
 ```
 
-Grupo A (`backend-dev`) e grupo B (`frontend-dev`) rodam em paralelo, exceto **B3**, que só começa depois de **A1** (importa `cifraTextStats`). Nenhum arquivo aparece em dois grupos.
+Grupo A (`backend-dev`) e grupo B (`frontend-dev`) rodam em paralelo, exceto: **B3**, que só começa depois de **A1** (importa `cifraTextStats`); e **B4**, que só começa depois de **B1** e **B2** (usa `isPdfArrangement` e `ArrangementRef`). Nenhum arquivo aparece em dois grupos.
 
 ### Grupo A (backend-dev)
 
 #### A1. `cifraTextStats` em `packages/chords`
-Arquivos: `packages/chords/src/cifraText.test.ts` (novo), `packages/chords/src/cifraText.ts` (novo), `packages/chords/src/cifraclubLines.ts` (exporta `stripBrackets`), `packages/chords/src/index.ts`.
+Arquivos: `packages/chords/src/cifraText.test.ts` (novo), `packages/chords/src/cifraText.ts` (novo), `packages/chords/src/cifraclubLines.ts` (exporta `stripBrackets`, linha 22), `packages/chords/src/index.ts`.
 
-- [ ] Teste vermelho: `cifraTextStats` conta `chordCount` só em linhas de acorde (`G  D  Em` → 3); não conta acorde em linha de letra; `A` sozinho numa linha de letra não conta; `(2x)` e `[Refrão]` não contam; `lyrics` traz só linhas de letra, sem espaços nas pontas, unidas por `\n`; aceita `\r\n`; texto sem acorde → `chordCount: 0`; texto vazio → `{ chordCount: 0, lyrics: '' }`.
+- [ ] Teste vermelho: `cifraTextStats` conta `chordCount` só em linhas de acorde (`G  D  Em` → 3); `(2x)` e `[Refrão]` não contam; `lyrics` traz só linhas de letra, sem espaços nas pontas, unidas por `\n`; aceita `\r\n`; texto sem acorde → `chordCount: 0`; texto vazio → `{ chordCount: 0, lyrics: '' }`.
+  - Casos de letra e de ambíguas, conferidos no código de `classifyLine` e `classifyBody`:
+    - palavra de letra sozinha numa linha (ex.: `Amor`) é `lyric` (token `word`) e não conta. Se `parseChord('Amor')` aceitar por algum motivo, trocar por outra palavra comum; o teste vermelho confirma;
+    - `A` (e `E`, que estão em `AMBIGUOUS_CHORDS`) sozinho **acima** de uma linha de letra vira acorde e **conta** (`classifyBody`: linha ambígua vira `chords` quando a linha de baixo é `lyric`);
+    - `A` sozinho **no fim** do texto, sem linha de letra embaixo, vira letra e **não** conta.
+  - Por isso o caso de "letra" usa palavra comum, não `A`.
 - [ ] Implementar com `classifyBody` (resolve linhas ambíguas) e `parseChord(stripBrackets(token))`.
 - [ ] Verde; `npm run typecheck`.
 
@@ -396,42 +423,57 @@ Arquivos: `tests/rules/firestore.rules.test.ts` (acrescentar `describe('arranjo 
   - nega: `chordCount` `0`;
   - nega: PDF (`writer: 'upload'`) sem `storagePath`, e PDF com campo `text`;
   - nega: gerado (`overlay`) com `derivedFromKey` apontando para arranjo de texto (semeado como `D` de texto; gerado `Eb` com `derivedFromKey: 'D'`);
-  - mantém verdes todos os testes atuais de PDF, em especial `allows generated derived from an existing handmade of the same mode` (a semente precisa ter `writer: 'upload'`; confirmar).
+- [ ] **Sementes de origem.** As sementes `handmade` usadas como origem de gerado passam a ter `writer: 'upload'` e `storagePath` (ex.: `songs/s1/Am-a.pdf`). Hoje são `seedArrangement('Am', { key: 'Am', source: 'handmade' })` nas linhas 174, 180 (`C#`), 202 (`C`) e 207 (`Am`). Sem isso, os testes de gerado quebram, porque `validGeneratedSource` passa a exigir `writer == 'upload'`. `generatedData` (linha 163) já é `overlay` com PDF: sem mudança.
 - [ ] Ver que os novos testes de negação falham onde deveriam (texto ainda não é aceito).
 - [ ] Trocar `validArrangement` e `validGeneratedSource` pelo texto de §3.3. Manter `validSong`, `validLyrics` e as Rules de `songLyrics` como estão.
-- [ ] `npm run test:rules` verde (todos os testes, não só os novos).
+- [ ] `npm run test:rules` verde (todos os testes, não só os novos). Os testes atuais de PDF, em especial `allows generated derived from an existing handmade of the same mode`, passam com a semente de `writer: 'upload'`.
 
-#### A3. Functions: remoção de arquivo sem caminho
+#### A3. Functions: remoção de arquivo sem caminho e guarda só com PDF (D15, D23)
 Arquivos: `apps/functions/src/songs/arrangementInfo.ts` (novo), `apps/functions/src/songs/arrangementInfo.test.ts` (novo), `apps/functions/src/songs/adminSongs.ts`, `apps/functions/src/songs/adminSongs.test.ts`, `apps/functions/src/index.ts` (só os dois adaptadores, linhas ~171 e ~185).
 
-- [ ] Teste vermelho de `arrangementInfo`: PDF → `storagePath` string; texto (sem campo) → `null`; string vazia → `null`.
-- [ ] Teste vermelho de `adminSongs`: `deleteArrangement` de tom de texto apaga o doc e **não** chama `deleteFile`; `deleteSong` com um texto e um PDF chama `deleteFile` só para o PDF.
-- [ ] Implementar: `ArrangementInfo.storagePath: string | null`; `removeFile` só quando não é `null`; adaptadores de `index.ts` usam `arrangementInfo(d.id, d.data())`.
+- [ ] Teste vermelho de `arrangementInfo`: PDF → `storagePath` string; texto (sem campo) → `null`; string vazia → `null`; campo não string → `null`.
+- [ ] Teste vermelho de `adminSongs` (`adminSongs.test.ts`):
+  - `deleteArrangement` de tom de texto apaga o doc e **não** chama `deleteFile`;
+  - `deleteSong` com um texto e um PDF chama `deleteFile` só para o PDF;
+  - **D23:** PDF C `handmade` + gerado E (derivado de C) + texto T `handmade`: `deleteArrangement(C)` → `failed-precondition`, sem apagar doc nem arquivo. Com um PDF `handmade` P no lugar de T, `deleteArrangement(C)` é permitido (comportamento atual, não muda).
+- [ ] Import: `adminSongs.test.ts` (linhas 2-9) troca `type ArrangementInfo` de `./adminSongs` para `./arrangementInfo`. `adminSongs.ts` importa o tipo de `./arrangementInfo` e não reexporta.
+- [ ] Implementar: `arrangementInfo.ts` com tipo e função (§4.6); `storagePath: string | null`; `removeFile` só quando não é `null` (linhas 132 e 144); guarda de `deleteArrangement` (linhas 117-126) com `a.storagePath !== null` (D23); adaptadores de `index.ts` (linhas ~171 e ~185) usam `arrangementInfo(d.id, d.data())`.
 - [ ] Verde; `npm test`; `npm run typecheck`.
 
 #### A4. `lyrics:backfill` ignora texto
 Arquivos: `apps/functions/src/lyrics/handmadePath.ts`, `handmadePath.test.ts`, `backfill.ts`, `backfill.test.ts`, `backfillCli.ts`.
 
-- [ ] Teste vermelho de `pickHandmadeSource`: lista com PDF → `{ storagePath }`; só texto → `'text-only'`; vazia ou sem nada → `null`; PDF e texto juntos → o caminho do PDF.
-- [ ] Teste vermelho de `backfillLyrics`: música só com texto vai para `report.textOnly`, **não** para `noPdf`, não lê PDF e não grava letra.
-- [ ] Implementar. `backfillCli.ts` passa `pickHandmadeSource` no `realDeps` e imprime `textOnly` no relatório (mesma formatação de `noPdf`).
+- [ ] Teste vermelho de `pickHandmadeSource` (`handmadePath.test.ts`, reescrito; substitui `pickHandmadePath`): lista com PDF → `{ storagePath }`; PDF e texto juntos → caminho do PDF; só texto (`writer: 'text'`) → `'text-only'`; vazia ou sem nada → `null`.
+- [ ] Teste vermelho de `backfillLyrics` (`backfill.test.ts`):
+  - música só com texto vai para `report.textOnly`, **não** para `noPdf`, não lê PDF e não grava letra;
+  - o `toEqual` do relatório inteiro (linha 52) ganha `textOnly: []` no objeto esperado. Sem isso o teste quebra por omissão;
+  - a fábrica `setup` troca `handmadeStoragePath` (linha 29) por `handmadeSource`; `FakeSong` ganha `textOnly?: boolean`, que faz devolver `'text-only'`.
+- [ ] Implementar: `handmadePath.ts` troca `pickHandmadePath` por `pickHandmadeSource` no mesmo arquivo (§4.7); `BackfillDeps.handmadeSource(songId)` (`backfill.ts` linhas 13 e 56-59); `BackfillReport` ganha `textOnly: string[]`; `backfillCli.ts` (`realDeps`, linhas 58-63) passa `snap.docs.map((d) => d.data())` a `pickHandmadeSource` e imprime `textOnly`.
 - [ ] Verde; `npm test`.
 
 ### Grupo B (frontend-dev)
 
 #### B1. Tipos e guarda de PDF
-Arquivos: `apps/web/src/catalog/types.ts`, `apps/web/src/test/fakeCatalogApi.ts`, teste novo `apps/web/src/catalog/types.test.ts`.
+Arquivos: `apps/web/src/catalog/types.ts`, `apps/web/src/test/fakeCatalogApi.ts`, `apps/web/src/catalog/types.test.ts` (novo).
 
 - [ ] Teste vermelho de `isPdfArrangement`: `upload` e `overlay` → `true`; `text` → `false`.
-- [ ] Implementar os tipos de §4.2. Em `fakeCatalogApi.ts`, cada arranjo gerado ganha `writer: 'upload'` (ou `'overlay'` quando `source === 'generated'`).
-- [ ] `npm run typecheck` verde (os usos antigos de `ArrangementSummary` precisam compilar; corrigir fixtures que faltam `writer`).
+- [ ] Implementar os tipos de §4.2 e `isPdfArrangement`.
+- [ ] `fakeCatalogApi.ts`, três mudanças explícitas:
+  1. `subscribeArrangements` (linhas 56-64): cada arranjo ganha `writer` (`'overlay'` se gerado, `'upload'` se feito à mão). `storagePath` continua, pois são PDFs.
+  2. `getArrangement` (linhas 73-75): devolve `writer: 'upload'` além de `source` e `storagePath`.
+  3. Texto: **a fábrica `fakeCatalogApi(songs, overrides)` não muda de assinatura.** Exportar um helper `textArrangementFixture(key)` (`{ key, source: 'handmade', derivedFromKey: null, writer: 'text', text: '…', chordCount: 1, collisions: 0 }`). Os testes da B4 passam esse arranjo por `overrides.subscribeArrangements`.
+- [ ] **Sem `npm run typecheck` nesta tarefa.** Os fixtures de outros arquivos ficam quebrados até B2 e B4; o gate de typecheck é o fim da B4.
 
 #### B2. Leitura do catálogo (`toArrangement` e `getArrangement`)
-Arquivos: `apps/web/src/catalog/catalogApi.ts` (só leitura), `apps/web/src/catalog/catalogApi.test.ts`.
+Arquivos: `apps/web/src/catalog/catalogApi.ts` (só leitura), `apps/web/src/catalog/catalogApi.test.ts` (fixture de `getArrangement` em ~142-143 ganha `writer: 'upload'`).
 
-- [ ] Teste vermelho: `subscribeArrangements` devolve arranjo de texto (`writer: 'text'`, `text` preservado, sem `storagePath`); documento sem `writer` com `storagePath` vira `writer: 'upload'`; texto vazio ou `source` inválido é descartado; `getArrangement` de texto devolve `{ source: 'handmade', writer: 'text' }`.
-- [ ] Implementar `toArrangement` (D12) e `getArrangement` (`ArrangementRef`).
-- [ ] Verde; `npm test -w <pacote web>` (ou `npm test`).
+- [ ] Teste vermelho: `subscribeArrangements` devolve arranjo de texto (`writer: 'text'`, `text` preservado, sem `storagePath`); documento sem `writer` com `storagePath` vira `writer: 'upload'`; texto vazio ou `source` inválido é descartado; `getArrangement` de texto devolve `{ source: 'handmade', writer: 'text' }`; `getArrangement` de documento sem `writer` com `storagePath` devolve `writer: 'upload'`.
+- [ ] Implementar **um helper único** `readArrangement(data): ArrangementSummary | null`, usado por `toArrangement` e `getArrangement` (D12):
+  - `writer` lido do documento se for `'upload'`, `'overlay'` ou `'text'`; se faltar, `'upload'` quando `storagePath` é string não vazia; senão descarta (`null`);
+  - `writer === 'text'`: exige `text` string não vazia;
+  - PDF: exige `storagePath` string não vazia.
+- [ ] `getArrangement` (201-208) devolve `ArrangementRef | null`, com o resultado do helper (objeto completo, aceito pelo tipo).
+- [ ] Verde; `npm test` (vitest não faz typecheck; o gate fica na B4).
 
 #### B3. Escrita de texto e letra (depende de A1)
 Arquivos: `apps/web/src/catalog/textArrangement.ts` (novo), `apps/web/src/catalog/textArrangement.test.ts` (novo), `apps/web/src/catalog/catalogApi.ts` (só escrita), `apps/web/src/catalog/catalogApi.firebase.test.ts`, `apps/web/src/catalog/types.ts` (tipos de §4.4).
@@ -442,17 +484,17 @@ Arquivos: `apps/web/src/catalog/textArrangement.ts` (novo), `apps/web/src/catalo
 - [ ] Implementar `createSongWithTextArrangement` e `addTextArrangement` (D8). `addTextArrangement` lê `songLyrics/{songId}` antes da batch.
 - [ ] Verde.
 
-#### B4. Viewer: guardas (`useSongArrangements`, `transposeSource`, `ViewerPage`, `useNextPreload`, regressão de `saveGenerated`)
-Arquivos: `apps/web/src/viewer/useSongArrangements.ts`, `useSongArrangements.test.tsx`, `transposeSource.ts`, `transposeSource.test.ts`, `ViewerPage.tsx`, `ViewerPage.test.tsx` (e os irmãos de teste do viewer, só se o tipo quebrar), `useNextPreload.ts`, `useNextPreload.test.tsx` (novo), `saveGenerated.test.ts`, `apps/web/src/upload/decideUpload.test.ts`.
+#### B4. Viewer: guardas (`useSongArrangements`, `transposeSource`, `useNextPreload`, `ViewerPage`, regressão de `saveGenerated` e `decideUpload`)
+Arquivos: `apps/web/src/viewer/useSongArrangements.ts`, `useSongArrangements.test.tsx` (fixture `summary()`, linhas 16-19, ganha `writer`), `transposeSource.ts`, `transposeSource.test.ts`, `ViewerPage.tsx`, `ViewerPage.test.tsx`, `ViewerPage.setlist.test.tsx` (fixture de `getArrangement`, ~112-118, ganha `writer`), `ViewerPage.manage.test.tsx` (fixture ~238-241 ganha `writer`), `useNextPreload.ts`, `useNextPreload.test.tsx` (novo), `saveGenerated.test.ts` (fixture ~47-48 ganha `writer`), `apps/web/src/upload/decideUpload.test.ts`, `apps/web/src/upload/UploadPage.test.tsx` (fixtures de `getArrangement` ~164-165 e ~244 ganham `writer`). Se o typecheck apontar outro fixture de viewer, entra aqui com a mesma regra: só `writer`, sem mudança de comportamento.
 
 Ordem dentro do grupo (mesmo dono, sequencial):
 
-- [ ] `useSongArrangements`: teste vermelho (texto chega sem `storagePath`) → `ArrangementView` de §4.5.
-- [ ] `transposeSource`: teste vermelho (texto nunca é fonte; `openKey` de texto cai no PDF) → filtro por `isPdfArrangement`.
-- [ ] `useNextPreload`: teste vermelho (próximo de texto não baixa PDF; PDF continua baixando) → guarda `writer === 'text'`.
-- [ ] `ViewerPage`: teste vermelho (painel de tons não lista tom de texto; `?tom=<texto>` abre o primeiro PDF) → `arrangements` filtrado.
+- [ ] `useSongArrangements`: teste vermelho (texto chega com `writer: 'text'` e sem `storagePath`) → `ArrangementView` de §4.5 e `toView` com spread.
+- [ ] `transposeSource`: teste vermelho: (a) texto nunca é fonte, mesmo quando é o `openKey` (cai no PDF feito à mão de menor tom); (b) gerado não vira fonte. Implementação: `const pdf = arrangements.filter(isPdfArrangement)` no topo, e o resto usa `pdf`. Retorno `PdfArrangementView | null`.
+- [ ] `useNextPreload`: teste vermelho (`useNextPreload.test.tsx`, novo): `getArrangement` devolve `writer: 'text'` → `getPdfBytes` não é chamado; PDF continua baixando. Implementação: `if (!arrangement || arrangement.writer === 'text' || docCache.peek(arrangement.storagePath)) return;`. O `writer` é discriminante do `ArrangementRef`, então depois da guarda o `storagePath` (linhas 37, 38 e 41) tem tipo de PDF.
+- [ ] `ViewerPage`: teste vermelho (`ViewerPage.test.tsx`): o painel de tons não lista tom de texto; `?tom=<texto>` abre o primeiro PDF; gerar um tom que já existe como texto abre o existente e **não** chama `createGeneratedArrangement`. Implementação com as três listas de §4.5 (`allArrangements`, `arrangements` só PDF, uso de cada uma) e o fallback dos chips (597).
 - [ ] Regressão: `saveGenerated.test.ts` (existente de texto → `existing`, arquivo apagado) e `decideUpload.test.ts` (texto → `blocked`). Só testes; sem mudança de código.
-- [ ] `npm run typecheck`, `npm test`, `npm run lint`.
+- [ ] **Gate final da entrega web:** `npm run typecheck`, `npm test`, `npm run lint` verdes. É o único lugar com o gate: os fixtures das tarefas B1-B3 são corrigidos até aqui.
 
 ### Grupo C (fechamento; sequencial; depois dos grupos A e B)
 
@@ -483,7 +525,7 @@ Nenhuma tarefa de C mexe em `docs/`, conforme D18.
   1. Abrir uma cifra com PDF (de preferência uma com mais de um tom) e confirmar que a tela abre e mostra o PDF como antes.
   2. Abrir o painel de tons, trocar para outro tom existente e confirmar que a troca funciona.
   3. Repetir a ação no repertório: próximo e anterior trocam a cifra sem travar.
-  
+
   Não há nada novo para ver: esta entrega não cria tela. O ponto de teste é provar que o viewer continua igual.
 
 ---
@@ -497,7 +539,7 @@ Nenhuma tarefa de C mexe em `docs/`, conforme D18.
 - **Estatística (D19):** `handmadeCount` passa a contar texto. Só vale quando a #215 gravar texto.
 - **Mistura de `writer` com arranjo gerado de texto:** proibida pelas Rules (D5). Se a #215 quiser gerar tom a partir de texto, é regra nova, com gatilho 6 de novo.
 - **Corrida na letra:** dois membros gravando texto na mesma música ao mesmo tempo podem colidir no `songLyrics` (`create` negado). A batch falha inteira; a pessoa tenta de novo. Aceito por ser raro e não destruir dado.
-- **`deleteArrangement` com tom gerado órfão (já existe hoje):** apagar um PDF `upload` que é origem de um `overlay` é permitido quando há outro `handmade` (texto inclusive). Não muda nesta entrega.
+- **Tom gerado órfão ao apagar PDF (resolvido nesta entrega, D23):** com texto na música, a guarda não conta mais texto como alternativa. Continua permitido apagar um PDF origem de gerado quando há **outro PDF** feito à mão (comportamento atual, não muda).
 - **Backfill (pendência antiga, `sistema.md`):** continua manual e dono do produto; esta entrega não muda essa dependência.
 
 ---
@@ -508,6 +550,7 @@ Nenhuma tarefa de C mexe em `docs/`, conforme D18.
 - [ ] `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`, `npm run test:harness` e `npm run test:rules` verdes.
 - [ ] Rules: arranjo de texto aceito só com `canUploadSong`, sem `storagePath`, com `text` de 1 a 20.000 e `collisions == 0`; PDF inalterado; gerado não deriva de texto.
 - [ ] Nenhum consumidor da §5 lê `storagePath` de arranjo de texto (verificado por tipo e por teste).
+- [ ] Guarda de `deleteArrangement` não conta texto como fonte alternativa (D23), com teste do cenário PDF + gerado + texto.
 - [ ] `lyrics:backfill` mostra arranjo de texto em `textOnly`, sem contar como sem PDF, e não grava letra de texto.
 - [ ] Letra de texto entra na mesma batch do arranjo, sem sobrescrever letra existente.
 - [ ] Viewer igual para quem usa o app (PDF), validado pelo QA e pelo teste no celular.
