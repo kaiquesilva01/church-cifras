@@ -685,8 +685,10 @@ test.describe('rehearsal time (390 px)', () => {
     await expect(page.getByRole('dialog', { name: 'Novo repertório' })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Ensaio (obrigatório)' })).toBeVisible();
     await expect(
-      page.getByText('Quem ativou os avisos é lembrado na véspera, no dia e 1 hora antes.'),
+      page.getByText('Lembretes automáticos na véspera, no dia e 1 hora antes.'),
     ).toBeVisible();
+    // O fundo fica preso enquanto a folha está aberta.
+    await expect(page.locator('body')).toHaveCSS('position', 'fixed');
     await page.getByLabel('Rótulo').fill('Domingo');
     await hourField(page).fill('18:30');
     // The Dia comes filled with the default culto date once the hour is chosen.
