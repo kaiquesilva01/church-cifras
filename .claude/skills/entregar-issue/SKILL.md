@@ -183,6 +183,7 @@ A seção fica abaixo do texto original. Tudo depois do marcador é reescrito a 
 ### Primeiro push
 - `git push -u origin <branch>` e PR rascunho para a `develop`: `gh pr create --base develop --draft --title "<título>" --body-file <arquivo>`. O corpo segue `.github/pull_request_template.md`, com `Resolve #<n>` e, em sub-issue, `Parte de #<mãe>`.
 - O CI roda a cada push.
+- **O site de teste também é atualizado a cada push**, neste e nos seguintes (§ Site de teste a cada mudança).
 
 ### Antes de entrar na develop
 1. Atualize a branch com a develop: `git fetch origin` e `git merge origin/develop`. Sem force push e sem rebase.
@@ -215,12 +216,22 @@ Depois que as entregas estão na develop:
 - **Sem hotfix a partir da `main`.** Correção urgente também entra pela develop.
 - **Paralelismo:** outra sessão pode já ter levado a entrega. Antes do release, confira se a issue já está fechada; se sim, só atualize a seção.
 
+## Site de teste a cada mudança (§5.6)
+
+Pedido da pessoa em 30/12/2026: o site de teste mostra sempre a última mudança implementada, sem ela precisar pedir.
+
+- **Quando:** depois de todo push de uma entrega que muda `apps/web/` ou `packages/`: o primeiro, cada correção de revisão ou QA e a atualização com a develop. Confira com `git diff --name-only origin/develop...HEAD -- apps/web packages`. Sem nada nessa lista (só docs, testes, harness, Rules ou Functions), não dispare e registre "sem mudança de interface".
+- **Antes:** `gh pr list --label no-site-teste --state open`. Se **outro** PR tem a etiqueta, a pessoa está testando aquela entrega: não dispare. Registre "site de teste ocupado pela #N" e dispare quando ele a soltar, se a sua branch ainda existir.
+- **Comando:** `gh workflow run site-teste.yml --ref main -f branch=<branch> -f issue=<n>`, na sessão principal; subagentes não disparam. Não espere o CI nem peça autorização.
+- **Não segura a entrega:** não ponha `no-site-teste` nem `aguardando-voce` por causa desta publicação. Acompanhe com `gh run watch <id>` em segundo plano e siga. Se falhar, leia o log, corrija ou registre a causa na Análise e avise a pessoa.
+- **Aviso:** quando publicar, diga à pessoa que a #N está em `https://louvor-hajaluz-teste.web.app`. Se a entrega muda Rules ou Functions, diga também o que só funciona depois do release.
+
 ## Teste no celular (§5.6)
 
 - **Quem espera o "ok":** entrega que altera `apps/web/src/viewer/`, `apps/web/src/setlists/` ou `apps/web/src/pad/`. O `product-owner` pode acrescentar outros casos, com o motivo na seção.
 - **O resto vai direto para produção.** Se algo depende do aparelho (push, áudio, compartilhamento), o roteiro de teste vai na mensagem final.
 - **Site de teste fixo:** `https://louvor-hajaluz-teste.web.app`. Usa o mesmo login e os dados de produção. Só a interface muda: Rules e Functions são as de produção. Uma faixa "TESTE · #N" aparece no topo quando o build recebe `VITE_TEST_BANNER`.
-- **Fila:** o site mostra uma entrega por vez, e a vez é a etiqueta `no-site-teste`, que só um PR aberto pode ter. Antes de pegá-la: `gh pr list --label no-site-teste --state open`. Se outro PR já a tem, a seção diz "na fila do site de teste, depois da #N" e a entrega espera.
+- **Fila:** quem espera o "ok" reserva o site, e a vez é a etiqueta `no-site-teste`, que só um PR aberto pode ter. Antes de pegá-la: `gh pr list --label no-site-teste --state open`. Se outro PR já a tem, a seção diz "na fila do site de teste, depois da #N" e a entrega espera.
 - **Fluxo:**
   1. A branch está atualizada com a develop e o CI passou.
   2. Pré-condição: `gh workflow view site-teste.yml` precisa achar o workflow no `main`. Se não achar, ou a execução falhar porque o site ou o domínio não estão configurados, registre "passo manual seu" (gatilho 4) com os passos do site de teste em `docs/deploy.md` (se a seção ainda não existir, os passos da §6 do spec), marque `aguardando-voce` e avise com `PushNotification`.
