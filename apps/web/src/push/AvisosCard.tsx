@@ -51,11 +51,17 @@ function AvisosOffer({ service, session, storage }: AvisosOfferProps) {
   const view = usePushAvisos(service);
   const { status, sendTest } = view;
   const [gone, setGone] = useState(false);
-  // Marca o toque em "Ativar". O desfecho vem do status (o SDK decide, o cartão não).
+  // Há um "Ativar" em curso. O desfecho vem do status (o SDK decide, o cartão não). Quem marca é o
+  // efeito, e não o toque: um toque logo que o cartão aparece chega antes do efeito do status
+  // 'available', que tomaria esse status por desfecho (#270).
   const asked = useRef(false);
 
   useEffect(() => {
-    if (!asked.current || status === 'enabling') return;
+    if (status === 'enabling') {
+      asked.current = true;
+      return;
+    }
+    if (!asked.current) return;
     asked.current = false;
     session.close();
     if (status === 'active') sendTest();
@@ -96,7 +102,6 @@ function AvisosOffer({ service, session, storage }: AvisosOfferProps) {
         onClick: () => {
           // Sem await antes: o SDK pede a permissão dentro deste toque. O guarda impede o segundo pedido.
           if (status !== 'available') return;
-          asked.current = true;
           view.enable();
         },
       }}
