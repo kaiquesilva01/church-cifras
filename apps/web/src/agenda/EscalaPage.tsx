@@ -1,12 +1,15 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { todayLocal } from '../setlists/dates';
 import { BackChevronIcon } from '../setlists/icons';
+import { songCount } from '../setlists/format';
+import type { SetlistsState } from '../setlists/SetlistsProvider';
 import { TrashIcon } from '../ui/menuIcons';
 import { UndoToast } from '../ui/UndoToast';
 import { ConfirmDialog } from '../viewer/ConfirmDialog';
 import type { AgendaApi, MemberEntry } from './agendaApi';
 import { assignmentId, type AssignmentPair } from './assignments';
+import { EscalaRepertorio } from './EscalaRepertorio';
 import { CalendarIcon, ClockIcon, RoleGlyph, RoleTile, ShareIcon } from './icons';
 import { MemberPickerDialog } from './MemberPickerDialog';
 import { memberLabel } from './memberLabel';
@@ -15,6 +18,7 @@ import { PersonAvatar } from './PersonAvatar';
 import { refusedText, type PresenceAnswer, type TeamEntry } from './presence';
 import { PresenceBadge } from './PresenceBadge';
 import { PresenceHint, PresenceRow, RefusedNotice } from './PresenceRow';
+import { setlistsOf } from './repertoire';
 import { iconOf, rolesBySection, sectionOf, type RoleSectionGroup } from './roleLook';
 import { insertRole } from './roles';
 import { shortDate } from './scheduleDate';
@@ -29,6 +33,8 @@ export interface EscalaPageProps {
   scheduleId: string;
   userId: string;
   isAdmin: boolean;
+  /** Repertórios do ministério: os desta escala aparecem na aba e saem com ela. */
+  repertoire: SetlistsState;
 }
 
 interface Loaded {
@@ -63,7 +69,16 @@ async function loadSchedule(
 const names = new Intl.ListFormat('pt-BR', { type: 'conjunction' });
 
 /** Tela de uma escala: a equipe por seção. O admin toca em Editar para ajustar a equipe ou excluir. */
-export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: EscalaPageProps) {
+export function EscalaPage({
+  api,
+  ministryId,
+  scheduleId,
+  userId,
+  isAdmin,
+  repertoire,
+}: EscalaPageProps) {
+  const [params] = useSearchParams();
+  const onRepertoire = params.get('aba') === 'repertorio';
   const navigate = useNavigate();
   const base = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -181,6 +196,7 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
   }
 
   const { schedule, pairs, roles, members } = data;
+  const linked = setlistsOf(repertoire.setlists, scheduleId);
   const day = shortDate(schedule.date);
   const isEditing = isAdmin && editing;
   const allGroups = teamGroups(pairs, roles, members);
@@ -307,7 +323,12 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
     setDeleteError(null);
     try {
       await api.deleteSchedule(ministryId, scheduleId);
-      navigate(BACK, { replace: true, state: { notice: 'Escala excluída.' } });
+      navigate(BACK, {
+        replace: true,
+        state: {
+          notice: linked.length > 0 ? 'Escala e repertório excluídos.' : 'Escala excluída.',
+        },
+      });
     } catch {
       setDeleting(false);
       setDeleteError(DELETE_FALLBACK);
@@ -446,32 +467,34 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
     <section className="setlist-page">
       <div className="setlist-header">
         <BackLink />
-        <div className="setlist-header-actions">
-          <button
-            type="button"
-            className="escala-topo-btn escala-topo-btn--icone"
-            aria-label="Compartilhar escala"
-            onClick={(event) => setSharing(event.currentTarget)}
-          >
-            <ShareIcon />
-          </button>
-          {isAdmin && (
+        {!onRepertoire && (
+          <div className="setlist-header-actions">
             <button
               type="button"
-              className={
-                isEditing ? 'escala-topo-btn escala-topo-btn--concluir' : 'escala-topo-btn'
-              }
-              onClick={() => {
-                setFailure(null);
-                setEditing(!isEditing);
-                // Recarregar ou voltar pelo navegador não deve reabrir em edição.
-                if (isEditing && state) void navigate('.', { replace: true, state: null });
-              }}
+              className="escala-topo-btn escala-topo-btn--icone"
+              aria-label="Compartilhar escala"
+              onClick={(event) => setSharing(event.currentTarget)}
             >
-              {isEditing ? 'Concluir' : 'Editar'}
+              <ShareIcon />
             </button>
-          )}
-        </div>
+            {isAdmin && (
+              <button
+                type="button"
+                className={
+                  isEditing ? 'escala-topo-btn escala-topo-btn--concluir' : 'escala-topo-btn'
+                }
+                onClick={() => {
+                  setFailure(null);
+                  setEditing(!isEditing);
+                  // Recarregar ou voltar pelo navegador não deve reabrir em edição.
+                  if (isEditing && state) void navigate('.', { replace: true, state: null });
+                }}
+              >
+                {isEditing ? 'Concluir' : 'Editar'}
+              </button>
+            )}
+          </div>
+        )}
       </div>
       <div className="setlist-head">
         <h1 ref={titleRef} tabIndex={-1} className="page-title">
@@ -492,130 +515,157 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
         {announce}
       </p>
 
-      {refused && <RefusedNotice text={refused} />}
-      {mine.length > 0 && (
-        <section aria-labelledby={`${base}-mine`} className="escala-participacao">
-          <h2 id={`${base}-mine`} className="escala-participacao-titulo">
-            Sua participação
-          </h2>
-          {mine.map(({ role, entry }) => (
-            <PresenceRow
-              key={role.id}
-              roleName={role.name}
-              schedule={schedule}
-              status={entry.status}
-              onAnswer={(answer) => respond(role, entry, answer)}
-            />
-          ))}
-          {canAnswer && mine.some(({ entry }) => entry.status !== 'pending') && <PresenceHint />}
-        </section>
-      )}
+      <nav aria-label="Seções da escala" className="tabs">
+        <Link
+          to={`/agenda/${scheduleId}`}
+          replace
+          className="tab"
+          aria-current={onRepertoire ? undefined : 'page'}
+        >
+          Equipe
+        </Link>
+        <Link
+          to={`/agenda/${scheduleId}?aba=repertorio`}
+          replace
+          className="tab"
+          aria-current={onRepertoire ? 'page' : undefined}
+        >
+          Repertório
+        </Link>
+      </nav>
 
-      <div className="equipe-secao-topo">
-        <h2 className="section-eyebrow">Equipe</h2>
-        <span className="equipe-contagem">
-          {headcount} {headcount === 1 ? 'escalado' : 'escalados'}
-        </span>
-      </div>
-      {/* A função em que se mexia pode ter sido excluída por outro admin: o aviso não some com ela. */}
-      {failure && (!isEditing || !groups.some((g) => failedIn(g.role))) && (
-        <p role="alert" className="error-box">
-          {failure.text}
-        </p>
-      )}
-      {awayError && (
-        <div role="alert" className="error-box">
-          <p>Não foi possível ver quem está indisponível.</p>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => {
-              setAwayError(false);
-              setAwayAttempt((n) => n + 1);
-              titleRef.current?.focus();
-            }}
-          >
-            Tentar de novo
-          </button>
-        </div>
-      )}
-      {isAdmin && roles.length === 0 ? (
-        <div className="empty-card">
-          <p className="empty-card-title">Nenhuma função cadastrada</p>
-          <p className="empty-card-text">Cadastre as funções para escolher quem vai servir.</p>
-          <Link to="/agenda/funcoes" className="btn btn-primary escala-link-btn">
-            Cadastrar funções
-          </Link>
-        </div>
+      {onRepertoire ? (
+        <EscalaRepertorio schedule={schedule} repertoire={repertoire} />
       ) : (
-        headcount === 0 &&
-        !isEditing && (
-          <div className="empty-card">
-            <p className="empty-card-title">Ninguém na escala ainda.</p>
-            <p className="empty-card-text">
-              {isAdmin
-                ? 'Toque em Editar para escolher quem vai servir.'
-                : 'A equipe aparece aqui quando for montada.'}
-            </p>
+        <>
+          {refused && <RefusedNotice text={refused} />}
+          {mine.length > 0 && (
+            <section aria-labelledby={`${base}-mine`} className="escala-participacao">
+              <h2 id={`${base}-mine`} className="escala-participacao-titulo">
+                Sua participação
+              </h2>
+              {mine.map(({ role, entry }) => (
+                <PresenceRow
+                  key={role.id}
+                  roleName={role.name}
+                  schedule={schedule}
+                  status={entry.status}
+                  onAnswer={(answer) => respond(role, entry, answer)}
+                />
+              ))}
+              {canAnswer && mine.some(({ entry }) => entry.status !== 'pending') && (
+                <PresenceHint />
+              )}
+            </section>
+          )}
+
+          <div className="equipe-secao-topo">
+            <h2 className="section-eyebrow">Equipe</h2>
+            <span className="equipe-contagem">
+              {headcount} {headcount === 1 ? 'escalado' : 'escalados'}
+            </span>
           </div>
-        )
-      )}
-
-      {isEditing ? (
-        <div className="equipe-secoes">
-          {sections.map(({ section, label, roles: inSection }) => (
-            <section key={section} aria-labelledby={`${base}-${section}`}>
-              <div className="equipe-secao-topo">
-                <h3 id={`${base}-${section}`} className="section-eyebrow">
-                  {label}
-                </h3>
-              </div>
-              <div className="equipe-funcoes">
-                {inSection.map((role) => editCard(role, rowsOf(role)))}
-              </div>
-            </section>
-          ))}
-          {orphans.length > 0 && editCard(null, orphans)}
-          <button
-            type="button"
-            className="equipe-nova-funcao"
-            onClick={(event) => setNewRole(event.currentTarget)}
-          >
-            + Nova função
-          </button>
-          <button
-            type="button"
-            className="btn escala-excluir"
-            onClick={(event) => {
-              setDeleteError(null);
-              setConfirming(event.currentTarget);
-            }}
-          >
-            Excluir escala
-          </button>
-        </div>
-      ) : (
-        <div className="equipe-secoes">
-          {sections.map(readSection)}
-          {orphans.length > 0 && (
-            <section aria-labelledby={`${base}-orfas`}>
-              <div className="equipe-secao-topo">
-                <h3 id={`${base}-orfas`} className="section-eyebrow">
-                  Função excluída
-                </h3>
-              </div>
-              <ul className="equipe-funcao equipe-lista">
-                {orphans.map((row) => readRow(row, null))}
-              </ul>
-            </section>
-          )}
-          {isAdmin && headcount > 0 && (
-            <p className="equipe-dica">
-              Toque em <strong>Editar</strong> para gerenciar integrantes ou adicionar mais de uma
-              pessoa por função.
+          {/* A função em que se mexia pode ter sido excluída por outro admin: o aviso não some com ela. */}
+          {failure && (!isEditing || !groups.some((g) => failedIn(g.role))) && (
+            <p role="alert" className="error-box">
+              {failure.text}
             </p>
           )}
-        </div>
+          {awayError && (
+            <div role="alert" className="error-box">
+              <p>Não foi possível ver quem está indisponível.</p>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  setAwayError(false);
+                  setAwayAttempt((n) => n + 1);
+                  titleRef.current?.focus();
+                }}
+              >
+                Tentar de novo
+              </button>
+            </div>
+          )}
+          {isAdmin && roles.length === 0 ? (
+            <div className="empty-card">
+              <p className="empty-card-title">Nenhuma função cadastrada</p>
+              <p className="empty-card-text">Cadastre as funções para escolher quem vai servir.</p>
+              <Link to="/agenda/funcoes" className="btn btn-primary escala-link-btn">
+                Cadastrar funções
+              </Link>
+            </div>
+          ) : (
+            headcount === 0 &&
+            !isEditing && (
+              <div className="empty-card">
+                <p className="empty-card-title">Ninguém na escala ainda.</p>
+                <p className="empty-card-text">
+                  {isAdmin
+                    ? 'Toque em Editar para escolher quem vai servir.'
+                    : 'A equipe aparece aqui quando for montada.'}
+                </p>
+              </div>
+            )
+          )}
+
+          {isEditing ? (
+            <div className="equipe-secoes">
+              {sections.map(({ section, label, roles: inSection }) => (
+                <section key={section} aria-labelledby={`${base}-${section}`}>
+                  <div className="equipe-secao-topo">
+                    <h3 id={`${base}-${section}`} className="section-eyebrow">
+                      {label}
+                    </h3>
+                  </div>
+                  <div className="equipe-funcoes">
+                    {inSection.map((role) => editCard(role, rowsOf(role)))}
+                  </div>
+                </section>
+              ))}
+              {orphans.length > 0 && editCard(null, orphans)}
+              <button
+                type="button"
+                className="equipe-nova-funcao"
+                onClick={(event) => setNewRole(event.currentTarget)}
+              >
+                + Nova função
+              </button>
+              <button
+                type="button"
+                className="btn escala-excluir"
+                onClick={(event) => {
+                  setDeleteError(null);
+                  setConfirming(event.currentTarget);
+                }}
+              >
+                Excluir escala
+              </button>
+            </div>
+          ) : (
+            <div className="equipe-secoes">
+              {sections.map(readSection)}
+              {orphans.length > 0 && (
+                <section aria-labelledby={`${base}-orfas`}>
+                  <div className="equipe-secao-topo">
+                    <h3 id={`${base}-orfas`} className="section-eyebrow">
+                      Função excluída
+                    </h3>
+                  </div>
+                  <ul className="equipe-funcao equipe-lista">
+                    {orphans.map((row) => readRow(row, null))}
+                  </ul>
+                </section>
+              )}
+              {isAdmin && headcount > 0 && (
+                <p className="equipe-dica">
+                  Toque em <strong>Editar</strong> para gerenciar integrantes ou adicionar mais de
+                  uma pessoa por função.
+                </p>
+              )}
+            </div>
+          )}
+        </>
       )}
 
       {sharing && (
@@ -718,8 +768,15 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
           onConfirm={() => void removeSchedule()}
           onCancel={() => setConfirming(null)}
         >
-          Excluir “{schedule.title}”, de {day}? A equipe desta escala também é removida. Não dá para
-          desfazer.
+          Excluir “{schedule.title}”, de {day}? A equipe desta escala também é removida.{' '}
+          {repertoire.status !== 'ready' &&
+            'O repertório ligado a ela, se houver, também é apagado. '}
+          {repertoire.status === 'ready' &&
+            linked.length > 0 &&
+            `${linked.length === 1 ? 'O repertório' : 'Os repertórios'} ${names.format(
+              linked.map((s) => `“${s.label}” (${songCount(s)})`),
+            )} também ${linked.length === 1 ? 'é apagado' : 'são apagados'}. `}
+          Não dá para desfazer.
         </ConfirmDialog>
       )}
     </section>

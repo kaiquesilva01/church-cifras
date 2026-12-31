@@ -4,6 +4,8 @@ import { CHEVRON } from '../ui/menuIcons';
 import { dayMonthLabel, weekdayName } from '../ui/screenDate';
 import { countLabel, type PresenceCounts } from './presence';
 import { PRESENCE_PILL } from './PresenceBadge';
+import type { Setlist } from '../setlists/types';
+import { repertoireLabel, setlistsOf } from './repertoire';
 import type { AssignmentStatus, Schedule } from './types';
 
 /** Miolo do cartão (dentro de `.agenda-card`): data, título que abre a escala, dia e horário. */
@@ -59,18 +61,21 @@ function PresenceCount({ counts }: { counts: PresenceCounts }) {
   );
 }
 
-/** Cartão de uma escala: inteiro clicável, abre a equipe. Repertório fixo até a #200. */
+/** Cartão de uma escala: inteiro clicável, abre a equipe. */
 export function ScheduleCard({
   schedule,
   counts,
+  repertoire,
 }: {
   schedule: Schedule;
   counts?: PresenceCounts;
+  /** Texto do repertório; `undefined` enquanto a lista carrega. */
+  repertoire?: string;
 }) {
   return (
     <li className="agenda-card">
       <ScheduleSummary schedule={schedule}>
-        <p className="agenda-card-repertorio">Sem repertório</p>
+        {repertoire !== undefined && <p className="agenda-card-repertorio">{repertoire}</p>}
         {counts && <PresenceCount counts={counts} />}
       </ScheduleSummary>
     </li>
@@ -80,15 +85,23 @@ export function ScheduleCard({
 export function ScheduleList({
   schedules,
   counts,
+  setlists,
 }: {
   schedules: readonly Schedule[];
   /** Presença por id de escala; sem entrada, o cartão não mostra contagem. */
   counts?: ReadonlyMap<string, PresenceCounts>;
+  /** Repertórios do ministério; `null` enquanto não há a lista. */
+  setlists: readonly Setlist[] | null;
 }) {
   return (
     <ul className="agenda-list">
       {schedules.map((schedule) => (
-        <ScheduleCard key={schedule.id} schedule={schedule} counts={counts?.get(schedule.id)} />
+        <ScheduleCard
+          key={schedule.id}
+          schedule={schedule}
+          counts={counts?.get(schedule.id)}
+          repertoire={setlists ? repertoireLabel(setlistsOf(setlists, schedule.id)) : undefined}
+        />
       ))}
     </ul>
   );

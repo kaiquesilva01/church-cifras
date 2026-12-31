@@ -3,6 +3,7 @@ import { Navigate } from 'react-router';
 import { isMinistryAdmin, isRouteWaiting } from '../auth/permissions';
 import { useAuth } from '../auth/useAuth';
 import type { FirebaseServices } from '../lib/firebase';
+import { useSetlistsContext } from '../setlists/SetlistsProvider';
 import { AgendaPage } from './AgendaPage';
 import { createAgendaApi } from './agendaApi';
 
@@ -10,6 +11,7 @@ import { createAgendaApi } from './agendaApi';
 export function AgendaRoute({ services }: { services: FirebaseServices }) {
   const auth = useAuth();
   const { user, ministry } = auth;
+  const repertoire = useSetlistsContext();
   const api = useMemo(() => createAgendaApi(services), [services]);
   if (!ministry) {
     // Gate de rota (como RequireRole): com a lista de vínculos ainda carregando, espera e não redireciona.
@@ -30,6 +32,7 @@ export function AgendaRoute({ services }: { services: FirebaseServices }) {
       ministryId={ministry.id}
       userId={user?.uid ?? ''}
       isAdmin={isMinistryAdmin(auth)}
+      setlists={repertoire.status === 'ready' ? repertoire.setlists : null}
     />
   );
 }

@@ -84,7 +84,7 @@ export interface AgendaApi {
     pair: AssignmentPair,
   ): Promise<void>;
   removeAssignment(ministryId: string, scheduleId: string, pair: AssignmentPair): Promise<void>;
-  /** Exclui a escala e todas as atribuições dela. */
+  /** Exclui a escala, todas as atribuições e o repertório ligado a ela. */
   deleteSchedule(ministryId: string, scheduleId: string): Promise<void>;
   /** Cria a escala com quem vai servir. Devolve o id dela. Se o servidor recusa uma parte, desfaz o que gravou e repassa o erro. */
   createScheduleWithAssignments(
@@ -171,6 +171,15 @@ export function createAgendaApi({ db }: Pick<FirebaseServices, 'db'>): AgendaApi
     doc(db, 'ministries', ministryId, 'schedules', scheduleId);
   const assignmentsOf = (ministryId: string, scheduleId: string) =>
     collection(db, 'ministries', ministryId, 'schedules', scheduleId, 'assignments');
+  /** O que vai embora com a escala: atribuições e repertórios ligados, lidos do servidor. */
+  const dependentsOf = async (ministryId: string, scheduleId: string) => {
+    const setlists = collection(db, 'ministries', ministryId, 'setlists');
+    const snaps = await Promise.all([
+      getDocsFromServer(assignmentsOf(ministryId, scheduleId)),
+      getDocsFromServer(query(setlists, where('scheduleId', '==', scheduleId))),
+    ]);
+    return snaps.flatMap((snap) => snap.docs.map((d) => d.ref));
+  };
   const assignmentDoc = (ministryId: string, scheduleId: string, pair: AssignmentPair) =>
     doc(db, 'ministries', ministryId, 'schedules', scheduleId, 'assignments', assignmentId(pair));
 
@@ -321,21 +330,21 @@ export function createAgendaApi({ db }: Pick<FirebaseServices, 'db'>): AgendaApi
 
     async deleteSchedule(ministryId, scheduleId) {
       // Do servidor: o cache pode não ter quem outro admin escalou, e sobraria atribuição sem escala.
-      const team = await getDocsFromServer(assignmentsOf(ministryId, scheduleId));
+      const first = await dependentsOf(ministryId, scheduleId);
       const batch = writeBatch(db);
       batch.delete(scheduleDoc(ministryId, scheduleId));
-      for (const d of team.docs) batch.delete(d.ref);
+      for (const ref of first) batch.delete(ref);
       await batch.commit();
-      // Quem foi escalado entre a leitura e o lote. Com a escala apagada, a Rule nega atribuição nova.
+      // O que entrou entre a leitura e o lote. Com a escala apagada, a Rule nega atribuição e vínculo novos.
       // A exclusão já valeu: uma falha aqui não vira erro para a pessoa.
       try {
-        const late = await getDocsFromServer(assignmentsOf(ministryId, scheduleId));
-        if (late.docs.length === 0) return;
+        const late = await dependentsOf(ministryId, scheduleId);
+        if (late.length === 0) return;
         const cleanup = writeBatch(db);
-        for (const d of late.docs) cleanup.delete(d.ref);
+        for (const ref of late) cleanup.delete(ref);
         await cleanup.commit();
       } catch {
-        // Sobra no máximo uma atribuição sem escala, que nenhuma tela mostra.
+        // Sobra no máximo uma atribuição, que nenhuma tela mostra, ou um repertório com a escala excluída.
       }
     },
 

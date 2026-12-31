@@ -1,4 +1,8 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useAgendaScope } from '../agenda/AgendaContext';
+import { NovaEscalaSheet } from '../agenda/NovaEscalaSheet';
+import { shortDate } from '../agenda/scheduleDate';
+import { compareSchedules } from '../agenda/schedules';
 import { Dialog } from '../viewer/Dialog';
 import { defaultCultoDate, defaultLabel, isTooOld, todayLocal } from './dates';
 import {
@@ -8,17 +12,22 @@ import {
   rehearsalParts,
   rehearsalWindow,
 } from './rehearsal';
+import { ScheduleField, type ScheduleOption } from './ScheduleField';
 import { LABEL_MAX } from './types';
 
 export interface SetlistFormValue {
   date: string;
   label: string;
   rehearsalAt: Date | null;
+  /** `null` sem escala. Ausente quando o formulário não mostra o campo: não mexe na escala gravada. */
+  scheduleId?: string | null;
 }
 
 export interface SetlistFormDialogProps {
   mode: 'create' | 'edit' | 'duplicate';
-  initial?: { date: string; label: string; rehearsalAt?: Date };
+  initial?: { date: string; label: string; rehearsalAt?: Date; scheduleId?: string };
+  /** Aberto de dentro da escala: já ligado a ela, sem escolha. */
+  schedule?: ScheduleOption;
   busy: boolean;
   error: string | null;
   /** Membro em repertório realizado: a data aparece, mas não muda (só o admin muda). */
@@ -40,6 +49,9 @@ const WINDOW_MSG = 'O ensaio precisa ser entre 7 dias antes do culto e o própri
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+const labelFrom = (title: string) => title.slice(0, LABEL_MAX).trim();
+const noop = () => undefined;
+
 function isValidDate(date: string): boolean {
   if (!DATE_RE.test(date)) return false;
   const parsed = new Date(`${date}T00:00:00Z`);
@@ -49,6 +61,7 @@ function isValidDate(date: string): boolean {
 export function SetlistFormDialog({
   mode,
   initial,
+  schedule,
   busy,
   error,
   dateLocked = false,
@@ -58,8 +71,12 @@ export function SetlistFormDialog({
 }: SetlistFormDialogProps) {
   const [mountedToday] = useState(() => todayLocal(new Date()));
   const today = todayFromPage ?? mountedToday;
-  const [date, setDate] = useState(() => initial?.date ?? defaultCultoDate(today));
-  const [label, setLabel] = useState(() => initial?.label ?? defaultLabel(date));
+  const [date, setDate] = useState(
+    () => schedule?.date ?? initial?.date ?? defaultCultoDate(today),
+  );
+  const [label, setLabel] = useState(
+    () => initial?.label ?? (schedule ? labelFrom(schedule.title) : defaultLabel(date)),
+  );
   // With initial values the label is already the user's; otherwise it tracks the date.
   const [labelEdited, setLabelEdited] = useState(initial !== undefined);
   const [rehearsalDay, setRehearsalDay] = useState(() =>
@@ -74,6 +91,34 @@ export function SetlistFormDialog({
     initial?.rehearsalAt ? rehearsalParts(initial.rehearsalAt).day === initial.date : false,
   );
   const dayInputRef = useRef<HTMLInputElement>(null);
+  const agenda = useAgendaScope();
+  const [scheduleId, setScheduleId] = useState(schedule?.id ?? initial?.scheduleId ?? null);
+  const [schedules, setSchedules] = useState<ScheduleOption[] | null>(null);
+  const [schedulesError, setSchedulesError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [creatingSchedule, setCreatingSchedule] = useState(false);
+  // O diálogo sai da tela enquanto a escala é criada: quem o abriu é guardado aqui, na primeira vez.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
+
+  const choosing = agenda !== null && schedule === undefined;
+  useEffect(() => {
+    if (!choosing || !agenda) return;
+    let active = true;
+    agenda.api.listSchedules(agenda.ministryId).then(
+      (list) => {
+        if (active) setSchedules(list);
+      },
+      () => {
+        if (active) setSchedulesError(true);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [agenda, choosing, attempt]);
+
+  // As Rules exigem repertório e escala no mesmo dia: com escala, a data é a dela.
+  const dateFixed = dateLocked || scheduleId !== null;
 
   const dateValid = isValidDate(date);
   // Data já salva que não mudou não é barrada pela regra dos 29 dias (ex.: repertório realizado).
@@ -100,11 +145,21 @@ export function SetlistFormDialog({
 
   const changeDate = (value: string): void => {
     // Campo travado (readOnly) não muda por evento algum; o React volta ao valor salvo.
-    if (dateLocked) return;
+    if (dateFixed) return;
+    applyDate(value);
+  };
+
+  const applyDate = (value: string): void => {
     // Data vazia (digitação) não move o Dia: ele só se move para datas válidas.
     if (dayFollows && isValidDate(value)) setRehearsalDay(value);
     setDate(value);
     if (!labelEdited && isValidDate(value)) setLabel(defaultLabel(value));
+  };
+
+  const chooseSchedule = (chosen: ScheduleOption | null): void => {
+    setScheduleId(chosen?.id ?? null);
+    if (chosen) applyDate(chosen.date);
+    if (!labelEdited) setLabel(chosen ? labelFrom(chosen.title) : defaultLabel(date));
   };
 
   const changeDay = (value: string): void => {
@@ -136,8 +191,28 @@ export function SetlistFormDialog({
     ...(windowError ? ['setlist-rehearsal-err'] : []),
   ].join(' ');
 
+  if (creatingSchedule && agenda) {
+    return (
+      <NovaEscalaSheet
+        api={agenda.api}
+        ministryId={agenda.ministryId}
+        createdBy={agenda.userId}
+        returnTo={null}
+        initialDate={dateValid ? date : ''}
+        onClose={() => setCreatingSchedule(false)}
+        onCreated={noop}
+        onOpen={noop}
+        onDone={(created) => {
+          setSchedules((prev) => [...(prev ?? []), created].sort(compareSchedules));
+          chooseSchedule(created);
+          setCreatingSchedule(false);
+        }}
+      />
+    );
+  }
+
   return (
-    <Dialog titleId="setlist-form-title" onClose={onCancel} busy={busy}>
+    <Dialog titleId="setlist-form-title" onClose={onCancel} busy={busy} opener={opener}>
       <h2 id="setlist-form-title" className="dialog-title">
         {TITLES[mode]}
       </h2>
@@ -150,9 +225,31 @@ export function SetlistFormDialog({
             date,
             label: trimmed,
             rehearsalAt: hasDay && hasHour ? rehearsalInstant(rehearsalDay, rehearsalHour) : null,
+            ...(choosing || schedule ? { scheduleId } : {}),
           });
         }}
       >
+        {schedule && (
+          <p className="setlist-escala-fixa">
+            <strong>Escala:</strong> {schedule.title} · {shortDate(schedule.date)} · {schedule.time}
+          </p>
+        )}
+        {choosing && (
+          <ScheduleField
+            schedules={schedules}
+            loadError={schedulesError}
+            onRetry={() => {
+              setSchedulesError(false);
+              setAttempt((n) => n + 1);
+            }}
+            value={scheduleId}
+            today={today}
+            onlyDate={dateLocked ? date : undefined}
+            disabled={busy}
+            onChange={chooseSchedule}
+            onNew={agenda.isAdmin && !dateLocked ? () => setCreatingSchedule(true) : undefined}
+          />
+        )}
         <div className="field">
           <label htmlFor="setlist-date">Data</label>
           <input
@@ -162,19 +259,21 @@ export function SetlistFormDialog({
             value={date}
             // readOnly, e não disabled: o campo segue focável, então o apoio (aria-describedby)
             // é lido ao chegar nele. Um campo desabilitado sai da ordem de Tab e some do leitor.
-            readOnly={dateLocked}
+            readOnly={dateFixed}
             disabled={busy}
             aria-invalid={tooOld ? true : undefined}
             aria-describedby={
-              [dateLocked && 'setlist-date-help', tooOld && 'setlist-date-err']
+              [dateFixed && 'setlist-date-help', tooOld && 'setlist-date-err']
                 .filter(Boolean)
                 .join(' ') || undefined
             }
             onChange={(e) => changeDate(e.target.value)}
           />
-          {dateLocked && (
+          {dateFixed && (
             <p id="setlist-date-help" className="field-help">
-              Repertório realizado: só o admin muda a data
+              {dateLocked
+                ? 'Repertório realizado: só o admin muda a data'
+                : 'A data é a mesma da escala.'}
             </p>
           )}
           {tooOld && (

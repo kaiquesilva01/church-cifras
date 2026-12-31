@@ -22,6 +22,7 @@ describe('createNullSetlistApi', () => {
       'updateSetlistMeta',
       () => api.updateSetlistMeta('r1', { date: '2026-11-29', label: 'x', rehearsalAt: null }),
     ],
+    ['linkSchedule', () => api.linkSchedule('r1', 's1')],
     ['applyOp', () => api.applyOp('r1', { type: 'remove', itemId: 'i1' } as never)],
     ['deleteSetlist', () => api.deleteSetlist('r1')],
   ])('escrita %s rejeita com a mensagem de sem ministério', async (_name, write) => {
@@ -32,6 +33,7 @@ describe('createNullSetlistApi', () => {
     expect(Object.keys(api).sort()).toEqual(
       [
         'applyOp',
+        'linkSchedule',
         'createSetlist',
         'deleteSetlist',
         'subscribeSetlist',

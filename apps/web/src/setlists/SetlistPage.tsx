@@ -530,7 +530,12 @@ export function SetlistPage({ api }: { api: SetlistApi }) {
           mode={dialog}
           initial={
             dialog === 'edit'
-              ? { date: newest.date, label: newest.label, rehearsalAt: newest.rehearsalAt }
+              ? {
+                  date: newest.date,
+                  label: newest.label,
+                  rehearsalAt: newest.rehearsalAt,
+                  scheduleId: newest.scheduleId,
+                }
               : undefined
           }
           dateLocked={dialog === 'edit' && dateLocked}
