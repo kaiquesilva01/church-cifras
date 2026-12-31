@@ -338,8 +338,76 @@ describe('unavailability', () => {
       ),
     );
   });
-  it('nega admin registrando indisponibilidade de terceiro', async () => {
-    await assertFails(setDoc(doc(db(ADMIN), path(`${MEMBER}_2099-12-31`)), body()));
+  describe('registrada pelo admin (#263)', () => {
+    const id = path(`${MEMBER}_2099-12-31`);
+    const byAdmin = (over: Record<string, unknown> = {}) => body({ createdBy: ADMIN, ...over });
+    const OTHER_ADMIN = 'adm2';
+    beforeEach(async () => {
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        const d = ctx.firestore();
+        await setDoc(doc(d, `${H}/members/${OTHER_ADMIN}`), { uid: OTHER_ADMIN, role: 'admin' });
+        await setDoc(doc(d, 'ministries/outro/members/o2'), { uid: 'o2', role: 'admin' });
+      });
+    });
+
+    it('admin registra para outra pessoa do ministério, em nome dele', async () => {
+      await assertSucceeds(setDoc(doc(db(ADMIN), id), byAdmin({ reason: 'Viagem' })));
+    });
+    it('nega admin registrando como se fosse a pessoa', async () => {
+      await assertFails(setDoc(doc(db(ADMIN), id), body()));
+    });
+    it('nega para quem não é do ministério', async () => {
+      await assertFails(
+        setDoc(doc(db(ADMIN), path(`${OUTSIDER}_2099-12-31`)), byAdmin({ memberId: OUTSIDER })),
+      );
+    });
+    it('nega admin de outro ministério e admin da app sem vínculo', async () => {
+      const appAdmin = env.authenticatedContext('app1', { appAdmin: true }).firestore();
+      await assertFails(setDoc(doc(db('o2'), id), body({ createdBy: 'o2' })));
+      await assertFails(setDoc(doc(appAdmin, id), body({ createdBy: 'app1' })));
+    });
+    it('nega membro comum registrando para outra pessoa em nome próprio', async () => {
+      await assertFails(
+        setDoc(doc(db(MEMBER), path(`${ADMIN}_2099-12-31`)), body({ memberId: ADMIN })),
+      );
+    });
+    it('quem registrou muda só o motivo e remove', async () => {
+      const ref = doc(db(ADMIN), id);
+      await assertSucceeds(setDoc(ref, byAdmin()));
+      await assertSucceeds(updateDoc(ref, { reason: 'Trabalho' }));
+      await assertFails(updateDoc(ref, { reason: 'x'.repeat(121) }));
+      await assertFails(updateDoc(ref, { createdBy: MEMBER }));
+      await assertSucceeds(deleteDoc(ref));
+    });
+    it('a pessoa muda o motivo e remove o que o admin registrou, sem trocar o autor', async () => {
+      await assertSucceeds(setDoc(doc(db(ADMIN), id), byAdmin()));
+      const ref = doc(db(MEMBER), id);
+      await assertSucceeds(updateDoc(ref, { reason: 'Saúde' }));
+      await assertFails(updateDoc(ref, { createdBy: MEMBER }));
+      await assertSucceeds(deleteDoc(ref));
+    });
+    it('outro admin não muda nem remove', async () => {
+      await assertSucceeds(setDoc(doc(db(ADMIN), id), byAdmin()));
+      await assertFails(updateDoc(doc(db(OTHER_ADMIN), id), { reason: 'x' }));
+      await assertFails(deleteDoc(doc(db(OTHER_ADMIN), id)));
+    });
+    it('quem deixou de ser admin não muda nem remove o que registrou', async () => {
+      await assertSucceeds(setDoc(doc(db(ADMIN), id), byAdmin()));
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        await updateDoc(doc(ctx.firestore(), `${H}/members/${ADMIN}`), { role: 'member' });
+      });
+      await assertFails(updateDoc(doc(db(ADMIN), id), { reason: 'x' }));
+      await assertFails(deleteDoc(doc(db(ADMIN), id)));
+    });
+    it('grava um período de 31 dias num lote só', async () => {
+      const d = db(ADMIN);
+      const batch = writeBatch(d);
+      for (let day = 1; day <= 31; day++) {
+        const date = `2099-12-${String(day).padStart(2, '0')}`;
+        batch.set(doc(d, path(`${MEMBER}_${date}`)), byAdmin({ date }));
+      }
+      await assertSucceeds(batch.commit());
+    });
   });
   it('nega id que não é memberId_date (ex.: id livre)', async () => {
     await assertFails(setDoc(doc(db(MEMBER), path('livre')), body()));
@@ -358,7 +426,7 @@ describe('unavailability', () => {
       ),
     );
   });
-  it('nega createdBy diferente de memberId (mesmo sendo o próprio uid no auth)', async () => {
+  it('nega createdBy que não é quem está gravando', async () => {
     await assertFails(
       setDoc(doc(db(MEMBER), path(`${MEMBER}_2099-12-31`)), body({ createdBy: ADMIN })),
     );
@@ -393,7 +461,7 @@ describe('unavailability', () => {
     await assertSucceeds(setDoc(doc(db(ADMIN), id), body({ memberId: ADMIN, createdBy: ADMIN })));
     await assertFails(updateDoc(doc(db(MEMBER), id), { reason: 'x' }));
   });
-  it('ninguém muda o motivo de outra pessoa, nem o admin', async () => {
+  it('ninguém muda o motivo do que a pessoa registrou, nem o admin', async () => {
     const id = path(`${MEMBER}_2099-12-31`);
     await assertSucceeds(setDoc(doc(db(MEMBER), id), body()));
     await assertFails(updateDoc(doc(db(ADMIN), id), { reason: 'x' }));
@@ -412,7 +480,7 @@ describe('unavailability', () => {
     await assertSucceeds(setDoc(doc(db(MEMBER), path(`${MEMBER}_2099-12-31`)), body()));
     await assertSucceeds(deleteDoc(doc(db(MEMBER), path(`${MEMBER}_2099-12-31`))));
   });
-  it('admin não remove indisponibilidade de terceiro', async () => {
+  it('admin não remove o que a própria pessoa registrou', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       await setDoc(doc(ctx.firestore(), path(`${MEMBER}_2099-12-31`)), {
         memberId: MEMBER,

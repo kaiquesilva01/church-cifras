@@ -5,13 +5,18 @@ import type { AgendaApi } from './agendaApi';
 import { IndisponibilidadePage } from './IndisponibilidadePage';
 import type { Unavailability } from './types';
 
-const item = (date: string, reason?: string, memberId = 'ana'): Unavailability => ({
+const item = (
+  date: string,
+  reason?: string,
+  memberId = 'ana',
+  createdBy = memberId,
+): Unavailability => ({
   id: `${memberId}_${date}`,
   memberId,
   date,
   ...(reason !== undefined ? { reason } : {}),
   createdAt: null,
-  createdBy: memberId,
+  createdBy,
 });
 const schedule = (id: string, date: string) => ({
   id,
@@ -190,6 +195,13 @@ describe('IndisponibilidadePage', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   });
 
+  it('mostra o que o admin registrou, e a pessoa pode mudar', async () => {
+    renderPage(lista(item('2026-12-21', 'Viagem', 'ana', 'adm'), item('2026-12-22', 'Viagem')));
+    await screen.findByText('Registrada pelo admin');
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /^Remover/ })).toHaveLength(2);
+  });
+
   it('editar abre a folha preenchida', async () => {
     renderPage(lista(item('2026-12-21', 'Viagem')));
     await press('Editar indisponibilidade de Seg, 21 dez 2026');
@@ -213,7 +225,7 @@ describe('IndisponibilidadePage do admin', () => {
   });
   const team = () => screen.findByRole('region', { name: 'Indisponibilidade da equipe' });
 
-  it('mostra de quem é cada data, com função e motivo, sem botões', async () => {
+  it('mostra de quem é cada data, com função e motivo, sem botões no que a pessoa registrou', async () => {
     renderPage(adminApi(item('2026-12-21', 'Viagem', 'bia'), item('2027-01-10')), true);
     const region = await team();
     const [bia, ana] = within(region).getAllByRole('listitem');
@@ -280,6 +292,72 @@ describe('IndisponibilidadePage do admin', () => {
     fireEvent.change(screen.getByLabelText('Data'), { target: { value: '2026-12-21' } });
     await press('Registrar');
     await waitFor(() => expect(api.saveUnavailability).toHaveBeenCalledTimes(1));
+  });
+
+  it('registra para outra pessoa e destaca o cartão dela, não o próprio', async () => {
+    const mine = item('2026-12-21');
+    const all = adminApi(mine);
+    all.listAllUnavailability
+      .mockResolvedValueOnce([mine])
+      .mockResolvedValue([mine, item('2026-12-21', undefined, 'bia', 'ana')]);
+    const { api } = renderPage(all, true);
+    await press('Nova indisponibilidade');
+    fireEvent.change(screen.getByLabelText('Pessoa'), { target: { value: 'bia' } });
+    fireEvent.change(screen.getByLabelText('Data'), { target: { value: '2026-12-21' } });
+    await press('Registrar');
+    expect(await screen.findByText('Indisponibilidade de Bia registrada.')).toBeInTheDocument();
+    expect(await screen.findByText('Registrada por você')).toBeInTheDocument();
+    expect(api.saveUnavailability).toHaveBeenCalledWith(
+      'hajaluz',
+      'bia',
+      expect.objectContaining({ add: ['2026-12-21'], createdBy: 'ana' }),
+    );
+    const fresh = document.querySelectorAll('.indisp-card--novo');
+    expect(fresh).toHaveLength(1);
+    expect(fresh[0]).toHaveTextContent('Bia');
+  });
+
+  it('edita, remove e desfaz só o que ele registrou para alguém', async () => {
+    const { api } = renderPage(
+      adminApi(
+        item('2026-12-21', 'Viagem', 'bia', 'ana'),
+        item('2026-12-23', undefined, 'bia'),
+        item('2026-12-25', undefined, 'bia', 'adm2'),
+      ),
+      true,
+    );
+    const region = await team();
+    expect(within(region).getAllByRole('button')).toHaveLength(2);
+    await press('Editar indisponibilidade de Bia, Seg, 21 dez 2026');
+    expect(screen.getByRole('dialog')).toHaveTextContent('Bia');
+    await press('Cancelar');
+    await press('Remover indisponibilidade de Bia, Seg, 21 dez 2026');
+    await screen.findByRole('button', { name: 'Desfazer' });
+    expect(api.saveUnavailability).toHaveBeenLastCalledWith('hajaluz', 'bia', {
+      remove: ['2026-12-21'],
+    });
+    expect(within(region).getAllByRole('listitem')).toHaveLength(2);
+    await press('Desfazer');
+    await waitFor(() => expect(within(region).getAllByRole('listitem')).toHaveLength(3));
+    expect(api.saveUnavailability).toHaveBeenLastCalledWith('hajaluz', 'bia', {
+      add: ['2026-12-21'],
+      reason: 'Viagem',
+      createdBy: 'ana',
+    });
+  });
+
+  it('erro ao remover a de outra pessoa aparece na seção da equipe', async () => {
+    renderPage(
+      {
+        ...adminApi(item('2026-12-21', undefined, 'bia', 'ana')),
+        saveUnavailability: vi.fn(() => Promise.reject(new Error('rede'))),
+      },
+      true,
+    );
+    await press('Remover indisponibilidade de Bia, Seg, 21 dez 2026');
+    expect(await within(await team()).findByRole('alert')).toHaveTextContent(
+      'Não foi possível remover.',
+    );
   });
 
   it('quem saiu do ministério aparece sem nome, sem quebrar a lista', async () => {

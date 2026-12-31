@@ -20,7 +20,7 @@ function renderSheet({
       ministryId="hajaluz"
       memberId="ana"
       memberName="Ana"
-      takenDates={new Set()}
+      takenIds={new Set()}
       onClose={onClose}
       onSaved={onSaved}
       {...props}
@@ -60,10 +60,10 @@ describe('NovaIndisponibilidadeSheet', () => {
   });
 
   it('data já registrada: avisa ao escolher e não grava', () => {
-    const { save } = renderSheet({ takenDates: new Set(['2026-12-21']) });
+    const { save } = renderSheet({ takenIds: new Set(['ana_2026-12-21']) });
     fill('Data', '2026-12-21');
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Você já registrou indisponibilidade nessa data.',
+      'Já há indisponibilidade registrada nessa data.',
     );
     press('Registrar');
     expect(field('Data')).toHaveAttribute('aria-invalid', 'true');
@@ -84,12 +84,64 @@ describe('NovaIndisponibilidadeSheet', () => {
     fill('Data', '2026-12-21');
     fill(REASON, '  Viagem  ');
     press('Registrar');
-    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(['2026-12-21']));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(['2026-12-21'], 'ana'));
     expect(save).toHaveBeenCalledWith('hajaluz', 'ana', {
       add: ['2026-12-21'],
       update: [],
       remove: [],
       reason: 'Viagem',
+    });
+  });
+
+  it('membro não escolhe a pessoa', () => {
+    renderSheet();
+    expect(screen.queryByLabelText('Pessoa')).toBeNull();
+  });
+
+  describe('admin', () => {
+    const others = [{ id: 'bia', name: 'Bia' }];
+
+    it('começa nele e registra para quem escolher, em nome dele', async () => {
+      const { save, onSaved } = renderSheet({ others });
+      expect(field('Pessoa')).toHaveValue('ana');
+      fill('Pessoa', 'bia');
+      fill('Data', '2026-12-21');
+      press('Registrar');
+      await waitFor(() => expect(onSaved).toHaveBeenCalledWith(['2026-12-21'], 'bia'));
+      expect(save).toHaveBeenCalledWith('hajaluz', 'bia', {
+        add: ['2026-12-21'],
+        update: [],
+        remove: [],
+        reason: '',
+        createdBy: 'ana',
+      });
+    });
+
+    it('a data repetida e a escala são as da pessoa escolhida', () => {
+      renderSheet({
+        others,
+        takenIds: new Set(['bia_2026-12-21']),
+        duties: {
+          schedules: [schedule('2026-12-21')],
+          busy: new Set(['bia_2026-12-21']),
+          partial: false,
+        },
+      });
+      fill('Data', '2026-12-21');
+      expect(screen.getByRole('status')).not.toHaveTextContent('Já há indisponibilidade');
+      fill('Pessoa', 'bia');
+      expect(screen.getByRole('status')).toHaveTextContent('Já há indisponibilidade');
+      expect(screen.getByRole('status')).toHaveTextContent('Bia está na escala: Culto.');
+    });
+
+    it('ao editar, a pessoa é fixa', () => {
+      renderSheet({
+        others,
+        editing: { memberId: 'bia', createdBy: 'ana', dates: ['2026-12-21'] },
+      });
+      expect(screen.queryByLabelText('Pessoa')).toBeNull();
+      expect(screen.getByRole('dialog')).toHaveTextContent('Bia');
+      expect(screen.queryByText('Você')).toBeNull();
     });
   });
 
@@ -102,7 +154,7 @@ describe('NovaIndisponibilidadeSheet', () => {
   });
 
   it('período: grava cada dia e pula os já registrados, com aviso', async () => {
-    const { save, onSaved } = renderSheet({ takenDates: new Set(['2027-01-01']) });
+    const { save, onSaved } = renderSheet({ takenIds: new Set(['ana_2027-01-01']) });
     press('Período');
     fill('De', '2026-12-31');
     fill('Até', '2027-01-02');
@@ -131,7 +183,12 @@ describe('NovaIndisponibilidadeSheet', () => {
 
   it('editar: tira os dias que saíram, inclui os novos e muda o motivo dos que ficam', async () => {
     const { save, onSaved } = renderSheet({
-      editing: { memberId: 'ana', dates: ['2027-01-01', '2027-01-02'], reason: 'Viagem' },
+      editing: {
+        memberId: 'ana',
+        createdBy: 'ana',
+        dates: ['2027-01-01', '2027-01-02'],
+        reason: 'Viagem',
+      },
     });
     expect(screen.getByRole('dialog', { name: 'Editar indisponibilidade' })).toBeInTheDocument();
     expect(field('De')).toHaveValue('2027-01-01');
@@ -176,7 +233,7 @@ describe('NovaIndisponibilidadeSheet', () => {
     fill('Data', '2026-12-21');
     press('Registrar');
     expect(
-      await screen.findByText('Você já registrou indisponibilidade nessa data.'),
+      await screen.findByText('Já há indisponibilidade registrada nessa data.'),
     ).toBeInTheDocument();
     expect(onSaved).not.toHaveBeenCalled();
   });
@@ -194,7 +251,7 @@ describe('NovaIndisponibilidadeSheet', () => {
   it('editar recusado: pede para conferir a lista e avisa a tela, sem culpar a data', async () => {
     const onFailed = vi.fn();
     renderSheet({
-      editing: { memberId: 'ana', dates: ['2027-01-01'] },
+      editing: { memberId: 'ana', createdBy: 'ana', dates: ['2027-01-01'] },
       save: vi.fn(() => Promise.reject({ code: 'permission-denied' })),
       onFailed,
     });

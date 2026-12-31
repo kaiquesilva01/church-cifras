@@ -19,23 +19,27 @@ import {
   endOf,
   PERIOD_MAX_DAYS,
   startOf,
+  unavailabilityId,
   type UnavailabilityPeriod,
 } from './unavailability';
 
 export interface NovaIndisponibilidadeSheetProps {
   api: AgendaApi;
   ministryId: string;
+  /** Quem está usando a folha. */
   memberId: string;
   memberName: string;
+  /** As outras pessoas do ministério: só o admin recebe, e escolhe de quem é a data. */
+  others?: readonly { id: string; name: string }[];
   /** Preenchido: a folha muda este registro em vez de criar outro. */
   editing?: UnavailabilityPeriod;
-  /** Datas que a pessoa já registrou, fora as que estão sendo editadas. */
-  takenDates: ReadonlySet<string>;
+  /** Ids (`memberId_date`) já registrados, fora os que estão sendo editados. */
+  takenIds: ReadonlySet<string>;
   /** `null` enquanto carrega ou se a leitura falhou: a folha só deixa de avisar. */
   duties?: Duties | null;
   returnTo?: HTMLElement | null;
   onClose: () => void;
-  onSaved: (dates: string[]) => void;
+  onSaved: (dates: string[], memberId: string) => void;
   /** O servidor recusou: a lista de trás pode estar desatualizada. */
   onFailed?: () => void;
 }
@@ -45,8 +49,8 @@ const MESSAGES = {
   endEmpty: 'Escolha até quando.',
   endBefore: 'O fim precisa ser igual ou depois do início.',
   tooLong: `Registre até ${PERIOD_MAX_DAYS} dias de cada vez.`,
-  dateTaken: 'Você já registrou indisponibilidade nessa data.',
-  allTaken: 'Você já registrou todos os dias desse período.',
+  dateTaken: 'Já há indisponibilidade registrada nessa data.',
+  allTaken: 'Todos os dias desse período já estão registrados.',
   reasonTooLong: 'Use até 120 caracteres.',
 } as const;
 export const CREATE_FALLBACK = 'Não foi possível registrar. Tente de novo.';
@@ -62,8 +66,9 @@ export function NovaIndisponibilidadeSheet({
   ministryId,
   memberId,
   memberName,
+  others = [],
   editing,
-  takenDates,
+  takenIds,
   duties = null,
   returnTo,
   onClose,
@@ -75,6 +80,7 @@ export function NovaIndisponibilidadeSheet({
   const startRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLInputElement>(null);
   const reasonRef = useRef<HTMLInputElement>(null);
+  const [who, setWho] = useState(editing?.memberId ?? memberId);
   const [isPeriod, setIsPeriod] = useState((editing?.dates.length ?? 1) > 1);
   const [start, setStart] = useState(editing ? startOf(editing) : '');
   const [end, setEnd] = useState(editing ? endOf(editing) : '');
@@ -92,7 +98,12 @@ export function NovaIndisponibilidadeSheet({
 
   const wanted =
     start === '' ? [] : !isPeriod ? [start] : end === '' ? [] : (datesBetween(start, end) ?? []);
-  const taken = wanted.filter((d) => takenDates.has(d));
+  const isTaken = (date: string) => takenIds.has(unavailabilityId(who, date));
+  const taken = wanted.filter(isTaken);
+  const isSelf = who === memberId;
+  const whoName = isSelf
+    ? memberName
+    : (others.find((o) => o.id === who)?.name ?? 'Pessoa fora do ministério');
 
   function onScrimClick(event: MouseEvent<HTMLDivElement>) {
     if (event.target === event.currentTarget && !busy) onClose();
@@ -140,17 +151,18 @@ export function NovaIndisponibilidadeSheet({
     }
     const before = editing?.dates ?? [];
     const trimmed = reason.trim();
-    const dates = wanted.filter((d) => !takenDates.has(d));
+    const dates = wanted.filter((d) => !isTaken(d));
     const add = dates.filter((d) => !before.includes(d));
     setBusy(true);
     try {
-      await api.saveUnavailability(ministryId, memberId, {
+      await api.saveUnavailability(ministryId, who, {
         add,
         update: trimmed === (editing?.reason ?? '') ? [] : dates.filter((d) => before.includes(d)),
         remove: before.filter((d) => !dates.includes(d)),
         reason: trimmed,
+        ...(isSelf ? {} : { createdBy: memberId }),
       });
-      onSaved(dates);
+      onSaved(dates, who);
     } catch (error) {
       setBusy(false);
       onFailed?.();
@@ -164,7 +176,7 @@ export function NovaIndisponibilidadeSheet({
   }
 
   const onDates = duties?.schedules.filter((s) => wanted.includes(s.date)) ?? [];
-  const assigned = onDates.filter((s) => duties?.busy.has(`${memberId}_${s.date}`));
+  const assigned = onDates.filter((s) => duties?.busy.has(`${who}_${s.date}`));
   const titles = [...new Set((assigned.length > 0 ? assigned : onDates).map((s) => s.title))];
   const notices = [
     taken.length > 0 &&
@@ -175,7 +187,9 @@ export function NovaIndisponibilidadeSheet({
         : `${taken.length === 1 ? 'Um dia já está registrado e continua' : `${taken.length} dias já estão registrados e continuam`} como antes.`),
     titles.length > 0 &&
       (assigned.length > 0
-        ? `Você está na escala: ${titles.join(', ')}. Avise quem cuida da escala.`
+        ? isSelf
+          ? `Você está na escala: ${titles.join(', ')}. Avise quem cuida da escala.`
+          : `${whoName} está na escala: ${titles.join(', ')}.`
         : `Há escala ${isPeriod ? 'nesse período' : 'nesse dia'}: ${titles.join(', ')}.`),
   ].filter((notice) => notice !== false);
 
@@ -212,11 +226,34 @@ export function NovaIndisponibilidadeSheet({
           </button>
         </div>
         <form className="gestao-sheet-form" onSubmit={(e) => void submit(e)} noValidate>
-          <div className="indisp-pessoa">
-            <PersonAvatar name={memberName} tone="voz" />
-            <span className="indisp-pessoa-nome">{memberName}</span>
-            <span className="pill pill-amber">Você</span>
-          </div>
+          {others.length > 0 && !editing ? (
+            <div className="field">
+              <label htmlFor={`${base}-who`}>Pessoa</label>
+              <select
+                id={`${base}-who`}
+                className="input"
+                value={who}
+                onChange={(e) => {
+                  setWho(e.target.value);
+                  clearDateErrors();
+                }}
+                disabled={busy}
+              >
+                <option value={memberId}>{memberName} (você)</option>
+                {others.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <div className="indisp-pessoa">
+              <PersonAvatar name={whoName} tone="voz" />
+              <span className="indisp-pessoa-nome">{whoName}</span>
+              {isSelf && <span className="pill pill-amber">Você</span>}
+            </div>
+          )}
 
           <div role="group" aria-label="Dia único ou período" className="indisp-modo">
             {[false, true].map((period) => (

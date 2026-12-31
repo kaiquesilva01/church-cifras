@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { todayLocal } from '../setlists/dates';
 import { TrashIcon } from '../ui/menuIcons';
@@ -27,7 +27,7 @@ export interface IndisponibilidadePageProps {
   ministryId: string;
   memberId: string;
   memberName: string;
-  /** O admin vê também a indisponibilidade da equipe. */
+  /** O admin vê também a da equipe, registra para outra pessoa e muda o que ele registrou. */
   isAdmin?: boolean;
   backTo?: string;
 }
@@ -65,10 +65,10 @@ export function IndisponibilidadePage({
     editing?: UnavailabilityPeriod;
   } | null>(null);
   const [removing, setRemoving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ text: string; period: UnavailabilityPeriod } | null>(null);
   const [undoFailed, setUndoFailed] = useState<UnavailabilityPeriod | null>(null);
   const [removed, setRemoved] = useState<UnavailabilityPeriod | null>(null);
-  const [saved, setSaved] = useState<{ dates: string[]; text: string } | null>(null);
+  const [saved, setSaved] = useState<{ ids: string[]; text: string } | null>(null);
   const [today] = useState(() => todayLocal(new Date()));
 
   useEffect(() => {
@@ -128,18 +128,18 @@ export function IndisponibilidadePage({
     setError(null);
     setSaved(null);
     if (!navigator.onLine) {
-      setError(OFFLINE);
+      setError({ text: OFFLINE, period });
       return;
     }
     setRemoving(true);
     try {
-      await api.saveUnavailability(ministryId, memberId, { remove: period.dates });
+      await api.saveUnavailability(ministryId, period.memberId, { remove: period.dates });
       patchItems((items) =>
-        items.filter((i) => i.memberId !== memberId || !period.dates.includes(i.date)),
+        items.filter((i) => i.memberId !== period.memberId || !period.dates.includes(i.date)),
       );
       setRemoved(period);
     } catch {
-      setError(REMOVE_FALLBACK);
+      setError({ text: REMOVE_FALLBACK, period });
       // O registro pode ter mudado em outro aparelho: a lista volta ao que vale.
       reload();
     } finally {
@@ -151,15 +151,19 @@ export function IndisponibilidadePage({
     setRemoved(null);
     setUndoFailed(null);
     titleRef.current?.focus();
-    const { dates, reason } = period;
+    const { memberId: who, dates, reason } = period;
     try {
       if (!navigator.onLine) throw new Error('offline');
-      await api.saveUnavailability(ministryId, memberId, { add: dates, reason });
+      await api.saveUnavailability(ministryId, who, {
+        add: dates,
+        reason,
+        ...(who === memberId ? {} : { createdBy: memberId }),
+      });
       patchItems((items) => [
         ...items,
         ...dates.map((date) => ({
-          id: unavailabilityId(memberId, date),
-          memberId,
+          id: unavailabilityId(who, date),
+          memberId: who,
           date,
           ...(reason !== undefined ? { reason } : {}),
           createdAt: null,
@@ -173,6 +177,35 @@ export function IndisponibilidadePage({
 
   const periods = sortPeriods(groupPeriods(data?.items ?? []), today);
   const mine = periods.filter((p) => p.memberId === memberId);
+  const nameOf = (id: string) => {
+    const member = data?.members.find((m) => m.uid === id);
+    return member ? memberLabel(member) : 'Pessoa fora do ministério';
+  };
+  const isFresh = (p: UnavailabilityPeriod) =>
+    p.dates.some((date) => saved?.ids.includes(unavailabilityId(p.memberId, date)));
+  const openEdit = (opener: HTMLElement, period: UnavailabilityPeriod) =>
+    setSheet({ opener, editing: period });
+  // O aviso fica na seção do cartão: a da equipe pode estar longe do topo.
+  const alertsFor = (own: boolean) => (
+    <>
+      {error && (error.period.memberId === memberId) === own && (
+        <p role="alert" className="error-box">
+          {error.text}
+        </p>
+      )}
+      {undoFailed && (undoFailed.memberId === memberId) === own && (
+        <div role="alert" className="error-box">
+          <p>
+            Não foi possível desfazer: {periodLabel(undoFailed)}
+            {own ? '' : ` de ${nameOf(undoFailed.memberId)}`} continua sem registro.
+          </p>
+          <button type="button" className="btn" onClick={() => void undo(undoFailed)}>
+            Tentar de novo
+          </button>
+        </div>
+      )}
+    </>
+  );
   const isBusy = (p: UnavailabilityPeriod) =>
     p.dates.some((date) => duties?.busy.has(`${p.memberId}_${date}`));
 
@@ -202,19 +235,7 @@ export function IndisponibilidadePage({
         <>
           <section className="indisp-secao">
             <h2 className="section-eyebrow">Minhas datas</h2>
-            {error && (
-              <p role="alert" className="error-box">
-                {error}
-              </p>
-            )}
-            {undoFailed && (
-              <div role="alert" className="error-box">
-                <p>Não foi possível desfazer: {periodLabel(undoFailed)} continua sem registro.</p>
-                <button type="button" className="btn" onClick={() => void undo(undoFailed)}>
-                  Tentar de novo
-                </button>
-              </div>
-            )}
+            {alertsFor(true)}
             {mine.length === 0 ? (
               <div className="empty-card indisp-vazio">
                 <span className="indisp-vazio-icone">
@@ -233,9 +254,9 @@ export function IndisponibilidadePage({
                     period={period}
                     today={today}
                     busy={isBusy(period)}
-                    fresh={saved !== null && period.dates.some((d) => saved.dates.includes(d))}
+                    fresh={isFresh(period)}
                     disabled={removing}
-                    onEdit={(opener) => setSheet({ opener, editing: period })}
+                    onEdit={(opener) => openEdit(opener, period)}
                     onRemove={() => void remove(period)}
                   />
                 ))}
@@ -251,7 +272,14 @@ export function IndisponibilidadePage({
               memberId={memberId}
               today={today}
               isBusy={isBusy}
-            />
+              isFresh={isFresh}
+              nameOf={nameOf}
+              disabled={removing}
+              onEdit={openEdit}
+              onRemove={(period) => void remove(period)}
+            >
+              {alertsFor(false)}
+            </TeamUnavailability>
           )}
 
           {dutiesError && (
@@ -279,7 +307,8 @@ export function IndisponibilidadePage({
           autoFocus
           message={
             <>
-              <strong>{periodLabel(removed)}</strong> removida
+              <strong>{periodLabel(removed)}</strong>
+              {removed.memberId === memberId ? '' : ` de ${nameOf(removed.memberId)}`} removida
             </>
           }
           actionLabel="Desfazer"
@@ -294,20 +323,29 @@ export function IndisponibilidadePage({
           ministryId={ministryId}
           memberId={memberId}
           memberName={memberName}
+          others={(data?.members ?? [])
+            .filter((m) => m.uid !== memberId)
+            .map((m) => ({ id: m.uid, name: memberLabel(m) }))}
           editing={sheet.editing}
-          takenDates={
-            new Set(mine.flatMap((p) => p.dates).filter((d) => !sheet.editing?.dates.includes(d)))
+          takenIds={
+            new Set(
+              (data?.items ?? [])
+                .filter(
+                  (i) =>
+                    i.memberId !== sheet.editing?.memberId || !sheet.editing.dates.includes(i.date),
+                )
+                .map((i) => unavailabilityId(i.memberId, i.date)),
+            )
           }
           duties={duties}
           returnTo={sheet.opener}
           onClose={() => setSheet(null)}
           onFailed={reload}
-          onSaved={(dates) => {
+          onSaved={(dates, who) => {
+            const whose = who === memberId ? '' : ` de ${nameOf(who)}`;
             setSaved({
-              dates,
-              text: sheet.editing
-                ? 'Indisponibilidade atualizada.'
-                : 'Indisponibilidade registrada.',
+              ids: dates.map((date) => unavailabilityId(who, date)),
+              text: `Indisponibilidade${whose} ${sheet.editing ? 'atualizada' : 'registrada'}.`,
             });
             setSheet(null);
             setRemoved(null);
@@ -369,35 +407,54 @@ function OwnCard({
           <span className="pill pill-amber">{relativeLabel(period, today)}</span>
           {period.reason && <span className="pill indisp-motivo">{period.reason}</span>}
           {busy && <span className="pill pill-red">Você está escalado</span>}
+          {period.createdBy !== period.memberId && (
+            <span className="pill indisp-motivo">Registrada pelo admin</span>
+          )}
         </div>
       </div>
-      <div className="indisp-acoes">
-        <button
-          type="button"
-          className="indisp-acao"
-          aria-label={`Editar indisponibilidade de ${label}`}
-          disabled={disabled}
-          onClick={(event) => onEdit(event.currentTarget)}
-        >
-          <PencilIcon />
-        </button>
-        <button
-          type="button"
-          className="indisp-acao indisp-acao--remover"
-          aria-label={`Remover indisponibilidade de ${label}`}
-          disabled={disabled}
-          onClick={onRemove}
-        >
-          <TrashIcon />
-        </button>
-      </div>
+      <CardActions label={label} disabled={disabled} onEdit={onEdit} onRemove={onRemove} />
     </li>
+  );
+}
+
+function CardActions({
+  label,
+  disabled,
+  onEdit,
+  onRemove,
+}: {
+  label: string;
+  disabled: boolean;
+  onEdit: (opener: HTMLElement) => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div className="indisp-acoes">
+      <button
+        type="button"
+        className="indisp-acao"
+        aria-label={`Editar indisponibilidade de ${label}`}
+        disabled={disabled}
+        onClick={(event) => onEdit(event.currentTarget)}
+      >
+        <PencilIcon />
+      </button>
+      <button
+        type="button"
+        className="indisp-acao indisp-acao--remover"
+        aria-label={`Remover indisponibilidade de ${label}`}
+        disabled={disabled}
+        onClick={onRemove}
+      >
+        <TrashIcon />
+      </button>
+    </div>
   );
 }
 
 const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-/** Só leitura: cada pessoa cuida das próprias datas (as Rules negam o resto). */
+/** O admin só muda o que ele mesmo registrou para alguém (as Rules negam o resto). */
 function TeamUnavailability({
   periods,
   members,
@@ -405,6 +462,12 @@ function TeamUnavailability({
   memberId,
   today,
   isBusy,
+  isFresh,
+  nameOf,
+  disabled,
+  onEdit,
+  onRemove,
+  children,
 }: {
   periods: UnavailabilityPeriod[];
   members: MemberEntry[];
@@ -412,16 +475,24 @@ function TeamUnavailability({
   memberId: string;
   today: string;
   isBusy: (period: UnavailabilityPeriod) => boolean;
+  isFresh: (period: UnavailabilityPeriod) => boolean;
+  nameOf: (memberId: string) => string;
+  disabled: boolean;
+  onEdit: (opener: HTMLElement, period: UnavailabilityPeriod) => void;
+  onRemove: (period: UnavailabilityPeriod) => void;
+  /** Avisos de erro da seção. */
+  children?: ReactNode;
 }) {
   const [search, setSearch] = useState('');
   const byId = new Map(members.map((m) => [m.uid, m]));
   const roleNames = new Map(roles.map((r) => [r.id, r.name]));
   const rows = periods.map((period) => {
-    const member = byId.get(period.memberId);
     return {
       period,
-      name: member ? memberLabel(member) : 'Pessoa fora do ministério',
-      functions: (member?.roles ?? []).flatMap((id) => roleNames.get(id) ?? []).join(', '),
+      name: nameOf(period.memberId),
+      functions: (byId.get(period.memberId)?.roles ?? [])
+        .flatMap((id) => roleNames.get(id) ?? [])
+        .join(', '),
     };
   });
   const wanted = plain(search.trim());
@@ -432,6 +503,7 @@ function TeamUnavailability({
         <h2 className="section-eyebrow">Equipe</h2>
         <span className="equipe-secao-total">{rows.length}</span>
       </div>
+      {children}
       {(rows.length >= SEARCH_FROM || search !== '') && (
         <div className="search-field">
           <input
@@ -453,7 +525,10 @@ function TeamUnavailability({
       ) : (
         <ul className="indisp-lista">
           {shown.map(({ period, name, functions }) => (
-            <li key={keyOf(period)} className="indisp-card indisp-card--equipe">
+            <li
+              key={keyOf(period)}
+              className={`indisp-card indisp-card--equipe${isFresh(period) ? ' indisp-card--novo' : ''}`}
+            >
               <PersonAvatar name={name} />
               <div className="indisp-card-texto">
                 <p className="indisp-card-data">
@@ -466,8 +541,23 @@ function TeamUnavailability({
                   {endOf(period) < today && <span className="pill indisp-motivo">Passou</span>}
                   {period.reason && <span className="pill indisp-motivo">{period.reason}</span>}
                   {isBusy(period) && <span className="pill pill-red">Está na escala</span>}
+                  {period.createdBy !== period.memberId && (
+                    <span className="pill indisp-motivo">
+                      {period.createdBy === memberId
+                        ? 'Registrada por você'
+                        : 'Registrada pelo admin'}
+                    </span>
+                  )}
                 </div>
               </div>
+              {period.createdBy === memberId && period.memberId !== memberId && (
+                <CardActions
+                  label={`${name}, ${periodLabel(period)}`}
+                  disabled={disabled}
+                  onEdit={(opener) => onEdit(opener, period)}
+                  onRemove={() => onRemove(period)}
+                />
+              )}
             </li>
           ))}
         </ul>
