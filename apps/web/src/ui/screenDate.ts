@@ -12,9 +12,14 @@ function localDate(date: string): Date {
   return new Date(y, m - 1, d);
 }
 
+/** `2026-12-21` → 1 (domingo é 0). */
+export function weekdayIndex(date: string): number {
+  return localDate(date).getDay();
+}
+
 /** `2026-12-21` → `Segunda` (como a Início: capitalizado, sem "-feira"). */
 export function weekdayName(date: string): string {
-  return WEEKDAYS[localDate(date).getDay()] as string;
+  return WEEKDAYS[weekdayIndex(date)] as string;
 }
 
 /** `2026-12-21` → `{ day: '21', month: 'Dez' }`, para o bloco de data do cartão da escala. */

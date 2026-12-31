@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { shiftDate, todayLocal } from '../setlists/dates';
+import { weekdayIndex } from '../ui/screenDate';
 import { useFocusTrap } from '../viewer/useFocusTrap';
 import type { AgendaApi } from './agendaApi';
 import type { AssignmentPair } from './assignments';
@@ -9,6 +11,7 @@ import { lastTeam } from './lastTeam';
 import { MemberPickerDialog } from './MemberPickerDialog';
 import { NovaFuncaoSheet } from './NovaFuncaoSheet';
 import { OccurrenceList } from './OccurrenceList';
+import { QuickPicks, type QuickPick } from './QuickPicks';
 import {
   createReplicated,
   datesSummary,
@@ -60,6 +63,22 @@ const OFFLINE = 'Sem conexão. Conecte-se à internet para criar a escala.';
 const REPEAT_FALLBACK = 'Não foi possível buscar a última equipe. Tente de novo.';
 const ignoreEscape = () => undefined;
 
+const TITLE_PICKS = ['Culto de Quinta', 'Domingo Manhã', 'Domingo Noite', 'Santa Ceia'].map(
+  (title): QuickPick => ({ label: title, value: title }),
+);
+const TIME_PICKS = ['09:00', '19:30', '20:00'].map((time): QuickPick => ({
+  label: time,
+  value: time,
+}));
+
+/** Hoje e o próximo domingo (num domingo, o da semana que vem). */
+function datePicks(today: string): QuickPick[] {
+  return [
+    { label: 'Hoje', value: today },
+    { label: 'Domingo', value: shiftDate(today, 7 - weekdayIndex(today)) },
+  ];
+}
+
 const people = (n: number) => `${n} ${n === 1 ? 'pessoa' : 'pessoas'}`;
 
 /** Folha Nova escala em dois passos: os dados da escala e quem vai servir. Só grava no fim. */
@@ -83,6 +102,7 @@ export function NovaEscalaSheet({
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(initialDate);
   const [time, setTime] = useState('');
+  const [dayPicks] = useState(() => datePicks(todayLocal(new Date())));
   const [replicate, setReplicate] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
@@ -228,6 +248,12 @@ export function NovaEscalaSheet({
     if (event.target === event.currentTarget && !busy && selected.length === 0) onClose();
   }
 
+  /** Muda um campo do passo 1; o erro dele some, porque a pessoa já está corrigindo. */
+  function change(field: keyof FieldErrors, value: string) {
+    ({ title: setTitle, date: setDate, time: setTime })[field](value);
+    setErrors((prev) => ({ ...prev, [field]: undefined }));
+  }
+
   function goToTeam(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const next: FieldErrors = {};
@@ -307,7 +333,7 @@ export function NovaEscalaSheet({
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
-          className={step === 1 ? 'sheet' : 'sheet passo-equipe'}
+          className={step === 1 ? 'sheet passo-dados' : 'sheet passo-equipe'}
         >
           <span className="sheet-handle" aria-hidden="true" />
           <div className="passo-topo">
@@ -317,17 +343,15 @@ export function NovaEscalaSheet({
                 <span className={step === 2 ? 'passo-barra passo-barra--feita' : 'passo-barra'} />
               </span>
               <p className="section-eyebrow">Passo {step} de 2</p>
-              {step === 2 && (
-                <button
-                  type="button"
-                  className="dialog-close"
-                  aria-label="Fechar"
-                  onClick={onClose}
-                  disabled={busy}
-                >
-                  <span aria-hidden="true">×</span>
-                </button>
-              )}
+              <button
+                type="button"
+                className="dialog-close"
+                aria-label="Fechar"
+                onClick={onClose}
+                disabled={busy}
+              >
+                <span aria-hidden="true">×</span>
+              </button>
             </div>
             <div className="passo-titulo">
               <h2 id={titleId} className="sheet-title">
@@ -341,6 +365,11 @@ export function NovaEscalaSheet({
                 </span>
               )}
             </div>
+            {step === 1 && (
+              <p className="passo-apoio">
+                Defina o título, a data e o horário antes de escolher a equipe.
+              </p>
+            )}
             {step === 2 && (
               <div className="passo-contexto">
                 <CalendarIcon />
@@ -390,7 +419,8 @@ export function NovaEscalaSheet({
                   ref={titleRef}
                   className="input"
                   value={title}
-                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="Ex.: Culto de Quinta, Vigília…"
+                  onChange={(e) => change('title', e.target.value)}
                   aria-invalid={errors.title ? true : undefined}
                   aria-describedby={errors.title ? `${base}-title-error` : undefined}
                 />
@@ -399,42 +429,62 @@ export function NovaEscalaSheet({
                     {errors.title}
                   </p>
                 )}
-              </div>
-              <div className="field">
-                <label htmlFor={`${base}-date`}>Data</label>
-                <input
-                  id={`${base}-date`}
-                  ref={dateRef}
-                  type="date"
-                  className="input"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  aria-invalid={errors.date ? true : undefined}
-                  aria-describedby={errors.date ? `${base}-date-error` : undefined}
+                <QuickPicks
+                  label="Sugestões de nome"
+                  picks={TITLE_PICKS}
+                  value={title.trim()}
+                  onPick={(value) => change('title', value)}
                 />
-                {errors.date && (
-                  <p id={`${base}-date-error`} className="field-error">
-                    {errors.date}
-                  </p>
-                )}
               </div>
-              <div className="field">
-                <label htmlFor={`${base}-time`}>Horário</label>
-                <input
-                  id={`${base}-time`}
-                  ref={timeRef}
-                  type="time"
-                  className="input"
-                  value={time}
-                  onChange={(e) => setTime(e.target.value)}
-                  aria-invalid={errors.time ? true : undefined}
-                  aria-describedby={errors.time ? `${base}-time-error` : undefined}
-                />
-                {errors.time && (
-                  <p id={`${base}-time-error`} className="field-error">
-                    {errors.time}
-                  </p>
-                )}
+              <div className="passo-dia-hora">
+                <div className="field">
+                  <label htmlFor={`${base}-date`}>Data</label>
+                  <input
+                    id={`${base}-date`}
+                    ref={dateRef}
+                    type="date"
+                    className="input"
+                    value={date}
+                    onChange={(e) => change('date', e.target.value)}
+                    aria-invalid={errors.date ? true : undefined}
+                    aria-describedby={errors.date ? `${base}-date-error` : undefined}
+                  />
+                  {errors.date && (
+                    <p id={`${base}-date-error`} className="field-error">
+                      {errors.date}
+                    </p>
+                  )}
+                  <QuickPicks
+                    label="Atalhos de dia"
+                    picks={dayPicks}
+                    value={date}
+                    onPick={(value) => change('date', value)}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor={`${base}-time`}>Horário</label>
+                  <input
+                    id={`${base}-time`}
+                    ref={timeRef}
+                    type="time"
+                    className="input"
+                    value={time}
+                    onChange={(e) => change('time', e.target.value)}
+                    aria-invalid={errors.time ? true : undefined}
+                    aria-describedby={errors.time ? `${base}-time-error` : undefined}
+                  />
+                  {errors.time && (
+                    <p id={`${base}-time-error`} className="field-error">
+                      {errors.time}
+                    </p>
+                  )}
+                  <QuickPicks
+                    label="Atalhos de hora"
+                    picks={TIME_PICKS}
+                    value={time}
+                    onPick={(value) => change('time', value)}
+                  />
+                </div>
               </div>
               {later.length > 0 && (
                 <div className="replica-opcao">
@@ -463,7 +513,7 @@ export function NovaEscalaSheet({
                   Cancelar
                 </button>
                 <button type="submit" className="btn btn-primary sheet-actions-primary">
-                  Continuar
+                  Continuar <span aria-hidden="true">→</span>
                 </button>
               </div>
             </form>
