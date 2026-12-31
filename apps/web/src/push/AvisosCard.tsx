@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useState } from 'react';
 import { useAuth } from '../auth/useAuth';
 import { readDismissRecord, writeDismissRecord } from '../lib/dismissRecord';
 import {
@@ -48,24 +48,16 @@ interface AvisosOfferProps {
 }
 
 function AvisosOffer({ service, session, storage }: AvisosOfferProps) {
-  const view = usePushAvisos(service);
-  const { status, sendTest } = view;
   const [gone, setGone] = useState(false);
-  // Há um "Ativar" em curso. O desfecho vem do status (o SDK decide, o cartão não). Quem marca é o
-  // efeito, e não o toque: um toque logo que o cartão aparece chega antes do efeito do status
-  // 'available', que tomaria esse status por desfecho (#270).
-  const asked = useRef(false);
-
-  useEffect(() => {
-    if (status === 'enabling') {
-      asked.current = true;
-      return;
-    }
-    if (!asked.current) return;
-    asked.current = false;
-    session.close();
-    if (status === 'active') sendTest();
-  }, [status, sendTest, session]);
+  // Tratado na resposta da ativação, e não num efeito: a pessoa pode sair da aba durante
+  // "Ativando…" (#275) ou tocar antes de os efeitos do cartão rodarem (#270).
+  const { status, enable } = usePushAvisos(service, {
+    onEnableSettled: (outcome) => {
+      session.close();
+      // O cartão já saiu: não há onde mostrar o resultado do aviso de teste.
+      if (outcome === 'active') service.sendTest().catch(() => undefined);
+    },
+  });
 
   if (gone || !isOfferStatus(status)) return null;
   const busy = status === 'enabling';
@@ -102,7 +94,7 @@ function AvisosOffer({ service, session, storage }: AvisosOfferProps) {
         onClick: () => {
           // Sem await antes: o SDK pede a permissão dentro deste toque. O guarda impede o segundo pedido.
           if (status !== 'available') return;
-          view.enable();
+          enable();
         },
       }}
     />

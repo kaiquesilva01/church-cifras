@@ -144,6 +144,43 @@ describe('AvisosCard', () => {
     }
   });
 
+  it.each([
+    ['active', 1],
+    ['blocked', 0],
+    ['available', 0],
+  ] as const)(
+    'sair da aba durante "Ativando…" com desfecho "%s": a sessão fecha e saem %i avisos de teste (#275)',
+    async (outcome, tests) => {
+      let answer: (status: AvisosStatus) => void = () => {};
+      const service = fakePushService({
+        enable: vi.fn(() => new Promise<AvisosStatus>((resolve) => (answer = resolve))),
+      });
+      const session = createAvisosSession();
+      const { unmount } = renderCard(service, 'member', session);
+      fireEvent.click(await screen.findByRole('button', { name: 'Ativar' }));
+      expect(screen.getByRole('button', { name: 'Ativando…' })).toBeInTheDocument();
+      unmount();
+      expect(session.isClosed()).toBe(false);
+      await act(async () => answer(outcome));
+      expect(session.isClosed()).toBe(true);
+      expect(service.sendTest).toHaveBeenCalledTimes(tests);
+    },
+  );
+
+  it('sair da aba durante "Ativando…" e a ativação falhar: a sessão fecha, sem aviso de teste (#275)', async () => {
+    let fail: (reason: Error) => void = () => {};
+    const service = fakePushService({
+      enable: vi.fn(() => new Promise<AvisosStatus>((_, reject) => (fail = reject))),
+    });
+    const session = createAvisosSession();
+    const { unmount } = renderCard(service, 'member', session);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ativar' }));
+    unmount();
+    await act(async () => fail(new Error('boom')));
+    expect(session.isClosed()).toBe(true);
+    expect(service.sendTest).not.toHaveBeenCalled();
+  });
+
   it.each(['blocked', 'error'] as const)(
     'desfecho "%s" some e não volta ao remontar na mesma sessão, sem mensagem nova',
     async (outcome) => {
