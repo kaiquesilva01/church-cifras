@@ -19,7 +19,7 @@ export interface SetlistFormValue {
   date: string;
   label: string;
   rehearsalAt: Date | null;
-  /** `null` sem escala. Ausente quando o formulário não mostra o campo: não mexe na escala gravada. */
+  /** `null` sem escala. Ausente quando não há o que mudar na escala gravada (sem o campo, ou edição que não mexeu nele). */
   scheduleId?: string | null;
 }
 
@@ -97,6 +97,7 @@ export function SetlistFormDialog({
   const [schedulesError, setSchedulesError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [creatingSchedule, setCreatingSchedule] = useState(false);
+  const backFromSchedule = useRef(false);
   // O diálogo sai da tela enquanto a escala é criada: quem o abriu é guardado aqui, na primeira vez.
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
 
@@ -116,6 +117,23 @@ export function SetlistFormDialog({
       active = false;
     };
   }, [agenda, choosing, attempt]);
+
+  // Na volta da criação da escala, o foco vai para o campo: o leitor de tela diz qual ficou escolhida.
+  useEffect(() => {
+    if (creatingSchedule || !backFromSchedule.current) return;
+    backFromSchedule.current = false;
+    document.getElementById('setlist-schedule')?.focus();
+  }, [creatingSchedule]);
+
+  const closeNewSchedule = (): void => {
+    backFromSchedule.current = true;
+    setCreatingSchedule(false);
+  };
+
+  // Na edição só vai se mudou: outra pessoa pode ter ligado a escala com o formulário aberto.
+  const sendsSchedule =
+    (choosing || schedule !== undefined) &&
+    (mode !== 'edit' || scheduleId !== (initial?.scheduleId ?? null));
 
   // As Rules exigem repertório e escala no mesmo dia: com escala, a data é a dela.
   const dateFixed = dateLocked || scheduleId !== null;
@@ -199,13 +217,15 @@ export function SetlistFormDialog({
         createdBy={agenda.userId}
         returnTo={null}
         initialDate={dateValid ? date : ''}
-        onClose={() => setCreatingSchedule(false)}
+        onClose={closeNewSchedule}
         onCreated={noop}
         onOpen={noop}
         onDone={(created) => {
           setSchedules((prev) => [...(prev ?? []), created].sort(compareSchedules));
           chooseSchedule(created);
-          setCreatingSchedule(false);
+          // Relê a lista: com Replicar no mês, nasceram também as outras datas.
+          setAttempt((n) => n + 1);
+          closeNewSchedule();
         }}
       />
     );
@@ -225,7 +245,7 @@ export function SetlistFormDialog({
             date,
             label: trimmed,
             rehearsalAt: hasDay && hasHour ? rehearsalInstant(rehearsalDay, rehearsalHour) : null,
-            ...(choosing || schedule ? { scheduleId } : {}),
+            ...(sendsSchedule ? { scheduleId } : {}),
           });
         }}
       >

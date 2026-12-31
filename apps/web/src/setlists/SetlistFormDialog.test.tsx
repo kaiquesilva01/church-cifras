@@ -461,7 +461,28 @@ describe('SetlistFormDialog, escala', () => {
       await screen.findByRole('option', { name: 'Escala não encontrada' }),
     ).toBeInTheDocument();
     fireEvent.click(save());
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ scheduleId: 'sumiu' }));
+    expect(onSave.mock.calls[0]?.[0]).not.toHaveProperty('scheduleId');
+  });
+
+  it('editar sem mexer na escala não a envia: não desfaz a ligação feita por outra pessoa', async () => {
+    const { onSave } = setupWithAgenda({
+      mode: 'edit',
+      initial: { date: '2026-11-22', label: 'Domingo' },
+    });
+    await screen.findByRole('option', { name: /Culto de domingo/ });
+    fireEvent.change(labelInput(), { target: { value: 'Santa ceia' } });
+    fireEvent.click(save());
+    expect(onSave.mock.calls[0]?.[0]).not.toHaveProperty('scheduleId');
+  });
+
+  it('editar e tirar a escala envia nulo', async () => {
+    const { onSave } = setupWithAgenda({
+      mode: 'edit',
+      initial: { date: '2026-11-22', label: 'Domingo', scheduleId: 's1' },
+    });
+    await pick('');
+    fireEvent.click(save());
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ scheduleId: null }));
   });
 
   it('data travada: só escalas do mesmo dia', async () => {
@@ -493,7 +514,13 @@ describe('SetlistFormDialog, escala', () => {
   });
 
   it('+ Nova escala volta com ela escolhida e o que já estava preenchido', async () => {
-    const { onSave, agendaApi } = setupWithAgenda({}, { isAdmin: true });
+    const vigilia = { ...domingo, id: 's9', title: 'Vigília', date: '2026-11-27', time: '22:00' };
+    const replicada = { ...vigilia, id: 's10', date: '2026-12-04' };
+    const listSchedules = vi
+      .fn()
+      .mockResolvedValueOnce([quinta, domingo])
+      .mockResolvedValue([quinta, domingo, vigilia, replicada]);
+    const { onSave, agendaApi } = setupWithAgenda({}, { isAdmin: true, api: { listSchedules } });
     await screen.findByRole('option', { name: /Culto de domingo/ });
     fireEvent.change(labelInput(), { target: { value: 'Santa ceia' } });
     fireEvent.click(screen.getByRole('button', { name: '+ Nova escala' }));
@@ -509,6 +536,8 @@ describe('SetlistFormDialog, escala', () => {
     );
     expect(agendaApi.createScheduleWithAssignments).toHaveBeenCalledTimes(1);
     expect(select()).toHaveValue('s9');
+    expect(select()).toHaveFocus();
+    expect(await screen.findByRole('option', { name: /4 dez.*Vigília/ })).toBeInTheDocument();
     expect(labelInput()).toHaveValue('Santa ceia');
     expect(dateInput()).toHaveValue('2026-11-27');
     fireEvent.click(save());
