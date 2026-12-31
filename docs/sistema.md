@@ -52,7 +52,7 @@ Barra inferior (Músicas, Repertório, Escala, Banda, Mais) só nas 5 telas raiz
 ### Repertórios
 
 - Um repertório (de um ministério) = data do culto + rótulo (1–60 caracteres) + até 40 itens ordenados (`songId` + tom). Pode haver mais de um no mesmo dia; a mesma música pode repetir (a UI avisa).
-- Hora do ensaio (opcional): dia de 7 dias antes do culto até o próprio dia do culto, inclusive, e hora em Brasília; grava `rehearsalAt`. Limpar apaga o campo. Duplicar não copia a hora.
+- Ensaio (obrigatório ao criar e duplicar, só no formulário: as Rules aceitam sem; opcional na edição, para os gravados sem ele): dia de 7 dias antes do culto até o próprio dia do culto, inclusive, e hora em Brasília; grava `rehearsalAt`. Limpar apaga o campo. Duplicar não copia a hora.
 - Padrão de criação: próximo dia que seja quinta ou domingo; rótulo padrão é o dia da semana. Duplicar copia os itens com ids novos.
 - Aba Repertórios: "Próximos" (data crescente) e "Recentes" (decrescente, só não expirados). Cores: Agendado com o selo em âmbar cheio; Realizado todo em cinza; Próximo segue o selo verde. Cartão "Próximo culto" no topo do Início (data mais próxima, hoje incluído). O cartão mostra o ensaio em segunda linha muted; sem hora, nada. A linha do ensaio sempre traz dia da semana e data (`Ensaio sáb · 21/11 às 18h30`), nunca "hoje" nem "amanhã".
 - Toque em qualquer ponto do cartão de repertório, do Próximo culto ou da linha de música abre o repertório ou a cifra (exceto música removida); tom (quem edita, em leitura e em Organizar), alça e remover têm função própria. Item de música apagada aparece como "Música removida" e é pulado na navegação. Tom do item que deixou de existir aparece riscado e a cifra abre no padrão com aviso.
