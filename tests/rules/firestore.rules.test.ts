@@ -801,6 +801,13 @@ describe('arranjo em texto (#214)', () => {
     );
   });
 
+  it('nega: writer ausente, em texto e em PDF', async () => {
+    await assertFails(setDoc(doc(memberDb(), 'songs/s1/arrangements/D'), omit(textData(), 'writer')));
+    await assertFails(
+      setDoc(doc(memberDb(), 'songs/s1/arrangements/Cs'), omit(pdfData(), 'writer')),
+    );
+  });
+
   it('nega: writer upload ou overlay com campo text', async () => {
     await seedArrangement('D', pdfData({ key: 'D', storagePath: 'songs/s1/D-a.pdf' }));
     const db = memberDb();
