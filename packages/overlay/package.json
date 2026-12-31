@@ -37,6 +37,7 @@
     "./fonts/Roboto-Bold.ttf": "./fonts/Roboto-Bold.ttf",
     "./fonts/Roboto-Regular.ttf": "./fonts/Roboto-Regular.ttf",
     "./fonts/RobotoMono-Bold.ttf": "./fonts/RobotoMono-Bold.ttf",
-    "./fonts/RobotoMono-Regular.ttf": "./fonts/RobotoMono-Regular.ttf"
+    "./fonts/RobotoMono-Regular.ttf": "./fonts/RobotoMono-Regular.ttf",
+    "./fonts/CifrasSymbols-Regular.ttf": "./fonts/CifrasSymbols-Regular.ttf"
   }
 }

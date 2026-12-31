@@ -29,14 +29,14 @@ O único gatilho genuíno (5) foi respondido pela pessoa (§2). As decisões aba
 | D7 | **Paginação gulosa por unidades** (regras de unidade em D20); quebra de página dentro de uma seção é permitida. | A regra de não quebrar acorde da letra e de não deixar seção órfã no fim da página vem do uso no culto. Quebra greedy é suficiente: sem otimização global. |
 | D8 | **Cabeçalho só na página 1** (título em negrito, `Tom:` e `Capotraste:`, tamanhos em D18). **Rodapé em todas as páginas**: `título · p. N/M` em 8 pt. | Título na primeira página economiza espaço; o rodapé deixa a folha identificável se ela se separar do conjunto. |
 | D9 | **Aspas tipográficas** (`“ ” ‘ ’ „ ‚`, U+201C/D, U+2018/9, U+201E, U+201A) entram no **`SUBSET_CHARSET` compartilhado**. | Verificado: presentes nas **8** fontes-fonte. Entram nas 8 versões reduzidas sem binário novo. O teste de cobertura dos 8 continua válido. |
-| D10 | **`♭` (U+266D) e `♯` (U+266F)** saem de uma **fonte de símbolos nova** (`CifrasSymbols-Regular.ttf`), não do charset compartilhado. | `♭` não existe em nenhuma das 8 fontes-fonte. `♯` existe só nas duas Liberation; Roboto e RobotoMono não têm. Pôr `♯` no charset compartilhado quebraria o teste de cobertura de Roboto/RobotoMono. Uma fonte só para os dois símbolos dá um mecanismo único. A fonte é **Noto Music** (escolhida no pré-voo do Grupo A; confirmada na Tarefa A0). |
+| D10 | **`♭` (U+266D) e `♯` (U+266F)** saem de uma **fonte de símbolos nova** (`CifrasSymbols-Regular.ttf`), não do charset compartilhado. | `♭` não existe em nenhuma das 8 fontes-fonte. `♯` existe só nas duas Liberation; Roboto e RobotoMono não têm. Pôr `♯` no charset compartilhado quebraria o teste de cobertura de Roboto/RobotoMono. Uma fonte só para os dois símbolos dá um mecanismo único. A fonte é **Noto Sans Mono** (não a Noto Music do pré-voo — ver D17: a A0 mediu o avanço da Noto Music, achou 0,299/0,325 em, fora da tolerância, e trocou de fonte como a própria regra manda). |
 | D11 | **Fonte de símbolos só Regular**; os acordes em negrito que tenham `♭`/`♯` usam o mesmo arquivo. | Símbolo de tom sai de forma parecida em negrito e regular; não justifica uma segunda fonte. Evita `FontId` novo. |
 | D12 | **Não se acrescenta `FontId` nem se altera `FONT_FILES`.** O writer recebe **dois carregadores**: `loadFont: FontBytesLoader` (Cifras Mono) e `loadSymbolFont: () => Promise<Uint8Array>`. | `FONT_FILES` é iterado por `glyphs.test.ts`, `fonts.test.ts` e `measure.ts`; um `FontId` novo exigiria um caso de teste novo para chord overlay sem motivo. |
 | D13 | **Embutir fontes completas** (`embedFont(..., { subset: false })`), como `overlayWriter.ts`. | O subsetter do `@pdf-lib/fontkit` emite contornos quebrados em alguns glifos (comentário em `overlayWriter.ts`). Os arquivos já são reduzidos pelo `subset-fonts.mjs` (~30-40 KB); embutir inteiro custa pouco. Igual à regra de PDFs gerados (`sistema.md`, linha 193). |
 | D14 | `subset-fonts.mjs` passa a ter **charset por arquivo**. | O script hoje aplica `SUBSET_CHARSET` a todo `source/*.ttf`. Um original novo sairia sem `♭`, e o teste de cobertura passaria a valer só para os 8 antigos. |
 | D15 | **Agentes não commitam.** Cada tarefa volta como texto; o orquestrador grava e commita. | Dois `backend-dev` em paralelo na mesma worktree com commits próprios colidiriam no índice. |
 | D16 | Fora do escopo desta entrega: a **gramática de acordes** (`CHORD_PATTERN` em `packages/chords/src/chord.ts`) continua sem `♭`/`♯`. | Mudar `packages/chords` é outra entrega. Consequência e pendência em §7. |
-| D17 | **Avanço de `♭`/`♯` na fonte de símbolos.** A Tarefa A0 mede o `advanceWidth` dos dois glifos (`fontTools`). Se for 0,6001 em, nada muda. Se diferir, o glifo é **centrado na célula** (fórmula em §3.2). Se a diferença for maior que 0,05 em, a A0 procura outra fonte de símbolos com avanço monoespaçado; se não houver, fica a centralização, com a limitação registrada em `fonts/README.md`. | O layout assume célula de 0,6001 em para todo caractere (D4), mas a fonte de símbolos é de outra família. Centralizar é a única posição que não desalinha o glifo para um dos lados. Nenhum dos casos volta à pessoa. |
+| D17 | **Avanço de `♭`/`♯` na fonte de símbolos.** A Tarefa A0 mede o `advanceWidth` dos dois glifos (`fontTools`). Se for 0,6001 em, nada muda. Se diferir, o glifo é **centrado na célula** (fórmula em §3.2). Se a diferença for maior que 0,05 em, a A0 procura outra fonte de símbolos com avanço monoespaçado; se não houver, fica a centralização, com a limitação registrada em `fonts/README.md`. **Aplicada:** a Noto Music tinha 0,299/0,325 em (fora da tolerância); a A0 trocou para **Noto Sans Mono** (0,600 em, mesmo commit do `google/fonts`), que ainda difere de 0,6001 em por uma fração desprezível (0,00005 em por lado) — a centralização se aplica, mas o deslocamento é imperceptível. | O layout assume célula de 0,6001 em para todo caractere (D4), mas a fonte de símbolos é de outra família. Centralizar é a única posição que não desalinha o glifo para um dos lados. Nenhum dos casos volta à pessoa. |
 | D18 | **Cabeçalho cabe por redução de tamanho, não por quebra.** Título em negrito começa em 14 pt e desce em passos de 1 pt (14, 13, …, 8) até caber na largura útil; `Tom:` e `Capotraste:` em 10 pt, com a mesma regra (até 8 pt). Se nem 8 pt cabe, a linha sai pela margem com aviso `line-too-long` e `line: 0` (0 = cabeçalho). Contagem: cada caractere = 1 coluna. | Medido: a 14 pt cabem 57 colunas (481,88 ÷ (0,6001 × 14) = 57,3). Quebrar o título criaria mais uma linha de cabeçalho, com regra nova de quebra; reduzir reusa a mesma lógica do corpo (D5). Título com 58 colunas sai a 13 pt. |
 | D19 | **Negrito por papel:** `title` e `chords` em negrito; `meta`, `section`, `lyric`, `label` e `blank` em regular. | Acordes em negrito é o uso de cifra impressa; D11 já pressupõe acordes em negrito. Seção, letra e rótulos ficam regulares para o acorde se destacar. |
 | D20 | **Agrupamento de unidades (fecha a regra de §3.1 para `blank`, `label` e seção).** (1) `chords` + `lyric` seguinte = unidade de duas linhas. (2) `label` (inclusive `(Nx)`) cola na unidade anterior. (3) `section`, o `blank` que a sucede e a unidade seguinte (com seus `label`) são **uma** unidade. (4) `chords` ou `lyric` isolado = unidade de uma linha. (5) `blank` fora de seção é **separador**: sai se couber depois da unidade anterior; se não couber, é descartado; nunca abre página. Seção que é a última linha do corpo fica sozinha, como última linha do documento. | `assembleBody` (`packages/chords/src/cifraclub.ts`) sempre põe um `blank` depois de uma seção: a regra antiga tomaria esse `blank` como "unidade seguinte". O `label` do `(Nx)` sai de `collapseRepeats` logo após a estrofe e não pode abrir página sozinho. Separador descartável resolve "linha em branco nunca abre página" sem perder a regra de não deixar seção órfã. |
@@ -153,11 +153,12 @@ export const META_SIZES = [10, 9, 8] as const;                  // Tom:/Capotras
 export const MAX_COLUMNS_AT_MIN = 100; // a 8 pt, 481,88 / (0,6001 × 8) = 100,4 colunas
 export const LINE_FACTOR = 1.3;       // altura de linha = tamanho × 1,3
 export const TAB_STOP = 4;
+export const FOOTER_HEIGHT = 8 * 1.3; // = 10,4 pt — rodapé em toda página (D8); achado no code-review de B1/B2, não no desenho original
 
 export function layoutTextCifra(cifra: TextCifra, options: TextLayoutOptions): TextLayout;
 ```
 
-Regras de `layoutTextCifra` (cada uma tem teste em B1). Largura útil = `PAGE.width − 2·MARGIN` = 481,88 pt. Contagem: **cada caractere = 1 coluna**, `?` incluído.
+Regras de `layoutTextCifra` (cada uma tem teste em B1). Largura útil do corpo = `PAGE.width − 2·MARGIN − FOOTER_HEIGHT` em toda página (o rodapé de D8 aparece em todas, então o espaço dele é descontado da altura útil, não só da largura). Largura horizontal útil = `PAGE.width − 2·MARGIN` = 481,88 pt (não muda com o rodapé, que é só uma linha a mais na vertical). Contagem: **cada caractere = 1 coluna**, `?` incluído.
 
 - Expande tab para a próxima parada de `TAB_STOP`. Não gera aviso.
 - Caractere com `coverage(cp) === null` vira `?` e gera `unsupported-char` com a linha (base 1).
@@ -235,7 +236,7 @@ Dois grupos sem nenhum arquivo em comum. O Grupo A é fonte e charset. O Grupo B
 
 | Grupo | Arquivos (exclusivos do grupo) | Dono |
 | --- | --- | --- |
-| **A** (fontes) | `packages/overlay/scripts/charset.mjs`, `packages/overlay/scripts/subset-fonts.mjs`, `packages/overlay/fonts/*.ttf` (regerados), `packages/overlay/fonts/source/CifrasSymbols-Regular.ttf` (novo original, copiado da A0), `packages/overlay/fonts/README.md`, `packages/overlay/fonts/LICENSES/NotoMusic-OFL-1.1.txt` (novo), `packages/overlay/package.json` (só `exports`), `packages/overlay/test/subsetFonts.test.ts`, `packages/overlay/test/symbolFont.test.ts` (novo), `packages/overlay/test/nameRecords.ts` (novo, D21) | `backend-dev` A |
+| **A** (fontes) | `packages/overlay/scripts/charset.mjs`, `packages/overlay/scripts/subset-fonts.mjs`, `packages/overlay/fonts/*.ttf` (regerados), `packages/overlay/fonts/source/CifrasSymbols-Regular.ttf` (novo original, copiado da A0 — na prática, Noto Sans Mono, não Noto Music; ver D10/D17), `packages/overlay/fonts/README.md`, `packages/overlay/fonts/LICENSES/NotoSansMono-OFL-1.1.txt` (novo; nome corrigido depois da troca de fonte na A0), `packages/overlay/package.json` (só `exports`), `packages/overlay/test/subsetFonts.test.ts`, `packages/overlay/test/symbolFont.test.ts` (novo), `packages/overlay/test/nameRecords.ts` (novo, D21) | `backend-dev` A |
 | **B** (writer) | `packages/overlay/src/textLayout.ts` (novo), `packages/overlay/src/textWriter.ts` (novo), `packages/overlay/src/index.ts`, `packages/overlay/test/textLayout.test.ts` (novo), `packages/overlay/test/textWriter.test.ts` (novo) | `backend-dev` B |
 
 Sem sobreposição: `package.json` é tocado só pelo A; `index.ts` só pelo B; `helpers.ts` **não muda** (D21).
@@ -256,6 +257,8 @@ Comandos de verificação de cada tarefa: `npm test -w @cifras/overlay`, `npm ru
 ### Grupo A: fonte de símbolos e aspas
 
 #### Tarefa A0: confirmar a fonte de símbolos e medir (pesquisa, sem arquivo no repo)
+
+**Já executada; histórica.** A Noto Music falhou na medição de avanço (ver D10/D17): a fonte real usada é a **Noto Sans Mono**. Os passos abaixo ficam como registro de como a A0 foi conduzida, não como lista pendente.
 
 **Arquivos:** nenhum no repo. Resultado vai para `fonts/README.md` na A3.
 
@@ -283,7 +286,7 @@ Comandos de verificação de cada tarefa: `npm test -w @cifras/overlay`, `npm ru
   - `it('has no Noto name in the family/full/PostScript records')`: name IDs 1, 4 e 6 de `nameRecords` não contêm `Noto`.
   - `it('keeps the license name records from the original')`: name IDs 0 e 13 iguais aos de `fonts/source/CifrasSymbols-Regular.ttf`.
   - `it('keeps TrueType outlines and is smaller than the source')`: tamanho < original/3.
-  - `it('ships the OFL text')`: `fonts/LICENSES/NotoMusic-OFL-1.1.txt` existe.
+  - `it('ships the OFL text')`: `fonts/LICENSES/NotoSansMono-OFL-1.1.txt` existe.
 - [ ] Rodar: **esperado vermelho** (arquivo, aspas e licença ainda não existem; `nameRecords.ts` já existe). Anotar a saída.
 
 #### Tarefa A2: charset, geração por arquivo e regeneração (verde)
@@ -298,9 +301,9 @@ Comandos de verificação de cada tarefa: `npm test -w @cifras/overlay`, `npm ru
 
 #### Tarefa A3: documentação e exportações de fonte
 
-**Arquivos:** `packages/overlay/fonts/README.md`, `packages/overlay/fonts/LICENSES/NotoMusic-OFL-1.1.txt` (novo, texto integral do `OFL.txt` baixado na A0), `packages/overlay/package.json`.
+**Arquivos:** `packages/overlay/fonts/README.md`, `packages/overlay/fonts/LICENSES/NotoSansMono-OFL-1.1.txt` (novo, texto integral do `OFL.txt` baixado na A0), `packages/overlay/package.json`.
 
-- [ ] `LICENSES/NotoMusic-OFL-1.1.txt`: copiar o `OFL.txt` da A0, sem alterar o texto.
+- [ ] `LICENSES/NotoSansMono-OFL-1.1.txt`: copiar o `OFL.txt` da A0, sem alterar o texto.
 - [ ] `README.md`:
   - charset atualizado (aspas);
   - linha nova na tabela de originais (`source/CifrasSymbols-Regular.ttf`: URL com commit, versão, SIL OFL 1.1, SHA-256);
