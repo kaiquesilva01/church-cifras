@@ -129,6 +129,12 @@ describe('SetlistFormDialog', () => {
     expect(onCancel).toHaveBeenCalledTimes(2);
   });
 
+  it('o toque fora da folha não fecha: perderia o que já foi preenchido', () => {
+    const { onCancel } = setup();
+    fireEvent.click(document.querySelector('.sheet-scrim') as HTMLElement);
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
   it('gravando, × e Esc não fecham', () => {
     const { onCancel } = setup({ busy: true });
     expect(screen.getByRole('button', { name: 'Fechar' })).toBeDisabled();

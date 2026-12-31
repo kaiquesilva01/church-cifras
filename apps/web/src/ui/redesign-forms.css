@@ -236,7 +236,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 4px 20px;
+  padding: 4px 20px 0;
 }
 
 .rep-form {
@@ -247,7 +247,8 @@
 }
 
 .rep-corpo {
-  padding: 4px 20px 16px;
+  /* 14 px: a margem negativa do .rep-acao cabe aqui sem ser cortada pela rolagem. */
+  padding: 14px 20px 16px;
   overflow-y: auto;
 }
 
@@ -283,8 +284,10 @@
   font-weight: 500;
 }
 
-/* Alvo de 44 px sem aumentar a linha do rótulo. */
+/* Alvo de 44 px sem aumentar a linha do rótulo; o z-index o mantém por cima do campo de baixo. */
 .rep-acao {
+  position: relative;
+  z-index: 1;
   min-width: 44px;
   min-height: 44px;
   margin: -14px 0;
