@@ -74,6 +74,22 @@ export interface NewSongInput extends NewArrangementInput {
   lyrics: string;
 }
 
+/** Arranjo de texto (#214) a gravar; `text` já passou por `prepareTextArrangement`. */
+export interface NewTextArrangementInput {
+  key: KeyName;
+  text: string;
+  chordCount: number;
+  /** Letra do próprio texto; vazia não grava `songLyrics`. */
+  lyrics: string;
+}
+
+export interface NewSongWithTextInput extends NewTextArrangementInput {
+  /** Id reservado com `newSongId()`. */
+  songId: string;
+  title: string;
+  artistName: string;
+}
+
 export type UploadPlan = {
   file: Blob;
   key: KeyName;

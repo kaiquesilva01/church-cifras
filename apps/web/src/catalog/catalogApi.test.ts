@@ -25,6 +25,8 @@ vi.mock('firebase/firestore', () => ({
 
 function fakeApi(overrides: Partial<CatalogApi> = {}): CatalogApi {
   return {
+    createSongWithTextArrangement: vi.fn(() => Promise.resolve('s1')),
+    addTextArrangement: vi.fn(() => Promise.resolve()),
     subscribeSongs: vi.fn(() => () => undefined),
     subscribeArrangements: vi.fn(() => () => undefined),
     subscribeLyrics: vi.fn((cb: (l: Map<string, string>) => void) => {
@@ -271,6 +273,7 @@ describe('readArrangement', () => {
 describe('getArrangement', () => {
   const api = (): CatalogApi =>
     createCatalogApi({
+      app: {} as never,
       auth: {} as never,
       db: {} as never,
       loadStorage: vi.fn(),

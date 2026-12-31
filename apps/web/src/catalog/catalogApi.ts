@@ -26,6 +26,8 @@ import type {
   NewArrangementInput,
   NewGeneratedArrangementInput,
   NewSongInput,
+  NewSongWithTextInput,
+  NewTextArrangementInput,
   SongSummary,
   UploadPlan,
 } from './types';
@@ -52,6 +54,10 @@ export interface CatalogApi {
   deleteFile(path: string): Promise<void>;
   createSongWithArrangement(input: NewSongInput): Promise<string>;
   addArrangement(songId: string, input: NewArrangementInput): Promise<void>;
+  /** Grava música nova com arranjo de texto e, se houver, a letra (mesma batch). */
+  createSongWithTextArrangement(input: NewSongWithTextInput): Promise<string>;
+  /** Grava arranjo de texto em música existente; grava `songLyrics` só se ainda não existir. */
+  addTextArrangement(songId: string, input: NewTextArrangementInput): Promise<void>;
   replaceArrangement(
     songId: string,
     key: KeyName,
@@ -100,9 +106,10 @@ export function readArrangement(data: Record<string, unknown>): ArrangementSumma
   if (source !== 'generated' && source !== 'handmade') return null;
   if (typeof key !== 'string') return null;
   const base = {
-    key,
+    key: key as KeyName,
     source,
-    derivedFromKey: typeof data.derivedFromKey === 'string' ? data.derivedFromKey : null,
+    derivedFromKey:
+      typeof data.derivedFromKey === 'string' ? (data.derivedFromKey as KeyName) : null,
     collisions: typeof data.collisions === 'number' ? data.collisions : 0,
   } as const;
 
@@ -112,8 +119,9 @@ export function readArrangement(data: Record<string, unknown>): ArrangementSumma
 
   if (writer === 'text') {
     const text = data.text;
-    if (typeof text !== 'string' || text === '') return null;
-    return { ...base, writer, text };
+    // Texto é sempre feito à mão (D1): gerado com writer text não existe, e as Rules negam.
+    if (source !== 'handmade' || typeof text !== 'string' || text === '') return null;
+    return { ...base, source, writer, text };
   }
   if ((writer === 'upload' || writer === 'overlay') && hasPath) {
     return { ...base, writer, storagePath };
@@ -152,6 +160,18 @@ export function createCatalogApi({
     const [{ ref }, storage] = await Promise.all([import('firebase/storage'), loadStorage()]);
     return ref(storage, path);
   };
+
+  const textArrangementData = (input: NewTextArrangementInput, createdBy: string) => ({
+    key: input.key,
+    source: 'handmade',
+    derivedFromKey: null,
+    writer: 'text',
+    text: input.text,
+    chordCount: input.chordCount,
+    collisions: 0,
+    createdBy,
+    createdAt: serverTimestamp(),
+  });
 
   const uid = (): string => {
     const id = auth.currentUser?.uid;
@@ -262,6 +282,55 @@ export function createCatalogApi({
       }
       await batch.commit();
       return songRef.id;
+    },
+    createSongWithTextArrangement: async (input) => {
+      const createdBy = uid();
+      const songRef = doc(db, 'songs', input.songId);
+      const batch = writeBatch(db);
+      batch.set(songRef, {
+        title: input.title,
+        titleNormalized: normalizeText(input.title),
+        artistId: artistIdFromName(input.artistName),
+        artistName: input.artistName,
+        keys: [],
+        handmadeKeys: [],
+        createdBy,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      batch.set(
+        doc(songRef, 'arrangements', keySlug(input.key)),
+        textArrangementData(input, createdBy),
+      );
+      if (input.lyrics.trim() !== '') {
+        batch.set(doc(db, 'songLyrics', input.songId), {
+          text: input.lyrics,
+          createdBy,
+          createdAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+      return songRef.id;
+    },
+    addTextArrangement: async (songId, input) => {
+      const createdBy = uid();
+      // songLyrics é create-only: só grava a letra se a música ainda não tem uma (vinda de PDF, por exemplo).
+      const lyricsMissing =
+        input.lyrics.trim() !== '' &&
+        !(await getDoc(doc(db, 'songLyrics', songId))).exists();
+      const batch = writeBatch(db);
+      batch.set(
+        doc(db, 'songs', songId, 'arrangements', keySlug(input.key)),
+        textArrangementData(input, createdBy),
+      );
+      if (lyricsMissing) {
+        batch.set(doc(db, 'songLyrics', songId), {
+          text: input.lyrics,
+          createdBy,
+          createdAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
     },
     addArrangement: async (songId, input) => {
       const batch = writeBatch(db);
