@@ -189,7 +189,7 @@ export function IndisponibilidadePage({
         {saved?.text}
       </p>
 
-      {loadError ? (
+      {loadError && data === null ? (
         <div role="alert" className="error-box">
           <p>Não foi possível carregar. Tente de novo.</p>
           <button type="button" className="btn btn-primary" onClick={retry}>
@@ -311,6 +311,7 @@ export function IndisponibilidadePage({
             });
             setSheet(null);
             setRemoved(null);
+            setUndoFailed(null);
             setError(null);
             reload();
           }}

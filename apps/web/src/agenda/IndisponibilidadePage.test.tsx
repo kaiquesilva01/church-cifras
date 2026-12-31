@@ -146,6 +146,21 @@ describe('IndisponibilidadePage', () => {
     expect(screen.getByText('Seg, 21 dez 2026')).toBeInTheDocument();
   });
 
+  it('erro ao remover e ao reler: a lista já carregada continua na tela', async () => {
+    const listUnavailability = vi
+      .fn<AgendaApi['listUnavailability']>()
+      .mockResolvedValueOnce([item('2026-12-21')])
+      .mockRejectedValue(new Error('rede'));
+    renderPage({
+      listUnavailability,
+      saveUnavailability: vi.fn(() => Promise.reject(new Error('rede'))),
+    });
+    await press('Remover indisponibilidade de Seg, 21 dez 2026');
+    await waitFor(() => expect(listUnavailability).toHaveBeenCalledTimes(2));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível remover.');
+    expect(screen.getByText('Seg, 21 dez 2026')).toBeInTheDocument();
+  });
+
   it('erro ao desfazer: avisa que a data não voltou', async () => {
     const saveUnavailability = vi
       .fn<AgendaApi['saveUnavailability']>()
