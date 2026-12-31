@@ -178,9 +178,8 @@
   cursor: pointer;
 }
 
-/* 18 px + 2 px do alvo do × = 20 px entre o disco e a busca. */
 .dialog-head > .dialog-head-row {
-  margin-bottom: 18px;
+  margin-bottom: 20px;
 }
 
 .dialog-head .dialog-title {
@@ -194,17 +193,16 @@
   margin: 0;
 }
 
-/* × que fecha (janela, folha e convite): disco âmbar de 40 px num alvo de 44 px. É um só desenho
+/* × que fecha (janela, folha e convite): botão âmbar de 40 × 40 px, alvo incluído. É um só desenho
    no app; o × que limpa um campo (.search-clear) continua neutro e pequeno. */
 .dialog-close {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
-  /* O disco, e não o alvo, alinha com a borda do conteúdo. */
-  margin: 0 -2px 0 0;
+  width: 40px;
+  height: 40px;
+  margin: 0;
   padding: 0;
   border: 0;
   background: none;

@@ -34,9 +34,9 @@ describe('add-song sheet css', () => {
     expect(rule(forms, '.dialog-head')).toMatch(/border-bottom:\s*1px solid var\(--color-border\)/);
   });
 
-  it('gives the header × a 44px touch target', () => {
-    expect(rule(forms, '.dialog-close')).toMatch(/width:\s*44px/);
-    expect(rule(forms, '.dialog-close')).toMatch(/height:\s*44px/);
+  it('gives the header × a 40px box, touch target included', () => {
+    expect(rule(forms, '.dialog-close')).toMatch(/width:\s*40px/);
+    expect(rule(forms, '.dialog-close')).toMatch(/height:\s*40px/);
   });
 
   it('draws every closing × (windows, sheets and invites) as the same 40px amber disc', () => {

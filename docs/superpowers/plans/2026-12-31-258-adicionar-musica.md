@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Círculo âmbar de 40 px, 20 px até a busca, alça no topo | opção escolhida na POC | pessoa, 31/12 |
 | O mesmo × em todas as telas que fecham com × | pedido no chat | pessoa, 31/12 |
-| Alvo de toque de 44 px em volta do disco de 40 px | regra do design system | orquestrador |
+| Botão de 40 × 40 px, sem alvo maior em volta | pedido no chat | pessoa, 31/12 |
 | Cores do app, não as do modelo | tokens, com tema claro e escuro | orquestrador |
 | × de limpar busca, tirar pessoa e remover linha continuam neutros | não fecham a tela | orquestrador |
 | Só CSS no ×, sem mudar o HTML | as telas de outras entregas (#253, #256, #257) recebem o botão sem conflito | orquestrador |
