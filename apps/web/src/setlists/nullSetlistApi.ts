@@ -18,6 +18,7 @@ export function createNullSetlistApi(): SetlistApi {
     },
     createSetlist: NO_MINISTRY,
     updateSetlistMeta: NO_MINISTRY,
+    linkSchedule: NO_MINISTRY,
     applyOp: NO_MINISTRY,
     deleteSetlist: NO_MINISTRY,
   };

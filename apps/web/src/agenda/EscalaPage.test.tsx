@@ -2,8 +2,14 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AgendaApi, MemberEntry } from './agendaApi';
-import { EscalaPage } from './EscalaPage';
+import { EscalaPage, type EscalaPageProps } from './EscalaPage';
 import type { TeamEntry } from './presence';
+import { fakeCatalogApi } from '../test/fakeCatalogApi';
+import { fakeSetlistApi, makeSetlist } from '../test/fakeSetlistApi';
+import { SongsProvider } from '../catalog/SongsProvider';
+import { SetlistApiProvider } from '../setlists/SetlistApiContext';
+import { SetlistsProvider, useSetlistsContext } from '../setlists/SetlistsProvider';
+import type { Setlist } from '../setlists/types';
 import type { AssignmentStatus, Role, Schedule, Unavailability } from './types';
 
 const role = (id: string, name: string): Role => ({ id, name, createdAt: null, createdBy: 'u' });
@@ -42,6 +48,10 @@ function RouteState() {
   return <output data-testid="state">{JSON.stringify(useLocation().state)}</output>;
 }
 
+function WithSetlists(props: Omit<EscalaPageProps, 'repertoire'>) {
+  return <EscalaPage {...props} repertoire={useSetlistsContext()} />;
+}
+
 function Agenda() {
   const state = useLocation().state as { notice?: string } | null;
   return <p>Agenda: {state?.notice}</p>;
@@ -54,7 +64,15 @@ function renderPage(
     isAdmin = true,
     userId = 'ana',
     editing = isAdmin,
-  }: { isAdmin?: boolean; userId?: string; editing?: boolean } = {},
+    setlists = [],
+    search = '',
+  }: {
+    isAdmin?: boolean;
+    userId?: string;
+    editing?: boolean;
+    setlists?: Setlist[];
+    search?: string;
+  } = {},
 ) {
   const api = {
     getSchedule: vi.fn(async () => culto),
@@ -73,27 +91,34 @@ function renderPage(
     createRole: vi.fn(async () => undefined),
     ...overrides,
   };
+  const setlistApi = fakeSetlistApi(setlists);
   render(
-    <MemoryRouter initialEntries={[{ pathname: '/agenda/s1', state: { editing } }]}>
-      <RouteState />
-      <Routes>
-        <Route path="/agenda" element={<Agenda />} />
-        <Route
-          path="/agenda/:id"
-          element={
-            <EscalaPage
-              api={api as unknown as AgendaApi}
-              ministryId="hajaluz"
-              scheduleId="s1"
-              userId={userId}
-              isAdmin={isAdmin}
-            />
-          }
-        />
-      </Routes>
+    <MemoryRouter initialEntries={[{ pathname: '/agenda/s1', search, state: { editing } }]}>
+      <SongsProvider api={fakeCatalogApi()}>
+        <SetlistApiProvider api={setlistApi}>
+          <SetlistsProvider api={setlistApi}>
+            <RouteState />
+            <Routes>
+              <Route path="/agenda" element={<Agenda />} />
+              <Route
+                path="/agenda/:id"
+                element={
+                  <WithSetlists
+                    api={api as unknown as AgendaApi}
+                    ministryId="hajaluz"
+                    scheduleId="s1"
+                    userId={userId}
+                    isAdmin={isAdmin}
+                  />
+                }
+              />
+            </Routes>
+          </SetlistsProvider>
+        </SetlistApiProvider>
+      </SongsProvider>
     </MemoryRouter>,
   );
-  return api;
+  return { ...api, setlistApi };
 }
 
 const heading = () => screen.findByRole('heading', { level: 1, name: 'Culto de domingo' });
@@ -758,5 +783,87 @@ describe('EscalaPage, excluir', () => {
       'Não foi possível excluir a escala. Tente de novo.',
     );
     expect(within(dialog).getByRole('button', { name: 'Excluir' })).toBeEnabled();
+  });
+});
+
+describe('EscalaPage, aba Repertório', () => {
+  const open = { search: '?aba=repertorio', editing: false };
+  const futura = { getSchedule: vi.fn(async () => futuro) };
+  const domingo = makeSetlist({ id: 'r1', label: 'Domingo', date: futuro.date });
+
+  it('sem repertório: cria um já ligado a esta escala e continua na aba', async () => {
+    const { setlistApi } = renderPage(futura, { ...open, isAdmin: false });
+    fireEvent.click(await screen.findByRole('button', { name: '+ Criar repertório deste dia' }));
+    const form = screen.getByRole('dialog', { name: 'Novo repertório' });
+    expect(form).toHaveTextContent('Escala: Culto de domingo');
+    expect(within(form).queryByRole('combobox')).toBeNull();
+    expect(within(form).getByLabelText('Data')).toHaveValue(futuro.date);
+    expect(within(form).getByLabelText('Data')).toHaveAttribute('readonly');
+    fireEvent.click(within(form).getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findByRole('link', { name: 'Editar repertório' })).toHaveAttribute(
+      'href',
+      '/repertorios/new-1',
+    );
+    expect(setlistApi.createSetlist).toHaveBeenCalledWith({
+      date: futuro.date,
+      label: 'Culto de domingo',
+      items: [],
+      rehearsalAt: null,
+      scheduleId: 's1',
+    });
+    expect(screen.getByRole('heading', { level: 2, name: 'Repertório' })).toHaveFocus();
+  });
+
+  it('mostra os louvores do repertório ligado, e não os de outra escala', async () => {
+    renderPage(futura, {
+      ...open,
+      setlists: [
+        {
+          ...domingo,
+          scheduleId: 's1',
+          items: [{ id: 'i1', songId: 'sumiu', key: 'G' }],
+        },
+        makeSetlist({ id: 'r2', label: 'Outro', date: futuro.date, scheduleId: 's2' }),
+      ],
+    });
+    const region = await screen.findByRole('region', { name: 'Domingo' });
+    expect(within(region).getAllByRole('listitem')).toHaveLength(1);
+    expect(region).toHaveTextContent('1 louvor');
+    expect(screen.queryByText('Outro')).toBeNull();
+    expect(screen.queryByRole('button', { name: '+ Criar repertório deste dia' })).toBeNull();
+  });
+
+  it('repertório do mesmo dia sem escala: oferece ligar', async () => {
+    const { setlistApi } = renderPage(futura, { ...open, setlists: [domingo] });
+    fireEvent.click(await screen.findByRole('button', { name: 'Ligar “Domingo” a esta escala' }));
+    expect(await screen.findByRole('region', { name: 'Domingo' })).toBeInTheDocument();
+    expect(setlistApi.linkSchedule).toHaveBeenCalledWith('r1', 's1');
+  });
+
+  it('falha ao ligar: avisa e o botão continua', async () => {
+    const { setlistApi } = renderPage(futura, { ...open, setlists: [domingo] });
+    vi.mocked(setlistApi.linkSchedule).mockRejectedValueOnce(new Error('rede'));
+    const button = await screen.findByRole('button', { name: 'Ligar “Domingo” a esta escala' });
+    fireEvent.click(button);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível ligar');
+    expect(button).toBeEnabled();
+  });
+
+  it('a equipe e a edição ficam na outra aba', async () => {
+    renderPage(futura, open);
+    await screen.findByRole('button', { name: '+ Criar repertório deste dia' });
+    expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: 'Equipe' }));
+    expect(await screen.findByRole('button', { name: 'Editar' })).toBeInTheDocument();
+  });
+
+  it('excluir a escala diz que o repertório ligado vai junto', async () => {
+    renderPage(futura, { setlists: [{ ...domingo, scheduleId: 's1' }] });
+    await heading();
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir escala' }));
+    const dialog = screen.getByRole('dialog', { name: 'Excluir escala' });
+    expect(dialog).toHaveTextContent('O repertório “Domingo” (0 louvores) também é apagado.');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Excluir' }));
+    expect(await screen.findByText('Agenda: Escala e repertório excluídos.')).toBeInTheDocument();
   });
 });

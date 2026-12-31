@@ -511,6 +511,23 @@ describe('setlists rules: scheduleId (escala do repertório)', () => {
     });
     await assertSucceeds(updateDoc(vinculado(memberDb()), touch({ items: items(2) })));
   });
+  it('escala excluída: aceita rótulo novo no mesmo dia, mas não outro dia', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await deleteDoc(doc(ctx.firestore(), 'ministries/hajaluz/schedules/futura'));
+    });
+    const db = memberDb();
+    await assertSucceeds(updateDoc(vinculado(db), touch({ label: 'Noite', date: seed.date })));
+    await assertFails(updateDoc(vinculado(db), touch({ date: '2099-12-30' })));
+  });
+  it.each([['sumiu'], ['alheia'], ['']])('nega trocar para a escala "%s"', async (scheduleId) => {
+    await assertFails(updateDoc(vinculado(memberDb()), touch({ scheduleId })));
+  });
+  it('sobrescrever o documento inteiro também confere a escala', async () => {
+    const whole = { ...seed, ...touch() };
+    const db = memberDb();
+    await assertFails(setDoc(vinculado(db), { ...whole, scheduleId: 's1' }));
+    await assertSucceeds(setDoc(vinculado(db), { ...whole, scheduleId: 'futura2' }));
+  });
   it('nega quem não é do ministério', async () => {
     await assertFails(
       setDoc(doc(viewerDb(), SL('n1')), linked({ createdBy: 'v1', updatedBy: 'v1' })),

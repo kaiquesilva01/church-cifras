@@ -10,10 +10,14 @@ import {
 } from './fixtures/app';
 import {
   addDays,
+  clearSetlists,
   assignmentsOf,
   deleteRole,
   deleteSchedulesTitled,
+  scheduleIdsOfSetlists,
   seedRole,
+  seedSetlist,
+  seedSong,
   TEAM,
   todayInSaoPaulo,
 } from './fixtures/emulator';
@@ -302,5 +306,85 @@ test('admin replica a escala no mês; quem não pode fica fora só daquela data'
     await deleteSchedulesTitled(titulo);
     await deleteRole(roleId);
     await membro.context.close();
+  }
+});
+
+test('repertório e escala: liga, cria um pelo outro e exclui junto', async ({ page }, testInfo) => {
+  test.slow();
+  const tag = lettersTag();
+  const titulo = `Culto ligado ${tag}`;
+  const outra = `Vigilia ${tag}`;
+  const solto = `Solto ${tag}`;
+  const novo = `Novo ${tag}`;
+  const song = await seedSong(`Aurora ${tag}`, `Cantor ${tag}`, [{ key: 'C' }]);
+  await seedSetlist(DOMINGO, solto, [{ songId: song.id, key: 'C' }]);
+  try {
+    await signInAs(page, 'admin');
+    await page.goto('/agenda');
+    await page.getByRole('button', { name: '＋ Nova escala' }).click();
+    await page.getByLabel('Título').fill(titulo);
+    await page.getByLabel('Data').fill(DOMINGO);
+    await page.getByLabel('Horário').fill('19:30');
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await page.getByRole('button', { name: 'Criar vazia' }).click();
+    await page
+      .getByRole('dialog', { name: 'Escala criada!' })
+      .getByRole('button', { name: 'Fechar' })
+      .click();
+    const card = page.locator('.agenda-card').filter({ hasText: titulo });
+    await expect(card.getByText('Sem repertório')).toBeVisible();
+
+    // Aba Repertório: liga o que já existia no dia
+    await card.getByRole('link', { name: titulo }).click();
+    const abas = page.getByRole('navigation', { name: 'Seções da escala' });
+    await abas.getByRole('link', { name: 'Repertório' }).click();
+    await expect(page.getByRole('button', { name: '+ Criar repertório deste dia' })).toBeVisible();
+    await shot(page, testInfo, 'agenda-16-repertorio-vazio');
+    await page.getByRole('button', { name: `Ligar “${solto}” a esta escala` }).click();
+    const lista = page.getByRole('region', { name: solto });
+    await expect(lista.getByRole('link', { name: song.title })).toBeVisible();
+    await shot(page, testInfo, 'agenda-17-repertorio-ligado');
+    const scheduleId = new URL(page.url()).pathname.split('/').pop()!;
+    expect(await scheduleIdsOfSetlists(solto)).toEqual([scheduleId]);
+
+    // O louvor abre a cifra
+    await lista.getByRole('link', { name: song.title }).click();
+    await expect(page).toHaveURL(new RegExp(`/musicas/${song.id}`));
+    await page.goto('/agenda');
+    await expect(card.getByText('1 louvor', { exact: true })).toBeVisible();
+
+    // Do repertório: cria a escala no meio e volta com ela escolhida
+    await page.goto('/?aba=repertorios');
+    await page.getByRole('button', { name: '＋ Novo repertório' }).click();
+    const form = page.getByRole('dialog', { name: 'Novo repertório' });
+    await form.getByLabel('Rótulo').fill(novo);
+    await form.getByRole('button', { name: '+ Nova escala' }).click();
+    await page.getByLabel('Título').fill(outra);
+    await page.getByLabel('Data').fill(addDays(DOMINGO, 1));
+    await page.getByLabel('Horário').fill('22:00');
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await page.getByRole('button', { name: 'Criar vazia' }).click();
+    await expect(form.getByLabel('Escala')).toContainText(outra);
+    await expect(form.getByLabel('Rótulo')).toHaveValue(novo);
+    await expect(form.getByLabel('Data')).toHaveValue(addDays(DOMINGO, 1));
+    await shot(page, testInfo, 'agenda-18-repertorio-com-escala');
+    await form.getByRole('button', { name: 'Salvar' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: novo })).toBeVisible();
+    expect((await scheduleIdsOfSetlists(novo))[0]).toBeTruthy();
+
+    // Excluir a escala leva o repertório ligado
+    await page.goto(`/agenda/${scheduleId}`);
+    await page.getByRole('button', { name: 'Editar', exact: true }).click();
+    await page.getByRole('button', { name: 'Excluir escala' }).click();
+    const confirmar = page.getByRole('dialog', { name: 'Excluir escala' });
+    await expect(confirmar).toContainText(`O repertório “${solto}” (1 louvor) também é apagado.`);
+    await shot(page, testInfo, 'agenda-19-excluir-com-repertorio');
+    await confirmar.getByRole('button', { name: 'Excluir', exact: true }).click();
+    await expect(page.getByText('Escala e repertório excluídos.')).toBeVisible();
+    expect(await scheduleIdsOfSetlists(solto)).toEqual([]);
+  } finally {
+    await deleteSchedulesTitled(titulo);
+    await deleteSchedulesTitled(outra);
+    await clearSetlists();
   }
 });

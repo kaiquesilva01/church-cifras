@@ -1,5 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AgendaContext } from '../agenda/AgendaContext';
+import type { AgendaApi } from '../agenda/agendaApi';
 import { SetlistFormDialog } from './SetlistFormDialog';
 
 beforeEach(() => {
@@ -366,5 +368,181 @@ describe('SetlistFormDialog', () => {
       fireEvent.change(dateInput(), { target: { value: '2099-12-30' } });
       expect(labelInput()).toHaveValue('Culto da noite');
     });
+  });
+});
+
+describe('SetlistFormDialog, escala', () => {
+  const schedule = (id: string, title: string, date: string) => ({
+    id,
+    title,
+    date,
+    time: '19:30',
+    createdAt: null,
+    createdBy: 'u',
+  });
+  const domingo = schedule('s1', 'Culto de domingo', '2026-11-22');
+  const quinta = schedule('s2', 'Ensaio geral', '2026-11-19');
+
+  function setupWithAgenda(
+    props: Partial<Parameters<typeof SetlistFormDialog>[0]> = {},
+    {
+      isAdmin = false,
+      api = {},
+    }: { isAdmin?: boolean; api?: Partial<Record<keyof AgendaApi, unknown>> } = {},
+  ) {
+    const onSave = vi.fn();
+    const agendaApi = {
+      listSchedules: vi.fn(async () => [quinta, domingo]),
+      listRoles: vi.fn(async () => []),
+      listMembers: vi.fn(async () => []),
+      listUnavailabilityOn: vi.fn(async () => []),
+      createScheduleWithAssignments: vi.fn(async () => 's9'),
+      ...api,
+    };
+    render(
+      <AgendaContext.Provider
+        value={{ api: agendaApi as unknown as AgendaApi, ministryId: 'm', userId: 'u', isAdmin }}
+      >
+        <SetlistFormDialog
+          mode="create"
+          busy={false}
+          error={null}
+          onSave={onSave}
+          onCancel={vi.fn()}
+          {...props}
+        />
+      </AgendaContext.Provider>,
+    );
+    return { onSave, agendaApi };
+  }
+  const select = () => screen.getByLabelText('Escala');
+  const pick = async (id: string) => {
+    await screen.findByRole('option', { name: /Culto de domingo/ });
+    fireEvent.change(select(), { target: { value: id } });
+  };
+
+  it('escolher a escala traz a data e o título, e a data deixa de mudar', async () => {
+    const { onSave } = setupWithAgenda();
+    await pick('s1');
+    expect(dateInput()).toHaveValue('2026-11-22');
+    expect(dateInput()).toHaveAttribute('readonly');
+    expect(labelInput()).toHaveValue('Culto de domingo');
+    fireEvent.click(save());
+    expect(onSave).toHaveBeenCalledWith({
+      date: '2026-11-22',
+      label: 'Culto de domingo',
+      rehearsalAt: null,
+      scheduleId: 's1',
+    });
+  });
+
+  it('continua opcional: sem escala grava nulo e a data volta a mudar', async () => {
+    const { onSave } = setupWithAgenda();
+    await pick('s1');
+    fireEvent.change(select(), { target: { value: '' } });
+    expect(dateInput()).not.toHaveAttribute('readonly');
+    fireEvent.click(save());
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ scheduleId: null }));
+  });
+
+  it('não troca o rótulo que a pessoa digitou', async () => {
+    setupWithAgenda();
+    fireEvent.change(labelInput(), { target: { value: 'Santa ceia' } });
+    await pick('s1');
+    expect(labelInput()).toHaveValue('Santa ceia');
+  });
+
+  it('editar: a escala gravada que foi excluída não sai sozinha', async () => {
+    const { onSave } = setupWithAgenda({
+      mode: 'edit',
+      initial: { date: '2026-11-22', label: 'Domingo', scheduleId: 'sumiu' },
+    });
+    expect(
+      await screen.findByRole('option', { name: 'Escala não encontrada' }),
+    ).toBeInTheDocument();
+    fireEvent.click(save());
+    expect(onSave.mock.calls[0]?.[0]).not.toHaveProperty('scheduleId');
+  });
+
+  it('editar sem mexer na escala não a envia: não desfaz a ligação feita por outra pessoa', async () => {
+    const { onSave } = setupWithAgenda({
+      mode: 'edit',
+      initial: { date: '2026-11-22', label: 'Domingo' },
+    });
+    await screen.findByRole('option', { name: /Culto de domingo/ });
+    fireEvent.change(labelInput(), { target: { value: 'Santa ceia' } });
+    fireEvent.click(save());
+    expect(onSave.mock.calls[0]?.[0]).not.toHaveProperty('scheduleId');
+  });
+
+  it('editar e tirar a escala envia nulo', async () => {
+    const { onSave } = setupWithAgenda({
+      mode: 'edit',
+      initial: { date: '2026-11-22', label: 'Domingo', scheduleId: 's1' },
+    });
+    await pick('');
+    fireEvent.click(save());
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ scheduleId: null }));
+  });
+
+  it('data travada: só escalas do mesmo dia', async () => {
+    setupWithAgenda(
+      { mode: 'edit', dateLocked: true, initial: { date: '2026-11-22', label: 'Domingo' } },
+      { isAdmin: true },
+    );
+    await screen.findByRole('option', { name: /Culto de domingo/ });
+    expect(screen.queryByRole('option', { name: /Ensaio geral/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: '+ Nova escala' })).toBeNull();
+  });
+
+  it('erro ao carregar as escalas: avisa, deixa tentar de novo e não trava o resto', async () => {
+    const listSchedules = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('rede'))
+      .mockResolvedValueOnce([domingo]);
+    setupWithAgenda({}, { api: { listSchedules } });
+    expect(await screen.findByRole('alert')).toHaveTextContent('carregar as escalas');
+    expect(save()).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(await screen.findByRole('option', { name: /Culto de domingo/ })).toBeInTheDocument();
+  });
+
+  it('membro não vê + Nova escala', async () => {
+    setupWithAgenda();
+    await screen.findByRole('option', { name: /Culto de domingo/ });
+    expect(screen.queryByRole('button', { name: '+ Nova escala' })).toBeNull();
+  });
+
+  it('+ Nova escala volta com ela escolhida e o que já estava preenchido', async () => {
+    const vigilia = { ...domingo, id: 's9', title: 'Vigília', date: '2026-11-27', time: '22:00' };
+    const replicada = { ...vigilia, id: 's10', date: '2026-12-04' };
+    const listSchedules = vi
+      .fn()
+      .mockResolvedValueOnce([quinta, domingo])
+      .mockResolvedValue([quinta, domingo, vigilia, replicada]);
+    const { onSave, agendaApi } = setupWithAgenda({}, { isAdmin: true, api: { listSchedules } });
+    await screen.findByRole('option', { name: /Culto de domingo/ });
+    fireEvent.change(labelInput(), { target: { value: 'Santa ceia' } });
+    fireEvent.click(screen.getByRole('button', { name: '+ Nova escala' }));
+    const sheet = screen.getByRole('dialog', { name: 'Nova escala' });
+    expect(within(sheet).getByLabelText('Data')).toHaveValue('2026-11-19');
+    fireEvent.change(within(sheet).getByLabelText('Título'), { target: { value: 'Vigília' } });
+    fireEvent.change(within(sheet).getByLabelText('Data'), { target: { value: '2026-11-27' } });
+    fireEvent.change(within(sheet).getByLabelText('Horário'), { target: { value: '22:00' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Continuar' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Criar vazia' }));
+    await waitFor(() =>
+      expect(screen.getByRole('dialog', { name: 'Novo repertório' })).toBeInTheDocument(),
+    );
+    expect(agendaApi.createScheduleWithAssignments).toHaveBeenCalledTimes(1);
+    expect(select()).toHaveValue('s9');
+    expect(select()).toHaveFocus();
+    expect(await screen.findByRole('option', { name: /4 dez.*Vigília/ })).toBeInTheDocument();
+    expect(labelInput()).toHaveValue('Santa ceia');
+    expect(dateInput()).toHaveValue('2026-11-27');
+    fireEvent.click(save());
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ scheduleId: 's9', label: 'Santa ceia', date: '2026-11-27' }),
+    );
   });
 });

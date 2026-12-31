@@ -21,6 +21,8 @@ export interface Setlist {
   rehearsalAt?: Date;
   /** Site que criou o repertório. Ausente em repertório antigo. */
   origin?: SetlistOrigin;
+  /** Escala do mesmo dia a que o repertório pertence (#200). Ausente sem escala. */
+  scheduleId?: string;
 }
 
 export type SetlistOp =

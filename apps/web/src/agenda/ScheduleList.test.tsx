@@ -1,6 +1,8 @@
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
+import type { Setlist } from '../setlists/types';
+import { makeSetlist } from '../test/fakeSetlistApi';
 import { ScheduleList } from './ScheduleList';
 import type { Schedule } from './types';
 
@@ -24,7 +26,7 @@ const ensaio: Schedule = {
 const renderList = (schedules: Schedule[]) =>
   render(
     <MemoryRouter>
-      <ScheduleList schedules={schedules} />
+      <ScheduleList schedules={schedules} setlists={[]} />
     </MemoryRouter>,
   );
 
@@ -37,6 +39,26 @@ describe('ScheduleList', () => {
     expect(within(card).getByText('Culto de domingo')).toBeInTheDocument();
     expect(within(card).getByText('Domingo · 19:30')).toBeInTheDocument();
     expect(within(card).getByText('Sem repertório')).toBeInTheDocument();
+  });
+
+  it('diz quantos louvores tem o repertório ligado, e nada enquanto a lista carrega', () => {
+    const item = (id: string) => ({ id, songId: id, key: 'C' as const });
+    const linked = (id: string, scheduleId: string | undefined, n: number) =>
+      makeSetlist({
+        id,
+        ...(scheduleId ? { scheduleId } : {}),
+        items: Array.from({ length: n }, (_, i) => item(`${id}-${i}`)),
+      });
+    const view = (setlists: Setlist[] | null) => (
+      <MemoryRouter>
+        <ScheduleList schedules={[culto, ensaio]} setlists={setlists} />
+      </MemoryRouter>
+    );
+    const { rerender, container } = render(view(null));
+    expect(container.querySelector('.agenda-card-repertorio')).toBeNull();
+    rerender(view([linked('r1', 's1', 5), linked('r2', undefined, 3), linked('r3', 's2', 0)]));
+    const texts = [...container.querySelectorAll('.agenda-card-repertorio')];
+    expect(texts.map((n) => n.textContent)).toEqual(['5 louvores', 'Repertório sem louvores']);
   });
 
   it('mantém a ordem que a API entregou', () => {
@@ -52,7 +74,7 @@ describe('ScheduleList', () => {
     ]);
     render(
       <MemoryRouter>
-        <ScheduleList schedules={[ensaio, culto]} counts={counts} />
+        <ScheduleList schedules={[ensaio, culto]} counts={counts} setlists={[]} />
       </MemoryRouter>,
     );
     const [lista, ...outras] = screen.getAllByRole('list', { name: 'Presença' });

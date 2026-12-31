@@ -407,6 +407,18 @@ export async function seedRole(id: string, name: string): Promise<void> {
   );
 }
 
+/** Escala de cada repertório com esse rótulo (`undefined` sem escala). */
+export async function scheduleIdsOfSetlists(label: string): Promise<Array<string | undefined>> {
+  const response = await ok(
+    await fetch(`${DOCS}/ministries/${HAJALUZ}/setlists?pageSize=300`, { headers: OWNER }),
+    'list setlists',
+  );
+  const { documents = [] } = (await response.json()) as { documents?: FirestoreDoc[] };
+  return documents
+    .filter(({ fields }) => fields.label?.stringValue === label)
+    .map(({ fields }) => fields.scheduleId?.stringValue);
+}
+
 /** Nomes das funções da escala de um ministério. */
 export async function roleNamesOf(mid: string): Promise<string[]> {
   const response = await ok(
