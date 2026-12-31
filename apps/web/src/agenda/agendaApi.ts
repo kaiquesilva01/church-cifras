@@ -2,6 +2,7 @@ import {
   collection,
   collectionGroup,
   deleteDoc,
+  deleteField,
   doc,
   getDocFromServer,
   getDocs,
@@ -18,6 +19,7 @@ import type { FirebaseServices } from '../lib/firebase';
 import { assignmentId, splitAssignments, type AssignmentPair } from './assignments';
 import type { MyAssignment, PresenceAnswer, TeamEntry } from './presence';
 import { compareSchedules } from './schedules';
+import { unavailabilityId } from './unavailability';
 import { isRoleIcon, isRoleSection } from './roleLook';
 import type {
   AssignmentStatus,
@@ -35,6 +37,16 @@ export interface MemberEntry {
   photoURL: string | null;
   /** Ids de `roles` que a pessoa exerce (pode haver ids de funções já excluídas). */
   roles: string[];
+}
+
+export interface UnavailabilityChange {
+  /** Datas novas (YYYY-MM-DD). */
+  add?: string[];
+  /** Datas já registradas que passam a ter este motivo. */
+  update?: string[];
+  remove?: string[];
+  /** Vazio ou ausente: sem motivo. */
+  reason?: string;
 }
 
 export interface RoleLook {
@@ -59,11 +71,12 @@ export interface AgendaApi {
   listAllUnavailability(ministryId: string): Promise<Unavailability[]>;
   /** A de todos os membros numa data (ao montar a escala). */
   listUnavailabilityOn(ministryId: string, date: string): Promise<Unavailability[]>;
-  createUnavailability(
+  /** Registra, muda e tira datas da própria pessoa num lote só: ou vale tudo, ou nada. */
+  saveUnavailability(
     ministryId: string,
-    input: { id: string; memberId: string; date: string; reason?: string },
+    memberId: string,
+    change: UnavailabilityChange,
   ): Promise<void>;
-  deleteUnavailability(ministryId: string, id: string): Promise<void>;
   listSchedules(ministryId: string): Promise<Schedule[]>;
   /** Do servidor, como `listAssignments`. `null` quando a escala não existe (ou já foi excluída). */
   getSchedule(ministryId: string, scheduleId: string): Promise<Schedule | null>;
@@ -262,19 +275,23 @@ export function createAgendaApi({ db }: Pick<FirebaseServices, 'db'>): AgendaApi
       return snap.docs.map((d) => toUnavailability(d.id, d.data()));
     },
 
-    async createUnavailability(ministryId, input) {
+    async saveUnavailability(ministryId, memberId, { add = [], update = [], remove = [], reason }) {
+      const refOf = (date: string) =>
+        doc(db, 'ministries', ministryId, 'unavailability', unavailabilityId(memberId, date));
+      const batch = writeBatch(db);
+      for (const date of remove) batch.delete(refOf(date));
+      for (const date of update) batch.update(refOf(date), { reason: reason || deleteField() });
       // createdBy é o próprio memberId: a Rule exige createdBy == memberId == request.auth.uid.
-      await setDoc(doc(db, 'ministries', ministryId, 'unavailability', input.id), {
-        memberId: input.memberId,
-        date: input.date,
-        createdBy: input.memberId,
-        createdAt: serverTimestamp(),
-        ...(input.reason ? { reason: input.reason } : {}),
-      });
-    },
-
-    async deleteUnavailability(ministryId, id) {
-      await deleteDoc(doc(db, 'ministries', ministryId, 'unavailability', id));
+      for (const date of add) {
+        batch.set(refOf(date), {
+          memberId,
+          date,
+          createdBy: memberId,
+          createdAt: serverTimestamp(),
+          ...(reason ? { reason } : {}),
+        });
+      }
+      await batch.commit();
     },
 
     async listSchedules(ministryId) {
