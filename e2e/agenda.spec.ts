@@ -71,9 +71,19 @@ test('admin cria, abre, ajusta e exclui a escala; membro responde a presença e 
 
     // Passo 1: os dados
     await page.getByRole('button', { name: '＋ Nova escala' }).click();
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await expect(page.getByText('Escolha o horário.')).toBeVisible();
+    await shot(page, testInfo, 'agenda-1-passo-1-erros');
     await page.getByLabel('Título').fill(titulo);
     await page.getByLabel('Data').fill(DOMINGO);
     await page.getByLabel('Horário').fill('19:30');
+    // Data e Horário lado a lado, sem passar da folha
+    const folha = (await page.getByRole('dialog', { name: 'Nova escala' }).boundingBox())!;
+    const dia = (await page.getByLabel('Data').boundingBox())!;
+    const hora = (await page.getByLabel('Horário').boundingBox())!;
+    expect(hora.y).toBe(dia.y);
+    expect(dia.x + dia.width).toBeLessThan(hora.x);
+    expect(hora.x + hora.width).toBeLessThan(folha.x + folha.width);
     await shot(page, testInfo, 'agenda-1-passo-1');
     await page.getByRole('button', { name: 'Continuar' }).click();
 

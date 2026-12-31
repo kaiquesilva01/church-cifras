@@ -811,7 +811,9 @@ describe('EscalaPage, aba Repertório', () => {
       rehearsalAt: null,
       scheduleId: 's1',
     });
-    expect(screen.getByRole('heading', { level: 2, name: 'Repertório' })).toHaveFocus();
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 2, name: 'Repertório' })).toHaveFocus(),
+    );
   });
 
   it('mostra os louvores do repertório ligado, e não os de outra escala', async () => {
