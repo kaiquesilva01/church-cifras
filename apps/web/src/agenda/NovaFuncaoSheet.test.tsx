@@ -98,7 +98,7 @@ describe('NovaFuncaoSheet', () => {
 
   it('a sugestão preenche o nome; a que já existe não aparece', () => {
     renderSheet(undefined, new Set(['violao']));
-    const suggestions = screen.getByRole('group', { name: 'Sugestões de nome' });
+    const suggestions = screen.getByRole('group', { name: 'Sugestões' });
     expect(suggestions).not.toHaveTextContent('Violão');
     fireEvent.click(screen.getByRole('button', { name: /Sonoplastia/ }));
     expect(nameInput()).toHaveValue('Sonoplastia');

@@ -340,7 +340,7 @@ export function EscalaPage({ api, ministryId, scheduleId, userId, isAdmin }: Esc
         {personText(row, role?.name ?? 'Função excluída')}
         {role && (
           <span className="equipe-pessoa-icone">
-            <RoleGlyph icon={iconOf(role)} />
+            <RoleGlyph icon={iconOf(role)} size={20} />
           </span>
         )}
       </li>

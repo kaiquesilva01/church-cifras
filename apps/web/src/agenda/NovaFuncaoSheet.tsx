@@ -125,7 +125,7 @@ export function NovaFuncaoSheet({
             )}
           </div>
           {suggestions.length > 0 && (
-            <div className="funcao-sugestoes" role="group" aria-label="Sugestões de nome">
+            <div className="funcao-sugestoes" role="group" aria-label="Sugestões">
               {suggestions.map((suggestion) => (
                 <button
                   key={suggestion}

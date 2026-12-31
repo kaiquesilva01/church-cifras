@@ -47,9 +47,9 @@ const ROLE_ICON: Record<RoleIconId, ReactNode> = {
   // Corpo em oito com a boca redonda.
   violao: (
     <>
-      <path d="M13 11l6-6M17.8 3.6l2.6 2.6 1.1-1.1-2.6-2.6z" />
-      <path d="M8.6 10.6a3.6 3.6 0 0 1 4.8 4.8c-.5 1-.3 1.9-.2 3a5 5 0 1 1-7.6-7.6c1.1.1 2 .3 3-.2z" />
-      <circle cx="9.8" cy="14.2" r="1.6" />
+      <path d="M14.9 9.1l4.4-4.4M18 3.4 20.6 6l1.2-1.2-2.6-2.6z" />
+      <path d="M8.8 11.1a5 5 0 1 0 4.1 4.1A3.6 3.6 0 1 0 8.8 11.1z" />
+      <circle cx="10.2" cy="13.8" r="1.3" />
     </>
   ),
   // Braço longo, corpo pequeno e as quatro tarraxas.
@@ -130,7 +130,7 @@ export function RoleGlyph({ icon, size }: { icon: RoleIconId; size?: number }) {
 export function RoleTile({ role }: { role: Pick<Role, 'id' | 'section' | 'icon'> }) {
   return (
     <span className={`equipe-icone equipe-icone--${sectionOf(role)}`}>
-      <RoleGlyph icon={iconOf(role)} />
+      <RoleGlyph icon={iconOf(role)} size={20} />
     </span>
   );
 }

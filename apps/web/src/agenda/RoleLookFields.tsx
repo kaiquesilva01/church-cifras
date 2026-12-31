@@ -47,7 +47,7 @@ export function RoleLookFields({ value, disabled, onChange }: RoleLookFieldsProp
                 onChange={() => onChange({ ...value, icon })}
               />
               <span>
-                <RoleGlyph icon={icon} size={20} />
+                <RoleGlyph icon={icon} size={24} />
               </span>
             </label>
           ))}

@@ -75,18 +75,26 @@ test('admin cria, abre, ajusta e exclui a escala; membro responde a presença e 
     // Passo 2: quem vai servir
     await expect(page.getByRole('dialog', { name: 'Quem vai servir' })).toBeVisible();
     await page.getByRole('button', { name: `Adicionar em ${funcao}` }).click();
-    const seletor = page.getByRole('dialog', { name: `Escalar em ${funcao}` });
-    await seletor.getByLabel('Buscar pessoa…').fill(musico.name);
+    const seletor = page.getByRole('dialog', { name: `Adicionar em ${funcao}` });
+    await shot(page, testInfo, 'agenda-2-seletor-aberto');
+    await seletor.getByLabel('Buscar por nome…').fill(musico.name);
     const pessoa = seletor.getByRole('button', { name: new RegExp(`^${musico.name}`) });
-    await expect(pessoa).toContainText('Indisponível nessa data');
+    await expect(pessoa).toContainText('Indisponível');
     await expect(pessoa).toContainText('Viagem');
-    await shot(page, testInfo, 'agenda-2-seletor');
     await pessoa.click();
+    await shot(page, testInfo, 'agenda-2-seletor');
+    await seletor.getByRole('button', { name: 'Concluir' }).click();
 
     // O aviso não impede criar (decisão 3-A)
     await expect(page.getByRole('alert')).toContainText(`${musico.name} (Viagem)`);
     await shot(page, testInfo, 'agenda-3-passo-2-aviso');
+    // O rodapé fica na tela sem rolar
+    await expect(page.getByRole('button', { name: 'Criar escala' })).toBeInViewport();
     await page.getByRole('button', { name: 'Criar escala' }).click();
+    const criada = page.getByRole('dialog', { name: 'Escala criada!' });
+    await expect(criada).toContainText(`${funcao}: ${musico.name}`);
+    await shot(page, testInfo, 'agenda-3-escala-criada');
+    await criada.getByRole('button', { name: 'Fechar' }).click();
 
     const card = page.locator('.agenda-card').filter({ hasText: titulo });
     await expect(card.getByText(titulo, { exact: true })).toBeVisible();
@@ -102,8 +110,18 @@ test('admin cria, abre, ajusta e exclui a escala; membro responde a presença e 
     await expect(page.getByRole('heading', { level: 1, name: titulo })).toBeVisible();
     const scheduleId = new URL(page.url()).pathname.split('/').pop()!;
     expect(await assignmentsOf(scheduleId)).toEqual([{ roleId, date: DOMINGO, status: 'pending' }]);
-    const vocal = page.getByRole('group', { name: funcao, exact: true });
-    await expect(vocal.getByRole('listitem')).toHaveText([new RegExp(`${musico.name}.*Viagem`)]);
+    // Abre lendo: a equipe por seção, sem nada para mudar
+    const equipeLida = page.getByRole('region', { name: 'Voz & Liderança' });
+    await expect(equipeLida.getByRole('listitem')).toHaveText([
+      new RegExp(`${funcao}.*${musico.name}.*Viagem`),
+    ]);
+    await expect(page.getByRole('button', { name: 'Excluir escala' })).toHaveCount(0);
+    await shot(page, testInfo, 'agenda-5-admin-leitura');
+    await page.getByRole('button', { name: 'Compartilhar escala' }).click();
+    const compartilhar = page.getByRole('dialog', { name: 'Compartilhar escala' });
+    await expect(compartilhar).toContainText(`• *${funcao}:* ${musico.name}`);
+    await shot(page, testInfo, 'agenda-5-compartilhar');
+    await compartilhar.getByRole('button', { name: 'Fechar' }).click();
 
     // Membro: abre a mesma escala, vê os nomes da equipe e nada para mudar
     await membro.page.goto('/agenda');
@@ -114,12 +132,12 @@ test('admin cria, abre, ajusta e exclui a escala; membro responde a presença e 
     await expect(
       membro.page.getByRole('region', { name: 'Sua participação' }).getByText(funcao),
     ).toBeVisible();
-    await expect(membro.page.getByRole('group', { name: funcao, exact: true })).toContainText(
-      musico.name,
-    );
+    const equipeDoMembro = membro.page.getByRole('region', { name: 'Voz & Liderança' });
+    await expect(equipeDoMembro).toContainText(musico.name);
     await expect(membro.page.getByText('Indisponível nessa data')).toHaveCount(0);
-    // Só responder a própria presença: nenhuma ação de admin
+    // Só compartilhar e responder a própria presença: nenhuma ação de admin
     await expect(membro.page.getByRole('main').getByRole('button')).toHaveText([
+      '',
       'Confirmar presença',
       'Marcar ausente',
     ]);
@@ -144,14 +162,14 @@ test('admin cria, abre, ajusta e exclui a escala; membro responde a presença e 
 
     // O admin vê a resposta na equipe
     await page.reload();
-    await expect(vocal.getByRole('listitem')).toContainText('Confirmado');
+    await expect(equipeLida.getByRole('listitem')).toContainText('Confirmado');
 
     // Ajustar: adicionar, remover e desfazer
+    await page.getByRole('button', { name: 'Editar', exact: true }).click();
+    const vocal = page.getByRole('group', { name: funcao, exact: true });
     await page.getByRole('button', { name: `Adicionar em ${funcao}` }).click();
-    await page
-      .getByRole('dialog', { name: `Escalar em ${funcao}` })
-      .getByRole('button', { name: new RegExp(`^${TEAM.admin.name}`) })
-      .click();
+    await seletor.getByRole('button', { name: new RegExp(`^${TEAM.admin.name}`) }).click();
+    await seletor.getByRole('button', { name: 'Concluir' }).click();
     await expect(vocal.getByRole('listitem')).toHaveCount(2);
     await shot(page, testInfo, 'agenda-6-equipe-admin');
     await page.getByRole('button', { name: new RegExp(`^Remover ${musico.name} de`) }).click();
@@ -167,9 +185,7 @@ test('admin cria, abre, ajusta e exclui a escala; membro responde a presença e 
 
     // O membro vê o colega pelo nome (Rule de leitura de members)
     await membro.page.goto(`/agenda/${scheduleId}`);
-    await expect(membro.page.getByRole('group', { name: funcao, exact: true })).toContainText(
-      TEAM.admin.name,
-    );
+    await expect(equipeDoMembro).toContainText(TEAM.admin.name);
 
     // Excluir: leva a equipe junto
     await page.getByRole('button', { name: 'Excluir escala' }).click();

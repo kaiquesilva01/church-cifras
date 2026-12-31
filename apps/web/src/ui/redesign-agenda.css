@@ -255,6 +255,7 @@
 }
 
 .escala-chip-nome {
+  font-size: 0.875rem;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -643,11 +644,19 @@
   background: var(--color-accent-soft);
 }
 
+/* Pílula de 34 px com alvo de toque de 44 px. */
 .equipe-add--destaque {
-  min-height: 44px;
+  position: relative;
+  min-height: 34px;
   padding: 0 14px;
   border-radius: 999px;
   background: var(--color-accent-soft);
+}
+
+.equipe-add--destaque::after {
+  content: '';
+  position: absolute;
+  inset: -5px 0;
 }
 
 .equipe-funcao .escala-chips {
@@ -796,6 +805,12 @@
   gap: 0;
   padding: 12px 0 0;
   overflow: hidden;
+}
+
+/* Só a lista encolhe: sem isto, a alça achata quando a equipe é grande. */
+.passo-equipe > :not(.passo-lista),
+.seletor > :not(.seletor-lista) {
+  flex-shrink: 0;
 }
 
 .passo-equipe .passo-topo {
@@ -1251,8 +1266,9 @@
 }
 
 .escala-texto-acoes > .btn {
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 46px;
+  white-space: nowrap;
   border-radius: 999px;
 }
 
