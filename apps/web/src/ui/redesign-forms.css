@@ -171,6 +171,9 @@
 .dialog-head-handle {
   display: flex;
   justify-content: center;
+  /* Só em volta da alça: um toque solto no topo não fecha a janela. */
+  width: 96px;
+  margin: 0 auto;
   padding: 12px 0;
   cursor: pointer;
 }
@@ -246,7 +249,8 @@
   transform: scale(0.94);
 }
 
-.dialog-close:focus-visible {
+.dialog-close:focus-visible,
+.convite__close:focus-visible {
   border-radius: 50%;
 }
 

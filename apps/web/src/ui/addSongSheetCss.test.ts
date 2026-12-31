@@ -47,4 +47,22 @@ describe('add-song sheet css', () => {
     expect(disc).toMatch(/border:\s*1px solid var\(--color-accent-border\)/);
     expect(disc).toMatch(/color:\s*var\(--color-accent-text\)/);
   });
+
+  it('hides the × glyph only because the two strokes draw it', () => {
+    expect(rule(forms, '.dialog-close > span,\n.convite__close > span')).toMatch(/font-size:\s*0/);
+    const strokes = rule(
+      forms,
+      '.dialog-close > span::before,\n.dialog-close > span::after,\n.convite__close > span::before,\n.convite__close > span::after',
+    );
+    expect(strokes).toMatch(/content:\s*''/);
+    expect(strokes).toMatch(/border-top:\s*2px solid currentColor/);
+  });
+
+  it('keeps the header margin equal to the dialog padding, so it reaches both edges', () => {
+    expect(rule(forms, '.dialog')).toMatch(/padding:\s*20px/);
+  });
+
+  it('closes only near the handle, not on the whole top strip', () => {
+    expect(rule(forms, '.dialog-head-handle')).toMatch(/width:\s*96px/);
+  });
 });

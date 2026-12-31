@@ -1282,9 +1282,11 @@ section:last-child > .section-title + .list {
   flex-wrap: wrap;
   align-items: center;
   column-gap: 8px;
-  width: 100%;
+  /* O texto alinha com o título; o fundo e o anel de foco passam 6 px de cada lado. */
+  width: calc(100% + 12px);
   min-height: 44px;
-  padding: 11px 2px;
+  margin: 0 -6px;
+  padding: 11px 6px;
   border: none;
   background: var(--color-surface);
   color: inherit;

@@ -9,7 +9,7 @@
 | Alvo de toque de 44 px em volta do disco de 40 px | regra do design system | orquestrador |
 | Cores do app, não as do modelo | tokens, com tema claro e escuro | orquestrador |
 | × de limpar busca, tirar pessoa e remover linha continuam neutros | não fecham a tela | orquestrador |
-| Só CSS no ×, sem mudar o HTML | as telas em andamento (#253, #256, #257) recebem o botão sem conflito | orquestrador |
+| Só CSS no ×, sem mudar o HTML | as telas de outras entregas (#253, #256, #257) recebem o botão sem conflito | orquestrador |
 
 - [x] `ui/redesign-forms.css`, `ui/redesign-install.css`, `ui/redesign-agenda.css`, `ui/styles.css`.
 - [x] `setlists/AddSongSheet.tsx` e testes.
