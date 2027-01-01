@@ -54,6 +54,20 @@ describe('htmlToText', () => {
     expect(htmlToText(html)).toBe('E\ndepois\n');
   });
 
+  it('remove o bloco de tablatura mesmo com uma <div> aninhada dentro (não para no primeiro </div>)', () => {
+    const html =
+      '<div><b>E</b>\n</div><div class="tabs"><div class="ad">x</div>E|--0--|</div><div>depois</div>';
+    expect(htmlToText(html)).toBe('E\ndepois\n');
+  });
+
+  it('\\n cru logo após acorde seguido de rótulo tipo "2x" antes da letra também vira quebra', () => {
+    expect(htmlToText('<div><b>G</b>  2x\nUm caminho\n</div>')).toBe('G  2x\nUm caminho\n');
+  });
+
+  it('\\n\\n cru entre dois acordes (sem letra) vira espaço, como um \\n só', () => {
+    expect(htmlToText('<b>G</b>\n\n<b>C9</b>')).toBe('G C9');
+  });
+
   it('decodifica entidades (nbsp, amp, decimal) e remove &#8203;', () => {
     expect(htmlToText('<b>a</b>&nbsp;b &amp; c&#8203;d')).toBe('a b & cd');
   });
