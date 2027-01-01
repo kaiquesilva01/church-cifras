@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f4f5f7" />
+    <!-- Sai só na publicação (issue #279, etapa 4). -->
+    <meta name="robots" content="noindex" />
+    <title>{{brand}}: escala, repertório, cifras, pad e metrônomo</title>
+    <meta
+      name="description"
+      content="O app completo do ministério de louvor: escala, repertório, cifras, pad e metrônomo em um só lugar. Sem propagandas."
+    />
+    <link rel="canonical" href="{{url}}" />
+    <script>
+      // Mesmo tema do app (ver index.html); sem escolha salva, segue o sistema.
+      (function () {
+        var theme = null;
+        try {
+          theme = localStorage.getItem('cifras.theme');
+        } catch (e) {}
+        if (theme !== 'light' && theme !== 'dark') {
+          theme =
+            window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light';
+        }
+        document.documentElement.dataset.theme = theme;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', theme === 'dark' ? '#0a0b0d' : '#f4f5f7');
+      })();
+    </script>
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <link rel="stylesheet" href="/src/landing/landing.css" />
+    <noscript>
+      <style>
+        .tabs,
+        .needs-js {
+          display: none !important;
+        }
+      </style>
+    </noscript>
+  </head>
+  <body>
+    <a class="skip" href="#conteudo">Pular para o conteúdo</a>
+
+    <header class="top wrap">
+      <a class="brand" href="#conteudo">
+        <img src="/icons/icon.svg" alt="" width="32" height="32" />
+        {{brand}}
+      </a>
+      <nav class="menu" aria-label="Nesta página">
+        <a href="#funcoes">Funções</a>
+        <a href="#comecar">Como começar</a>
+        <a href="#perguntas">Perguntas</a>
+      </nav>
+      <a class="button button--quiet" href="/login">Entrar</a>
+    </header>
+
+    <main id="conteudo" tabindex="-1">
+      <section class="hero wrap" aria-labelledby="titulo">
+        <div class="hero__text">
+          <h1 id="titulo">Tudo o que o ministério de louvor precisa, em um só app.</h1>
+          <p class="lead">
+            Escala, repertório, cifras, pad e metrônomo: da organização da equipe ao último acorde
+            do culto.
+          </p>
+          <div class="hero__action">
+            <a class="button" href="#assinar">Quero no meu ministério</a>
+            <span class="muted">Sem propagandas.</span>
+          </div>
+        </div>
+
+        <div class="demo" id="demo">
+          <div class="tabs" role="tablist" aria-label="Funções do app">
+            <button
+              type="button"
+              role="tab"
+              id="aba-escala"
+              aria-controls="painel-escala"
+              aria-selected="true"
+            >
+              Escala
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="aba-repertorio"
+              aria-controls="painel-repertorio"
+              aria-selected="false"
+              tabindex="-1"
+            >
+              Repertório
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="aba-cifra"
+              aria-controls="painel-cifra"
+              aria-selected="false"
+              tabindex="-1"
+            >
+              Cifra
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="aba-pad"
+              aria-controls="painel-pad"
+              aria-selected="false"
+              tabindex="-1"
+            >
+              Pad
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="aba-metronomo"
+              aria-controls="painel-metronomo"
+              aria-selected="false"
+              tabindex="-1"
+            >
+              Metrônomo
+            </button>
+          </div>
+
+          <div class="stage">
+            <p class="stage__title">
+              <strong>Culto de domingo, 19h</strong>
+              <span class="muted">Exemplo</span>
+            </p>
+
+            <div
+              class="panel"
+              role="tabpanel"
+              id="painel-escala"
+              aria-labelledby="aba-escala"
+              tabindex="0"
+            >
+              <ul class="team">
+                <li><span class="muted">Vocal</span> Ana <span class="ok">Confirmada</span></li>
+                <li><span class="muted">Violão</span> Davi <span class="ok">Confirmado</span></li>
+                <li>
+                  <span class="muted">Teclado</span> Você
+                  <span id="presenca" class="muted" role="status">Pendente</span>
+                </li>
+              </ul>
+              <div class="needs-js">
+                <button type="button" class="button button--quiet" id="confirmar">
+                  Confirmar presença
+                </button>
+                <button
+                  type="button"
+                  class="button button--quiet"
+                  id="repetir"
+                  aria-expanded="false"
+                  aria-controls="repetidas"
+                >
+                  Repetir nos domingos do mês
+                </button>
+              </div>
+              <div id="repetidas" class="repeat" role="status"></div>
+            </div>
+
+            <div
+              class="panel"
+              role="tabpanel"
+              id="painel-repertorio"
+              aria-labelledby="aba-repertorio"
+              tabindex="0"
+              hidden
+            >
+              <ol class="songs">
+                <li>Luz no vale <span class="key" data-key>G</span></li>
+                <li>Mesa posta ao sol <span class="key">D</span></li>
+                <li>Rio da manhã cedo <span class="key">E</span></li>
+              </ol>
+              <p class="muted">Ensaio no sábado, às 18h30.</p>
+              <button type="button" class="button button--quiet" id="abrir-cifra">
+                Abrir a cifra de “Luz no vale”
+              </button>
+            </div>
+
+            <div
+              class="panel"
+              role="tabpanel"
+              id="painel-cifra"
+              aria-labelledby="aba-cifra"
+              tabindex="0"
+              hidden
+            >
+              <div class="sheet" id="folha">
+                <p class="sheet__title">
+                  Luz no vale <span role="status">Tom: <b data-key>G</b></span>
+                </p>
+                <p class="line">
+                  <span><b data-chord="G">G</b>Quando a manhã </span
+                  ><span><b data-chord="D/F#">D/F#</b>toca o vale</span>
+                </p>
+                <p class="line">
+                  <span><b data-chord="Em">Em</b>eu abro a </span
+                  ><span><b data-chord="C">C</b>porta e canto</span>
+                </p>
+                <p class="line">
+                  <span><b data-chord="G">G</b>Tua luz me </span
+                  ><span><b data-chord="D">D</b>encontra aqui</span>
+                </p>
+              </div>
+              <fieldset class="keys" id="tons">
+                <legend>Mude o tom</legend>
+              </fieldset>
+            </div>
+
+            <div
+              class="panel"
+              role="tabpanel"
+              id="painel-pad"
+              aria-labelledby="aba-pad"
+              tabindex="0"
+              hidden
+            >
+              <fieldset class="keys keys--pad" id="pads">
+                <legend>Pad de “Luz no vale”</legend>
+              </fieldset>
+              <p class="muted">
+                Ele já vem no tom da cifra. Aqui é só uma amostra visual; no app, o pad toca.
+              </p>
+            </div>
+
+            <div
+              class="panel"
+              role="tabpanel"
+              id="painel-metronomo"
+              aria-labelledby="aba-metronomo"
+              tabindex="0"
+              hidden
+            >
+              <p class="bpm"><output id="bpm-valor" for="bpm">72</output> BPM</p>
+              <div class="beats" id="tempos" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+              <label class="range">
+                Andamento
+                <input type="range" id="bpm" min="40" max="180" value="72" />
+              </label>
+              <button type="button" class="button button--quiet" id="tocar">Tocar com som</button>
+              <p id="som-erro" class="error" role="alert"></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap block" aria-labelledby="rotina">
+        <h2 id="rotina">Menos trabalho antes do culto. Mais tempo para o louvor.</h2>
+        <dl class="pairs">
+          <div class="pairs__main">
+            <dt><span>Antes</span> Montar a escala do zero toda semana</dt>
+            <dd>
+              <span>Com o app</span> <strong>Monte uma vez e repita.</strong> Replique a escala para
+              os mesmos dias do mês, com a mesma equipe, ou traga a última equipe com um toque.
+            </dd>
+          </div>
+          <div>
+            <dt><span>Antes</span> Perguntar no grupo quem pode servir</dt>
+            <dd>
+              <span>Com o app</span> Cada pessoa marca os dias em que não pode, e o app avisa na
+              hora de escalar.
+            </dd>
+          </div>
+          <div>
+            <dt><span>Antes</span> Cobrar confirmação um por um</dt>
+            <dd><span>Com o app</span> Cada pessoa confirma a presença pelo celular.</dd>
+          </div>
+          <div>
+            <dt><span>Antes</span> Refazer a cifra para mudar o tom</dt>
+            <dd><span>Com o app</span> Escolha o tom, e os acordes mudam.</dd>
+          </div>
+          <div>
+            <dt><span>Antes</span> Procurar cifra em conversas e pastas</dt>
+            <dd><span>Com o app</span> Busque por título, cantor ou trecho da letra.</dd>
+          </div>
+          <div>
+            <dt><span>Antes</span> Reenviar a lista de louvores a cada mudança</dt>
+            <dd>
+              <span>Com o app</span> A equipe vê o repertório em ordem, com o tom de cada louvor,
+              sempre atualizado.
+            </dd>
+          </div>
+          <div>
+            <dt><span>Antes</span> Lembrar todo mundo do ensaio</dt>
+            <dd><span>Com o app</span> O app envia os lembretes a quem ativou os avisos.</dd>
+          </div>
+          <div>
+            <dt><span>Antes</span> Usar um app para o pad e outro para o metrônomo</dt>
+            <dd>
+              <span>Com o app</span> Os dois ficam no mesmo app e seguem o tom e o BPM cadastrados
+              na cifra.
+            </dd>
+          </div>
+          <div>
+            <dt><span>Antes</span> Esperar anúncio passar no meio do ensaio</dt>
+            <dd><span>Com o app</span> O app não tem propaganda.</dd>
+          </div>
+        </dl>
+      </section>
+
+      <div id="funcoes" class="wrap functions">
+        <section aria-labelledby="f-escala">
+          <div>
+            <h2 id="f-escala">Todos sabem quando vão servir.</h2>
+            <p>
+              <strong>Escala.</strong> Monte a equipe por função, acompanhe quem confirmou e veja
+              quem está indisponível antes de escalar. O texto para o WhatsApp sai pronto.
+            </p>
+            <p class="muted">Você não precisa mais recomeçar a escala a cada domingo.</p>
+          </div>
+          <ul class="sundays" aria-label="Exemplo de escala repetida em quatro domingos">
+            <li><b>7</b><span>Ana</span><span>Davi</span><span>Léo</span></li>
+            <li><b>14</b><span>Ana</span><span>Davi</span><span>Léo</span></li>
+            <li><b>21</b><span>Ana</span><span class="off">Davi não pode</span><span>Léo</span></li>
+            <li><b>28</b><span>Ana</span><span>Davi</span><span>Léo</span></li>
+          </ul>
+        </section>
+
+        <section aria-labelledby="f-repertorio">
+          <div>
+            <h2 id="f-repertorio">O culto em ordem, cada louvor no seu tom.</h2>
+            <p>
+              <strong>Repertório.</strong> Ligue os louvores à escala, marque o dia e a hora do
+              ensaio e avise a equipe no celular.
+            </p>
+            <p class="muted">Você não precisa mais mandar a lista de novo quando ela muda.</p>
+          </div>
+          <ol class="setlist" aria-label="Exemplo de repertório">
+            <li>Luz no vale <span class="key" data-key>G</span></li>
+            <li>Mesa posta ao sol <span class="key">D</span></li>
+            <li>Rio da manhã cedo <span class="key">E</span></li>
+          </ol>
+        </section>
+
+        <section aria-labelledby="f-cifras">
+          <div>
+            <h2 id="f-cifras">Mudou o tom? A cifra acompanha.</h2>
+            <p>
+              <strong>Cifras.</strong> Encontre pelo título, pelo cantor ou por um trecho da letra.
+              Troque o tom e compartilhe o PDF já pronto.
+            </p>
+            <p class="muted">Você não precisa mais reescrever acorde por acorde.</p>
+          </div>
+          <div class="sheet sheet--compare">
+            <p class="sheet__title">Em G</p>
+            <p class="line">
+              <span><b>G</b>Quando a manhã </span><span><b>D/F#</b>toca o vale</span>
+            </p>
+            <p class="sheet__title">Em A</p>
+            <p class="line">
+              <span><b>A</b>Quando a manhã </span><span><b>E/G#</b>toca o vale</span>
+            </p>
+          </div>
+        </section>
+
+        <section aria-labelledby="f-pad">
+          <div>
+            <h2 id="f-pad">O ambiente certo, no tom da música.</h2>
+            <p>
+              <strong>Pad.</strong> São 12 tons, com transição suave ao trocar. Ligue direto na
+              cifra e continue navegando enquanto ele toca.
+            </p>
+            <p class="muted">Você não precisa mais procurar o pad do tom certo.</p>
+          </div>
+          <div class="glow" role="img" aria-label="Pad tocando no tom da cifra">
+            <span data-key>G</span>
+          </div>
+        </section>
+
+        <section aria-labelledby="f-metronomo">
+          <div>
+            <h2 id="f-metronomo">A banda no mesmo tempo.</h2>
+            <p>
+              <strong>Metrônomo.</strong> Use o BPM da cifra ou escolha o seu, com compasso, acentos
+              e subdivisões.
+            </p>
+            <p class="muted">Você não precisa mais abrir outro app para marcar o tempo.</p>
+          </div>
+          <div
+            class="pulse"
+            role="img"
+            aria-label="Metrônomo em 72 BPM, com acento no primeiro tempo"
+          >
+            <span>72</span>
+            <div class="beats"><i class="on"></i><i></i><i></i><i></i></div>
+          </div>
+        </section>
+      </div>
+
+      <section class="wrap block" aria-labelledby="ligado">
+        <h2 id="ligado">Uma coisa leva à outra.</h2>
+        <ol class="chain">
+          <li><strong>Escala</strong><span>Domingo, 19h</span></li>
+          <li><strong>Repertório</strong><span>3 louvores em ordem</span></li>
+          <li>
+            <strong>Cifra</strong><span>“Luz no vale” em <b data-key>G</b></span>
+          </li>
+          <li>
+            <strong>Pad e metrônomo</strong><span><b data-key>G</b>, a 72 BPM</span>
+          </li>
+        </ol>
+      </section>
+
+      <section class="noads" aria-labelledby="sem-propaganda">
+        <div class="wrap">
+          <h2 id="sem-propaganda">Sem propaganda. Nem no ensaio, nem no culto.</h2>
+          <p>Nenhum anúncio entre você e a cifra.</p>
+        </div>
+      </section>
+
+      <section class="wrap block" id="comecar" aria-labelledby="comecar-titulo">
+        <h2 id="comecar-titulo">Como começar</h2>
+        <ol class="steps">
+          <li>
+            <strong>Assine para o ministério.</strong> Uma pessoa assina, e a equipe usa o mesmo
+            espaço.
+          </li>
+          <li>
+            <strong>Reúna a equipe.</strong> Cada pessoa entra com a conta do Google, e um admin
+            aprova o pedido.
+          </li>
+          <li>
+            <strong>Crie a primeira escala.</strong> Ligue o repertório, e todos veem o que vão
+            tocar.
+          </li>
+        </ol>
+      </section>
+
+      <section class="wrap block faq" id="perguntas" aria-labelledby="perguntas-titulo">
+        <h2 id="perguntas-titulo">Perguntas e respostas</h2>
+        <div>
+          <h3>O app</h3>
+          <details>
+            <summary>Serve só para cifras?</summary>
+            <p>Não. Reúne escala, repertório, cifras, pad e metrônomo.</p>
+          </details>
+          <details>
+            <summary>Funciona no iPhone e no Android?</summary>
+            <p>Sim, e também no computador, pelo navegador.</p>
+          </details>
+          <details>
+            <summary>Preciso instalar?</summary>
+            <p>
+              Não. Se quiser, adicione à tela inicial e use como um app. No iPhone, isso é
+              necessário para receber avisos.
+            </p>
+          </details>
+          <details>
+            <summary>Funciona sem internet?</summary>
+            <p>
+              Em parte. Cifras já abertas podem continuar disponíveis no aparelho, mas o app precisa
+              de internet para atualizar escalas e repertórios.
+            </p>
+          </details>
+          <details>
+            <summary>Tem propagandas?</summary>
+            <p>Não. O app é mantido pela assinatura, sem anúncios.</p>
+          </details>
+
+          <h3>Escala e equipe</h3>
+          <details>
+            <summary>O app monta a escala sozinho?</summary>
+            <p>
+              Não. Você escolhe a equipe uma vez e pode repetir a escala nos mesmos dias do mês. O
+              app avisa quem está indisponível.
+            </p>
+          </details>
+          <details>
+            <summary>Quem vê a minha indisponibilidade?</summary>
+            <p>Você e os admins do seu ministério.</p>
+          </details>
+          <details>
+            <summary>Como a equipe fica sabendo que foi escalada?</summary>
+            <p>Por aviso no celular, para quem ativou, e na própria tela da Escala.</p>
+          </details>
+
+          <h3>Cifras e som</h3>
+          <details>
+            <summary>Posso mudar o tom de qualquer cifra?</summary>
+            <p>
+              Sim, nas cifras em PDF com texto feitas no padrão do app. PDF escaneado não é aceito.
+            </p>
+          </details>
+          <details>
+            <summary>O pad e o metrônomo acompanham a música?</summary>
+            <p>
+              O pad usa o tom da cifra. O metrônomo usa o BPM, quando ele está cadastrado, ou o que
+              você definir.
+            </p>
+          </details>
+
+          <h3>Conta e assinatura</h3>
+          <details>
+            <summary>Como entro?</summary>
+            <p>Com a sua conta do Google.</p>
+          </details>
+          <details>
+            <summary>Outras igrejas veem os nossos repertórios e escalas?</summary>
+            <p>Não. Eles ficam restritos ao seu ministério e à administração do app.</p>
+          </details>
+        </div>
+      </section>
+
+      <section class="wrap block final" id="assinar" aria-labelledby="assinar-titulo">
+        <h2 id="assinar-titulo">As assinaturas ainda não abriram.</h2>
+        <p>Seu ministério já usa o app? Entre com a sua conta do Google.</p>
+        <a class="button" href="/login">Entrar</a>
+      </section>
+    </main>
+
+    <footer class="wrap foot">
+      <span>{{brand}}</span>
+      <a href="/login">Entrar</a>
+    </footer>
+    <script type="module" src="/src/landing/main.ts"></script>
+  </body>
+</html>

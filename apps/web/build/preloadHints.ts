@@ -47,7 +47,8 @@ export function preloadHints(names: string[]): Plugin {
     transformIndexHtml: {
       order: 'post',
       handler(_html, ctx) {
-        if (!ctx.bundle) return [];
+        // Só o app: a landing page não usa estes arquivos.
+        if (!ctx.bundle || ctx.path !== '/index.html') return [];
         return pickPreloadFiles(ctx.bundle as never, names).map((file) => ({
           tag: 'link',
           attrs: { rel: 'modulepreload', crossorigin: true, href: `${base}${file}` },

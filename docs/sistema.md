@@ -8,10 +8,11 @@ Stack: React + TypeScript (`apps/web`), Cloud Functions Node (`apps/functions`),
 
 ## Telas
 
-Rotas em `apps/web/src/App.tsx`. Tudo fora de `/login` exige login e liberação (`RequireAuth`, depois `RequireAccess`); rota desconhecida volta para `/`.
+Rotas em `apps/web/src/App.tsx`. Tudo fora de `/login` e da landing page `/conhecer/` exige login e liberação (`RequireAuth`, depois `RequireAccess`); rota desconhecida volta para `/`.
 
 | Rota | Tela | Quem acessa | O que faz |
 | --- | --- | --- | --- |
+| `/conhecer/` | Landing page (#279) | qualquer um | Página pública separada do app (`apps/web/conhecer/index.html` e `src/landing/`), sem React nem Firebase: apresenta escala, repertório, cifra, pad e metrônomo com um culto de exemplo (nada é gravado) e perguntas e respostas. Ainda sem link no app, com `noindex` e sem assinatura. `/conhecer` redireciona para cá. Nome e endereço só em `build/landing.ts`; fora do precache e do fallback do service worker |
 | `/login` | Login | qualquer um | Entrar com Google. Abrir um link sem estar logado leva ao login e, depois, volta ao destino |
 | `/` | Início | membro e admin do ministério | Cartão "Próximo culto"; abas Músicas, Harpa, Cantores e Repertórios; busca; "＋ Nova cifra" só admin (do ministério ou da app); "＋ Novo repertório" para membro e admin do ministério; convites da aba Músicas (ver PWA) |
 | `/agenda` | Escala | membro e admin (criar escala só admin) | Lista de escalas (dia, título, dia da semana e horário; e quantos louvores tem o repertório ligado, ou "Sem repertório"); tocar abre a escala. "＋ Nova escala" só admin, em dois passos: título (com sugestões de nome para tocar), data e horário (obrigatórios) e depois quem vai servir em cada função (opcional), por seção, com várias pessoas de uma vez, "Repetir última equipe" (preenche só as funções vazias) e "+ Nova função". Ao criar, um resumo leva à escala já em edição. Quem está indisponível na data aparece marcado, com o motivo, e gera um aviso que não impede escalar. Só grava no fim. "Replicar para todos os [dia]s deste mês" cria uma escala em cada data seguinte do mês, com a mesma equipe e horário; quem está indisponível em uma delas fica fora só dela, e a tela diz quem e quando antes e depois de criar. O cartão das escalas de hoje em diante conta a presença (confirmados, pendentes e, se houver, ausentes). Aba Minha Escala: as escalas de hoje em diante em que a pessoa serve, com "Confirmar presença" e "Marcar ausente" em cada função pendente. Cabeçalho: Funções (admin) e Minha indisponibilidade (todos) |

@@ -84,6 +84,8 @@ importados em `main.tsx` **nesta ordem**: `redesign.css` (cabeçalhos, barra inf
 atualização), `redesign-stats.css` (estatísticas), `redesign-install.css` (convites de instalação e de avisos, classe `.convite`, componente `ConviteCard`), `redesign-push.css` (linha de avisos), `redesign-access.css` (`.access-screen` e `.access-exit`: falha de carregamento do `RequireAccess` e Sair), `redesign-ministries.css` (telas de ministério), `redesign-onboarding.css` (primeiro acesso, prefixo `onb-`). Área nova → arquivo novo (ou seção dele), importado depois dos existentes, **escopado** pelo
 componente (`.song-card .chip`, não `.chip`) e só com tokens. `themeTokens.test.ts` lê todos eles.
 
+A landing page (`/conhecer/`) é outra página: usa `src/landing/landing.css`, que recebe no build só os blocos de tokens de `styles.css` (`build/landing.ts`). Títulos maiores (até 4,25 rem), seções bem separadas e divisórias no lugar de cartões. A folha de cifra é papel branco nos dois temas, com `--color-paper`, `--color-ink` e `--color-ink-accent`, que só existem ali.
+
 Prefixos das telas de ministério (`redesign-ministries.css`): `mn-*` (perfil, títulos de seção, pílula de estado, seletor de papel, esqueleto); `people-*` (Pessoas do ministério: tela, cabeçalho de seção, nota); `person-*` e `request-*` (linhas de pessoa e de pedido; `person-menu-anchor` ancora o menu de papel); `gestao-*` (Gestão: tela, subtítulo, detalhe, folha de edição); `entry-*` (entrada do ministério); `min-tile` (tile do ministério) e `count-badge`, `error-box`, `empty-card` e `sheet` como nos componentes da §5.
 
 ## 5. Componentes e padrões
