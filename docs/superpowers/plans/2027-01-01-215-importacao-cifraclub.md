@@ -489,6 +489,7 @@ Depende de B4 (para `lookupUpload`, só em B5b). **Não depende de A1.** Arquivo
 - [ ] Teste vermelho de `useCifraClubSearch` (máquina de §4 sem formulário): `idle` → `loading` → `ready`/`empty`/`error`; "Tentar de novo" repete a última busca; clique em candidato → `extracting` → `ready` ou `error`; "Voltar à lista" mantém a busca e a lista; `partial` segue para `ready` com o flag.
 - [ ] Teste vermelho de `CifraClubResults`: esqueleto com `aria-busy="true"` e `.skeleton`/`.skeleton-line`; `.empty-card`; `.error-box` com `.btn-primary` "Tentar de novo"; cartões clicáveis (nome + cantor).
 - [ ] Implementar. Verde: `npm test -w apps/web`; `npm run typecheck`.
+- **Nomenclatura real (achado da revisão):** `§4`/este item usam "ready" tanto para a lista pronta quanto para a página extraída. O `useCifraClubSearch.ts` implementado usa `results` para a lista e reserva `ready` só para a página extraída (com `page`/`partial`), para não colidir os dois sentidos no mesmo nome de estado. B5b deve seguir esse nome (`results`, não "lista pronta"/"ready").
 
 #### B5b. Formulário, tela cheia, gravação e aba (D4, D5, D6, D23, D25, D26, D27)
 Depende de A1, B2, B4 e B5a. Arquivos (em `apps/web/src/upload/cifraclub-tab/`): `useCifraClubLookup.ts` e teste, `CifraClubForm.tsx` e teste, `CifraEditorDialog.tsx` e teste, `CifraClubTab.tsx` e teste. Em `apps/web/src/ui/redesign-forms.css`: modificador `.input--mono` (D25).
