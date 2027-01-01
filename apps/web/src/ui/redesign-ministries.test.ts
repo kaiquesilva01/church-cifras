@@ -29,10 +29,14 @@ function classesIn(source: string): Set<string> {
 }
 
 function cssFilesUnder(dir: string): string[] {
-  return readdirSync(dir, { recursive: true })
-    .map(String)
-    .filter((f) => f.endsWith('.css') && !f.endsWith('redesign-ministries.css'))
-    .map((f) => resolve(dir, f));
+  return (
+    readdirSync(dir, { recursive: true })
+      .map(String)
+      .filter((f) => f.endsWith('.css') && !f.endsWith('redesign-ministries.css'))
+      // Página separada: os estilos dela nunca carregam junto com os do app.
+      .filter((f) => !f.endsWith('landing.css'))
+      .map((f) => resolve(dir, f))
+  );
 }
 
 describe('redesign-ministries.css', () => {

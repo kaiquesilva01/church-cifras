@@ -3,8 +3,9 @@ import { resolve } from 'node:path';
 import { fireEvent, screen, within } from '@testing-library/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fillSite, LANDING_SITE, themeTokens } from '../../build/landing';
-import { THEME_COLORS, THEME_KEY } from '../lib/theme';
-import { chordIn, initDemo } from './demo';
+import { THEME_KEY } from '../lib/theme';
+import { initDemo, type Demo } from './demo';
+import { stepAt } from './story';
 
 const read = (file: string) => readFileSync(resolve(import.meta.dirname, file), 'utf8');
 const source = read('../../conhecer/index.html');
@@ -12,9 +13,13 @@ const html = fillSite(source);
 const css = read('landing.css');
 const tab = (name: string) => screen.getByRole('tab', { name });
 
+const onPick = vi.fn();
+let demo: Demo;
+
 beforeEach(() => {
+  onPick.mockClear();
   document.body.innerHTML = /<body>([\s\S]*)<\/body>/.exec(html)![1]!;
-  initDemo();
+  demo = initDemo(onPick);
 });
 
 afterEach(() => {
@@ -32,14 +37,16 @@ describe('página', () => {
 
   it('usa o tema do app, sem cor solta', () => {
     expect(html).toContain(`'${THEME_KEY}'`);
-    expect(html).toContain(`'${THEME_COLORS.dark}'`);
     const tokens = themeTokens(read('../ui/styles.css'));
     expect(tokens).toContain(":root[data-theme='dark']");
     expect(tokens).not.toContain('.header');
+    expect(tokens).toContain('.night {');
     expect(css).toContain('/* @theme-tokens */');
     const loose = css
       .split('\n')
-      .filter((line) => /#[0-9a-f]{3,8}\b/i.test(line) && !/^\s*--color-(paper|ink)/.test(line));
+      .filter(
+        (line) => /#[0-9a-f]{3,8}\b/i.test(line) && !/^\s*--color-(field|paper|stage)/.test(line),
+      );
     expect(loose).toEqual([]);
   });
 
@@ -76,11 +83,12 @@ describe('culto de exemplo', () => {
 
   it('confirma a presença e repete a escala', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar presença' }));
-    expect(document.getElementById('presenca')).toHaveTextContent('Confirmada');
-    fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }));
+    expect(document.getElementById('presenca')).toHaveTextContent('Confirmado');
+    fireEvent.click(screen.getByRole('button', { name: 'Desfazer confirmação' }));
     expect(document.getElementById('presenca')).toHaveTextContent('Pendente');
     fireEvent.click(screen.getByRole('button', { name: 'Repetir nos domingos do mês' }));
-    expect(document.getElementById('repetidas')).toHaveTextContent('Mais 3 domingos');
+    expect(document.getElementById('repetidas')).toBeVisible();
+    expect(document.getElementById('aviso')).toHaveTextContent('Mesma equipe nos 4 domingos');
   });
 
   it('leva o tom da cifra ao repertório e ao pad', () => {
@@ -96,17 +104,48 @@ describe('culto de exemplo', () => {
       'D',
       'A',
       'E',
+      'D',
+      'A/C#',
+      'Bm',
+      'E',
+      'F#m',
+      'D',
     ]);
     fireEvent.click(tab('Pad'));
     const pad = screen.getByRole('tabpanel');
     expect(within(pad).getAllByRole('radio')).toHaveLength(12);
     expect(within(pad).getByRole('radio', { name: 'A' })).toBeChecked();
     fireEvent.click(tab('Repertório'));
-    expect(screen.getByRole('tabpanel')).toHaveTextContent('Luz no vale A');
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('TomALuz no vale');
   });
 
-  it('transpõe o exemplo fixo da seção Cifras do mesmo jeito que o app', () => {
-    expect(['G', 'D/F#'].map((chord) => chordIn(chord, 'A'))).toEqual(['A', 'E/G#']);
+  it('deixa a rolagem conduzir, sem anunciar nem calar o som por engano', () => {
+    demo.show(2);
+    demo.setKey('D');
+    expect(screen.getByRole('tabpanel')).toHaveAccessibleName('Cifra');
+    expect(screen.getByRole('radio', { name: 'D' })).toBeChecked();
+    demo.show(0);
+    demo.setConfirmed(true);
+    demo.setRepeated(true);
+    expect(document.getElementById('presenca')).toHaveTextContent('Confirmado');
+    expect(document.getElementById('aviso')).toBeEmptyDOMElement();
+    demo.lightBeat(2);
+    expect([...document.getElementById('tempos')!.children].map((el) => el.className)).toEqual([
+      '',
+      '',
+      'on',
+      '',
+    ]);
+  });
+
+  it('avisa qual função a pessoa escolheu, para a página ir até ela', () => {
+    fireEvent.click(tab('Cifra'));
+    demo.show(4);
+    expect(onPick.mock.calls).toEqual([[2]]);
+  });
+
+  it('conta os passos de um capítulo pela rolagem, nos dois sentidos', () => {
+    expect([0, 0.25, 0.6, 1, 0.1].map((p) => stepAt(p, [0.25, 0.55]))).toEqual([0, 1, 2, 2, 0]);
   });
 
   it('avisa quando o som não toca e volta ao estado inicial', async () => {

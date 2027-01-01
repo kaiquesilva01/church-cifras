@@ -5,7 +5,7 @@ import { startClick, type Click } from './click';
 const BASE_KEY = 'G';
 const SHEET_KEYS = ['G', 'A', 'C', 'D', 'E'];
 
-export function chordIn(chord: string, key: string): string {
+function chordIn(chord: string, key: string): string {
   const from = parseKey(BASE_KEY)!;
   const to = parseKey(key)!;
   const parsed = parseChord(chord);
@@ -31,9 +31,27 @@ function keyRadios(
   }
 }
 
-/** Liga o "culto de exemplo". Nada é gravado. */
-export function initDemo(doc: Document = document): void {
+export interface Demo {
+  /** Mostra uma função (0 a 4), sem mexer no foco. */
+  show(index: number): void;
+  setConfirmed(on: boolean): void;
+  setRepeated(on: boolean): void;
+  setKey(key: string): void;
+  /** Acende um tempo sem som; ignorado enquanto o metrônomo toca. */
+  lightBeat(beat: number): void;
+}
+
+/**
+ * Liga o "culto de exemplo". Nada é gravado. `onPick` avisa que a pessoa escolheu uma função pelas abas
+ * (a rolagem usa `show`, que não avisa).
+ */
+export function initDemo(onPick?: (index: number) => void, doc: Document = document): Demo {
   const byId = <T extends HTMLElement>(id: string): T => doc.getElementById(id) as T;
+
+  // Só o que a pessoa faz é anunciado ao leitor de tela; o que a rolagem muda, não.
+  const announce = (text: string): void => {
+    byId('aviso').textContent = text;
+  };
 
   // Metrônomo
   const play = byId<HTMLButtonElement>('tocar');
@@ -82,7 +100,7 @@ export function initDemo(doc: Document = document): void {
 
   // Abas
   const tabs = [...doc.querySelectorAll<HTMLButtonElement>('#demo [role="tab"]')];
-  const select = (tab: HTMLButtonElement, focus: boolean): void => {
+  const show = (tab: HTMLButtonElement): void => {
     if (tab.id !== 'aba-metronomo') stop();
     for (const other of tabs) {
       const active = other === tab;
@@ -90,13 +108,19 @@ export function initDemo(doc: Document = document): void {
       other.tabIndex = active ? 0 : -1;
       byId(other.getAttribute('aria-controls')!).hidden = !active;
     }
-    if (focus) tab.focus();
+  };
+  const select = (tab: HTMLButtonElement, focus: boolean): void => {
+    show(tab);
+    if (focus) tab.focus({ preventScroll: true });
+    onPick?.(tabs.indexOf(tab));
   };
   tabs.forEach((tab, i) => {
     tab.addEventListener('click', () => select(tab, false));
     tab.addEventListener('keydown', (event) => {
       const target = {
         ArrowRight: (i + 1) % tabs.length,
+        ArrowDown: (i + 1) % tabs.length,
+        ArrowUp: (i - 1 + tabs.length) % tabs.length,
         ArrowLeft: (i - 1 + tabs.length) % tabs.length,
         Home: 0,
         End: tabs.length - 1,
@@ -109,20 +133,27 @@ export function initDemo(doc: Document = document): void {
 
   // Escala
   const confirm = byId<HTMLButtonElement>('confirmar');
+  const presence = byId('presenca');
+  let confirmed = false;
+  const setConfirmed = (on: boolean): void => {
+    confirmed = on;
+    presence.textContent = on ? 'Confirmado' : 'Pendente';
+    presence.classList.toggle('pill--ok', on);
+    confirm.textContent = on ? 'Desfazer confirmação' : 'Confirmar presença';
+  };
   confirm.addEventListener('click', () => {
-    const status = byId('presenca');
-    const confirmed = status.textContent === 'Confirmada';
-    status.textContent = confirmed ? 'Pendente' : 'Confirmada';
-    status.className = confirmed ? 'muted' : 'ok';
-    confirm.textContent = confirmed ? 'Confirmar presença' : 'Desfazer';
+    setConfirmed(!confirmed);
+    announce(`Sua presença: ${presence.textContent}`);
   });
   const repeat = byId<HTMLButtonElement>('repetir');
+  const repeated = byId('repetidas');
+  const setRepeated = (on: boolean): void => {
+    repeat.setAttribute('aria-expanded', String(on));
+    repeated.hidden = !on;
+  };
   repeat.addEventListener('click', () => {
-    const open = repeat.getAttribute('aria-expanded') !== 'true';
-    repeat.setAttribute('aria-expanded', String(open));
-    byId('repetidas').textContent = open
-      ? 'Mais 3 domingos com a mesma equipe: 14, 21 e 28. Davi não pode no dia 21 e fica fora só dele.'
-      : '';
+    setRepeated(Boolean(repeated.hidden));
+    announce(repeated.hidden ? '' : repeated.lastElementChild!.textContent);
   });
 
   // Tom: a cifra manda no repertório, no pad e no resto da página.
@@ -137,11 +168,26 @@ export function initDemo(doc: Document = document): void {
     }
     const pad = doc.querySelector<HTMLInputElement>(`#pads input[value="${key}"]`);
     if (pad) pad.checked = true;
+    const tone = doc.querySelector<HTMLInputElement>(`#tons input[value="${key}"]`);
+    if (tone) tone.checked = true;
   };
-  keyRadios(byId('tons'), 'tom', SHEET_KEYS, showKey);
+  keyRadios(byId('tons'), 'tom', SHEET_KEYS, (key) => {
+    showKey(key);
+    announce(`Tom: ${key}`);
+  });
   keyRadios(byId('pads'), 'pad', KEY_OPTIONS.major, () => undefined);
 
   byId('abrir-cifra').addEventListener('click', () => select(byId('aba-cifra'), true));
 
   doc.documentElement.classList.add('ready');
+  return {
+    show: (index) => show(tabs[index]!),
+    setConfirmed,
+    setRepeated,
+    setKey: showKey,
+    lightBeat: (beat) => {
+      if (play.textContent === 'Parar') return;
+      beats.forEach((el, i) => el.classList.toggle('on', i === beat));
+    },
+  };
 }

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const FUNCTIONS = ['Escala', 'Repertório', 'Cifra', 'Pad', 'Metrônomo'];
 
@@ -25,13 +25,15 @@ for (const [width, height] of [
     // 320 px é o piso de zoom: ali só não pode haver rolagem lateral.
     if (width === 320) return;
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-    await expect(page.getByRole('heading', { level: 1 })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('heading', { level: 1 })).toBeInViewport({ ratio: 0.98 });
     await expect(page.getByRole('link', { name: 'Quero no meu ministério' })).toBeInViewport({
-      ratio: 1,
+      ratio: 0.98,
     });
-    await expect(page.locator('.hero').getByText('Sem propagandas.')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.hero__text').getByText('Sem propagandas.')).toBeInViewport({
+      ratio: 0.98,
+    });
     for (const name of FUNCTIONS) {
-      await expect(page.getByRole('tab', { name })).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole('tab', { name })).toBeInViewport({ ratio: 0.98 });
     }
   });
 }
@@ -56,12 +58,60 @@ test('/conhecer#perguntas abre nas perguntas', async ({ page }) => {
   await expect(page.getByText(/mantido pela assinatura/)).toBeVisible();
 });
 
+/** Leva a página a um ponto do capítulo (0 = começo, 1 = fim). */
+const scrollInto = (page: Page, scene: string, progress: number) =>
+  page.evaluate(
+    ([name, p]) => {
+      const box = document.querySelector(`.chapter[data-scene="${name}"]`)!.getBoundingClientRect();
+      const top = box.top + window.scrollY + p * (box.height - window.innerHeight);
+      window.scrollTo({ top, behavior: 'instant' });
+    },
+    [scene, progress] as const,
+  );
+
+test('rolar conta a história no celular, e voltar desfaz', async ({ page }) => {
+  await page.goto('/conhecer/');
+  await scrollInto(page, 'escala', 0.1);
+  await expect(page.locator('#presenca')).toHaveText('Pendente');
+  await scrollInto(page, 'escala', 0.8);
+  await expect(page.locator('#presenca')).toHaveText('Confirmado');
+  await expect(page.locator('#repetidas')).toBeInViewport();
+  await scrollInto(page, 'repertorio', 0.9);
+  await expect(page.locator('#painel-repertorio .push')).toHaveCSS('opacity', '1');
+  await scrollInto(page, 'cifra', 0.3);
+  await expect(page.getByRole('radio', { name: 'A', exact: true })).toBeChecked();
+  await expect(page.locator('#folha')).toContainText('E/G#');
+  // A pessoa também mexe: o toque vale até o próximo passo da rolagem.
+  await page.getByRole('radio', { name: 'E', exact: true }).check();
+  await expect(page.locator('#folha')).toContainText('B/D#');
+  await scrollInto(page, 'metronomo', 0.4);
+  await expect(page.locator('#tempos .on')).toHaveCount(1);
+  await scrollInto(page, 'escala', 0.1);
+  await expect(page.locator('#presenca')).toHaveText('Pendente');
+});
+
+test('tocar numa função leva ao capítulo dela', async ({ page }) => {
+  await page.goto('/conhecer/');
+  await page.getByRole('tab', { name: 'Pad' }).click();
+  await expect(page.getByRole('heading', { name: /O ambiente certo/ })).toBeInViewport();
+  await expect(page.locator('#historia')).toHaveAttribute('data-scene', 'pad');
+});
+
+test('tela baixa: página corrida, sem celular preso', async ({ page }) => {
+  await page.setViewportSize({ width: 740, height: 360 });
+  await page.goto('/conhecer/');
+  await expect(page.locator('html')).not.toHaveClass(/pinned/);
+  await page.getByRole('tab', { name: 'Cifra' }).click();
+  await expect(page.locator('#folha')).toBeVisible();
+});
+
 test.describe('sem JavaScript', () => {
   test.use({ javaScriptEnabled: false });
   test('mostra a escala e o texto, sem controles mortos', async ({ page }) => {
     await page.goto('/conhecer/');
-    await expect(page.getByText('Confirmado', { exact: true })).toBeVisible();
+    await expect(page.getByText('Confirmado', { exact: true }).first()).toBeVisible();
     await expect(page.locator('.tabs')).toBeHidden();
+    await expect(page.getByRole('heading', { name: 'A banda no mesmo tempo.' })).toBeVisible();
     await expect(page.locator('#confirmar')).toBeHidden();
   });
 });

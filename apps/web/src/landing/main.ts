@@ -1,3 +1,5 @@
-import { initDemo } from './demo';
+import { initDemo, type Demo } from './demo';
+import { initStory } from './story';
 
-initDemo();
+const demo: Demo = initDemo((index) => story.goTo(index));
+const story = initStory(() => demo);

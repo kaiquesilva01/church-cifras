@@ -13,11 +13,17 @@ export const fillSite = (html: string): string =>
 
 const TOKENS_MARK = '/* @theme-tokens */';
 
-/** Os blocos de cor de `styles.css` (claro e escuro), sem o resto dos estilos do app. */
+/**
+ * Os blocos de cor de `styles.css` (claro e escuro), sem o resto dos estilos do app. O escuro vale também
+ * em `.night`: o celular da página é escuro nos dois temas.
+ */
 export function themeTokens(stylesCss: string): string {
   const end = stylesCss.indexOf('\n* {');
   if (end < 0) throw new Error('styles.css: fim dos blocos de tokens não encontrado.');
-  return stylesCss.slice(0, end);
+  const dark = ":root[data-theme='dark'] {";
+  const tokens = stylesCss.slice(0, end);
+  if (!tokens.includes(dark)) throw new Error('styles.css: bloco do tema escuro não encontrado.');
+  return tokens.replace(dark, `${dark.slice(0, -2)},\n.night {`);
 }
 
 /** Landing page (`/conhecer/`): preenche nome e endereço e reusa os tokens do app, sem copiá-los. */
