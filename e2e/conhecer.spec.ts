@@ -116,17 +116,23 @@ test('tocar em Repertório já mostra os louvores', async ({ page }) => {
   await expect(page.locator('#tocar')).toBeInViewport({ ratio: 0.95 });
 });
 
-test('o foco do teclado traz o controle que não coube', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 640 });
-  await page.goto('/conhecer/');
-  await page.getByRole('tab', { name: 'Escala' }).press('Enter');
-  for (let i = 0; i < 6; i += 1) {
-    await page.keyboard.press('Tab');
-    if (await page.locator('#repetir').evaluate((el) => el === document.activeElement)) break;
-  }
-  await expect(page.locator('#repetir')).toBeFocused();
-  await expect(page.locator('#repetir')).toBeInViewport({ ratio: 0.95 });
-});
+for (const height of [580, 640, 700]) {
+  test(`teclado em 360x${height}: mostra o controle que não coube, sem andar a história`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height });
+    await page.goto('/conhecer/');
+    await page.getByRole('tab', { name: 'Escala' }).press('Enter');
+    await expect(page.locator('#historia')).toHaveAttribute('data-scene', 'escala');
+    const before = await page.evaluate(() => window.scrollY);
+    for (const id of ['painel-escala', 'confirmar', 'repetir']) {
+      await page.keyboard.press('Tab');
+      await expect(page.locator(`#${id}`)).toBeFocused();
+    }
+    await expect(page.locator('#repetir')).toBeInViewport({ ratio: 0.95 });
+    expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  });
+}
 
 test('girar o aparelho não deixa a demonstração deslocada', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });

@@ -118,6 +118,7 @@ export function initStory(getDemo: () => Demo): { goTo(index: number): void } {
 
   const panels = [...demoBox.querySelectorAll<HTMLElement>('.panel')];
   const phone = demoBox.querySelector<HTMLElement>('.phone')!;
+  const notice = demoBox.querySelector<HTMLElement>('.push')!;
   const activePanel = (): HTMLElement => panels[Math.max(0, shown - 1)]!;
   const measurePanel = (): void => {
     const end = wide.matches
@@ -150,6 +151,7 @@ export function initStory(getDemo: () => Demo): { goTo(index: number): void } {
       story.dataset.step = String(step);
       if (entered) {
         activePanel().style.translate = '';
+        notice.style.translate = '';
         pan = 0;
         held = null;
         panTo = clamp((progress - 0.3) / 0.6) * Number(index > 0);
@@ -186,6 +188,7 @@ export function initStory(getDemo: () => Demo): { goTo(index: number): void } {
 
   let queued = false;
   let lastFrame = 0;
+  let lastY = window.scrollY;
   const request = (): void => {
     if (queued) return;
     queued = true;
@@ -197,6 +200,7 @@ export function initStory(getDemo: () => Demo): { goTo(index: number): void } {
     const ease = 1 - Math.exp(-Math.min(100, Math.max(16, now - lastFrame)) / 65);
     lastFrame = now;
     const y = window.scrollY;
+    lastY = y;
     if (room.matches) {
       updateStory(y);
       // O aparelho persegue a rolagem em vez de saltar junto com cada toque da roda do mouse.
@@ -212,6 +216,7 @@ export function initStory(getDemo: () => Demo): { goTo(index: number): void } {
         const settle = calm.matches || Math.abs(panGap) < 0.5;
         pan += settle ? panGap : panGap * ease;
         activePanel().style.translate = `0 ${-pan}px`;
+        notice.style.translate = `0 ${pan}px`; // o aviso fica no topo da tela, como no celular
         if (!settle) request();
       }
     }
@@ -224,7 +229,7 @@ export function initStory(getDemo: () => Demo): { goTo(index: number): void } {
     if (!room.matches) {
       pan = 0;
       held = null;
-      panels.forEach((panel) => (panel.style.translate = ''));
+      [...panels, notice].forEach((el) => (el.style.translate = ''));
     }
     const y = window.scrollY;
     const spanOf = (el: Element): Span => {
@@ -249,8 +254,14 @@ export function initStory(getDemo: () => Demo): { goTo(index: number): void } {
   window.addEventListener('resize', measure);
   demoBox.addEventListener('focusin', (event) => {
     const control = event.target as HTMLElement;
-    if (!room.matches || !activePanel().contains(control) || !control.matches(':focus-visible'))
-      return;
+    const panel = activePanel();
+    if (!room.matches || !panel.contains(control) || !control.matches(':focus-visible')) return;
+    // Para mostrar o controle, o navegador rola a página, e a história andaria sozinha: volta ao ponto de antes.
+    // Só quando a pessoa já estava no celular; vindo de outra parte da página, a rolagem é necessária.
+    if (demoBox.contains(event.relatedTarget as Node | null)) {
+      window.scrollTo({ top: lastY, behavior: 'instant' });
+    }
+    if (control === panel) return;
     const box = control.getBoundingClientRect();
     const frame = phone.getBoundingClientRect();
     const below = box.bottom + 20 - Math.min(frame.bottom, window.innerHeight);
