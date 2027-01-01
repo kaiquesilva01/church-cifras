@@ -297,7 +297,7 @@ Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 - Presença (#197): cada função é respondida uma vez (as Rules só aceitam sair de `pending`); para mudar, um admin remove e adiciona a pessoa de novo. Remover e desfazer também volta a pendente. Só a tela impede responder depois da data; as Rules não conferem. Se o servidor recusa a resposta porque a escala mudou, a tela relê e diz o que vale. Os contadores contam atribuições, não pessoas (quem serve em duas funções conta duas vezes), incluem quem saiu do ministério, deixam de fora função excluída e custam uma leitura por função e por pessoa escalada nas escalas futuras a cada abertura da aba Agenda. Ver ou responder a presença exige conexão.
 - Agenda (#194): a Busca com o filtro Tudo (músicas, cantores e Harpa juntos) saiu; a Início tem Músicas, Cantores, Harpa e "Na letra", e `/busca` antigo cai em `/`. A lista mostra todas as escalas, inclusive as passadas, em ordem crescente (a confirmar com o dono do produto). Título e horário não se editam pela interface, embora a Rule já permita ao admin; a data é imutável.
 - Os PDFs reais do acervo não vão para o git (letras com direitos autorais; repositório público). A CI usa PDFs sintéticos; a amostra real é pequena, então a importação em lote serve de teste em massa.
-- Busca e extração de cifra do Cifra Club rodam no navegador, pelo Jina Reader (`r.jina.ai`, modo HTML): serviço gratuito de terceiros, sem contrato nem chave, e ponto único de falha hoje (os quatro proxies HTML de reserva da extração não funcionam). A busca depende do formato da página de busca do Cifra Club, que pode mudar sem aviso.
+- Busca de cifra do Cifra Club roda no navegador direto contra a API pública do Solr deles (`solr.sscdn.co/cc/c7/`, CORS liberado para qualquer origem, sem proxy): é a mesma API que a caixa de busca do próprio site usa. A página `/?q=` do Cifra Club não serve para isso: sempre devolve a mesma vitrine fixa de "músicas em alta", sem relação com a consulta, para tráfego automatizado. Extração da página escolhida roda pelo Jina Reader (`r.jina.ai`, modo HTML): serviço gratuito de terceiros, sem contrato nem chave, e ponto único de falha hoje (os quatro proxies HTML de reserva não funcionam). Os dois (Solr e formato da página de busca/extração do Cifra Club) podem mudar sem aviso.
 
 ### Pendências abertas
 
@@ -308,7 +308,7 @@ Anti-objetivos que valem em qualquer entrega (falham mesmo que "funcione"):
 - Avisos (push, #85): a tela fica na aba Mais (#99) e só aparece com `VITE_FIREBASE_MESSAGING_SENDER_ID` e `VITE_FIREBASE_VAPID_KEY` no build (`apps/web/src/lib/env.ts`).
 - Roteiro de teste no celular do metrônomo (#159), da aba Banda (#160) e da aba Metrônomo (#166) pendentes.
 - Passos manuais únicos de `deploy.md`: TTL e índice de `setlists` (§10), job do Cloud Scheduler e `setlistUsage` sem TTL (§11), autorizar o domínio e o CORS do site de teste (§13), job do Cloud Scheduler dos lembretes e teste no aparelho do ensaio (§16), índices de grupo e conferência do pacote de ministérios (§19).
-- Termos de uso e `robots.txt` do Cifra Club ainda não verificados (R8): cobre busca e extração; precisa estar resolvido antes do release, fora desta entrega.
+- Termos de uso e `robots.txt` do Cifra Club ainda não verificados (R8): cobre a extração da página escolhida (via Jina); a busca usa a API pública do Solr deles, feita para ser chamada de qualquer origem. Precisa estar resolvido antes do release, fora desta entrega.
 
 ### Divergências entre spec e código (o código vale)
 

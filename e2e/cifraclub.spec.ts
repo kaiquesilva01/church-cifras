@@ -1,16 +1,15 @@
 import { expect, signInAs, test } from './fixtures/app';
 import { lettersTag } from './fixtures/names';
 import { seedSong } from './fixtures/emulator';
-import { rscSearchPage } from '../packages/chords/src/__tests__/cifraclubSearchFixtures';
+import { solrSearchPage } from '../packages/chords/src/__tests__/cifraclubSearchFixtures';
 import type { Page, Route } from '@playwright/test';
 
 // Importação do Cifra Club (#215) na tela "Nova cifra". Toda a rede externa é interceptada:
-// a busca e a extração passam pelo Jina (r.jina.ai), que aqui é sempre uma resposta falsa, e os
-// proxies públicos de fallback são abortados. Nenhuma requisição sai para o Cifra Club de verdade.
-// Os nomes das músicas e dos cantores são inventados, com tag aleatória, e a letra é sintética.
+// a busca vai direto ao Solr (solr.sscdn.co, CORS aberto), e a extração da página passa pelo Jina
+// (r.jina.ai); as duas são sempre uma resposta falsa aqui, e os proxies públicos de fallback da
+// extração são abortados. Nenhuma requisição sai para o Cifra Club de verdade. Os nomes das músicas
+// e dos cantores são inventados, com tag aleatória, e a letra é sintética.
 
-const JINA = 'https://r.jina.ai/';
-const CIFRA = 'https://www.cifraclub.com.br/';
 const LYRIC = 'Vento leve pela janela';
 const PARTIAL_MESSAGE = 'Algumas informações não vieram da página: confira título, cantor e tom.';
 
@@ -63,19 +62,29 @@ const htmlResponse = (body: string) => ({
   body,
 });
 
-/** Intercepta toda a rede do Cifra Club: o Jina é respondido pelo `mock` (que pode mudar no meio do teste). */
+const jsonResponse = (body: string) => ({
+  status: 200,
+  contentType: 'application/json; charset=utf-8',
+  // O Solr de verdade já libera CORS para qualquer origem (sem cabeçalho customizado no pedido).
+  headers: { 'access-control-allow-origin': '*' },
+  body,
+});
+
+/** Intercepta toda a rede do Cifra Club: Solr (busca) e Jina (extração) respondidos pelo `mock`. */
 async function mockCifraClub(page: Page, mock: Mock): Promise<Mock> {
   // Os fallbacks (allorigins, codetabs, corsproxy) nunca podem sair para a rede de verdade.
   await page.route(/allorigins\.win|codetabs\.com|corsproxy\.io/, (route: Route) => route.abort());
   await page.route(
+    (url) => url.hostname === 'solr.sscdn.co',
+    async (route: Route) => {
+      if (mock.search === 'error') return route.abort();
+      const docs = mock.search === 'empty' ? [] : mock.songs.map(toSolrDoc);
+      return route.fulfill(jsonResponse(solrSearchPage(docs)));
+    },
+  );
+  await page.route(
     (url) => url.hostname === 'r.jina.ai',
     async (route: Route) => {
-      const target = route.request().url().slice(JINA.length);
-      if (target.startsWith(`${CIFRA}?q=`)) {
-        if (mock.search === 'error') return route.abort();
-        const songs = mock.search === 'empty' ? [] : mock.songs.map(toRsc);
-        return route.fulfill(htmlResponse(rscSearchPage(songs)));
-      }
       if (mock.page === 'error') return route.abort();
       return route.fulfill(htmlResponse(mock.html));
     },
@@ -83,14 +92,9 @@ async function mockCifraClub(page: Page, mock: Mock): Promise<Mock> {
   return mock;
 }
 
-/** Entrada no formato do payload RSC do Cifra Club (`{id, name, url, artist: {id, name, url}}`). */
-function toRsc(entry: Entry, index: number) {
-  return {
-    id: index + 1,
-    name: entry.title,
-    url: entry.slug,
-    artist: { id: index + 101, name: entry.artist, url: entry.artistSlug },
-  };
+/** Entrada no formato do doc de busca do Solr (`{txt, url, art, dns}`). */
+function toSolrDoc(entry: Entry) {
+  return { txt: entry.title, url: entry.slug, art: entry.artist, dns: entry.artistSlug };
 }
 
 /** Campo visível com esse rótulo (as duas abas ficam montadas; a inativa está em `hidden`). */
