@@ -5,6 +5,7 @@ import { copyItems, defaultKeyFor, newItemId } from './items';
 const song = (
   keys: SongSummary['keys'],
   handmadeKeys: SongSummary['handmadeKeys'],
+  handmadePdfKeys?: SongSummary['handmadePdfKeys'],
 ): SongSummary => ({
   id: 's',
   title: 'T',
@@ -13,6 +14,7 @@ const song = (
   artistName: 'A',
   keys,
   handmadeKeys,
+  ...(handmadePdfKeys !== undefined ? { handmadePdfKeys } : {}),
 });
 
 describe('items', () => {
@@ -39,5 +41,21 @@ describe('items', () => {
     expect(defaultKeyFor(song(['C', 'D'], ['D']))).toBe('D');
     expect(defaultKeyFor(song(['E', 'F'], []))).toBe('E');
     expect(defaultKeyFor(song([], []))).toBeNull();
+  });
+
+  it('defaultKeyFor prefers a handmade PDF key over a text key', () => {
+    expect(defaultKeyFor(song(['G', 'A'], ['A', 'G'], ['G']))).toBe('G');
+  });
+
+  it('defaultKeyFor falls back to handmadeKeys when only text keys exist', () => {
+    expect(defaultKeyFor(song(['A'], ['A'], []))).toBe('A');
+  });
+
+  it('defaultKeyFor uses handmadeKeys when handmadePdfKeys is missing (old song)', () => {
+    expect(defaultKeyFor(song(['C', 'G'], ['G', 'C']))).toBe('G');
+  });
+
+  it('defaultKeyFor falls back to keys[0] when there are no handmade keys', () => {
+    expect(defaultKeyFor(song(['E'], [], []))).toBe('E');
   });
 });

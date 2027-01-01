@@ -64,6 +64,11 @@ export interface CatalogApi {
     storagePath: string,
     chordCount: number,
   ): Promise<void>;
+  /** Troca um tom gerado (writer overlay) por um arranjo de texto feito à mão (callable `replaceArrangementText`). */
+  replaceTextArrangement(
+    songId: string,
+    input: Omit<NewTextArrangementInput, 'lyrics'>,
+  ): Promise<void>;
   /** Admin: corrige título/cantor (callable `updateSongMeta`); não altera PDFs. */
   updateSongMeta(songId: string, input: { title: string; artistName: string }): Promise<void>;
   /** Admin de ministério ou da app: grava o BPM (40 a 220); `null` apaga (callable `updateSongBpm`). */
@@ -92,6 +97,9 @@ export function toSongSummary(id: string, data: Record<string, unknown>): SongSu
     artistName: String(data.artistName ?? ''),
     keys: toKeys(data.keys),
     handmadeKeys: toKeys(data.handmadeKeys),
+    ...(data.handmadePdfKeys !== undefined
+      ? { handmadePdfKeys: toKeys(data.handmadePdfKeys) }
+      : {}),
     ...(isValidBpm(data.bpm) ? { bpm: data.bpm } : {}),
   };
 }
@@ -341,6 +349,14 @@ export function createCatalogApi({
     },
     replaceArrangement: async (songId, key, storagePath, chordCount) => {
       await call('replaceArrangement', { songId, key, storagePath, chordCount });
+    },
+    replaceTextArrangement: async (songId, input) => {
+      await call('replaceArrangementText', {
+        songId,
+        key: input.key,
+        text: input.text,
+        chordCount: input.chordCount,
+      });
     },
     updateSongMeta: async (songId, { title, artistName }) => {
       await call('updateSongMeta', { songId, title, artistName });

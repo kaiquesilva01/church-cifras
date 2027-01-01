@@ -102,6 +102,7 @@ export function fakeCatalogApi(
     createSongWithTextArrangement: vi.fn(() => Promise.resolve('new-id')),
     addTextArrangement: vi.fn(() => Promise.resolve()),
     replaceArrangement: vi.fn(() => Promise.resolve()),
+    replaceTextArrangement: vi.fn(() => Promise.resolve()),
     createGeneratedArrangement: vi.fn(() => Promise.resolve()),
     updateSongMeta: vi.fn(() => Promise.resolve()),
     updateSongBpm: vi.fn(() => Promise.resolve()),
