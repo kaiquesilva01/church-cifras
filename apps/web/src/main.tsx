@@ -19,6 +19,7 @@ import './ui/redesign-access.css';
 import './ui/redesign-ministries.css';
 import './ui/redesign-metronome.css';
 import './ui/redesign-agenda.css';
+import './ui/redesign-onboarding.css';
 
 const storage = getSessionStorage(window);
 installPreloadErrorReload(window, storage);

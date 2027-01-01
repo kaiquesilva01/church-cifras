@@ -36,12 +36,13 @@ export function newAccount(label: string): Account {
 /**
  * Signs in through the real Google popup of the Auth emulator: "Add new account", fill the form,
  * submit. Waits until the app shows the signed-in bottom bar (`'nav'`, the default) or, for an
- * account without a ministry, the entry screen (`'access'`).
+ * account without a ministry, the entry screen (`'access'`). `'nav'` skips the first-access
+ * onboarding if the account still has it; `'onboarding'` stops there; `'nav-only'` never expects it.
  */
 export async function signInWithPopup(
   page: Page,
   account: Account,
-  wait: 'nav' | 'access' = 'nav',
+  wait: 'nav' | 'access' | 'onboarding' | 'nav-only' = 'nav',
 ): Promise<void> {
   // Any sign-in may be the first of the run (the projects share one worker): the team must exist.
   await ensureHajaluz();
@@ -65,7 +66,17 @@ export async function signInWithPopup(
   if (wait === 'access') {
     await expect(page.getByRole('heading', { name: 'Escolha seu ministério' })).toBeVisible();
   } else {
-    await expect(page.getByRole('navigation', { name: 'Principal' })).toBeVisible();
+    const nav = page.getByRole('navigation', { name: 'Principal' });
+    const welcome = page.getByRole('heading', { name: 'Tudo do louvor em um só app' });
+    if (wait === 'onboarding') {
+      await expect(welcome).toBeVisible();
+      return;
+    }
+    if (wait === 'nav') {
+      await expect(nav.or(welcome)).toBeVisible();
+      if (await welcome.isVisible()) await page.getByRole('button', { name: 'Pular' }).click();
+    }
+    await expect(nav).toBeVisible();
   }
 }
 

@@ -62,6 +62,7 @@ describe('pwa options', () => {
         '**/assets/UploadRoute-*',
         '**/assets/ImportRoute-*',
         '**/assets/ViewerRoute-*',
+        '**/assets/OnboardingFlow-*',
         '**/assets/messaging-*',
       ]),
     );

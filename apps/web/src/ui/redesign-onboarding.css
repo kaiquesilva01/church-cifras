@@ -1,0 +1,225 @@
+/* Onboarding do primeiro acesso (issue 280): uma coluna, ações sempre na base. */
+.onb {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 560px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: calc(8px + env(safe-area-inset-top)) 20px 0;
+  color: var(--color-text);
+  animation: onb-in 240ms ease-out;
+}
+.onb .screen-title:focus {
+  outline: none;
+}
+.onb-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.onb-link {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.onb-top .onb-link {
+  margin-inline: -12px;
+}
+.onb-link:focus-visible,
+.onb .btn:focus-visible,
+.onb-row:focus-visible {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: 2px;
+}
+.onb-row:focus-visible {
+  outline-offset: -2px;
+}
+.onb-track {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.onb-bar {
+  flex: 1;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--color-track);
+}
+.onb-bar.is-on {
+  background: var(--color-accent-text);
+}
+.onb-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+}
+.onb-actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 0 calc(12px + env(safe-area-inset-bottom));
+  background: var(--color-bg);
+}
+.onb-actions .btn-primary {
+  min-height: 46px;
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.onb-ministry {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--color-accent-border);
+  border-radius: 24px;
+  background: var(--color-surface);
+}
+.onb-eyebrow.onb-eyebrow {
+  padding: 0;
+}
+.onb-features {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.onb-features li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.onb-row {
+  text-decoration: none;
+}
+.onb-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.onb-group legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+.onb-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  gap: 8px;
+}
+.onb-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 12px;
+  background: var(--color-surface);
+  cursor: pointer;
+  transition: background-color 160ms;
+}
+.onb-option input {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--color-accent-text);
+}
+.onb-option .equipe-icone {
+  flex-shrink: 0;
+  width: 32px;
+}
+.onb-option:has(input:checked) {
+  border-color: var(--color-accent-text);
+  background: var(--color-accent-soft);
+}
+.onb-option:has(input:focus-visible) {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: 2px;
+}
+.onb-option-name {
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.onb-note {
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  background: var(--color-surface);
+  font-size: 15px;
+  line-height: 22px;
+}
+.onb-steps {
+  padding-left: 36px;
+}
+.onb-ok {
+  margin: 0;
+  color: var(--color-success);
+  font-weight: 700;
+}
+/* Espera: centralizada, com barra que corre enquanto a conta é lida. */
+.onb-loading {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.onb-loading-text {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+.onb-loading-track {
+  position: relative;
+  width: 160px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-track);
+}
+.onb-loading-track::after {
+  position: absolute;
+  inset: 0 60% 0 0;
+  border-radius: 999px;
+  background: var(--color-accent-text);
+  content: '';
+  animation: onb-run 1.2s ease-in-out infinite alternate;
+}
+@keyframes onb-run {
+  to {
+    transform: translateX(150%);
+  }
+}
+@keyframes onb-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .onb,
+  .onb-loading-track::after {
+    animation: none;
+  }
+  .onb-option {
+    transition: none;
+  }
+}
