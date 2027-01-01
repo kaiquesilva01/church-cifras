@@ -54,6 +54,13 @@ describe('pwa options', () => {
     const workbox = pwaOptions.workbox!;
     expect(workbox.navigateFallback).toBe('/index.html');
     expect(workbox.navigateFallbackDenylist?.some((r) => r.test('/__/auth/handler'))).toBe(true);
+    for (const path of ['/conhecer', '/conhecer/', '/conhecer?a=1']) {
+      expect(
+        workbox.navigateFallbackDenylist?.some((r) => r.test(path)),
+        path,
+      ).toBe(true);
+    }
+    expect(workbox.navigateFallbackDenylist?.some((r) => r.test('/conhecerx'))).toBe(false);
     expect(workbox.globPatterns!.join(' ')).not.toMatch(/ttf|pdf/);
     expect(workbox.globIgnores).toEqual(
       expect.arrayContaining([
@@ -62,6 +69,7 @@ describe('pwa options', () => {
         '**/assets/UploadRoute-*',
         '**/assets/ImportRoute-*',
         '**/assets/ViewerRoute-*',
+        '**/assets/conhecer-*',
         '**/assets/OnboardingFlow-*',
         '**/assets/messaging-*',
       ]),

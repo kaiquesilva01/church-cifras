@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { loadEnv } from 'vite';
@@ -7,12 +8,14 @@ import { appVersionPlugin } from './build/appVersion';
 import { createPwaOptions, cacheEmulatorStorage } from './build/pwaConfig';
 import { messagingSwPlugin } from './build/messagingSw';
 import { lazyChunks } from './build/lazyChunks';
+import { landingPlugin } from './build/landing';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   return {
     plugins: [
       react(),
+      landingPlugin(),
       preloadHints(['bootstrap', 'firebase-core']),
       appVersionPlugin(process.env.VITE_APP_VERSION || 'dev'),
       VitePWA(
@@ -23,6 +26,11 @@ export default defineConfig(({ mode }) => {
     ],
     build: {
       rolldownOptions: {
+        // O app e a landing page são páginas separadas: a landing não carrega React nem Firebase.
+        input: {
+          index: resolve(import.meta.dirname, 'index.html'),
+          conhecer: resolve(import.meta.dirname, 'conhecer/index.html'),
+        },
         output: {
           // Stable chunk names: the heavy libraries get long-lived cache entries and show up by name.
           codeSplitting: {

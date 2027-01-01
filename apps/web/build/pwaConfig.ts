@@ -40,6 +40,9 @@ export const isPadObjectRequest = (
 ): boolean => method === 'GET' && padObjectPattern(includeEmulator, emulatorHost).test(url.href);
 export const isFontRequest = (url: URL): boolean => FONT_PATTERN.test(url.pathname);
 
+/** `/conhecer`, com ou sem barra, e com parâmetros (o Workbox testa caminho + busca). */
+export const LANDING_PATTERN = /^\/conhecer(?:[/?]|$)/;
+
 export const PDF_CACHE = 'cifras-pdfs';
 export const PAD_CACHE = 'cifras-pads';
 
@@ -94,6 +97,8 @@ export const createPwaOptions = (
       '**/assets/UploadRoute-*',
       '**/assets/ImportRoute-*',
       '**/assets/ViewerRoute-*',
+      // Landing page: quem usa o app não precisa dela.
+      '**/assets/conhecer-*',
       // Uma vez por conta: quem já concluiu não baixa.
       '**/assets/OnboardingFlow-*',
       // Tiny modules that only export a font URL: the TTFs themselves are runtime cached.
@@ -104,7 +109,8 @@ export const createPwaOptions = (
       '**/assets/messaging-*',
     ],
     navigateFallback: '/index.html',
-    navigateFallbackDenylist: [/^\/__\//],
+    // A landing page é um arquivo próprio: sem isto, quem já tem o app receberia o index.html do app.
+    navigateFallbackDenylist: [/^\/__\//, LANDING_PATTERN],
     cleanupOutdatedCaches: true,
     runtimeCaching: [
       {
