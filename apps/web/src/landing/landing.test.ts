@@ -6,6 +6,7 @@ import { fillSite, LANDING_SITE, themeTokens } from '../../build/landing';
 import { THEME_KEY } from '../lib/theme';
 import { initDemo, type Demo } from './demo';
 import { createPad, LOOP_S, loopStart, rateFor } from './pad';
+import { createSound } from './sound';
 import { stepAt } from './story';
 
 const read = (file: string) => readFileSync(resolve(import.meta.dirname, file), 'utf8');
@@ -214,20 +215,28 @@ describe('culto de exemplo', () => {
       'AudioContext',
       class {
         state = 'running';
-        currentTime = 0;
+        get currentTime() {
+          return performance.now() / 1000;
+        }
         resume = () => Promise.resolve();
-        decodeAudioData = () =>
-          Promise.resolve({
-            numberOfChannels: 1,
-            sampleRate: 100,
-            getChannelData: () => new Float32Array(2110),
-          });
+        close = () => Promise.resolve();
         createGain = () => ({ gain, connect: vi.fn() });
         createBufferSource = () => {
           const playbackRate = { value: 1 };
           rates.push(playbackRate);
           return { playbackRate, connect: (n: unknown) => n, start: vi.fn(), stop: stopped };
         };
+      },
+    );
+    vi.stubGlobal(
+      'OfflineAudioContext',
+      class {
+        decodeAudioData = () =>
+          Promise.resolve({
+            numberOfChannels: 1,
+            sampleRate: 100,
+            getChannelData: () => new Float32Array(2110),
+          });
       },
     );
     const fetched = vi.fn().mockResolvedValueOnce({ ok: false });
@@ -239,11 +248,11 @@ describe('culto de exemplo', () => {
       within(document.getElementById('pads')!).getByRole('radio', { name });
     expect(fetched).not.toHaveBeenCalled();
     fireEvent.click(tone('C'));
-    expect(await screen.findByText('Não foi possível tocar o pad. Tente de novo.')).toBeVisible();
+    expect(await screen.findByText('O pad não abriu. Toque de novo.')).toBeVisible();
 
     fireEvent.click(tone('C'));
     await vi.waitFor(() => expect(rates.at(-1)?.value).toBeCloseTo(rateFor('C')));
-    fireEvent.click(screen.getByRole('button', { name: 'Parar pad' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Parar pad' }));
     expect(stopped).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Tocar pad' }));
@@ -257,7 +266,12 @@ describe('culto de exemplo', () => {
     vi.stubGlobal(
       'AudioContext',
       class {
+        state = 'running';
+        get currentTime() {
+          return performance.now() / 1000;
+        }
         resume = () => Promise.resolve();
+        close = () => Promise.resolve();
       },
     );
     const fails: (() => void)[] = [];
@@ -265,7 +279,7 @@ describe('culto de exemplo', () => {
       'fetch',
       () => new Promise((_r, reject) => void fails.push(() => reject(new Error()))),
     );
-    const pad = createPad();
+    const pad = createPad(createSound(() => undefined));
     const old = pad.play('A');
     pad.stop();
     const fresh = pad.play('A');
@@ -278,24 +292,27 @@ describe('culto de exemplo', () => {
     vi.stubGlobal(
       'AudioContext',
       class {
+        state = 'suspended';
+        currentTime = 0;
         resume = () => Promise.reject(new Error('blocked'));
         close = () => Promise.resolve();
       },
     );
     fireEvent.click(tab('Metrônomo'));
     fireEvent.click(screen.getByRole('button', { name: 'Tocar com som' }));
-    expect(await screen.findByText('Não foi possível tocar o som neste aparelho.')).toBeVisible();
+    expect(
+      await screen.findByText('O som não abriu. Toque de novo.', {}, { timeout: 6000 }),
+    ).toBeVisible();
     expect(screen.getByRole('button', { name: 'Tocar com som' })).toBeVisible();
-  });
+  }, 10_000);
 
   it('para o som ao sair do metrônomo, mesmo se ele ainda estava começando', async () => {
-    // O sino e o metrônomo abrem cada um o seu canal: libera todos os que esperam.
-    const waiting: (() => void)[] = [];
-    const allow = (): void => waiting.splice(0).forEach((done) => done());
-    const close = vi.fn(() => Promise.resolve());
+    const clicks = vi.fn();
+    const silenced = vi.fn();
     const node = () => ({
       connect: (next: unknown) => next,
-      start: vi.fn(),
+      disconnect: silenced,
+      start: clicks,
       stop: vi.fn(),
       frequency: {},
       gain: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
@@ -303,25 +320,27 @@ describe('culto de exemplo', () => {
     vi.stubGlobal(
       'AudioContext',
       class {
-        currentTime = 0;
-        resume = () => new Promise<void>((done) => void waiting.push(done));
+        state = 'running';
+        get currentTime() {
+          return performance.now() / 1000;
+        }
+        resume = () => Promise.resolve();
+        close = () => Promise.resolve();
         createOscillator = node;
         createGain = node;
-        close = close;
       },
     );
     fireEvent.click(tab('Metrônomo'));
     fireEvent.click(screen.getByRole('button', { name: 'Tocar com som' }));
     fireEvent.click(tab('Escala'));
-    allow();
-    await vi.waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(silenced).toHaveBeenCalledTimes(1));
 
     fireEvent.click(tab('Metrônomo'));
     fireEvent.click(screen.getByRole('button', { name: 'Tocar com som' }));
-    allow();
     await vi.waitFor(() => expect(document.querySelector('#tempos .on')).not.toBeNull());
+    expect(clicks).toHaveBeenCalled();
     fireEvent.click(tab('Escala'));
-    expect(close).toHaveBeenCalledTimes(2);
+    expect(silenced).toHaveBeenCalledTimes(2);
     expect(document.querySelector('#tempos .on')).toBeNull();
   });
 });

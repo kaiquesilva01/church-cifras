@@ -1,6 +1,6 @@
 import { KEY_OPTIONS } from '@cifras/chords/src/keys';
-import { requestPlaybackAudioSession } from '../audio/playbackSession';
 import clipUrl from './audio/pad-demo.m4a?url';
+import type { Sound } from './sound';
 
 /** O trecho é um só, gravado em F#, no meio da escala: cada tom muda no máximo 6 semitons. */
 const CLIP_KEY = 'F#';
@@ -44,17 +44,18 @@ export interface PadPlayer {
 }
 
 /** Pad da demonstração. Só baixa o trecho no primeiro toque. */
-export function createPad(): PadPlayer {
-  let ctx: AudioContext | null = null;
+export function createPad(sound: Sound): PadPlayer {
   let clip: Promise<{ buffer: AudioBuffer; start: number }> | null = null;
-  let voice: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
+  let voice: { ctx: AudioContext; source: AudioBufferSourceNode; gain: GainNode } | null = null;
   let attempt = 0;
 
-  const load = (audio: AudioContext) =>
+  const load = () =>
     (clip ??= (async () => {
       const response = await fetch(clipUrl);
       if (!response.ok) throw new Error('pad-unavailable');
-      const buffer = await audio.decodeAudioData(await response.arrayBuffer());
+      // Decodifica fora do canal de som: serve para qualquer canal, mesmo que este seja trocado.
+      const decoder = new OfflineAudioContext(2, 1, 44100);
+      const buffer = await decoder.decodeAudioData(await response.arrayBuffer());
       const channels = Array.from({ length: buffer.numberOfChannels }, (_, i) =>
         buffer.getChannelData(i),
       );
@@ -65,8 +66,8 @@ export function createPad(): PadPlayer {
     }));
 
   const release = (): void => {
-    if (!voice || !ctx) return;
-    const { source, gain } = voice;
+    if (!voice) return;
+    const { ctx, source, gain } = voice;
     voice = null;
     gain.gain.cancelScheduledValues(ctx.currentTime);
     gain.gain.setTargetAtTime(0, ctx.currentTime, FADE_OUT_S / 4);
@@ -76,11 +77,9 @@ export function createPad(): PadPlayer {
   return {
     async play(key) {
       const mine = ++attempt;
-      requestPlaybackAudioSession(); // no iPhone, toca mesmo no modo silencioso, como no app
-      const audio = (ctx ??= new AudioContext());
       let timer: ReturnType<typeof setTimeout> | undefined;
       const ready = await Promise.race([
-        Promise.all([load(audio), audio.resume()]).then(([loaded]) => loaded),
+        Promise.all([sound.start(), load()]),
         new Promise<never>((_resolve, reject) => {
           timer = setTimeout(() => reject(new Error('pad-timeout')), START_TIMEOUT_MS);
         }),
@@ -91,7 +90,7 @@ export function createPad(): PadPlayer {
         })
         .finally(() => clearTimeout(timer));
       if (!ready || mine !== attempt) return;
-      const { buffer, start } = ready;
+      const [audio, { buffer, start }] = ready;
       release();
       const source = audio.createBufferSource();
       const gain = audio.createGain();
@@ -104,7 +103,7 @@ export function createPad(): PadPlayer {
       gain.gain.setTargetAtTime(1, audio.currentTime, FADE_IN_S / 3);
       source.connect(gain).connect(audio.destination);
       source.start(0, start);
-      voice = { source, gain };
+      voice = { ctx: audio, source, gain };
     },
     stop() {
       attempt += 1;

@@ -1,9 +1,8 @@
-import { requestPlaybackAudioSession } from '../audio/playbackSession';
 import { clickSpec } from '../metronome/clickSpec';
+import type { Sound } from './sound';
 
 const LOOKAHEAD_S = 0.1;
 const TICK_MS = 25;
-const START_TIMEOUT_MS = 1500;
 
 export interface Click {
   setBpm(bpm: number): void;
@@ -11,24 +10,14 @@ export interface Click {
 }
 
 /** Clique da demonstração, em 4/4. Rejeita se o aparelho não liberar o som. */
-export async function startClick(bpm: number, onBeat: (beat: number) => void): Promise<Click> {
-  requestPlaybackAudioSession(); // no iPhone, toca mesmo no modo silencioso, como no app
-  const ctx = new AudioContext();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    await Promise.race([
-      ctx.resume(),
-      new Promise((_resolve, reject) => {
-        timer = setTimeout(() => reject(new Error('audio-blocked')), START_TIMEOUT_MS);
-      }),
-    ]);
-  } catch (error) {
-    void ctx.close().catch(() => undefined);
-    throw error;
-  } finally {
-    clearTimeout(timer);
-  }
-
+export async function startClick(
+  sound: Sound,
+  bpm: number,
+  onBeat: (beat: number) => void,
+): Promise<Click> {
+  const ctx = await sound.start();
+  const out = ctx.createGain(); // desligar esta saída cala também o clique já agendado
+  out.connect(ctx.destination);
   const lights = new Set<ReturnType<typeof setTimeout>>();
   let beat = 0;
   let next = ctx.currentTime + 0.05;
@@ -42,7 +31,7 @@ export async function startClick(bpm: number, onBeat: (beat: number) => void): P
       osc.frequency.value = spec.freq;
       gain.gain.setValueAtTime(spec.peak, next);
       gain.gain.exponentialRampToValueAtTime(0.001, next + spec.decay);
-      osc.connect(gain).connect(ctx.destination);
+      osc.connect(gain).connect(out);
       osc.start(next);
       osc.stop(next + spec.decay);
 
@@ -69,7 +58,7 @@ export async function startClick(bpm: number, onBeat: (beat: number) => void): P
     stop() {
       clearInterval(loop);
       lights.forEach(clearTimeout);
-      void ctx.close().catch(() => undefined);
+      out.disconnect();
     },
   };
 }

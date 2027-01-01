@@ -3,6 +3,7 @@ import { KEY_OPTIONS, parseKey } from '@cifras/chords/src/keys';
 import { createBell } from './bell';
 import { startClick, type Click } from './click';
 import { createPad } from './pad';
+import { createSound } from './sound';
 
 const BASE_KEY = 'G';
 const SHEET_KEYS = ['G', 'A', 'C', 'D', 'E'];
@@ -59,6 +60,13 @@ export function initDemo(onPick?: (index: number) => void, doc: Document = docum
     byId('aviso').textContent = text;
   };
 
+  // Um canal de som para tudo. Se o aparelho o interrompe, os botões voltam a dizer a verdade.
+  const audio = createSound(() => {
+    stop();
+    stopPad();
+    showSound(false);
+  });
+
   // Metrônomo
   const play = byId<HTMLButtonElement>('tocar');
   const bpm = byId<HTMLInputElement>('bpm');
@@ -80,7 +88,7 @@ export function initDemo(onPick?: (index: number) => void, doc: Document = docum
     soundError.textContent = '';
     play.textContent = 'Parar';
     try {
-      const started = await startClick(Number(bpm.value), (beat) =>
+      const started = await startClick(audio, Number(bpm.value), (beat) =>
         beats.forEach((el, i) => el.classList.toggle('on', i === beat)),
       );
       if (mine !== attempt) return started.stop();
@@ -89,7 +97,7 @@ export function initDemo(onPick?: (index: number) => void, doc: Document = docum
     } catch {
       if (mine !== attempt) return;
       stop();
-      soundError.textContent = 'Não foi possível tocar o som neste aparelho.';
+      soundError.textContent = 'O som não abriu. Toque de novo.';
     }
   };
   play.addEventListener('click', () => {
@@ -101,13 +109,13 @@ export function initDemo(onPick?: (index: number) => void, doc: Document = docum
     click?.setBpm(Number(bpm.value));
   });
   doc.addEventListener('visibilitychange', () => {
-    if (!doc.hidden) return;
+    if (!doc.hidden) return void audio.check();
     stop();
     stopPad();
   });
 
   // Pad: tocar num tom liga; no mesmo tom de novo, ou no botão, desliga.
-  const pad = createPad();
+  const pad = createPad(audio);
   const padButton = byId<HTMLButtonElement>('tocar-pad');
   const padError = byId('pad-erro');
   let padKey = '';
@@ -119,13 +127,15 @@ export function initDemo(onPick?: (index: number) => void, doc: Document = docum
   const playPad = async (key: string): Promise<void> => {
     padKey = key;
     padError.textContent = '';
-    padButton.textContent = 'Parar pad';
+    // Na internet lenta o trecho demora: sem isto, parece que o pad não funcionou.
+    padButton.textContent = 'Carregando pad…';
     try {
       await pad.play(key);
+      if (padKey === key) padButton.textContent = 'Parar pad';
     } catch {
       if (padKey !== key) return;
       stopPad();
-      padError.textContent = 'Não foi possível tocar o pad. Tente de novo.';
+      padError.textContent = 'O pad não abriu. Toque de novo.';
     }
   };
   padButton.addEventListener('click', () => {
@@ -199,14 +209,16 @@ export function initDemo(onPick?: (index: number) => void, doc: Document = docum
   });
 
   // Som do aviso: ligado por padrão, mas o navegador só o libera depois do primeiro toque na página.
-  const bell = createBell();
+  const bell = createBell(audio);
   const sound = byId<HTMLButtonElement>('sino');
   let soundWanted = true;
   const showSound = (on: boolean): void => sound.setAttribute('aria-pressed', String(on));
   // Tenta também ao soltar o dedo: no iPhone, tocar em texto comum não gera `click`, e, se o navegador
   // aceitar o fim de uma rolagem como toque, o som já sai liberado.
   const tryUnlock = (event: Event): void => {
-    if (!soundWanted || sound.contains(event.target as Node)) return;
+    const target = event.target as Element;
+    // O pad e o metrônomo abrem o próprio som no `click`.
+    if (!soundWanted || target.closest?.('#sino, #pads, #tocar-pad, #tocar')) return;
     void bell.unlock().then((ok) => showSound(ok && soundWanted));
   };
   for (const type of ['touchend', 'pointerup', 'click', 'keydown']) {

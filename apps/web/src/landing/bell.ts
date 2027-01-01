@@ -1,3 +1,5 @@
+import type { Sound } from './sound';
+
 /** Sino do aviso, sintetizado: duas notas curtas, sem arquivo de áudio nem som de terceiros. */
 const NOTES = [
   { at: 0, hz: 1318.5 },
@@ -16,20 +18,20 @@ export interface Bell {
   ring(): void;
 }
 
-export function createBell(): Bell {
-  let ctx: AudioContext | null = null;
+export function createBell(sound: Sound): Bell {
   return {
     async unlock() {
       try {
-        ctx ??= new AudioContext();
+        const ctx = sound.open(false);
         if (ctx.state !== 'running') await ctx.resume();
-        return ctx.state === 'running';
+        return sound.live() !== null;
       } catch {
         return false;
       }
     },
     ring() {
-      if (ctx?.state !== 'running') return;
+      const ctx = sound.live();
+      if (!ctx) return;
       for (const note of NOTES) {
         for (const partial of PARTIALS) {
           const start = ctx.currentTime + 0.01 + note.at;

@@ -183,6 +183,30 @@ test('o pad toca um trecho de verdade, baixado só depois do toque', async ({ pa
   await expect(page.locator('#tocar-pad')).toHaveText('Tocar pad');
 });
 
+test('canal de som travado: o pad abre outro e toca', async ({ page }) => {
+  // Imita o iPhone: o primeiro canal diz "running", mas o relógio não anda.
+  await page.addInitScript(() => {
+    const Real = window.AudioContext;
+    let count = 0;
+    window.AudioContext = class extends Real {
+      constructor() {
+        super();
+        count += 1;
+        document.documentElement.dataset.channels = String(count);
+        if (count === 1) Object.defineProperty(this, 'currentTime', { get: () => 0 });
+      }
+    };
+  });
+  await page.goto('/conhecer/');
+  await page.getByRole('tab', { name: 'Pad' }).press('Enter');
+  await page.locator('#tocar-pad').press('Enter');
+  await expect(page.locator('#tocar-pad')).toHaveText('Parar pad');
+  expect(Number(await page.locator('html').getAttribute('data-channels'))).toBeGreaterThanOrEqual(
+    2,
+  );
+  await expect(page.locator('#pad-erro')).toBeEmpty();
+});
+
 test('tela baixa: página corrida, sem celular preso', async ({ page }) => {
   await page.setViewportSize({ width: 740, height: 360 });
   await page.goto('/conhecer/');
