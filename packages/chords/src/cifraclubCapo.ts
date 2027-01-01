@@ -106,3 +106,18 @@ export function removeCapo(input: RemoveCapoInput): RemoveCapoResult | null {
       : input.lines.map((line) => transposeLine(line, semitones, key));
   return { key, semitones, lines, text: lines.map((line) => line.text).join('\n') };
 }
+
+export interface ShapeKeyResult {
+  /** Tom em que os acordes estão escritos (as formas). */
+  shapeKey: Key;
+  /** true: veio do tom do cabeçalho, sem "(com forma de X)". */
+  assumed: boolean;
+}
+
+/** Com "(com forma de X)" no tom -> X (assumed false). Sem a expressão -> headerKey (assumed true). Nada -> null. */
+export function resolveShapeKey(tone: string | null, headerKey: Key | null): ShapeKeyResult | null {
+  const fromTone = shapeKeyFromTone(tone);
+  if (fromTone) return { shapeKey: fromTone, assumed: false };
+  if (headerKey) return { shapeKey: headerKey, assumed: true };
+  return null;
+}

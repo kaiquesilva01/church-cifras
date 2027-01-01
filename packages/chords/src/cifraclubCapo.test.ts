@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { capoSemitones, removeCapo, shapeKeyFromTone, transposeChordText } from './cifraclubCapo';
+import {
+  capoSemitones,
+  removeCapo,
+  resolveShapeKey,
+  shapeKeyFromTone,
+  transposeChordText,
+} from './cifraclubCapo';
 import { formatCifraClub } from './cifraclub';
 import { classifyBody } from './cifraclubLines';
 import { parseKey } from './keys';
@@ -155,5 +161,29 @@ describe('removeCapo', () => {
     const snapshot = JSON.parse(JSON.stringify(lines));
     removeCapo({ capo: CAPO, shapeKey: key('D'), lines });
     expect(lines).toEqual(snapshot);
+  });
+});
+
+describe('resolveShapeKey', () => {
+  it('com "(com forma de X)" no tom, usa X e não é suposição', () => {
+    expect(resolveShapeKey('Bb (com forma de G)', key('Bb'))).toEqual({
+      shapeKey: key('G'),
+      assumed: false,
+    });
+  });
+
+  it('sem a expressão, usa o tom do cabeçalho e marca como suposição', () => {
+    expect(resolveShapeKey('G', key('G'))).toEqual({ shapeKey: key('G'), assumed: true });
+  });
+
+  it('sem tom e sem cabeçalho, null', () => {
+    expect(resolveShapeKey(null, null)).toBeNull();
+  });
+
+  it('expressão sem cabeçalho de tom ainda usa a expressão', () => {
+    expect(resolveShapeKey('Bb (com forma de G)', null)).toEqual({
+      shapeKey: key('G'),
+      assumed: false,
+    });
   });
 });
