@@ -44,8 +44,10 @@ function cifraPage({ tone, capo }: { tone: string | null; capo: string | null })
     capo === null ? '' : `<button type="button" data-anchor="--chord-capo">${capo}</button>`;
   // A linha "[Intro] G C9" vira 'section' (classifyLine): o colchete no início descarta o resto da
   // linha do contador de acordes (cifraclubLines.test.ts). Por isso uma linha de acordes à parte,
-  // como teria uma cifra de verdade, para não zerar o chordCount e travar "Salvar cifra".
-  return `<html><body>${toneButton}${capoButton}<main id="chordPage"><article><pre data-chord-content="true"><div>[Intro] <b data-chord-name="G">G</b>  <b data-chord-name="C9">C9</b></div><div><b data-chord-name="G">G</b>  <b data-chord-name="C9">C9</b></div><div>${LYRIC}</div></pre></article></main></body></html>`;
+  // como teria uma cifra de verdade, para não zerar o chordCount e travar "Salvar cifra". Depois da
+  // letra, não antes: a pré-visualização mostra só as 3 primeiras linhas (PREVIEW_LINES), e a letra
+  // precisa caber nelas para o teste de tela cheia ler o texto editado fora do diálogo.
+  return `<html><body>${toneButton}${capoButton}<main id="chordPage"><article><pre data-chord-content="true"><div>[Intro] <b data-chord-name="G">G</b>  <b data-chord-name="C9">C9</b></div><div>${LYRIC}</div><div><b data-chord-name="G">G</b>  <b data-chord-name="C9">C9</b></div></pre></article></main></body></html>`;
 }
 
 const htmlResponse = (body: string) => ({
