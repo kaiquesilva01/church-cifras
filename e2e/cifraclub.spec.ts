@@ -48,25 +48,61 @@ function cifraPage({ tone, capo }: { tone: string | null; capo: string | null })
 const htmlResponse = (body: string) => ({
   status: 200,
   contentType: 'text/html; charset=utf-8',
-  // O app faz fetch cross-origin: a resposta falsa precisa liberar a origem e o cabeçalho customizado.
-  headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+  // O app faz fetch cross-origin com um cabeçalho customizado (X-Return-Format): isso força um
+  // preflight OPTIONS, que esta mesma resposta também responde (liberando origem, métodos e cabeçalhos).
+  headers: {
+    'access-control-allow-origin': '*',
+    'access-control-allow-headers': '*',
+    'access-control-allow-methods': '*',
+  },
   body,
 });
 
 /** Intercepta toda a rede do Cifra Club: o Jina é respondido pelo `mock` (que pode mudar no meio do teste). */
 async function mockCifraClub(page: Page, mock: Mock): Promise<Mock> {
+  // DIAGNÓSTICO TEMPORÁRIO: confirma se a interceptação chega a disparar e com qual URL, para
+  // decidir a causa real de um CI vermelho sem conseguir rodar o Playwright localmente.
+  page.on('request', (req) => {
+    if (/jina|cifraclub|allorigins|codetabs|corsproxy/.test(req.url())) {
+      console.log(`[diag] request ${req.method()} ${req.url()}`);
+    }
+  });
+  page.on('requestfailed', (req) => {
+    if (/jina|cifraclub|allorigins|codetabs|corsproxy/.test(req.url())) {
+      console.log(`[diag] requestfailed ${req.url()} :: ${req.failure()?.errorText}`);
+    }
+  });
+  page.on('response', (res) => {
+    if (/jina|cifraclub|allorigins|codetabs|corsproxy/.test(res.url())) {
+      console.log(`[diag] response ${res.status()} ${res.url()}`);
+    }
+  });
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') console.log(`[diag] page console.error: ${msg.text()}`);
+  });
+  page.on('pageerror', (err) => console.log(`[diag] pageerror: ${err.message}`));
+
   // Os fallbacks (allorigins, codetabs, corsproxy) nunca podem sair para a rede de verdade.
   await page.route(/allorigins\.win|codetabs\.com|corsproxy\.io/, (route: Route) => route.abort());
   await page.route(
     (url) => url.hostname === 'r.jina.ai',
     async (route: Route) => {
       const target = route.request().url().slice(JINA.length);
-      if (target.startsWith(`${CIFRA}?q=`)) {
+      const isSearch = target.startsWith(`${CIFRA}?q=`);
+      console.log(
+        `[diag] route hit, method=${route.request().method()} target=${target} isSearch=${isSearch}`,
+      );
+      if (isSearch) {
         if (mock.search === 'error') return route.abort();
         const songs = mock.search === 'empty' ? [] : mock.songs.map(toRsc);
-        return route.fulfill(htmlResponse(rscSearchPage(songs)));
+        const body = rscSearchPage(songs);
+        console.log(
+          `[diag] fulfilling search with ${songs.length} songs, body length ${body.length}`,
+        );
+        return route.fulfill(htmlResponse(body));
       }
       if (mock.page === 'error') return route.abort();
+      console.log(`[diag] fulfilling page extraction, html length ${mock.html.length}`);
       return route.fulfill(htmlResponse(mock.html));
     },
   );
