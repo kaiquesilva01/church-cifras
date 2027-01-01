@@ -28,9 +28,10 @@ export function normalizeQuery(raw: string): string {
   return query;
 }
 
-/** URL do Solr com a query já normalizada codificada em `q`. */
+/** URL do Solr com a query já normalizada codificada em `q`. `wt=json` é explícito: sem ele a
+ * resposta já vem em JSON hoje, mas não custa fixar o formato que o parser exige. */
 export function cifraClubSearchTarget(query: string): string {
-  return `${SOLR_SEARCH_URL}?q=${encodeURIComponent(query)}`;
+  return `${SOLR_SEARCH_URL}?q=${encodeURIComponent(query)}&wt=json`;
 }
 
 function isNonEmptyString(value: unknown): value is string {

@@ -32,7 +32,7 @@ describe('searchCifraClub', () => {
     const out = await searchCifraClub('  Canção   Inventada ', { fetch: f });
     const [url] = f.mock.calls[0]!;
     expect(String(url)).toBe(
-      `https://solr.sscdn.co/cc/c7/?q=${encodeURIComponent('Canção Inventada')}`,
+      `https://solr.sscdn.co/cc/c7/?q=${encodeURIComponent('Canção Inventada')}&wt=json`,
     );
     expect(out).toEqual([
       {

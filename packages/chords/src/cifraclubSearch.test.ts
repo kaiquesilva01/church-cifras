@@ -70,6 +70,8 @@ describe('normalizeQuery', () => {
 
 describe('cifraClubSearchTarget', () => {
   it('codifica a query no parâmetro q da busca do Solr', () => {
-    expect(cifraClubSearchTarget('A & B')).toBe('https://solr.sscdn.co/cc/c7/?q=A%20%26%20B');
+    expect(cifraClubSearchTarget('A & B')).toBe(
+      'https://solr.sscdn.co/cc/c7/?q=A%20%26%20B&wt=json',
+    );
   });
 });
