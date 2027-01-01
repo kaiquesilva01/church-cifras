@@ -1,6 +1,6 @@
-import { KEY_OPTIONS, keySlug, parseKey, type KeyName } from '@cifras/chords';
+import { KEY_OPTIONS, keySlug, parseKey } from '@cifras/chords';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { ArrangementExistsError, saveUpload, type CatalogApi } from '../catalog/catalogApi';
 import { deriveArtists } from '../catalog/search';
 import { MAX_TEXT, validateArtist, validateTitle } from '../catalog/songText';
@@ -237,10 +237,6 @@ export function UploadPage({ api, readPdf }: { api: CatalogApi; readPdf: ReadPdf
     if (reading) {
       return (
         <section className="upload">
-          <Link to="/" className="back">
-            ‹ Voltar
-          </Link>
-          <h1 className="page-title">Nova cifra</h1>
           <p role="status" className="status">
             Lendo PDF…
           </p>
@@ -249,10 +245,6 @@ export function UploadPage({ api, readPdf }: { api: CatalogApi; readPdf: ReadPdf
     }
     return (
       <section className="upload">
-        <Link to="/" className="back">
-          ‹ Voltar
-        </Link>
-        <h1 className="page-title">Nova cifra</h1>
         {pickError === 'no-chords' ? (
           noChords
         ) : (
@@ -278,10 +270,6 @@ export function UploadPage({ api, readPdf }: { api: CatalogApi; readPdf: ReadPdf
 
   return (
     <section className="upload">
-      <Link to="/" className="back">
-        ‹ Voltar
-      </Link>
-      <h1 className="page-title">Nova cifra</h1>
       <p role="status" className="banner banner-ok">
         ✓ {fileState.name} · {fileState.chordCount} acordes
       </p>

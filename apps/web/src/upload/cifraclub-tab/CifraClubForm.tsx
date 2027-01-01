@@ -42,10 +42,12 @@ interface Props {
   candidate: CifraClubCandidate;
   partial: boolean;
   onSaved?: (saved: SavedCifra) => void;
+  /** Volta à lista de candidatos (sem perder a busca). */
+  onBack?: () => void;
 }
 
 /** Formulário da aba Buscar (§4 "Formulário", D4, D5, D6, D23): título, cantor, tom, capotraste e prévia. */
-export function CifraClubForm({ api, page, candidate, partial, onSaved }: Props) {
+export function CifraClubForm({ api, page, candidate, partial, onSaved, onBack }: Props) {
   // Linhas com as estrofes repetidas colapsadas: a versão que se exibe e se grava (D3).
   const body = useMemo(() => collapseRepeats(page.lines).lines, [page]);
   const composeFor = (keepCapo: boolean) => composeFrom(page, body, keepCapo);
@@ -171,6 +173,11 @@ export function CifraClubForm({ api, page, candidate, partial, onSaved }: Props)
         if (!disabled) void onSave();
       }}
     >
+      {onBack && (
+        <button type="button" className="link-btn" onClick={onBack}>
+          ‹ Voltar à lista
+        </button>
+      )}
       <div className="field-head">
         <span className="badge">· lido do Cifra Club</span>
       </div>

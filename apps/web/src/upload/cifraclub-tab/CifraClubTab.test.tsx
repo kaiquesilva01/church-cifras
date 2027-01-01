@@ -46,6 +46,16 @@ describe('CifraClubTab', () => {
     );
   });
 
+  it('no formulário, "‹ Voltar à lista" volta à lista preservando a busca e os candidatos', async () => {
+    const { deps } = setup();
+    await findAndPick();
+    fireEvent.click(screen.getByRole('button', { name: '‹ Voltar à lista' }));
+    expect(await screen.findByText('Sonda-me')).toBeVisible();
+    expect(screen.queryByLabelText('Cantor')).toBeNull();
+    expect(screen.getByLabelText('Música', { selector: 'input' })).toHaveValue('sonda');
+    expect(deps.search).toHaveBeenCalledTimes(1);
+  });
+
   it('aviso diferente de missing-body mostra o banner de parcial', async () => {
     setup({ page: pageOf({ ...WITH_CAPO, warnings: ['ambiguous-line'] }) });
     await findAndPick();

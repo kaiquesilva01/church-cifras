@@ -148,7 +148,8 @@
   font-size: 0.8125rem;
 }
 
-.tab[aria-current='page'] {
+.tab[aria-current='page'],
+.tab[aria-pressed='true'] {
   background: var(--color-surface);
   color: var(--color-text);
   box-shadow: 0 1px 3px rgb(0 0 0 / 12%);

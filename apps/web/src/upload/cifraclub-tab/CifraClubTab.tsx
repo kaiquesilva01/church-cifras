@@ -55,6 +55,7 @@ export function CifraClubTab({ api, deps, onSaved }: CifraClubTabProps) {
           candidate={state.picked}
           partial={state.partial}
           onSaved={onSaved}
+          onBack={backToList}
         />
       ) : (
         <CifraClubResults state={state} onPick={pick} onRetry={retry} onBack={backToList} />
