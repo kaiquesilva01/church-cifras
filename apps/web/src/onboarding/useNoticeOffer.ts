@@ -27,12 +27,15 @@ export function useNoticeOffer(push: AvisosView | null): NoticeOfferState {
   );
   // Depois do toque em Ativar o passo fica, para mostrar o resultado.
   const [tried, setTried] = useState(false);
+  // Com o diálogo do navegador aberto o convite já foi usado, mas o passo ainda não acabou.
+  const [installing, setInstalling] = useState(false);
   const pushStatus = push?.status ?? 'unsupported';
 
   let offer: NoticeOffer;
   if (tried || (!refused && (pushStatus === 'available' || pushStatus === 'blocked'))) {
     offer = 'push';
-  } else if (pushStatus === 'checking') offer = 'checking';
+  } else if (installing) offer = 'install';
+  else if (pushStatus === 'checking') offer = 'checking';
   else if (install.card === 'prompt') offer = 'install';
   else if (install.card === 'ios') offer = 'install-ios';
   else offer = 'none';
@@ -47,7 +50,11 @@ export function useNoticeOffer(push: AvisosView | null): NoticeOfferState {
       // Sem await antes: o navegador só pede a permissão dentro do toque.
       push?.enable();
     },
-    install: install.install,
+    install: async () => {
+      setInstalling(true);
+      await install.install();
+      setInstalling(false);
+    },
     dismiss: () => {
       if (offer === 'install' || offer === 'install-ios') install.dismiss();
       if (offer === 'push' && pushStatus !== 'active') {

@@ -58,6 +58,13 @@ describe('onboardingStore', () => {
     warn.mockRestore();
   });
 
+  it('sem internet, desiste na hora em vez de esperar o SDK', async () => {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await expect(store().read('ana')).rejects.toThrow('sem internet');
+    expect(fs.getDoc).not.toHaveBeenCalled();
+    onLine.mockRestore();
+  });
+
   it('armazenamento inválido vale como não concluído', () => {
     localStorage.setItem(ONBOARDING_KEY, '{quebrado');
     expect(store().isDoneHere('ana')).toBe(false);

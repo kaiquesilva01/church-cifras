@@ -3,6 +3,7 @@ import type { AgendaScope } from '../agenda/AgendaContext';
 import { RoleTile } from '../agenda/icons';
 import { rolesBySection } from '../agenda/roleLook';
 import { ROLES_PER_MEMBER_MAX } from '../agenda/roles';
+import { useAlive } from './useAlive';
 import type { MyRoles } from './useMyRoles';
 import { StepFrame, type StepFrameProps } from './StepFrame';
 
@@ -32,6 +33,7 @@ export function RolesStep({
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const alive = useAlive();
   const mine = data.status === 'ready' ? data.mine : [];
   const selected = picked ?? new Set(mine);
 
@@ -67,7 +69,8 @@ export function RolesStep({
       return;
     }
     onSaved(roles);
-    onNext();
+    // Saiu do passo enquanto gravava (Pular, Voltar, Agora não): fica onde a pessoa está.
+    if (alive.current) onNext();
   }
 
   return (
@@ -93,7 +96,7 @@ export function RolesStep({
               {busy ? 'Salvando…' : 'Continuar'}
             </button>
           )}
-          <button type="button" className="onb-link" disabled={busy} onClick={onNext}>
+          <button type="button" className="onb-link" onClick={onNext}>
             Agora não
           </button>
         </>

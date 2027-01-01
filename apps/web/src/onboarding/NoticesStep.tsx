@@ -1,4 +1,5 @@
 import { StepFrame, type StepFrameProps } from './StepFrame';
+import { useAlive } from './useAlive';
 import type { NoticeOfferState } from './useNoticeOffer';
 
 type Frame = Pick<StepFrameProps, 'progress' | 'onBack' | 'onSkipAll'>;
@@ -19,6 +20,12 @@ export function NoticesStep({
   const blocked = pushStatus === 'blocked';
   const installing = offer === 'install' || offer === 'install-ios';
 
+  const alive = useAlive();
+  const install = async () => {
+    await notice.install();
+    if (alive.current) onNext();
+  };
+
   const later = () => {
     notice.dismiss();
     onNext();
@@ -36,7 +43,8 @@ export function NoticesStep({
       actions={
         <>
           {active ? (
-            <button type="button" className="btn btn-primary" onClick={onNext}>
+            // O botão em foco acabou de sair: o foco segue para este, não para o começo da página.
+            <button type="button" className="btn btn-primary" autoFocus onClick={onNext}>
               Continuar
             </button>
           ) : (
@@ -57,11 +65,7 @@ export function NoticesStep({
                 </button>
               )}
               {offer === 'install' && (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => void notice.install().then(onNext)}
-                >
+                <button type="button" className="btn btn-primary" onClick={() => void install()}>
                   Adicionar à tela inicial
                 </button>
               )}

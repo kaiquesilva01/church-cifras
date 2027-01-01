@@ -47,6 +47,8 @@ export function createOnboardingStore(
     explainFailures: originForHostname(hostname) === 'teste',
     isDoneHere: (uid) => readDone(storage).includes(uid),
     async read(uid) {
+      // Sem internet o SDK demora a desistir; o app não pode esperar por isso.
+      if (!navigator.onLine) throw new Error('sem internet');
       try {
         const data = (await getDoc(ref(uid))).data();
         if (!data || data.version !== ONBOARDING_VERSION) return NOT_STARTED;

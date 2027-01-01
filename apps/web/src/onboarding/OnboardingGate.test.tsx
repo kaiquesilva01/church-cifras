@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, Link } from 'react-router';
+import { useEffect } from 'react';
+import { Link, MemoryRouter, Route, Routes, useNavigate } from 'react-router';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgendaContext } from '../agenda/AgendaContext';
 import type { AgendaApi } from '../agenda/agendaApi';
@@ -193,6 +194,34 @@ describe('OnboardingGate: espera e falha', () => {
     }
   });
 
+  it('link direto aberto durante a leitura vence o onboarding', async () => {
+    let answer: (value: OnboardingProgress) => void = () => {};
+    const read = () => new Promise<OnboardingProgress>((resolve) => (answer = resolve));
+    let go: (path: string) => void = () => {};
+    const Nav = () => {
+      const navigate = useNavigate();
+      useEffect(() => {
+        go = (path) => void navigate(path);
+      }, [navigate]);
+      return null;
+    };
+    render(
+      <AuthContext.Provider value={authStateFor('member')}>
+        <MemoryRouter initialEntries={['/mais']}>
+          <Nav />
+          <OnboardingGate store={{ ...fakeStore(), read }}>
+            <Routes>
+              <Route path="/musicas/s1" element={<p>cifra aberta</p>} />
+            </Routes>
+          </OnboardingGate>
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    );
+    act(() => go('/musicas/s1'));
+    await act(async () => answer({ step: 'welcome', done: false }));
+    expect(screen.getByText('cifra aberta')).toBeInTheDocument();
+  });
+
   it('no site de teste, a falha mostra o motivo e deixa abrir o app', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const read = () => Promise.reject({ code: 'unavailable' });
@@ -254,6 +283,30 @@ describe('OnboardingFlow', () => {
     await title('Seu próximo culto');
   });
 
+  it.each(['Pular', 'Agora não', '‹ Voltar'])(
+    '"%s" durante a gravação: a resposta atrasada não muda a tela',
+    async (exit) => {
+      let finish = () => {};
+      const setMemberRoles = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+      const { store } = setup({
+        api: fakeAgenda({ setMemberRoles }),
+        push: fakePushService(),
+        store: fakeStore({ step: 'first', done: false }),
+      });
+      fireEvent.click(await screen.findByRole('checkbox', { name: 'Violão' }));
+      tap('Continuar');
+      await screen.findByRole('button', { name: 'Salvando…' });
+      tap(exit);
+      const saves = vi.mocked(store.save).mock.calls.length;
+      await act(async () => finish());
+      expect(store.save).toHaveBeenCalledTimes(saves);
+      if (exit === 'Pular') {
+        expect(screen.getByText('app aberto')).toBeInTheDocument();
+        expect(store.save).toHaveBeenLastCalledWith(testUser.uid, { step: 'first', done: true });
+      } else await title(exit === 'Agora não' ? 'Fique sabendo' : WELCOME);
+    },
+  );
+
   it('falha ao carregar as funções oferece tentar de novo', async () => {
     const listRoles = vi
       .fn<AgendaApi['listRoles']>()
@@ -280,6 +333,7 @@ describe('OnboardingFlow', () => {
     expect(push.enable).not.toHaveBeenCalled();
     tap('Ativar avisos');
     expect(await screen.findByText('✓ Avisos ativados')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continuar' })).toHaveFocus();
     expect(push.sendTest).toHaveBeenCalledOnce();
     tap('Continuar');
     await title('Seu próximo culto');

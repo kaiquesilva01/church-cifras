@@ -35,6 +35,11 @@ class OpenAppOnError extends Component<
     return { problem: describeError(error) };
   }
 
+  componentDidCatch(): void {
+    // Encerra nesta sessão: sem isto, cada volta à Início tentaria de novo e remontaria o app.
+    if (!this.props.explain) this.props.onOpenApp();
+  }
+
   render() {
     const { app, explain, onOpenApp, children } = this.props;
     if (this.state.problem === null) return children;
@@ -116,7 +121,11 @@ function AccountGate({
     };
   }, [checking, hasMinistry, store, uid, explain]);
 
-  if (status.kind === 'opening' && atHome) setStatus({ ...status, kind: 'open' });
+  if (status.kind === 'opening') {
+    if (atHome) setStatus({ ...status, kind: 'open' });
+    // Foi para um link direto enquanto a conta era lida: o destino vale mais.
+    else if (!atTab) setStatus({ kind: 'closed' });
+  }
 
   // O último passo já conta como concluído: sair dele por um link encerra o onboarding.
   if (status.kind === 'open' && (status.done || status.step === 'next') && !atHome)
