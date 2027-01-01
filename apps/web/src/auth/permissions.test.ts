@@ -4,6 +4,7 @@ import {
   canDeleteSetlist,
   canEditSetlist,
   canEditSetlistDate,
+  canSearchCifraClub,
   canShowRepertorios,
   isMinistryLoading,
   isRouteWaiting,
@@ -91,5 +92,21 @@ describe('repertório: quem edita, apaga e muda a data', () => {
   it('o próprio dia do culto ainda é agendado (realizado começa no dia seguinte)', () => {
     expect(canDeleteSetlist(authStateFor('member'), HOJE, HOJE)).toBe(true);
     expect(canDeleteSetlist(authStateFor('member'), '2026-12-04', HOJE)).toBe(false);
+  });
+});
+
+describe('canSearchCifraClub (P-Q1, D2)', () => {
+  it('é verdadeiro só com acesso liberado e ministério', () => {
+    expect(canSearchCifraClub(authStateFor('member'))).toBe(true);
+    expect(canSearchCifraClub(authStateFor('admin'))).toBe(true);
+  });
+
+  it('é falso para o admin da app sem vínculo', () => {
+    expect(canSearchCifraClub({ ...authStateFor(null), appAdmin: true })).toBe(false);
+  });
+
+  it('é falso sem acesso liberado (bloqueado ou verificando)', () => {
+    expect(canSearchCifraClub({ ...authStateFor('admin'), access: 'blocked' })).toBe(false);
+    expect(canSearchCifraClub({ ...authStateFor('admin'), access: 'checking' })).toBe(false);
   });
 });
