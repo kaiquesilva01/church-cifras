@@ -60,49 +60,18 @@ const htmlResponse = (body: string) => ({
 
 /** Intercepta toda a rede do Cifra Club: o Jina é respondido pelo `mock` (que pode mudar no meio do teste). */
 async function mockCifraClub(page: Page, mock: Mock): Promise<Mock> {
-  // DIAGNÓSTICO TEMPORÁRIO: confirma se a interceptação chega a disparar e com qual URL, para
-  // decidir a causa real de um CI vermelho sem conseguir rodar o Playwright localmente.
-  page.on('request', (req) => {
-    if (/jina|cifraclub|allorigins|codetabs|corsproxy/.test(req.url())) {
-      console.log(`[diag] request ${req.method()} ${req.url()}`);
-    }
-  });
-  page.on('requestfailed', (req) => {
-    if (/jina|cifraclub|allorigins|codetabs|corsproxy/.test(req.url())) {
-      console.log(`[diag] requestfailed ${req.url()} :: ${req.failure()?.errorText}`);
-    }
-  });
-  page.on('response', (res) => {
-    if (/jina|cifraclub|allorigins|codetabs|corsproxy/.test(res.url())) {
-      console.log(`[diag] response ${res.status()} ${res.url()}`);
-    }
-  });
-  page.on('console', (msg) => {
-    if (msg.type() === 'error') console.log(`[diag] page console.error: ${msg.text()}`);
-  });
-  page.on('pageerror', (err) => console.log(`[diag] pageerror: ${err.message}`));
-
   // Os fallbacks (allorigins, codetabs, corsproxy) nunca podem sair para a rede de verdade.
   await page.route(/allorigins\.win|codetabs\.com|corsproxy\.io/, (route: Route) => route.abort());
   await page.route(
     (url) => url.hostname === 'r.jina.ai',
     async (route: Route) => {
       const target = route.request().url().slice(JINA.length);
-      const isSearch = target.startsWith(`${CIFRA}?q=`);
-      console.log(
-        `[diag] route hit, method=${route.request().method()} target=${target} isSearch=${isSearch}`,
-      );
-      if (isSearch) {
+      if (target.startsWith(`${CIFRA}?q=`)) {
         if (mock.search === 'error') return route.abort();
         const songs = mock.search === 'empty' ? [] : mock.songs.map(toRsc);
-        const body = rscSearchPage(songs);
-        console.log(
-          `[diag] fulfilling search with ${songs.length} songs, body length ${body.length}`,
-        );
-        return route.fulfill(htmlResponse(body));
+        return route.fulfill(htmlResponse(rscSearchPage(songs)));
       }
       if (mock.page === 'error') return route.abort();
-      console.log(`[diag] fulfilling page extraction, html length ${mock.html.length}`);
       return route.fulfill(htmlResponse(mock.html));
     },
   );
