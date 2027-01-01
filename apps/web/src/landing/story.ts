@@ -13,17 +13,26 @@ export const stepAt = (progress: number, limits: readonly number[]): number =>
   limits.filter((limit) => progress >= limit).length;
 
 /** O que cada capítulo faz no celular, passo a passo. Rolar para cima desfaz. */
-const SCENES: Record<string, { limits: number[]; apply(demo: Demo, step: number): void }> = {
+const SCENES: Record<
+  string,
+  { limits: number[]; apply(demo: Demo, step: number, before: number): void }
+> = {
   escala: {
-    limits: [0.12, 0.42],
+    // Presença; depois os quatro domingos, um a um.
+    limits: [0.08, 0.24, 0.36, 0.48, 0.6],
     apply(demo, step) {
       demo.setConfirmed(step >= 1);
       demo.setRepeated(step >= 2);
     },
   },
-  repertorio: { limits: [0.12, 0.3, 0.48, 0.66], apply: () => undefined },
+  repertorio: {
+    limits: [0.06, 0.22, 0.38, 0.58],
+    apply(demo, step, before) {
+      if (step === 4 && before === 3) demo.notify();
+    },
+  },
   cifra: {
-    limits: [0.25, 0.5, 0.75],
+    limits: [0.2, 0.45, 0.7],
     apply: (demo, step) => demo.setKey(SHEET_KEYS[step]!),
   },
   pad: { limits: [], apply: () => undefined },
@@ -65,6 +74,10 @@ export function initStory(getDemo: () => Demo): { goTo(index: number): void } {
   let beatAt = 0;
   /** Posição do aparelho no topo: 0 = embaixo do texto (ou inclinado), 1 = no lugar. */
   let rise = -1;
+  /** Quanto a tela do aparelho já rolou por dentro, para mostrar o que não coube. */
+  let pan = 0;
+  let panTo = 0;
+  let hiddenPart = 0;
   let riseTo = 0;
   let from = 0;
   let to = 0;
@@ -94,30 +107,46 @@ export function initStory(getDemo: () => Demo): { goTo(index: number): void } {
       : `translate3d(0, ${to + (from - to) * left}px, 0)`;
   };
 
+  const panels = [...demoBox.querySelectorAll<HTMLElement>('.panel')];
+  const phone = demoBox.querySelector<HTMLElement>('.phone')!;
+  const activePanel = (): HTMLElement => panels[Math.max(0, shown - 1)]!;
+  const measurePanel = (): void => {
+    const end = wide.matches
+      ? phone.clientHeight
+      : Math.min(phone.clientHeight, window.innerHeight - to - phone.offsetTop);
+    const panel = activePanel();
+    hiddenPart = Math.max(0, panel.offsetTop + panel.offsetHeight + 20 - end);
+  };
+
   const updateStory = (y: number): void => {
     let index = 0;
     spans.forEach((span, i) => {
-      if (span.top <= y + view / 2) index = i;
+      if (span.top <= y + 1) index = i;
     });
     const chapter = chapters[index]!;
     const scene = chapter.dataset.scene!;
     const progress = progressOf(spans[index]!, y);
     riseTo = index === 0 ? progress : 1;
+    panTo = index === 0 ? 0 : clamp((progress - 0.3) / 0.6);
 
     const rules = SCENES[scene];
     const step = rules ? stepAt(progress, rules.limits) : 0;
     const key = `${index}:${step}`;
     if (key !== current) {
       const entered = index !== shown;
+      const before = entered ? -1 : Number(story.dataset.step);
       current = key;
       story.dataset.scene = scene;
       story.dataset.step = String(step);
       if (entered) {
+        activePanel().style.translate = '';
+        pan = 0;
         shown = index;
         chapters.forEach((other) => other.classList.toggle('is-active', other === chapter));
         getDemo().show(Math.max(0, index - 1));
       }
-      rules?.apply(getDemo(), step);
+      rules?.apply(getDemo(), step, before);
+      measurePanel();
     }
     if (scene === 'pad') pads.style.setProperty('--glow', progress.toFixed(2));
     if (scene === 'metronomo') {
@@ -144,13 +173,17 @@ export function initStory(getDemo: () => Demo): { goTo(index: number): void } {
   };
 
   let queued = false;
+  let lastFrame = 0;
   const request = (): void => {
     if (queued) return;
     queued = true;
     requestAnimationFrame(update);
   };
-  function update(): void {
+  function update(now: number): void {
     queued = false;
+    // Pelo tempo, não pelo número de quadros: num aparelho lento o movimento não se arrasta.
+    const ease = 1 - Math.exp(-Math.min(100, Math.max(16, now - lastFrame)) / 65);
+    lastFrame = now;
     const y = window.scrollY;
     if (room.matches) {
       updateStory(y);
@@ -158,8 +191,15 @@ export function initStory(getDemo: () => Demo): { goTo(index: number): void } {
       const gap = riseTo - rise;
       if (gap !== 0) {
         const settle = rise < 0 || calm.matches || Math.abs(gap) < 0.002;
-        rise = settle ? riseTo : rise + gap * 0.22;
+        rise = settle ? riseTo : rise + gap * ease;
         moveDemo();
+        if (!settle) request();
+      }
+      const panGap = panTo * hiddenPart - pan;
+      if (panGap !== 0) {
+        const settle = calm.matches || Math.abs(panGap) < 0.5;
+        pan += settle ? panGap : panGap * ease;
+        activePanel().style.translate = `0 ${-pan}px`;
         if (!settle) request();
       }
     }
@@ -184,6 +224,7 @@ export function initStory(getDemo: () => Demo): { goTo(index: number): void } {
     from = texts[0]!.offsetHeight + 12;
     to = Math.max(...texts.slice(1).map((text) => text.offsetHeight)) + 12;
     moveDemo();
+    measurePanel();
     request();
   };
 

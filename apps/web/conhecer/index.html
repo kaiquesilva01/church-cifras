@@ -308,11 +308,23 @@
                 <p class="screen-title">
                   <strong>Repertório</strong><span>Ensaio sábado, às 18h30</span>
                 </p>
-                <p class="push">
+                <div class="push">
                   <img src="/icons/icon.svg" alt="" width="36" height="36" /><span
                     ><strong>Ensaio amanhã às 18h30</strong>Culto de domingo</span
+                  ><button
+                    type="button"
+                    class="sound"
+                    id="sino"
+                    aria-pressed="false"
+                    aria-label="Som do aviso"
                   >
-                </p>
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M11 5 6 9H2v6h4l5 4z" />
+                      <path class="sound__on" d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" />
+                      <path class="sound__off" d="m23 9-6 6M17 9l6 6" />
+                    </svg>
+                  </button>
+                </div>
                 <ol class="songs">
                   <li>
                     <span class="keytile"><small>Tom</small><b data-key>G</b></span

@@ -369,6 +369,8 @@ html:not(.pinned) .top {
   border-radius: 46px;
   background: var(--color-bg);
   color: var(--color-text);
+  position: relative;
+  overflow: clip;
   contain: layout style;
   box-shadow: 0 24px 48px -16px rgb(0 0 0 / 45%);
 }
@@ -553,6 +555,35 @@ html:not(.pinned) .top {
   background: var(--color-elevated);
   font-size: 0.8125rem;
   line-height: 1.35;
+}
+
+.push span {
+  flex: 1;
+}
+
+.sound {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  cursor: pointer;
+}
+
+.sound[aria-pressed='true'] {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+.sound[aria-pressed='true'] .sound__off,
+.sound[aria-pressed='false'] .sound__on,
+html:not(.js) .sound {
+  display: none;
 }
 
 .push strong {
@@ -768,18 +799,26 @@ html:not(.pinned) .top {
   grid-area: 1 / 1;
 }
 
+/*
+ * Cada capítulo vale 100vh de rolagem (o topo, 60vh). Os 100vh a mais passam por baixo do próximo: o
+ * texto fica parado até o seguinte assumir, sem trecho de rolagem em que nada acontece.
+ */
 .pinned .chapter {
-  height: 180vh;
+  height: 200vh;
+}
+
+.pinned .chapter:not(:last-child) {
+  margin-bottom: -100vh;
 }
 
 .pinned .chapter--hero {
-  height: 145vh;
+  height: 160vh;
 }
 
 .pinned .chapter__text {
   position: sticky;
   top: 0;
-  transition: opacity 360ms linear;
+  transition: opacity 240ms linear 120ms;
 }
 
 .pinned .hero__text {
@@ -789,6 +828,7 @@ html:not(.pinned) .top {
 .pinned .chapter:not(.is-active) .chapter__text {
   opacity: 0;
   pointer-events: none;
+  transition: opacity 120ms linear;
 }
 
 /* Com o foco do teclado dentro dele, o capítulo nunca some. */
@@ -802,8 +842,8 @@ html:not(.pinned) .top {
   top: 0;
   z-index: 1;
   align-self: start;
+  /* A maior altura da tela: quando a barra do navegador encolhe, o aparelho continua até o fim. */
   height: 100vh;
-  height: 100svh;
   overflow-y: clip;
   pointer-events: none;
 }
@@ -817,6 +857,20 @@ html:not(.pinned) .top {
 
 .pinned .phone {
   min-height: 620px;
+}
+
+/* Domingos entrando um a um */
+.pinned [data-scene='escala'] .phone .days b {
+  transition:
+    opacity 280ms linear,
+    transform 360ms var(--ease);
+}
+
+.pinned [data-scene='escala'][data-step='2'] .phone .days b:nth-child(n + 2),
+.pinned [data-scene='escala'][data-step='3'] .phone .days b:nth-child(n + 3),
+.pinned [data-scene='escala'][data-step='4'] .phone .days b:nth-child(n + 4) {
+  opacity: 0.15;
+  transform: scale(0.8);
 }
 
 /* Louvores entrando em ordem, e o aviso por último */

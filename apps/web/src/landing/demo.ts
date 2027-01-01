@@ -1,5 +1,6 @@
 import { parseChord, semitonesBetween, transposeChord } from '@cifras/chords/src/chord';
 import { KEY_OPTIONS, parseKey } from '@cifras/chords/src/keys';
+import { createBell } from './bell';
 import { startClick, type Click } from './click';
 
 const BASE_KEY = 'G';
@@ -37,6 +38,8 @@ export interface Demo {
   setConfirmed(on: boolean): void;
   setRepeated(on: boolean): void;
   setKey(key: string): void;
+  /** O aviso do ensaio chegou: toca o sino, se a pessoa já liberou o som e não o desligou. */
+  notify(): void;
   /** Acende um tempo sem som; ignorado enquanto o metrônomo toca. */
   lightBeat(beat: number): void;
 }
@@ -156,6 +159,24 @@ export function initDemo(onPick?: (index: number) => void, doc: Document = docum
     announce(repeated.hidden ? '' : repeated.lastElementChild!.textContent);
   });
 
+  // Som do aviso: ligado por padrão, mas o navegador só o libera depois do primeiro toque na página.
+  const bell = createBell();
+  const sound = byId<HTMLButtonElement>('sino');
+  let soundWanted = true;
+  const showSound = (on: boolean): void => sound.setAttribute('aria-pressed', String(on));
+  doc.addEventListener('click', (event) => {
+    if (!soundWanted || sound.contains(event.target as Node)) return;
+    void bell.unlock().then((ok) => showSound(ok && soundWanted));
+  });
+  sound.addEventListener('click', () => {
+    soundWanted = sound.getAttribute('aria-pressed') !== 'true';
+    if (!soundWanted) return showSound(false);
+    void bell.unlock().then((ok) => {
+      showSound(ok && soundWanted);
+      if (ok && soundWanted) bell.ring();
+    });
+  });
+
   // Tom: a cifra manda no repertório, no pad e no resto da página.
   const chords = [...doc.querySelectorAll<HTMLElement>('#folha [data-chord]')];
   const showKey = (key: string): void => {
@@ -185,6 +206,9 @@ export function initDemo(onPick?: (index: number) => void, doc: Document = docum
     setConfirmed,
     setRepeated,
     setKey: showKey,
+    notify: () => {
+      if (soundWanted && !doc.hidden) bell.ring();
+    },
     lightBeat: (beat) => {
       if (play.textContent === 'Parar') return;
       beats.forEach((el, i) => el.classList.toggle('on', i === beat));

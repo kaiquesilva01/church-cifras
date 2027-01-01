@@ -148,6 +148,42 @@ describe('culto de exemplo', () => {
     expect([0, 0.25, 0.6, 1, 0.1].map((p) => stepAt(p, [0.25, 0.55]))).toEqual([0, 1, 2, 2, 0]);
   });
 
+  it('toca o sino do aviso só depois de um toque, e a pessoa pode desligar', async () => {
+    const started = vi.fn();
+    const node = () => ({
+      connect: (next: unknown) => next,
+      start: started,
+      stop: vi.fn(),
+      frequency: {},
+      gain: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+    });
+    vi.stubGlobal(
+      'AudioContext',
+      class {
+        state = 'suspended';
+        currentTime = 0;
+        resume = async () => void (this.state = 'running');
+        createOscillator = node;
+        createGain = node;
+      },
+    );
+    demo.notify();
+    expect(started).not.toHaveBeenCalled();
+
+    fireEvent.click(tab('Repertório'));
+    const sound = screen.getByRole('button', { name: 'Som do aviso' });
+    await vi.waitFor(() => expect(sound).toHaveAttribute('aria-pressed', 'true'));
+    expect(started).not.toHaveBeenCalled();
+    demo.notify();
+    const once = started.mock.calls.length;
+    expect(once).toBeGreaterThan(0);
+
+    fireEvent.click(sound);
+    expect(sound).toHaveAttribute('aria-pressed', 'false');
+    demo.notify();
+    expect(started).toHaveBeenCalledTimes(once);
+  });
+
   it('avisa quando o som não toca e volta ao estado inicial', async () => {
     vi.stubGlobal(
       'AudioContext',
@@ -163,7 +199,9 @@ describe('culto de exemplo', () => {
   });
 
   it('para o som ao sair do metrônomo, mesmo se ele ainda estava começando', async () => {
-    let allow = (): void => undefined;
+    // O sino e o metrônomo abrem cada um o seu canal: libera todos os que esperam.
+    const waiting: (() => void)[] = [];
+    const allow = (): void => waiting.splice(0).forEach((done) => done());
     const close = vi.fn(() => Promise.resolve());
     const node = () => ({
       connect: (next: unknown) => next,
@@ -176,7 +214,7 @@ describe('culto de exemplo', () => {
       'AudioContext',
       class {
         currentTime = 0;
-        resume = () => new Promise<void>((done) => (allow = done));
+        resume = () => new Promise<void>((done) => void waiting.push(done));
         createOscillator = node;
         createGain = node;
         close = close;

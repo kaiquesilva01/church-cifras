@@ -71,11 +71,14 @@ const scrollInto = (page: Page, scene: string, progress: number) =>
 
 test('rolar conta a história no celular, e voltar desfaz', async ({ page }) => {
   await page.goto('/conhecer/');
-  await scrollInto(page, 'escala', 0.1);
+  await scrollInto(page, 'escala', 0.03);
   await expect(page.locator('#presenca')).toHaveText('Pendente');
   await scrollInto(page, 'escala', 0.8);
   await expect(page.locator('#presenca')).toHaveText('Confirmado');
   await expect(page.locator('#repetidas')).toBeInViewport();
+  // O que não coube na tela do aparelho aparece antes do fim do capítulo.
+  await scrollInto(page, 'escala', 0.97);
+  await expect(page.locator('#repetir')).toBeInViewport({ ratio: 0.95 });
   await scrollInto(page, 'repertorio', 0.9);
   await expect(page.locator('#painel-repertorio .push')).toHaveCSS('opacity', '1');
   await scrollInto(page, 'cifra', 0.3);
@@ -88,7 +91,7 @@ test('rolar conta a história no celular, e voltar desfaz', async ({ page }) => 
   await expect(page.locator('#folha')).toContainText('B/D#');
   await scrollInto(page, 'metronomo', 0.4);
   await expect(page.locator('#tempos .on')).toHaveCount(1);
-  await scrollInto(page, 'escala', 0.1);
+  await scrollInto(page, 'escala', 0.03);
   await expect(page.locator('#presenca')).toHaveText('Pendente');
 });
 
