@@ -34,6 +34,9 @@ export async function searchCifraClub(
     if (isJinaTargetError(text)) throw new CifraClubError('unavailable');
     return parseCifraClubSearch(text);
   } catch (err) {
+    // DIAGNÓSTICO TEMPORÁRIO (#215): o catch abaixo troca o erro real por um genérico;
+    // isso revela a causa raiz de um CI vermelho sem Playwright local disponível.
+    console.error('[diag-search] erro real antes do unavailable:', err);
     if (err instanceof CifraClubError) throw err;
     throw new CifraClubError('unavailable');
   } finally {

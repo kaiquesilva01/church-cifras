@@ -27,8 +27,10 @@ export async function fetchCifraClubFields(url: string, deps: FetchPageDeps): Pr
   for (const src of sources.filter((s) => s.tier === 'primary')) {
     try {
       return await attempt(src, url, deps.fetch, undefined, timeoutMs);
-    } catch {
-      // segue para a próxima
+    } catch (err) {
+      // DIAGNÓSTICO TEMPORÁRIO (#215): sem isso, o erro real de uma fonte primária some
+      // (a próxima fonte é tentada em silêncio); revela a causa raiz de um CI vermelho.
+      console.error('[diag-fetchpage] fonte primária falhou:', src.name, err);
     }
   }
   // 2. Fallbacks em corrida: a primeira válida vence; as demais são canceladas.
