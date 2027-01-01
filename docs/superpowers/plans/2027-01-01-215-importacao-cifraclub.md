@@ -458,7 +458,7 @@ Sem dependência: pode começar já, em paralelo com o Grupo A e F1.
 - [ ] Verde: `npm test -w apps/web`; `npm run typecheck`.
 
 #### B3b. Visualizador: tom de texto em HTML, seleção corrigida e compartilhar (D20, D21, D24)
-Depende de B3a, B1 e B2. Arquivos: `apps/web/src/viewer/TextArrangementView.tsx` (novo), `apps/web/src/viewer/TextArrangementView.test.tsx` (novo), `apps/web/src/viewer/ViewerPage.tsx`, `apps/web/src/viewer/ViewerPage.text.test.tsx` (novo).
+Depende de B3a, B1 e B2. Arquivos: `apps/web/src/viewer/TextArrangementView.tsx` (novo), `apps/web/src/viewer/TextArrangementView.test.tsx` (novo), `apps/web/src/viewer/ViewerPage.tsx`, `apps/web/src/viewer/ViewerPage.text.test.tsx` (novo), `apps/web/src/viewer/ViewerPage.test.tsx` (3 casos da #214 que contradiziam a ordem de D20 precisam ser reescritos, não é arquivo novo mas entra no diff), `apps/web/src/ui/redesign-cifra.css` (regra `.text-arrangement`, achada na conferência por tarefa — sem ela `white-space: pre` não valeria no navegador).
 
 - [ ] Teste vermelho de `TextArrangementView`: `<pre>` com o texto exato, `aria-label`, sem quebra de linha (classe com `white-space: pre`).
 - [ ] Teste vermelho de `ViewerPage` (`ViewerPage.text.test.tsx`), **pré-voo, achado bloqueante**:
@@ -512,10 +512,10 @@ Arquivos: `apps/web/src/upload/NovaCifraPage.tsx` (novo), `apps/web/src/upload/N
 #### C1. Verificação completa e revisão
 - [ ] `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`, `npm run test:harness`, `npm run format:check` (CI roda o `prettier --check` primeiro; rodar local antes de empurrar), `npm run test:rules` verdes. E2E do CI verde no head.
 - [ ] `npm run test:rules` é o **gate geral** de Functions (AGENTS): roda porque Functions mudou. **Não é cobertura específica de `replaceArrangementText`** (a suíte de `tests/rules/` não importa nada de `songs/`); a cobertura da callable é o teste unitário de A3.
-- [ ] `git diff --stat origin/develop...HEAD`: só entram arquivos de §6 e este plano. Nenhum arquivo de `docs/sistema.md`, spec, `firestore.rules`, `.claude/`, `.github/`, `firebase.json`, `cors.json`, `AGENTS.md` ou `CLAUDE.md`. `docs/design-system.md` só muda se o orquestrador decidir a linha de D25 (ver §9).
+- [ ] `git diff --stat origin/develop...HEAD`: só entram arquivos de §6 e este plano. Nenhum arquivo de `docs/sistema.md`, spec, `firestore.rules`, `.claude/`, `.github/`, `firebase.json`, `cors.json`, `AGENTS.md` ou `CLAUDE.md`. `docs/design-system.md` ganhou a linha "Arranjo de texto" (decisão do orquestrador na conferência por tarefa de B3b) e pode ganhar a de D25 (`.input--mono`) se o orquestrador decidir o mesmo em B5b.
 - [ ] Revisão pelo `code-reviewer` (conferência por tarefa e revisão final), sem pendência crítica nem importante aberta.
 - [ ] QA (`qa`): E2E com Playwright e **rede interceptada** (fixtures de `apps/web/src/cifraclub/__fixtures__`, nunca o Jina real, que é instável). Cobre: busca vazia, busca com erro, lista, extração com parcial, capotraste manter e remover, tela cheia, salvar novo, salvar com tom bloqueado, compartilhar PDF de texto (pill), visualizador de texto; e que usuário sem ministério não vê a aba.
-- [ ] `designer` compara 390 px no escuro e no claro (prints) com a especificação, já que o Paper está pendente.
+- [ ] `designer` compara 390 px no escuro e no claro (prints) com a especificação textual do designer (o Paper não é mais usado neste projeto).
 
 ---
 
@@ -594,8 +594,8 @@ Arquivos: `apps/web/src/upload/NovaCifraPage.tsx` (novo), `apps/web/src/upload/N
 - [ ] Banners de troca de tom neutros para PDF e texto; textos antigos atualizados nos testes e E2E (`git grep "PDF feito à mão" -- apps e2e` vazio).
 - [ ] Acessibilidade: `label` + `aria-describedby` no textarea; toggle com `role="group"` e `aria-pressed`; alvos de 44 px (× de 40 px, exceção documentada); foco visível sem auto-grow.
 - [ ] `code-reviewer` sem pendência crítica nem importante; `revisado` e `qa-ok` no PR; `teste-celular-ok` só com o "ok" da pessoa, registrado na Análise com data.
-- [ ] PR rascunho para `develop` com `Parte de #205` e `Resolve #215`, corpo em pt-BR, com a decisão D17 e o "Paper pendente" escritos.
-- [ ] `docs/sistema.md`, o spec e `firestore.rules` **sem alteração** no diff. `docs/design-system.md` sem alteração, salvo a linha de D25 se o orquestrador decidir.
+- [ ] PR rascunho para `develop` com `Parte de #205` e `Resolve #215`, corpo em pt-BR, com a decisão D17 escrita (Paper não é mais usado neste projeto).
+- [ ] `docs/sistema.md`, o spec e `firestore.rules` **sem alteração** no diff. `docs/design-system.md` ganhou a linha "Arranjo de texto" (B3b) e, possivelmente, a de D25 (`.input--mono`, B5b).
 
 ---
 
