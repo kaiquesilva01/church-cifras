@@ -403,6 +403,7 @@ html:not(.pinned) .top {
 }
 
 .panel {
+  position: relative;
   border-radius: 20px;
 }
 
@@ -900,7 +901,7 @@ html:not(.js) .sound {
 }
 
 /* Antes de chegar e depois de sair, o botão do sino não recebe foco. */
-.pinned [data-scene='pad']:not([data-step='1']) .push {
+.pinned [data-scene='metronomo']:not([data-step='1']) .push {
   visibility: hidden;
   opacity: 0;
   transform: translateY(-40px);

@@ -6,8 +6,11 @@ const ROOM = '(min-height: 560px)';
 const MIN_BEAT_MS = 350;
 const SHEET_KEYS = ['G', 'A', 'D', 'E'];
 
-/** Onde o toque numa aba para dentro do capítulo: com a demonstração já montada e os controles à vista. */
-const LANDINGS = [0, 0.6, 0, 0, 0.9];
+/**
+ * Onde o toque numa aba para dentro do capítulo: com a demonstração já montada e os controles à vista.
+ * Longe da borda: no começo exato, rolar um pouco para cima sairia do capítulo e calaria o pad.
+ */
+const LANDINGS = [0, 0.6, 0.1, 0.75, 0.9];
 
 const clamp = (value: number): number => Math.min(1, Math.max(0, value));
 
@@ -36,15 +39,15 @@ const SCENES: Record<
     limits: [0.2, 0.45, 0.7],
     apply: (demo, step) => demo.setKey(SHEET_KEYS[step]!),
   },
-  pad: {
-    // O aviso vem depois de a pessoa ter a chance de tocar num tom: é esse toque que libera o som do sino.
-    // No fim ele sai, para não cobrir os tons nas telas pequenas.
-    limits: [0.45, 0.8],
+  pad: { limits: [], apply: () => undefined },
+  metronomo: {
+    // O aviso só vem depois do pad: o toque num tom é o que libera o som do sino.
+    // Depois ele sai, para não cobrir os tempos nem os controles. Ao voltar (passo 2 para 1), não toca de novo.
+    limits: [0.12, 0.6],
     apply(demo, step, before) {
-      if (step === 1 && before === 0) demo.notify();
+      if (step === 1 && before < 1) demo.notify();
     },
   },
-  metronomo: { limits: [], apply: () => undefined },
 };
 
 /** Liga a rolagem à história. Devolve o atalho das abas para o capítulo de cada função. */

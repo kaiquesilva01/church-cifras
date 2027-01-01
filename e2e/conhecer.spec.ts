@@ -89,15 +89,20 @@ test('rolar conta a história no celular, e voltar desfaz', async ({ page }) => 
   const key = (await page.getByRole('radio', { name: 'E', exact: true }).boundingBox())!;
   await page.mouse.click(key.x + key.width / 2, key.y + key.height / 2);
   await expect(page.locator('#folha')).toContainText('B/D#');
-  // O aviso do ensaio só chega depois de um tempo no pad.
-  await scrollInto(page, 'pad', 0.1);
-  await expect(page.locator('.push')).toBeHidden();
-  await scrollInto(page, 'pad', 0.7);
-  await expect(page.locator('.push')).toHaveCSS('opacity', '1');
-  await scrollInto(page, 'pad', 0.9);
+  // O aviso do ensaio só chega depois do pad, já no metrônomo, e sai antes do fim.
+  for (const progress of [0.1, 0.5, 0.95]) {
+    await scrollInto(page, 'pad', progress);
+    await expect(page.locator('#historia')).toHaveAttribute('data-scene', 'pad');
+    await expect(page.locator('.push')).toBeHidden();
+  }
+  await scrollInto(page, 'metronomo', 0.03);
+  await expect(page.locator('#historia')).toHaveAttribute('data-scene', 'metronomo');
   await expect(page.locator('.push')).toBeHidden();
   await scrollInto(page, 'metronomo', 0.4);
+  await expect(page.locator('.push')).toHaveCSS('opacity', '1');
   await expect(page.locator('#tempos .on')).toHaveCount(1);
+  await scrollInto(page, 'metronomo', 0.8);
+  await expect(page.locator('.push')).toBeHidden();
   await scrollInto(page, 'escala', 0.03);
   await expect(page.locator('#presenca')).toHaveText('Pendente');
 });
@@ -154,10 +159,26 @@ test('o pad toca um trecho de verdade, baixado só depois do toque', async ({ pa
   await page.getByRole('tab', { name: 'Pad' }).click();
   await expect(page.getByRole('button', { name: 'Tocar pad' })).toBeAttached();
   expect(clips).toEqual([]);
-  await page.locator('#pads').getByText('A', { exact: true }).click();
+  // Toque na posição, como no dedo: `click()` rola a página por conta própria e pode mudar de capítulo.
+  const tone = page.locator('#pads').getByText('A', { exact: true });
+  let last = -1;
+  await expect
+    .poll(async () => {
+      const before = last;
+      last = (await tone.boundingBox())!.y;
+      return last - before;
+    })
+    .toBe(0);
+  const box = (await tone.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect.poll(() => clips).toEqual([200]);
   await expect(page.getByRole('button', { name: 'Parar pad' })).toBeAttached();
   await expect(page.locator('#pad-erro')).toBeEmpty();
+  // Um pequeno arrasto para cima não sai do capítulo nem cala o pad.
+  await page.evaluate(() => window.scrollBy({ top: -60, behavior: 'instant' }));
+  await page.waitForTimeout(300);
+  await expect(page.locator('#historia')).toHaveAttribute('data-scene', 'pad');
+  await expect(page.locator('#tocar-pad')).toHaveText('Parar pad');
   await page.getByRole('tab', { name: 'Metrônomo' }).click();
   await expect(page.locator('#tocar-pad')).toHaveText('Tocar pad');
 });
