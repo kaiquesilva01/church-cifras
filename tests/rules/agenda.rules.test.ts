@@ -105,10 +105,28 @@ describe('members.roles', () => {
     );
   });
 
-  it('nega membro editando o próprio roles', async () => {
-    await assertFails(
+  it('membro muda só o próprio roles (#280)', async () => {
+    await assertSucceeds(
       updateDoc(doc(db(MEMBER), `${H}/members/${MEMBER}`), { roles: ['guitarra'] }),
     );
+    await assertFails(updateDoc(doc(db(MEMBER), `${H}/members/${ADMIN}`), { roles: ['guitarra'] }));
+  });
+
+  it('nega membro mudando o próprio papel, com ou sem roles', async () => {
+    const mine = doc(db(MEMBER), `${H}/members/${MEMBER}`);
+    await assertFails(updateDoc(mine, { role: 'admin' }));
+    await assertFails(updateDoc(mine, { roles: ['guitarra'], role: 'admin' }));
+  });
+
+  it('nega ao membro roles com mais de 30 itens ou que não é lista', async () => {
+    const mine = doc(db(MEMBER), `${H}/members/${MEMBER}`);
+    await assertFails(updateDoc(mine, { roles: Array.from({ length: 31 }, (_, i) => `f${i}`) }));
+    await assertFails(updateDoc(mine, { roles: 'guitarra' }));
+  });
+
+  it('nega a quem não é membro criar o próprio vínculo pelo roles', async () => {
+    await assertFails(updateDoc(doc(db('x9'), `${H}/members/x9`), { roles: ['guitarra'] }));
+    await assertFails(setDoc(doc(db('x9'), `${H}/members/x9`), { roles: ['guitarra'] }));
   });
 
   it('nega admin de outro ministério', async () => {

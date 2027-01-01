@@ -79,6 +79,16 @@ service cloud.firestore {
         && data.createdAt == request.time;
     }
 
+    // Onboarding: passo em que a pessoa está e se já concluiu. Os passos são os de onboarding/types.ts.
+    function validOnboarding(data) {
+      return data.keys().hasOnly(['version', 'step', 'done', 'updatedAt'])
+        && data.keys().hasAll(['version', 'step', 'done', 'updatedAt'])
+        && data.version is int && data.version >= 1 && data.version <= 100
+        && data.step in ['welcome', 'first', 'notices', 'next']
+        && data.done is bool
+        && data.updatedAt == request.time;
+    }
+
     function validSchedule(data) {
       return data.keys().hasOnly(['title', 'date', 'time', 'createdBy', 'createdAt'])
         && data.keys().hasAll(['title', 'date', 'time', 'createdBy', 'createdAt'])
@@ -276,6 +286,13 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAppAdminClaim());
       allow write: if false;
+
+      // Só a própria pessoa lê e grava o andamento do seu onboarding (#280).
+      match /state/onboarding {
+        allow get: if signedIn() && request.auth.uid == uid;
+        allow create, update: if signedIn() && request.auth.uid == uid
+          && validOnboarding(request.resource.data);
+      }
     }
 
     match /artists/{id} {
@@ -313,8 +330,9 @@ service cloud.firestore {
       match /members/{uid} {
         // Membro lê os colegas (nomes da equipe na escala). O documento vai inteiro: as Rules não filtram campos.
         allow read: if signedIn() && (request.auth.uid == uid || isMemberOf(mid) || isAppAdminClaim());
-        // Admin do ministério grava só `roles` (funções exercidas, até 30). Create e delete seguem fechados.
-        allow update: if isMinistryAdmin(mid)
+        // `roles` (funções exercidas, até 30): o admin do ministério muda o de todos; cada pessoa, só o seu (#280).
+        // O papel (`role`) e os outros campos seguem fechados, como create e delete.
+        allow update: if (isMinistryAdmin(mid) || (signedIn() && request.auth.uid == uid))
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roles'])
           && request.resource.data.roles is list
           && request.resource.data.roles.size() <= 30;
