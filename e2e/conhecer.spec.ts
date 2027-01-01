@@ -82,7 +82,9 @@ test('rolar conta a história no celular, e voltar desfaz', async ({ page }) => 
   await expect(page.getByRole('radio', { name: 'A', exact: true })).toBeChecked();
   await expect(page.locator('#folha')).toContainText('E/G#');
   // A pessoa também mexe: o toque vale até o próximo passo da rolagem.
-  await page.getByRole('radio', { name: 'E', exact: true }).check();
+  // Toque na posição: `check()` pode rolar a página antes, e a rolagem muda o passo.
+  const key = (await page.getByRole('radio', { name: 'E', exact: true }).boundingBox())!;
+  await page.mouse.click(key.x + key.width / 2, key.y + key.height / 2);
   await expect(page.locator('#folha')).toContainText('B/D#');
   await scrollInto(page, 'metronomo', 0.4);
   await expect(page.locator('#tempos .on')).toHaveCount(1);
