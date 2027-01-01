@@ -42,12 +42,12 @@ function cifraPage({ tone, capo }: { tone: string | null; capo: string | null })
     tone === null ? '' : `<button type="button" data-anchor="--chord-tone">${tone}</button>`;
   const capoButton =
     capo === null ? '' : `<button type="button" data-anchor="--chord-capo">${capo}</button>`;
-  // A linha "[Intro] G C9" vira 'section' (classifyLine): o colchete no início descarta o resto da
-  // linha do contador de acordes (cifraclubLines.test.ts). Por isso uma linha de acordes à parte,
-  // como teria uma cifra de verdade, para não zerar o chordCount e travar "Salvar cifra". Depois da
-  // letra, não antes: a pré-visualização mostra só as 3 primeiras linhas (PREVIEW_LINES), e a letra
-  // precisa caber nelas para o teste de tela cheia ler o texto editado fora do diálogo.
-  return `<html><body>${toneButton}${capoButton}<main id="chordPage"><article><pre data-chord-content="true"><div>[Intro] <b data-chord-name="G">G</b>  <b data-chord-name="C9">C9</b></div><div>${LYRIC}</div><div><b data-chord-name="G">G</b>  <b data-chord-name="C9">C9</b></div></pre></article></main></body></html>`;
+  // Sem marcador de seção ("[Intro]"): `assembleBody` (cifraclub.ts) cerca toda linha 'section' com
+  // uma linha em branco antes e depois, de propósito (formatCifraClub.test.ts). Isso empurraria a
+  // letra para fora das 3 linhas que a pré-visualização mostra (PREVIEW_LINES, CifraClubForm.tsx) e
+  // o teste de tela cheia não acharia o texto editado fora do diálogo. Acorde numa linha à parte,
+  // como teria uma cifra de verdade, também evita zerar o contador de acordes e travar "Salvar cifra".
+  return `<html><body>${toneButton}${capoButton}<main id="chordPage"><article><pre data-chord-content="true"><div><b data-chord-name="G">G</b>  <b data-chord-name="C9">C9</b></div><div>${LYRIC}</div></pre></article></main></body></html>`;
 }
 
 const htmlResponse = (body: string) => ({
