@@ -38,7 +38,8 @@ const SCENES: Record<
   },
   pad: {
     // O aviso vem depois de a pessoa ter a chance de tocar num tom: é esse toque que libera o som do sino.
-    limits: [0.45],
+    // No fim ele sai, para não cobrir os tons nas telas pequenas.
+    limits: [0.45, 0.8],
     apply(demo, step, before) {
       if (step === 1 && before === 0) demo.notify();
     },

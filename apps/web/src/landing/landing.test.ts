@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fillSite, LANDING_SITE, themeTokens } from '../../build/landing';
 import { THEME_KEY } from '../lib/theme';
 import { initDemo, type Demo } from './demo';
-import { LOOP_S, loopStart, rateFor } from './pad';
+import { createPad, LOOP_S, loopStart, rateFor } from './pad';
 import { stepAt } from './story';
 
 const read = (file: string) => readFileSync(resolve(import.meta.dirname, file), 'utf8');
@@ -251,6 +251,27 @@ describe('culto de exemplo', () => {
     fireEvent.click(tab('Metrônomo'));
     expect(stopped).toHaveBeenCalledTimes(2);
     expect(fetched).toHaveBeenCalledTimes(2);
+  });
+
+  it('uma tentativa antiga do pad não derruba a nova', async () => {
+    vi.stubGlobal(
+      'AudioContext',
+      class {
+        resume = () => Promise.resolve();
+      },
+    );
+    const fails: (() => void)[] = [];
+    vi.stubGlobal(
+      'fetch',
+      () => new Promise((_r, reject) => void fails.push(() => reject(new Error()))),
+    );
+    const pad = createPad();
+    const old = pad.play('A');
+    pad.stop();
+    const fresh = pad.play('A');
+    fails[0]!();
+    await expect(old).resolves.toBeUndefined();
+    await expect(fresh).rejects.toThrow();
   });
 
   it('avisa quando o som não toca e volta ao estado inicial', async () => {

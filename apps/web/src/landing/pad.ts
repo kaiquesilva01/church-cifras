@@ -79,13 +79,19 @@ export function createPad(): PadPlayer {
       requestPlaybackAudioSession(); // no iPhone, toca mesmo no modo silencioso, como no app
       const audio = (ctx ??= new AudioContext());
       let timer: ReturnType<typeof setTimeout> | undefined;
-      const { buffer, start } = await Promise.race([
+      const ready = await Promise.race([
         Promise.all([load(audio), audio.resume()]).then(([loaded]) => loaded),
         new Promise<never>((_resolve, reject) => {
           timer = setTimeout(() => reject(new Error('pad-timeout')), START_TIMEOUT_MS);
         }),
-      ]).finally(() => clearTimeout(timer));
-      if (mine !== attempt) return;
+      ])
+        .catch((error: unknown) => {
+          if (mine === attempt) throw error;
+          return null; // outro toque já tomou o lugar deste: a falha antiga não interessa
+        })
+        .finally(() => clearTimeout(timer));
+      if (!ready || mine !== attempt) return;
+      const { buffer, start } = ready;
       release();
       const source = audio.createBufferSource();
       const gain = audio.createGain();

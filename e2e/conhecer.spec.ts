@@ -94,6 +94,8 @@ test('rolar conta a história no celular, e voltar desfaz', async ({ page }) => 
   await expect(page.locator('.push')).toBeHidden();
   await scrollInto(page, 'pad', 0.7);
   await expect(page.locator('.push')).toHaveCSS('opacity', '1');
+  await scrollInto(page, 'pad', 0.9);
+  await expect(page.locator('.push')).toBeHidden();
   await scrollInto(page, 'metronomo', 0.4);
   await expect(page.locator('#tempos .on')).toHaveCount(1);
   await scrollInto(page, 'escala', 0.03);
