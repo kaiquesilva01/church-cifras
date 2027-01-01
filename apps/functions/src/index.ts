@@ -51,6 +51,7 @@ import {
   replaceArrangement as replaceArrangementLogic,
   type ReplaceDeps,
 } from './songs/replaceArrangement';
+import { replaceArrangementText as replaceArrangementTextLogic } from './songs/replaceArrangementText';
 import { arrangementInfo } from './songs/arrangementInfo';
 import { readUploader } from './songs/storageMetadata';
 import { createUserProfile, type UserDeps } from './users';
@@ -134,6 +135,19 @@ export const replaceArrangement = onCall({ region: REGION }, async (request) => 
     songId: data.songId,
     key: data.key,
     storagePath: data.storagePath,
+    chordCount: data.chordCount,
+  });
+});
+
+export const replaceArrangementText = onCall({ region: REGION }, async (request) => {
+  const uid = request.auth?.uid;
+  await requireUploader(guardDeps, uid);
+  const data = (request.data ?? {}) as Record<string, unknown>;
+  return replaceArrangementTextLogic(replaceDeps, {
+    uid: uid as string,
+    songId: data.songId,
+    key: data.key,
+    text: data.text,
     chordCount: data.chordCount,
   });
 });
