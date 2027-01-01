@@ -1,5 +1,5 @@
 import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
-import { useLocation } from 'react-router';
+import { Navigate, useLocation } from 'react-router';
 import { useAuth } from '../auth/useAuth';
 import { OnboardingLoading } from './OnboardingLoading';
 import type { OnboardingStep, OnboardingStore } from './types';
@@ -13,6 +13,8 @@ export const READ_TIMEOUT_MS = 12000;
 
 type Status =
   | { kind: 'checking' }
+  /** Vai abrir, mas a sessão começou em outra aba: leva à Início antes. */
+  | { kind: 'opening'; step: OnboardingStep; done: boolean }
   | { kind: 'open'; step: OnboardingStep; done: boolean }
   | { kind: 'failed'; reason: string }
   | { kind: 'closed' };
@@ -41,8 +43,17 @@ class OpenAppOnError extends Component<
 }
 
 /**
+ * As abas da barra inferior. O app volta à última em que a pessoa estava (aba do navegador, login),
+ * então começar por qualquer uma vale como abrir o app. `/agenda?aba=` é destino de aviso.
+ */
+function isTabScreen(pathname: string, search: string): boolean {
+  if (pathname === '/') return true;
+  return search === '' && ['/agenda', '/pad', '/mais'].includes(pathname);
+}
+
+/**
  * Mostra o onboarding no lugar do app, uma vez por conta, para quem tem ministério. Só quando a
- * sessão começa pela Início: link direto (cifra, repertório, aviso) abre o destino.
+ * sessão começa por uma aba: link direto (cifra, repertório, aviso) abre o destino.
  */
 export function OnboardingGate({
   store,
@@ -72,8 +83,9 @@ function AccountGate({
   const { ministry, ministryPending } = useAuth();
   const { pathname, search } = useLocation();
   const atHome = pathname === '/' && search === '';
+  const atTab = isTabScreen(pathname, search);
   const [status, setStatus] = useState<Status>(() => ({
-    kind: atHome && !store.isDoneHere(uid) ? 'checking' : 'closed',
+    kind: atTab && !store.isDoneHere(uid) ? 'checking' : 'closed',
   }));
   const checking = status.kind === 'checking';
   const hasMinistry = ministry !== null;
@@ -92,7 +104,7 @@ function AccountGate({
       settle(explain ? { kind: 'failed', reason } : { kind: 'closed' });
     const timer = setTimeout(() => fail('a leitura da conta demorou demais'), READ_TIMEOUT_MS);
     store.read(uid).then(
-      ({ step, done }) => settle(done ? { kind: 'closed' } : { kind: 'open', step, done }),
+      ({ step, done }) => settle(done ? { kind: 'closed' } : { kind: 'opening', step, done }),
       (error: unknown) => {
         console.warn('Falha ao ler o onboarding', error);
         fail(describeError(error));
@@ -104,12 +116,22 @@ function AccountGate({
     };
   }, [checking, hasMinistry, store, uid, explain]);
 
+  if (status.kind === 'opening' && atHome) setStatus({ ...status, kind: 'open' });
+
   // O último passo já conta como concluído: sair dele por um link encerra o onboarding.
   if (status.kind === 'open' && (status.done || status.step === 'next') && !atHome)
     setStatus({ kind: 'closed' });
 
   // Os atalhos do admin abrem outras telas; ao voltar à Início, o passo continua de onde estava.
-  if (status.kind === 'closed' || !atHome) return children;
+  if (status.kind === 'closed') return children;
+  if (status.kind === 'opening')
+    return (
+      <>
+        {!atHome && <Navigate to="/" replace />}
+        <OnboardingLoading />
+      </>
+    );
+  if (status.kind === 'open' ? !atHome : !atTab) return children;
   if (status.kind === 'failed')
     return <OnboardingLoading problem={status.reason} onOpenApp={close} />;
   if (status.kind === 'checking')

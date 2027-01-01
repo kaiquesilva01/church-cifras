@@ -114,7 +114,29 @@ describe('OnboardingGate: quando aparece', () => {
     expect(await screen.findByText('app aberto')).toBeInTheDocument();
   });
 
-  it.each(['/musicas/s1', '/repertorios/r1', '/?aba=repertorios'])(
+  it.each(['/?aba=repertorios', '/?aba=cantores', '/agenda', '/pad', '/mais'])(
+    'sessão que começa na aba %s também vê, e termina na Início',
+    async (path) => {
+      setup({ path });
+      await title(WELCOME);
+      tap('Pular');
+      expect(screen.getByText('app aberto')).toBeInTheDocument();
+    },
+  );
+
+  it('começando em outra aba, retoma até o último passo', async () => {
+    setup({ path: '/mais', store: fakeStore({ step: 'next', done: false }) });
+    await title('Seu próximo culto');
+  });
+
+  it('admin que começa na Escala: o atalho para a Escala abre a tela', async () => {
+    setup({ path: '/agenda', papel: 'admin', store: fakeStore({ step: 'first', done: false }) });
+    await title('Prepare o ministério');
+    fireEvent.click(screen.getByRole('link', { name: /Criar uma escala/ }));
+    expect(screen.getByText('app aberto')).toBeInTheDocument();
+  });
+
+  it.each(['/musicas/s1', '/repertorios/r1', '/agenda/e1', '/agenda?aba=minha-escala'])(
     'link direto %s abre o destino',
     (path) => {
       const { store } = setup({ path });
