@@ -1,6 +1,7 @@
 import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { useAuth } from '../auth/useAuth';
+import { OnboardingLoading } from './OnboardingLoading';
 import type { OnboardingStep, OnboardingStore } from './types';
 
 const OnboardingFlow = lazy(() =>
@@ -8,32 +9,36 @@ const OnboardingFlow = lazy(() =>
 );
 
 /** Espera máxima pela leitura da conta. Passou disso, o app abre e o onboarding fica para depois. */
-export const READ_TIMEOUT_MS = 4000;
+export const READ_TIMEOUT_MS = 12000;
 
 type Status =
-  { kind: 'checking' } | { kind: 'open'; step: OnboardingStep; done: boolean } | { kind: 'closed' };
+  | { kind: 'checking' }
+  | { kind: 'open'; step: OnboardingStep; done: boolean }
+  | { kind: 'failed'; reason: string }
+  | { kind: 'closed' };
+
+const describeError = (error: unknown): string => {
+  const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
+  return String(code ?? message ?? error);
+};
 
 /** O onboarding falhou ao carregar ou quebrou: abre o app, nunca prende a pessoa. */
 class OpenAppOnError extends Component<
-  { app: ReactNode; children: ReactNode },
-  { failed: boolean }
+  { app: ReactNode; explain: boolean; onOpenApp: () => void; children: ReactNode },
+  { problem: string | null }
 > {
-  state = { failed: false };
+  state = { problem: null };
 
-  static getDerivedStateFromError(): { failed: boolean } {
-    return { failed: true };
+  static getDerivedStateFromError(error: unknown): { problem: string } {
+    return { problem: describeError(error) };
   }
 
   render() {
-    return this.state.failed ? this.props.app : this.props.children;
+    const { app, explain, onOpenApp, children } = this.props;
+    if (this.state.problem === null) return children;
+    return explain ? <OnboardingLoading problem={this.state.problem} onOpenApp={onOpenApp} /> : app;
   }
 }
-
-const Loading = () => (
-  <p role="status" className="status">
-    Carregando…
-  </p>
-);
 
 /**
  * Mostra o onboarding no lugar do app, uma vez por conta, para quem tem ministério. Só quando a
@@ -72,6 +77,8 @@ function AccountGate({
   }));
   const checking = status.kind === 'checking';
   const hasMinistry = ministry !== null;
+  const explain = store.explainFailures === true;
+  const close = () => setStatus({ kind: 'closed' });
 
   useEffect(() => {
     if (!checking || !hasMinistry) return;
@@ -81,19 +88,21 @@ function AccountGate({
       active = false;
       setStatus(next);
     };
-    const timer = setTimeout(() => settle({ kind: 'closed' }), READ_TIMEOUT_MS);
+    const fail = (reason: string) =>
+      settle(explain ? { kind: 'failed', reason } : { kind: 'closed' });
+    const timer = setTimeout(() => fail('a leitura da conta demorou demais'), READ_TIMEOUT_MS);
     store.read(uid).then(
       ({ step, done }) => settle(done ? { kind: 'closed' } : { kind: 'open', step, done }),
       (error: unknown) => {
         console.warn('Falha ao ler o onboarding', error);
-        settle({ kind: 'closed' });
+        fail(describeError(error));
       },
     );
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [checking, hasMinistry, store, uid]);
+  }, [checking, hasMinistry, store, uid, explain]);
 
   // O último passo já conta como concluído: sair dele por um link encerra o onboarding.
   if (status.kind === 'open' && (status.done || status.step === 'next') && !atHome)
@@ -101,12 +110,15 @@ function AccountGate({
 
   // Os atalhos do admin abrem outras telas; ao voltar à Início, o passo continua de onde estava.
   if (status.kind === 'closed' || !atHome) return children;
-  if (status.kind === 'checking') return hasMinistry || ministryPending ? <Loading /> : children;
+  if (status.kind === 'failed')
+    return <OnboardingLoading problem={status.reason} onOpenApp={close} />;
+  if (status.kind === 'checking')
+    return hasMinistry || ministryPending ? <OnboardingLoading onOpenApp={close} /> : children;
   if (!ministry) return children;
 
   return (
-    <OpenAppOnError app={children}>
-      <Suspense fallback={<Loading />}>
+    <OpenAppOnError app={children} explain={explain} onOpenApp={close}>
+      <Suspense fallback={<OnboardingLoading onOpenApp={close} />}>
         <OnboardingFlow
           ministry={ministry}
           step={status.step}

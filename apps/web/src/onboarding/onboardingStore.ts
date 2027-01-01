@@ -44,6 +44,7 @@ export function createOnboardingStore(
 ): OnboardingStore {
   const ref = (uid: string) => doc(db, 'users', uid, 'state', 'onboarding');
   return {
+    explainFailures: originForHostname(hostname) === 'teste',
     isDoneHere: (uid) => readDone(storage).includes(uid),
     async read(uid) {
       try {

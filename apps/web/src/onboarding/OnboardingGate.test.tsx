@@ -13,6 +13,7 @@ import { fakePushService } from '../test/fakePushService';
 import { fakeSetlistApi } from '../test/fakeSetlistApi';
 import { testUser } from '../test/fakeGateway';
 import { OnboardingGate, READ_TIMEOUT_MS } from './OnboardingGate';
+import { SLOW_MS } from './OnboardingLoading';
 import type { OnboardingProgress, OnboardingStore } from './types';
 
 const role = (id: string, name: string) => ({ id, name, createdAt: null, createdBy: 'x' });
@@ -129,7 +130,7 @@ describe('OnboardingGate: quando aparece', () => {
 
   it('ministério carregando: espera, sem piscar o app', () => {
     setup({ papel: null, auth: { ministryPending: true } });
-    expect(screen.getByRole('status')).toHaveTextContent('Carregando…');
+    expect(screen.getByRole('status')).toHaveTextContent('Preparando o app…');
     expect(screen.queryByText('app aberto')).toBeNull();
   });
 
@@ -150,6 +151,34 @@ describe('OnboardingGate: quando aparece', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('OnboardingGate: espera e falha', () => {
+  const never = () => new Promise<never>(() => {});
+
+  it('demorando, oferece abrir o app sem esperar o limite', () => {
+    vi.useFakeTimers();
+    try {
+      setup({ store: { ...fakeStore(), read: never } });
+      expect(screen.getByRole('status')).toHaveTextContent('Preparando o app…');
+      expect(screen.queryByRole('button', { name: 'Abrir o app' })).toBeNull();
+      act(() => vi.advanceTimersByTime(SLOW_MS));
+      tap('Abrir o app');
+      expect(screen.getByText('app aberto')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('no site de teste, a falha mostra o motivo e deixa abrir o app', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const read = () => Promise.reject({ code: 'unavailable' });
+    setup({ store: { ...fakeStore(), explainFailures: true, read } });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Motivo: unavailable');
+    tap('Abrir o app');
+    expect(screen.getByText('app aberto')).toBeInTheDocument();
+    warn.mockRestore();
   });
 });
 

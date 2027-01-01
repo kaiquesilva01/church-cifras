@@ -13,6 +13,8 @@ export interface OnboardingProgress {
 export const NOT_STARTED: OnboardingProgress = { step: 'welcome', done: false };
 
 export interface OnboardingStore {
+  /** Site de teste: em vez de abrir o app calado, a tela diz por que o onboarding não abriu. */
+  explainFailures?: boolean;
   /** Já concluído neste aparelho: evita a leitura e a espera em toda abertura. */
   isDoneHere(uid: string): boolean;
   /** Rejeita quando não dá para saber (sem conexão, por exemplo): quem chama abre o app. */
