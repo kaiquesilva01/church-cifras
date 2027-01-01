@@ -340,3 +340,18 @@
     display: inline-flex;
   }
 }
+
+/* Arranjo de texto (importação do Cifra Club): a cifra como foi gravada. Sem quebra de linha: a rolagem é horizontal. */
+.text-arrangement {
+  margin: 0;
+  padding: 16px;
+  overflow-x: auto;
+  white-space: pre;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
