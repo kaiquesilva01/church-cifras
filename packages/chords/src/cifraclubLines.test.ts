@@ -49,6 +49,11 @@ describe('classifyLine', () => {
     expect(classifyLine('Intro: G D').kind).toBe('chords');
   });
 
+  it('"Afinação:" é sempre label, mesmo com letras soltas que parecem acorde', () => {
+    expect(classifyLine('Afinação: D A D G A D').kind).toBe('label');
+    expect(classifyLine('afinação: E A D G B E').kind).toBe('label');
+  });
+
   it('linha vazia e só espaços viram blank', () => {
     expect(classifyLine('').kind).toBe('blank');
     expect(classifyLine('   ').kind).toBe('blank');
