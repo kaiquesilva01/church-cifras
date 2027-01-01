@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fillSite, LANDING_SITE, themeTokens } from '../../build/landing';
 import { THEME_KEY } from '../lib/theme';
 import { initDemo, type Demo } from './demo';
+import { LOOP_S, loopStart, rateFor } from './pad';
 import { stepAt } from './story';
 
 const read = (file: string) => readFileSync(resolve(import.meta.dirname, file), 'utf8');
@@ -183,6 +184,73 @@ describe('culto de exemplo', () => {
     expect(sound).toHaveAttribute('aria-pressed', 'false');
     demo.notify();
     expect(started).toHaveBeenCalledTimes(once);
+  });
+
+  it('afina o trecho do pad para os 12 tons, sem passar de 6 semitons', () => {
+    expect(rateFor('F#')).toBe(1);
+    expect(rateFor('C')).toBeCloseTo(2 ** (-6 / 12));
+    expect(rateFor('B')).toBeCloseTo(2 ** (5 / 12));
+  });
+
+  it('emenda o laço do pad onde o fim se parece com o começo', () => {
+    const rate = 1000;
+    const loop = Math.round(LOOP_S * rate);
+    const data = Float32Array.from({ length: loop + 500 }, (_, i) => (i < loop ? 0 : 0.5));
+    data.fill(0, loop + 300, loop + 320);
+    const start = Math.round(loopStart([data], rate) * rate);
+    expect(start).toBeGreaterThanOrEqual(304);
+    expect(start).toBeLessThanOrEqual(316);
+  });
+
+  it('o pad liga no tom tocado, para no botão e ao sair, e avisa se falhar', async () => {
+    const stopped = vi.fn();
+    const rates: { value: number }[] = [];
+    const gain = {
+      setValueAtTime: vi.fn(),
+      setTargetAtTime: vi.fn(),
+      cancelScheduledValues: vi.fn(),
+    };
+    vi.stubGlobal(
+      'AudioContext',
+      class {
+        state = 'running';
+        currentTime = 0;
+        resume = () => Promise.resolve();
+        decodeAudioData = () =>
+          Promise.resolve({
+            numberOfChannels: 1,
+            sampleRate: 100,
+            getChannelData: () => new Float32Array(2110),
+          });
+        createGain = () => ({ gain, connect: vi.fn() });
+        createBufferSource = () => {
+          const playbackRate = { value: 1 };
+          rates.push(playbackRate);
+          return { playbackRate, connect: (n: unknown) => n, start: vi.fn(), stop: stopped };
+        };
+      },
+    );
+    const fetched = vi.fn().mockResolvedValueOnce({ ok: false });
+    fetched.mockResolvedValue({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(1)) });
+    vi.stubGlobal('fetch', fetched);
+
+    fireEvent.click(tab('Pad'));
+    const tone = (name: string) =>
+      within(document.getElementById('pads')!).getByRole('radio', { name });
+    expect(fetched).not.toHaveBeenCalled();
+    fireEvent.click(tone('C'));
+    expect(await screen.findByText('Não foi possível tocar o pad. Tente de novo.')).toBeVisible();
+
+    fireEvent.click(tone('C'));
+    await vi.waitFor(() => expect(rates.at(-1)?.value).toBeCloseTo(rateFor('C')));
+    fireEvent.click(screen.getByRole('button', { name: 'Parar pad' }));
+    expect(stopped).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tocar pad' }));
+    await vi.waitFor(() => expect(rates).toHaveLength(2));
+    fireEvent.click(tab('Metrônomo'));
+    expect(stopped).toHaveBeenCalledTimes(2);
+    expect(fetched).toHaveBeenCalledTimes(2);
   });
 
   it('avisa quando o som não toca e volta ao estado inicial', async () => {

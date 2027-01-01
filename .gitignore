@@ -36,3 +36,5 @@ e2e/artifacts/
 *.m4a
 *.mp3
 *.wav
+# única exceção, autorizada pelo dono em 01/01/2027 (#279): trecho de 20 s da landing page
+!apps/web/src/landing/audio/pad-demo.m4a

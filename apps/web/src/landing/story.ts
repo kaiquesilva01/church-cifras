@@ -271,7 +271,7 @@ export function initStory(getDemo: () => Demo): { goTo(index: number): void } {
     held = { y: window.scrollY, pan: clamp((pan + move) / hiddenPart) };
     request();
   });
-  // O metrônomo não segue tocando depois que a demonstração sai da tela.
+  // O metrônomo e o pad não seguem tocando depois que a demonstração sai da tela.
   new IntersectionObserver(([entry]) => {
     if (!entry!.isIntersecting) getDemo().silence();
   }).observe(demoBox);

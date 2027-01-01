@@ -143,6 +143,23 @@ test('girar o aparelho não deixa a demonstração deslocada', async ({ page }) 
   await expect(page.locator('#painel-escala')).toHaveCSS('translate', 'none');
 });
 
+test('o pad toca um trecho de verdade, baixado só depois do toque', async ({ page }) => {
+  const clips: number[] = [];
+  page.on('response', (response) => {
+    if (response.url().includes('pad-demo')) clips.push(response.status());
+  });
+  await page.goto('/conhecer/');
+  await page.getByRole('tab', { name: 'Pad' }).click();
+  await expect(page.getByRole('button', { name: 'Tocar pad' })).toBeAttached();
+  expect(clips).toEqual([]);
+  await page.locator('#pads').getByText('A', { exact: true }).click();
+  await expect.poll(() => clips).toEqual([200]);
+  await expect(page.getByRole('button', { name: 'Parar pad' })).toBeAttached();
+  await expect(page.locator('#pad-erro')).toBeEmpty();
+  await page.getByRole('tab', { name: 'Metrônomo' }).click();
+  await expect(page.locator('#tocar-pad')).toHaveText('Tocar pad');
+});
+
 test('tela baixa: página corrida, sem celular preso', async ({ page }) => {
   await page.setViewportSize({ width: 740, height: 360 });
   await page.goto('/conhecer/');

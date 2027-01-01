@@ -2,6 +2,7 @@ import { parseChord, semitonesBetween, transposeChord } from '@cifras/chords/src
 import { KEY_OPTIONS, parseKey } from '@cifras/chords/src/keys';
 import { createBell } from './bell';
 import { startClick, type Click } from './click';
+import { createPad } from './pad';
 
 const BASE_KEY = 'G';
 const SHEET_KEYS = ['G', 'A', 'C', 'D', 'E'];
@@ -38,7 +39,7 @@ export interface Demo {
   setConfirmed(on: boolean): void;
   setRepeated(on: boolean): void;
   setKey(key: string): void;
-  /** Para o metrônomo, se ele estiver tocando. */
+  /** Para o metrônomo e o pad, se estiverem tocando. */
   silence(): void;
   /** O aviso do ensaio chegou: toca o sino, se a pessoa já liberou o som e não o desligou. */
   notify(): void;
@@ -100,13 +101,49 @@ export function initDemo(onPick?: (index: number) => void, doc: Document = docum
     click?.setBpm(Number(bpm.value));
   });
   doc.addEventListener('visibilitychange', () => {
-    if (doc.hidden) stop();
+    if (!doc.hidden) return;
+    stop();
+    stopPad();
+  });
+
+  // Pad: tocar num tom liga; no mesmo tom de novo, ou no botão, desliga.
+  const pad = createPad();
+  const padButton = byId<HTMLButtonElement>('tocar-pad');
+  const padError = byId('pad-erro');
+  let padKey = '';
+  const stopPad = (): void => {
+    padKey = '';
+    pad.stop();
+    padButton.textContent = 'Tocar pad';
+  };
+  const playPad = async (key: string): Promise<void> => {
+    padKey = key;
+    padError.textContent = '';
+    padButton.textContent = 'Parar pad';
+    try {
+      await pad.play(key);
+    } catch {
+      if (padKey !== key) return;
+      stopPad();
+      padError.textContent = 'Não foi possível tocar o pad. Tente de novo.';
+    }
+  };
+  padButton.addEventListener('click', () => {
+    if (padKey) return stopPad();
+    void playPad(doc.querySelector<HTMLInputElement>('#pads input:checked')!.value);
+  });
+  // `click`, e não `change`: vale também para o tom já marcado e para as setas do teclado.
+  byId('pads').addEventListener('click', (event) => {
+    if (!(event.target instanceof HTMLInputElement)) return;
+    if (event.target.value === padKey) stopPad();
+    else void playPad(event.target.value);
   });
 
   // Abas
   const tabs = [...doc.querySelectorAll<HTMLButtonElement>('#demo [role="tab"]')];
   const show = (tab: HTMLButtonElement): void => {
     if (tab.id !== 'aba-metronomo') stop();
+    if (tab.id !== 'aba-pad') stopPad();
     for (const other of tabs) {
       const active = other === tab;
       other.setAttribute('aria-selected', String(active));
@@ -216,7 +253,10 @@ export function initDemo(onPick?: (index: number) => void, doc: Document = docum
     notify: () => {
       if (soundWanted && !doc.hidden) bell.ring();
     },
-    silence: stop,
+    silence: () => {
+      stop();
+      stopPad();
+    },
     lightBeat: (beat) => {
       if (play.textContent === 'Parar') return;
       beats.forEach((el, i) => el.classList.toggle('on', i === beat));

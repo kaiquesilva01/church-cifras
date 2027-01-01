@@ -704,6 +704,10 @@ html:not(.js) .sound {
   opacity: calc(0.25 + var(--glow, 0.5) * 0.6);
 }
 
+#tocar-pad {
+  margin-top: 14px;
+}
+
 .note {
   margin-top: 12px;
   color: var(--color-muted);
