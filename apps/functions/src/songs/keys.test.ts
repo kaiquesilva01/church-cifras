@@ -10,7 +10,26 @@ describe('summarizeArrangements', () => {
         { key: 'C', source: 'handmade' },
         { key: 'F#m', source: 'generated' },
       ]),
-    ).toEqual({ keys: ['C', 'G', 'F#m', 'Am'], handmadeKeys: ['C', 'Am'] });
+    ).toEqual({
+      keys: ['C', 'G', 'F#m', 'Am'],
+      handmadeKeys: ['C', 'Am'],
+      handmadePdfKeys: ['C', 'Am'],
+    });
+  });
+
+  it('separates handmade PDF keys from handmade text keys', () => {
+    expect(
+      summarizeArrangements([
+        { key: 'G', source: 'handmade', writer: 'upload' },
+        { key: 'A', source: 'handmade', writer: 'text' },
+        { key: 'D', source: 'generated', writer: 'overlay' },
+        { key: 'C', source: 'handmade' },
+      ]),
+    ).toEqual({
+      keys: ['C', 'D', 'G', 'A'],
+      handmadeKeys: ['C', 'G', 'A'],
+      handmadePdfKeys: ['C', 'G'],
+    });
   });
 
   it('drops invalid keys and duplicates', () => {
@@ -21,6 +40,6 @@ describe('summarizeArrangements', () => {
         { key: 'H', source: 'handmade' },
         { key: 'x', source: 'handmade' },
       ]),
-    ).toEqual({ keys: ['C'], handmadeKeys: [] });
+    ).toEqual({ keys: ['C'], handmadeKeys: [], handmadePdfKeys: [] });
   });
 });
