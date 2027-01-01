@@ -473,7 +473,10 @@ describe('tabela de rotas por papel (C7)', () => {
 
   it('/nova: quem tem canUploadSong (admin do ministério) abre; membro cai na Início', async () => {
     await setup('/nova', 'admin');
-    expect(screen.getByRole('heading', { level: 1, name: 'Nova cifra' })).toBeInTheDocument();
+    // A rota é lazy e a árvore de import ficou funda: espera até o heading aparecer, sem depender de voltas de microtarefa.
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Nova cifra' }),
+    ).toBeInTheDocument();
     cleanup();
     await setup('/nova', 'member');
     expect(homeMarker()).toBeInTheDocument();
