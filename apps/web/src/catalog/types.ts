@@ -8,6 +8,8 @@ export interface SongSummary {
   artistName: string;
   keys: KeyName[];
   handmadeKeys: KeyName[];
+  /** Tons feitos à mão que são PDF (não texto). Ausente em música antiga: use handmadeKeys. */
+  handmadePdfKeys?: KeyName[];
   /** BPM (inteiro de 40 a 220), quando a música tem. Ausente se nunca foi marcado ou o valor gravado é inválido. */
   bpm?: number;
 }

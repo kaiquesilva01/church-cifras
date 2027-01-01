@@ -1,10 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CifraClubError } from '@cifras/chords';
 import { searchCifraClub } from './searchCifraClub';
 
-// Payload sintético, na mesma escapagem do Next.js (ver fixture da Tarefa 4).
-const PAGE_WITH_ONE =
-  '<script>self.__next_f.push([1,"{\\"songs\\":[{\\"id\\":1,\\"name\\":\\"Canção Inventada\\",\\"url\\":\\"cancao-inventada\\",\\"artist\\":{\\"id\\":10,\\"name\\":\\"Banda Fictícia\\",\\"url\\":\\"banda-ficticia\\"}}]}"])</script>';
+// Payload sintético, no formato do Solr (https://solr.sscdn.co/cc/c7/?q=...).
+const PAGE_WITH_ONE = JSON.stringify({
+  response: {
+    docs: [
+      {
+        txt: 'Canção Inventada',
+        url: 'cancao-inventada',
+        art: 'Banda Fictícia',
+        dns: 'banda-ficticia',
+      },
+    ],
+  },
+});
 
 function fakeFetch(res: { ok?: boolean; status?: number; text?: string } = {}) {
   return vi.fn<typeof fetch>(
@@ -18,14 +27,13 @@ function fakeFetch(res: { ok?: boolean; status?: number; text?: string } = {}) {
 }
 
 describe('searchCifraClub', () => {
-  it('pede o alvo de busca ao Jina com X-Return-Format: html e devolve os candidatos', async () => {
+  it('pede a busca ao Solr e devolve os candidatos', async () => {
     const f = fakeFetch();
     const out = await searchCifraClub('  Canção   Inventada ', { fetch: f });
-    const [url, init] = f.mock.calls[0]!;
+    const [url] = f.mock.calls[0]!;
     expect(String(url)).toBe(
-      `https://r.jina.ai/https://www.cifraclub.com.br/?q=${encodeURIComponent('Canção Inventada')}`,
+      `https://solr.sscdn.co/cc/c7/?q=${encodeURIComponent('Canção Inventada')}&wt=json`,
     );
-    expect((init as RequestInit).headers).toMatchObject({ 'X-Return-Format': 'html' });
     expect(out).toEqual([
       {
         title: 'Canção Inventada',
@@ -46,15 +54,9 @@ describe('searchCifraClub', () => {
       searchCifraClub('abc', { fetch: fakeFetch({ ok: false, status: 503 }) }),
     ).rejects.toMatchObject({ code: 'unavailable', status: 503 });
   });
-  it('aviso de erro do Jina vira unavailable, não lista vazia (R-B2)', async () => {
-    const warn = 'Title: x\nWarning: Target URL returned error 403: Forbidden\n' + PAGE_WITH_ONE;
+  it('resposta sem resultados é lista vazia', async () => {
     await expect(
-      searchCifraClub('abc', { fetch: fakeFetch({ text: warn }) }),
-    ).rejects.toBeInstanceOf(CifraClubError);
-  });
-  it('página sem resultado é lista vazia', async () => {
-    await expect(
-      searchCifraClub('abc', { fetch: fakeFetch({ text: '<html></html>' }) }),
+      searchCifraClub('abc', { fetch: fakeFetch({ text: '{"response":{"docs":[]}}' }) }),
     ).resolves.toEqual([]);
   });
   it('erro de rede vira unavailable sem status', async () => {

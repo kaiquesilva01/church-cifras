@@ -1,6 +1,6 @@
 import { FONT_FILES, type FontId } from '@cifras/overlay/ops';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loadFontBytes, resetFontCache } from './loadFonts';
+import { loadFontBytes, loadSymbolFontBytes, resetFontCache } from './loadFonts';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -10,6 +10,44 @@ afterEach(() => {
 const okResponse = (bytes: number[]) => ({
   ok: true,
   arrayBuffer: () => Promise.resolve(new Uint8Array(bytes).buffer),
+});
+
+describe('loadSymbolFontBytes', () => {
+  it('fetches the symbol font once and caches the promise', async () => {
+    const fetchMock = vi.fn<(url: string) => Promise<unknown>>(() =>
+      Promise.resolve(okResponse([9])),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const first = loadSymbolFontBytes();
+    expect(loadSymbolFontBytes()).toBe(first);
+    await expect(first).resolves.toEqual(new Uint8Array([9]));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]![0]).toContain('CifrasSymbols-Regular');
+  });
+
+  it('a failed download is not cached: the next call tries again', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 404 })
+      .mockResolvedValueOnce(okResponse([9]));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(loadSymbolFontBytes()).rejects.toThrow();
+    await expect(loadSymbolFontBytes()).resolves.toEqual(new Uint8Array([9]));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('resetFontCache clears the symbol font and the text fonts', async () => {
+    const fetchMock = vi.fn<(url: string) => Promise<unknown>>(() =>
+      Promise.resolve(okResponse([1])),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    await loadSymbolFontBytes();
+    await loadFontBytes('mono-bold');
+    resetFontCache();
+    await loadSymbolFontBytes();
+    await loadFontBytes('mono-bold');
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
 });
 
 describe('loadFontBytes', () => {

@@ -92,6 +92,11 @@
   border-radius: 12px;
 }
 
+/* Texto de acordes (tom e cifra): a pilha mono de docs/design-system.md §3, como .key-tile-value (D25). */
+.input--mono {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
 /* Campo travado (readOnly, ex.: data de repertório realizado para membro) ou desabilitado:
    mesmo fundo, texto em --color-muted (7,7:1 no claro e 6,4:1 no escuro, AA). Continua focável. */
 .input:disabled,

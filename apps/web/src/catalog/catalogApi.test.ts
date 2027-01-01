@@ -9,6 +9,9 @@ import {
 } from './catalogApi';
 import type { UploadPlan } from './types';
 
+const httpsCallableMock = vi.hoisted(() => vi.fn());
+vi.mock('firebase/functions', () => ({ httpsCallable: httpsCallableMock }));
+
 const getDocMock = vi.hoisted(() => vi.fn());
 vi.mock('firebase/firestore', () => ({
   collection: vi.fn(),
@@ -41,6 +44,7 @@ function fakeApi(overrides: Partial<CatalogApi> = {}): CatalogApi {
     createSongWithArrangement: vi.fn((input) => Promise.resolve(input.songId)),
     addArrangement: vi.fn(() => Promise.resolve()),
     replaceArrangement: vi.fn(() => Promise.resolve()),
+    replaceTextArrangement: vi.fn(() => Promise.resolve()),
     createGeneratedArrangement: vi.fn(() => Promise.resolve()),
     updateSongMeta: vi.fn(() => Promise.resolve()),
     updateSongBpm: vi.fn(() => Promise.resolve()),
@@ -54,6 +58,41 @@ function fakeApi(overrides: Partial<CatalogApi> = {}): CatalogApi {
 
 const file = new Blob(['%PDF'], { type: 'application/pdf' });
 const base = { file, key: 'G' as const, chordCount: 12 };
+
+describe('toSongSummary: handmadePdfKeys', () => {
+  it('lê handmadePdfKeys quando existe', () => {
+    expect(toSongSummary('s1', { handmadeKeys: ['A', 'G'], handmadePdfKeys: ['G'] })).toMatchObject(
+      { handmadePdfKeys: ['G'] },
+    );
+  });
+
+  it('omite handmadePdfKeys quando o documento não tem o campo', () => {
+    expect('handmadePdfKeys' in toSongSummary('s1', { handmadeKeys: ['G'] })).toBe(false);
+  });
+});
+
+describe('replaceTextArrangement', () => {
+  it('chama a callable replaceArrangementText com songId, key, text e chordCount', async () => {
+    const callable = vi.fn(() => Promise.resolve({ data: undefined }));
+    httpsCallableMock.mockReturnValueOnce(callable);
+    const functions = {} as never;
+    const api = createCatalogApi({
+      app: {} as never,
+      auth: {} as never,
+      db: {} as never,
+      loadStorage: vi.fn(),
+      loadFunctions: vi.fn(() => Promise.resolve(functions)),
+    });
+    await api.replaceTextArrangement('s1', { key: 'G', text: 'G\nLetra', chordCount: 1 });
+    expect(httpsCallableMock).toHaveBeenCalledWith(functions, 'replaceArrangementText');
+    expect(callable).toHaveBeenCalledWith({
+      songId: 's1',
+      key: 'G',
+      text: 'G\nLetra',
+      chordCount: 1,
+    });
+  });
+});
 
 describe('toSongSummary: bpm', () => {
   it('lê um bpm válido', () => {

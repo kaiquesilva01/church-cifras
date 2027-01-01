@@ -1,12 +1,14 @@
-import { KEY_OPTIONS, artistIdFromName, keySlug, normalizeText, parseKey } from '@cifras/chords';
+import { KEY_OPTIONS, keySlug, parseKey } from '@cifras/chords';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { ArrangementExistsError, saveUpload, type CatalogApi } from '../catalog/catalogApi';
 import { deriveArtists } from '../catalog/search';
 import { MAX_TEXT, validateArtist, validateTitle } from '../catalog/songText';
 import { useSongsContext } from '../catalog/SongsProvider';
 import type { UploadPlan } from '../catalog/types';
-import { decideUpload, type UploadDecision } from './decideUpload';
+import { decisionBanner } from './decisionCopy';
+import type { UploadDecision } from './decideUpload';
+import { lookupUpload } from './lookupUpload';
 import { MAX_BYTES } from './limits';
 import type { PdfSuggestion } from './readPdfSuggestion';
 
@@ -86,13 +88,12 @@ export function UploadPage({ api, readPdf }: { api: CatalogApi; readPdf: ReadPdf
     const run = async () => {
       let value: LookupResult;
       try {
-        const song = await api.findSong(normalizeText(titleTrim), artistIdFromName(artistTrim));
-        const arrangement = song ? await api.getArrangement(song.id, key) : null;
-        value = {
-          status: 'done',
-          decision: decideUpload(song ? { song, arrangement } : null),
-          songId: song?.id ?? null,
-        };
+        const found = await lookupUpload(api, {
+          title: titleTrim,
+          artist: artistTrim,
+          key,
+        });
+        value = { status: 'done', ...found };
       } catch {
         value = { status: 'error' };
       }
@@ -236,10 +237,6 @@ export function UploadPage({ api, readPdf }: { api: CatalogApi; readPdf: ReadPdf
     if (reading) {
       return (
         <section className="upload">
-          <Link to="/" className="back">
-            ‹ Voltar
-          </Link>
-          <h1 className="page-title">Nova cifra</h1>
           <p role="status" className="status">
             Lendo PDF…
           </p>
@@ -248,10 +245,6 @@ export function UploadPage({ api, readPdf }: { api: CatalogApi; readPdf: ReadPdf
     }
     return (
       <section className="upload">
-        <Link to="/" className="back">
-          ‹ Voltar
-        </Link>
-        <h1 className="page-title">Nova cifra</h1>
         {pickError === 'no-chords' ? (
           noChords
         ) : (
@@ -273,13 +266,10 @@ export function UploadPage({ api, readPdf }: { api: CatalogApi; readPdf: ReadPdf
   const disabled =
     saving || reading || decision === 'blocked' || (valid && lookup.status !== 'done');
   const blockedKey = key;
+  const banner = decision ? decisionBanner(decision, { keyLabel, blockedKey }) : null;
 
   return (
     <section className="upload">
-      <Link to="/" className="back">
-        ‹ Voltar
-      </Link>
-      <h1 className="page-title">Nova cifra</h1>
       <p role="status" className="banner banner-ok">
         ✓ {fileState.name} · {fileState.chordCount} acordes
       </p>
@@ -429,21 +419,9 @@ export function UploadPage({ api, readPdf }: { api: CatalogApi; readPdf: ReadPdf
           )}
         </div>
 
-        {decision === 'add-key' && (
+        {banner && (
           <p role="status" className="banner banner-warn">
-            Essa música já existe. Vamos adicionar o tom {keyLabel}.
-          </p>
-        )}
-        {decision === 'replace-generated' && (
-          <p role="status" className="banner banner-warn">
-            Essa música já existe. O tom {keyLabel} foi gerado pelo sistema. O seu PDF feito à mão
-            vai substituir o gerado.
-          </p>
-        )}
-        {decision === 'blocked' && (
-          <p role="status" className="banner banner-warn">
-            Essa música já tem um PDF feito à mão em {blockedKey}. Para trocar, peça a um admin para
-            apagar o tom antes.
+            {banner}
           </p>
         )}
         {lookup.status === 'error' && (

@@ -11,5 +11,5 @@ export function copyItems(items: SetlistItem[]): SetlistItem[] {
 }
 
 export function defaultKeyFor(song: SongSummary): KeyName | null {
-  return song.handmadeKeys[0] ?? song.keys[0] ?? null;
+  return song.handmadePdfKeys?.[0] ?? song.handmadeKeys[0] ?? song.keys[0] ?? null;
 }

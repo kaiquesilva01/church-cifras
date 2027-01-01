@@ -38,6 +38,36 @@ describe('htmlToText', () => {
     expect(htmlToText('<b>G</b><br><b>C9</b>')).toBe('G\nC9');
   });
 
+  it('\\n cru logo após </b> seguido de letra vira quebra (par acorde+letra do Cifra Club)', () => {
+    expect(htmlToText('<div><b>G</b>  <b>C9</b>\nUm caminho\n</div>')).toBe('G  C9\nUm caminho\n');
+  });
+
+  it('\\n\\n cru dentro do mesmo <div> também vira quebra (ex. "Afinação: ...\\n\\n[Intro]")', () => {
+    expect(htmlToText('<div>Afinação: D A D\n\n[Intro]\n\n</div>')).toBe(
+      'Afinação: D A D\n[Intro]\n',
+    );
+  });
+
+  it('remove o bloco de tablatura inteiro (<div class="tabs">), acordes dentro inclusive', () => {
+    const html =
+      '<div><b>E</b>\n</div><div class="tabs"><span class="tab"><b>F#m</b>\nE|--0--|\nB|--1--|\n</span></div><div>depois</div>';
+    expect(htmlToText(html)).toBe('E\ndepois\n');
+  });
+
+  it('remove o bloco de tablatura mesmo com uma <div> aninhada dentro (não para no primeiro </div>)', () => {
+    const html =
+      '<div><b>E</b>\n</div><div class="tabs"><div class="ad">x</div>E|--0--|</div><div>depois</div>';
+    expect(htmlToText(html)).toBe('E\ndepois\n');
+  });
+
+  it('\\n cru logo após acorde seguido de rótulo tipo "2x" antes da letra também vira quebra', () => {
+    expect(htmlToText('<div><b>G</b>  2x\nUm caminho\n</div>')).toBe('G  2x\nUm caminho\n');
+  });
+
+  it('\\n\\n cru entre dois acordes (sem letra) vira espaço, como um \\n só', () => {
+    expect(htmlToText('<b>G</b>\n\n<b>C9</b>')).toBe('G C9');
+  });
+
   it('decodifica entidades (nbsp, amp, decimal) e remove &#8203;', () => {
     expect(htmlToText('<b>a</b>&nbsp;b &amp; c&#8203;d')).toBe('a b & cd');
   });

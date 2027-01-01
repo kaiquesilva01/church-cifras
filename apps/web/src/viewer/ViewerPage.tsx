@@ -34,6 +34,9 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { EditSongDialog } from './EditSongDialog';
 import { KeyPanel } from './KeyPanel';
 import { loadFontBytes } from './loadFonts';
+import { storedTextToCifra } from './textCifra';
+import { exportTextPdf } from './textPdf';
+import { TextArrangementView } from './TextArrangementView';
 import { ManageMenu, type ManageAction } from './ManageMenu';
 import { PdfFrame } from './PdfFrame';
 import { PdfPages, type PdfDocument } from './PdfPages';
@@ -177,15 +180,20 @@ export function ViewerPage({
   const arrangements = useMemo(() => allArrangements.filter(isPdfArrangement), [allArrangements]);
   const wide = useWide(matchMedia);
 
+  // D20: URL > PDF feito à mão > texto feito à mão > primeiro. A escolha vê PDF e texto.
   const selected = useMemo(() => {
     const fromUrl = keyFromSlug(tomSlug ?? '');
     return (
-      arrangements.find((a) => a.key === fromUrl) ??
-      arrangements.find((a) => a.source === 'handmade') ??
-      arrangements[0] ??
+      allArrangements.find((a) => a.key === fromUrl) ??
+      allArrangements.find((a) => isPdfArrangement(a) && a.source === 'handmade') ??
+      allArrangements.find((a) => !isPdfArrangement(a)) ??
+      allArrangements[0] ??
       null
     );
-  }, [arrangements, tomSlug]);
+  }, [allArrangements, tomSlug]);
+  // Tom de texto: mostrado em HTML; sem transposição, sem pipeline de PDF e sem pad (D20, D24).
+  const selectedText = selected && !isPdfArrangement(selected) ? selected : null;
+  const selectedPdf = selected && isPdfArrangement(selected) ? selected : null;
 
   const setlist = useViewerSetlist({
     songId,
@@ -193,17 +201,18 @@ export function ViewerPage({
     itemId,
     tomSlug,
     arrStatus,
-    arrangementKeys: useMemo(() => arrangements.map((a) => a.key), [arrangements]),
+    arrangementKeys: useMemo(() => allArrangements.map((a) => a.key), [allArrangements]),
     selectedKey: selected?.key ?? null,
   });
 
+  // Texto não tem PDF para transpor: sem fonte e sem "Mudar tom".
   const source = useMemo(
-    () => pickTransposeSource(arrangements, selected?.key ?? null),
-    [arrangements, selected],
+    () => (selectedText ? null : pickTransposeSource(arrangements, selected?.key ?? null)),
+    [arrangements, selected, selectedText],
   );
   const [panelOpen, setPanelOpen] = useState(false);
   // The preview is painted over the transpose source, so that is what shows while the panel is open.
-  const displayed = panelOpen && source ? source : selected;
+  const displayed = panelOpen && source ? source : selectedPdf;
 
   const path = displayed?.storagePath ?? null;
   const [previewFailed, setPreviewFailed] = useState<string | null>(null);
@@ -220,9 +229,11 @@ export function ViewerPage({
   const [failedPath, setFailedPath] = useState<string | null>(null);
   // The failure belongs to one path: moving to another one forgets it (a retry starts clean).
   if (failedPath !== null && failedPath !== path) setFailedPath(null);
-  // Like failedPath: the share failure belongs to one PDF, so another key (or the panel's source) forgets it.
+  // Like failedPath: the share failure belongs to one arrangement (song and key), so another one forgets it.
+  const shown = selectedText ?? displayed;
+  const shareTarget = shown ? `${songId}:${shown.key}` : null;
   const [shareError, setShareError] = useState<string | null>(null);
-  if (shareError !== null && shareError !== path) setShareError(null);
+  if (shareError !== null && shareError !== shareTarget) setShareError(null);
   const onPreviewError = useCallback(() => setPreviewFailed(path), [path]);
 
   useEffect(() => {
@@ -429,14 +440,21 @@ export function ViewerPage({
   }
 
   const share = async (): Promise<void> => {
-    if (current?.status !== 'ready' || !displayed) return;
-    const file = pdfFile(current.bytes, pdfFileName(song.title, song.artistName, displayed.key));
+    const arrangement = selectedText ?? displayed;
+    const pdfBytes = current?.status === 'ready' ? current.bytes : null;
+    if (!arrangement || (!selectedText && !pdfBytes)) return;
+    const fileName = pdfFileName(song.title, song.artistName, arrangement.key);
     setShareError(null);
     setSharing(true);
     try {
-      await sharePdf(file);
+      // Texto: o PDF é gerado agora, no clique, e não é gravado (D21). PDF: os bytes já estão abertos.
+      const bytes = selectedText
+        ? (await exportTextPdf(storedTextToCifra(song.title, selectedText.text), loadFontBytes)).pdf
+        : pdfBytes;
+      if (!bytes) return;
+      await sharePdf(pdfFile(bytes, fileName));
     } catch {
-      if (alive.current && songIdRef.current === songId) setShareError(path);
+      if (alive.current && songIdRef.current === songId) setShareError(shareTarget);
     } finally {
       if (alive.current && songIdRef.current === songId) setSharing(false);
     }
@@ -519,7 +537,7 @@ export function ViewerPage({
     if (manage?.action !== 'delete-key' || !removed) return;
     setManage({ action: 'delete-key', key: removed, busy: true, error: null });
     const leave = (): void => {
-      const next = arrangements.find((a) => a.key !== removed);
+      const next = allArrangements.find((a) => a.key !== removed);
       setManage(null);
       navigate(next ? viewerUrl(songId, next.key, setlist.extraQuery) : setlist.backHref, {
         replace: true,
@@ -601,11 +619,7 @@ export function ViewerPage({
           <KeyChips
             songId={song.id}
             title={song.title}
-            keys={
-              arrangements.length > 0
-                ? arrangements.map((a) => a.key)
-                : song.keys.filter((k) => !allArrangements.some((a) => a.key === k))
-            }
+            keys={allArrangements.length > 0 ? allArrangements.map((a) => a.key) : song.keys}
             selected={selected?.key}
             extraQuery={setlist.extraQuery}
             replace
@@ -627,7 +641,7 @@ export function ViewerPage({
           </p>
         )}
         <SetlistNotices setlist={setlist} songId={songId} />
-        {shareError !== null && shareError === path && (
+        {shareError !== null && shareError === shareTarget && (
           <p role="alert" className="error">
             Não foi possível compartilhar. Tente de novo.
           </p>
@@ -638,6 +652,8 @@ export function ViewerPage({
           </p>
         ) : arrStatus === 'ready' && !selected ? (
           <p className="status">Esta música ainda não tem PDF.</p>
+        ) : selectedText ? (
+          <TextArrangementView text={selectedText.text} title={song.title} />
         ) : current?.status === 'ready' ? (
           <>
             {previewFailed === path && (
@@ -668,7 +684,7 @@ export function ViewerPage({
               title="Compartilhar"
               aria-busy={sharing || undefined}
               onClick={() => void share()}
-              disabled={current?.status !== 'ready' || sharing}
+              disabled={(!selectedText && current?.status !== 'ready') || sharing}
             >
               <WhatsAppIcon />
             </button>
@@ -677,7 +693,7 @@ export function ViewerPage({
             <MetronomeControl songId={song.id} title={song.title} bpm={song.bpm} />
           )}
           <PadControl keyName={selected?.key ?? null} owner={padOwner} />
-          {canChange && (
+          {canChange && !selectedText && (
             <button
               type="button"
               className="btn btn-primary"
@@ -692,7 +708,7 @@ export function ViewerPage({
               Mudar tom
             </button>
           )}
-          {canChange && arrStatus === 'ready' && !source && (
+          {canChange && !selectedText && arrStatus === 'ready' && !source && (
             <p id="no-source" className="muted">
               Não há PDF feito à mão para transpor.
             </p>

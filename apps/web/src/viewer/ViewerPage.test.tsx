@@ -266,7 +266,7 @@ describe('ViewerPage with text arrangements (#214)', () => {
     collisions: 0,
   };
 
-  it('does not list a text key as a chip', () => {
+  it('lists a text key as a chip (D20: the text is a saved key too)', () => {
     const api = fakeCatalogApi(undefined, {
       subscribeArrangements: (_id, cb) => {
         cb([pdfG, textArrangementFixture('D')]);
@@ -275,10 +275,10 @@ describe('ViewerPage with text arrangements (#214)', () => {
     });
     renderViewer('/musicas/s1?tom=G', api);
     expect(screen.getByRole('link', { name: 'Sonda-me, tom G' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Sonda-me, tom D' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sonda-me, tom D' })).toBeInTheDocument();
   });
 
-  it('a ?tom= of a text key falls back to the first PDF', async () => {
+  it('a ?tom= of a text key opens the text, not the PDF (D20)', () => {
     const api = fakeCatalogApi(undefined, {
       subscribeArrangements: (_id, cb) => {
         cb([pdfG, textArrangementFixture('D')]);
@@ -286,16 +286,15 @@ describe('ViewerPage with text arrangements (#214)', () => {
       },
     });
     renderViewer('/musicas/s1?tom=D', api);
-    await screen.findByTestId('pdf-pages');
-    expect(screen.getByRole('link', { name: 'Sonda-me, tom G' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Sonda-me, tom D' })).toHaveAttribute(
       'aria-current',
       'true',
     );
-    expect(api.getPdfBytes).toHaveBeenCalledWith('songs/s1/G-abc.pdf');
-    expect(api.getPdfBytes).not.toHaveBeenCalledWith(expect.stringContaining('D'));
+    expect(screen.getByLabelText('Cifra de Sonda-me')).toBeInTheDocument();
+    expect(api.getPdfBytes).not.toHaveBeenCalled();
   });
 
-  it('with only text saved, the chips come from song.keys minus the text keys', () => {
+  it('with only text saved, the chips come from the saved arrangements', () => {
     const song = makeSong({
       id: 's1',
       title: 'Sonda-me',
@@ -309,7 +308,7 @@ describe('ViewerPage with text arrangements (#214)', () => {
       },
     });
     renderViewer('/musicas/s1', api);
-    expect(screen.getByRole('link', { name: 'Sonda-me, tom G' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Sonda-me, tom D' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sonda-me, tom D' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Sonda-me, tom G' })).not.toBeInTheDocument();
   });
 });

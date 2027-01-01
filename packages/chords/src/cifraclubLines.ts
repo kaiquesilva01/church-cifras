@@ -15,6 +15,7 @@ const SECTION = /^\[([^\]]+)\]/;
 const COUNTER = /^(\d+x|x\d+)$/i;
 const PUNCTUATION = /^[-–|/]+$/;
 const LABEL_WORD = /^\p{L}+:$/u;
+const TUNING_LABEL = /^Afina(ç|c)ão:/iu;
 
 type TokenKind = 'chord' | 'label' | 'word';
 
@@ -40,6 +41,9 @@ export function classifyLine(raw: string): ClassifiedLine {
   if (section && parseChord(section[1]!) === null) {
     return { kind: 'section', text, ambiguous: false };
   }
+  // "Afinação: D A D G A D" descreve a afinação do violão, não uma progressão: as letras soltas
+  // batem com nota (chord de uma letra só), mas a linha inteira é metadado, não acorde.
+  if (TUNING_LABEL.test(trimmed)) return { kind: 'label', text, ambiguous: false };
   const tokens = trimmed.split(/\s+/);
   const kinds = tokens.map(classifyToken);
   if (kinds.includes('word')) return { kind: 'lyric', text, ambiguous: false };

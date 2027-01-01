@@ -22,7 +22,10 @@ test('admin uploads a synthetic PDF, reviews the suggestions and saves', async (
 
   await expect(page.getByRole('status').filter({ hasText: '15 acordes' })).toBeVisible();
   // Suggestions read from the PDF: title, artist and key, each flagged as read from the PDF.
-  await expect(page.getByLabel('Música', { exact: true })).toHaveValue(title);
+  // As duas abas ficam montadas (D8) e ambas têm o campo "Música"; a da aba inativa está em `hidden`.
+  await expect(page.getByLabel('Música', { exact: true }).filter({ visible: true })).toHaveValue(
+    title,
+  );
   await expect(page.getByLabel('Cantor', { exact: true })).toHaveValue(artist);
   await expect(page.getByLabel('Tom', { exact: true })).toHaveValue('C');
   await expect(page.getByText('· lido do PDF')).toHaveCount(3);

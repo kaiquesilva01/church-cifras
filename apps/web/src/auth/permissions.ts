@@ -2,6 +2,8 @@ import { isSetlistRealizado } from '../setlists/dates';
 import type { AuthState } from './useAuth';
 
 export const canListSetlists = (s: AuthState) => s.access === 'granted' && s.ministry !== null;
+/** Aba "Buscar no Cifra Club" (P-Q1, D2): só com vínculo de ministério. Checagem só de tela. */
+export const canSearchCifraClub = (s: AuthState) => s.access === 'granted' && s.ministry !== null;
 /**
  * Gate de rota (RequireRole): espera a lista de vínculos e o documento do ministério. Vale também
  * para o admin da app sem vínculo, que abre /repertorios/:id direto e precisa esperar a lista.

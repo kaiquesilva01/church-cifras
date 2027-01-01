@@ -338,7 +338,8 @@ body {
   cursor: pointer;
 }
 
-.tab[aria-current='page'] {
+.tab[aria-current='page'],
+.tab[aria-pressed='true'] {
   color: var(--color-accent-text);
   border-bottom-color: var(--color-accent);
 }

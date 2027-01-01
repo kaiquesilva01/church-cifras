@@ -173,7 +173,7 @@ describe('UploadPage', () => {
     pick();
     expect(
       await screen.findByText(
-        'Essa música já existe. O tom G foi gerado pelo sistema. O seu PDF feito à mão vai substituir o gerado.',
+        'Essa música já existe. O tom G foi gerado pelo sistema. O que você está enviando vai substituir o gerado.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Substituir tom G' })).toBeEnabled();
@@ -184,7 +184,7 @@ describe('UploadPage', () => {
     pick();
     expect(
       await screen.findByText(
-        'Essa música já tem um PDF feito à mão em G. Para trocar, peça a um admin para apagar o tom antes.',
+        'Essa música já tem um arranjo enviado à mão em G. Para trocar, peça a um admin para apagar o tom antes.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Salvar cifra' })).toBeDisabled();
@@ -256,7 +256,7 @@ describe('UploadPage', () => {
     expect(
       await screen.findByText('Esse tom acabou de ser salvo por outra pessoa.'),
     ).toBeInTheDocument();
-    expect(await screen.findByText(/já tem um PDF feito à mão em G/)).toBeInTheDocument();
+    expect(await screen.findByText(/já tem um arranjo enviado à mão em G/)).toBeInTheDocument();
   });
 
   it('shows a generic error when saving fails', async () => {
