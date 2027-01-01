@@ -15,7 +15,7 @@ export const stepAt = (progress: number, limits: readonly number[]): number =>
 /** O que cada capítulo faz no celular, passo a passo. Rolar para cima desfaz. */
 const SCENES: Record<string, { limits: number[]; apply(demo: Demo, step: number): void }> = {
   escala: {
-    limits: [0.25, 0.55],
+    limits: [0.12, 0.42],
     apply(demo, step) {
       demo.setConfirmed(step >= 1);
       demo.setRepeated(step >= 2);
@@ -39,6 +39,7 @@ export function initStory(getDemo: () => Demo): { goTo(index: number): void } {
   const lines = [...document.querySelectorAll<HTMLElement>('.pairs > div')];
   const chain = document.querySelector<HTMLElement>('.chain')!;
   const noAds = document.getElementById('sem-anuncio')!;
+  const pin = story.querySelector<HTMLElement>('.pin')!;
   const room = window.matchMedia(ROOM);
 
   // Frase "sem propaganda": acende palavra por palavra.
@@ -53,27 +54,55 @@ export function initStory(getDemo: () => Demo): { goTo(index: number): void } {
   );
   const wordSpans = [...phrase.children];
 
+  const demoBox = document.getElementById('demo')!;
+  const pads = document.getElementById('pads')!;
+  const wide = window.matchMedia('(min-width: 1024px)');
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+
   let current = '';
   let shown = 0;
   let beat = -1;
   let beatAt = 0;
+  /** Posição do aparelho no topo: 0 = embaixo do texto (ou inclinado), 1 = no lugar. */
+  let rise = -1;
+  let riseTo = 0;
+  let from = 0;
+  let to = 0;
 
-  const progressOf = (el: HTMLElement): number => {
-    const box = el.getBoundingClientRect();
-    return clamp(-box.top / Math.max(1, box.height - window.innerHeight));
+  // Medidas guardadas: rolar só lê `scrollY`, sem obrigar o navegador a refazer o layout a cada quadro.
+  interface Span {
+    top: number;
+    height: number;
+  }
+  let view = 1;
+  let spans: Span[] = [];
+  let lineTops: number[] = [];
+  let chainSpan: Span = { top: 0, height: 1 };
+  let noAdsSpan: Span = { top: 0, height: 1 };
+
+  const progressOf = (span: Span, y: number): number =>
+    clamp((y - span.top) / Math.max(1, span.height - view));
+
+  const moveDemo = (): void => {
+    if (!room.matches || (wide.matches && calm.matches)) {
+      demoBox.style.transform = '';
+      return;
+    }
+    const left = 1 - rise;
+    demoBox.style.transform = wide.matches
+      ? `rotateY(${left * -24}deg) rotateX(${left * 10}deg) rotateZ(${left * 3}deg)`
+      : `translate3d(0, ${to + (from - to) * left}px, 0)`;
   };
 
-  const updateStory = (): void => {
-    const middle = window.innerHeight / 2;
+  const updateStory = (y: number): void => {
     let index = 0;
-    chapters.forEach((chapter, i) => {
-      if (chapter.getBoundingClientRect().top <= middle) index = i;
+    spans.forEach((span, i) => {
+      if (span.top <= y + view / 2) index = i;
     });
     const chapter = chapters[index]!;
     const scene = chapter.dataset.scene!;
-    const progress = progressOf(chapter);
-    story.style.setProperty('--rise', String(index === 0 ? progress : 1));
-    story.style.setProperty('--p', progress.toFixed(3));
+    const progress = progressOf(spans[index]!, y);
+    riseTo = index === 0 ? progress : 1;
 
     const rules = SCENES[scene];
     const step = rules ? stepAt(progress, rules.limits) : 0;
@@ -90,6 +119,7 @@ export function initStory(getDemo: () => Demo): { goTo(index: number): void } {
       }
       rules?.apply(getDemo(), step);
     }
+    if (scene === 'pad') pads.style.setProperty('--glow', progress.toFixed(2));
     if (scene === 'metronomo') {
       const next = Math.floor(progress * 16) % 4;
       if (next !== beat && performance.now() - beatAt >= MIN_BEAT_MS) {
@@ -100,50 +130,74 @@ export function initStory(getDemo: () => Demo): { goTo(index: number): void } {
     }
   };
 
-  const updateRest = (): void => {
-    const line = window.innerHeight * 0.72;
-    for (const el of lines) el.classList.toggle('is-done', el.getBoundingClientRect().top < line);
-    const box = chain.getBoundingClientRect();
-    chain.style.setProperty('--p', clamp((line - box.top) / Math.max(1, box.height)).toFixed(3));
-    const lit = progressOf(noAds) * 1.25 * wordSpans.length;
+  const updateRest = (y: number): void => {
+    const line = y + view * 0.72;
+    lines.forEach((el, i) => el.classList.toggle('is-done', lineTops[i]! < line));
+    if (y + view > chainSpan.top && y < chainSpan.top + chainSpan.height) {
+      chain.style.setProperty(
+        '--p',
+        clamp((line - chainSpan.top) / Math.max(1, chainSpan.height)).toFixed(3),
+      );
+    }
+    const lit = progressOf(noAdsSpan, y) * 1.25 * wordSpans.length;
     wordSpans.forEach((span, i) => span.classList.toggle('is-lit', i < lit || i === 0));
   };
 
   let queued = false;
-  const update = (): void => {
-    queued = false;
-    if (room.matches) updateStory();
-    updateRest();
-  };
   const request = (): void => {
     if (queued) return;
     queued = true;
     requestAnimationFrame(update);
   };
+  function update(): void {
+    queued = false;
+    const y = window.scrollY;
+    if (room.matches) {
+      updateStory(y);
+      // O aparelho persegue a rolagem em vez de saltar junto com cada toque da roda do mouse.
+      const gap = riseTo - rise;
+      if (gap !== 0) {
+        const settle = rise < 0 || calm.matches || Math.abs(gap) < 0.002;
+        rise = settle ? riseTo : rise + gap * 0.22;
+        moveDemo();
+        if (!settle) request();
+      }
+    }
+    updateRest(y);
+  }
 
-  /** No celular o aparelho sobe de baixo do texto do topo até debaixo do texto do capítulo mais alto. */
   const measure = (): void => {
     // Não zera o passo: a barra do navegador muda a altura a toda hora e desfaria a escolha da pessoa.
     root.classList.toggle('pinned', room.matches);
-    if (room.matches) {
-      // O texto fica preso no topo da tela, então a altura dele é onde ele termina.
-      const bottom = (text: HTMLElement): number => text.offsetHeight;
-      story.style.setProperty('--from', `${bottom(texts[0]!) + 12}px`);
-      story.style.setProperty('--to', `${Math.max(...texts.slice(1).map(bottom)) + 12}px`);
-    }
+    const y = window.scrollY;
+    const spanOf = (el: Element): Span => {
+      const box = el.getBoundingClientRect();
+      return { top: box.top + y, height: box.height };
+    };
+    // A altura da área presa não muda com a barra do navegador; a da janela, sim.
+    view = room.matches ? pin.offsetHeight : window.innerHeight;
+    spans = chapters.map(spanOf);
+    lineTops = lines.map((el) => spanOf(el).top);
+    chainSpan = spanOf(chain);
+    noAdsSpan = spanOf(noAds);
+    // No celular o aparelho sobe de baixo do texto do topo até debaixo do texto do capítulo mais alto.
+    from = texts[0]!.offsetHeight + 12;
+    to = Math.max(...texts.slice(1).map((text) => text.offsetHeight)) + 12;
+    moveDemo();
     request();
   };
 
   window.addEventListener('scroll', request, { passive: true });
   window.addEventListener('resize', measure);
+  // Abrir uma pergunta ou trocar a fonte muda a altura da página.
+  new ResizeObserver(measure).observe(document.body);
   void document.fonts?.ready.then(measure);
   measure();
 
   return {
     goTo(index) {
       if (!room.matches) return;
-      const top = chapters[index + 1]!.getBoundingClientRect().top + window.scrollY;
-      window.scrollTo({ top: Math.ceil(top), behavior: 'instant' });
+      window.scrollTo({ top: Math.ceil(spans[index + 1]!.top), behavior: 'instant' });
     },
   };
 }

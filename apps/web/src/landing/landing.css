@@ -369,7 +369,8 @@ html:not(.pinned) .top {
   border-radius: 46px;
   background: var(--color-bg);
   color: var(--color-text);
-  box-shadow: 0 40px 80px -20px rgb(0 0 0 / 45%);
+  contain: layout style;
+  box-shadow: 0 24px 48px -16px rgb(0 0 0 / 45%);
 }
 
 .screen-title {
@@ -656,7 +657,16 @@ html:not(.pinned) .top {
 /* O pad "respira" com a rolagem. */
 .keys--pad label:has(:checked) {
   z-index: 1;
-  box-shadow: 0 0 calc(24px + var(--p, 0.5) * 90px) calc(var(--p, 0.5) * 22px) rgb(245 166 35 / 55%);
+}
+
+.keys--pad label:has(:checked)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow: 0 0 70px 14px var(--color-field);
+  opacity: calc(0.25 + var(--glow, 0.5) * 0.6);
 }
 
 .note {
@@ -735,9 +745,22 @@ html:not(.pinned) .top {
   margin-bottom: -108px;
 }
 
+/* A cor de fundo fica numa camada do tamanho da tela: trocá-la não repinta a história inteira. */
 .pinned .story {
   display: grid;
-  transition: background-color 600ms linear;
+  isolation: isolate;
+  background: none;
+}
+
+.pinned .backdrop {
+  position: sticky;
+  top: 0;
+  z-index: -1;
+  grid-area: 1 / 1;
+  align-self: start;
+  height: 100vh;
+  background: var(--scene-bg);
+  transition: background-color 400ms linear;
 }
 
 .pinned .chapters,
@@ -746,11 +769,11 @@ html:not(.pinned) .top {
 }
 
 .pinned .chapter {
-  height: 190vh;
+  height: 180vh;
 }
 
 .pinned .chapter--hero {
-  height: 150vh;
+  height: 145vh;
 }
 
 .pinned .chapter__text {
@@ -787,9 +810,9 @@ html:not(.pinned) .top {
 
 .pinned .demo {
   pointer-events: auto;
-  transform: translateY(
-    calc(var(--from, 62vh) + (var(--to, 40vh) - var(--from, 62vh)) * var(--rise, 0))
-  );
+  /* A posição vem de story.ts; até lá, fora do caminho do texto do topo. */
+  transform: translate3d(0, 62vh, 0);
+  will-change: transform;
 }
 
 .pinned .phone {
@@ -1229,8 +1252,7 @@ html:not(.ready) .pairs dt,
     width: auto;
     max-width: none;
     margin: 0;
-    transform: rotateY(calc((1 - var(--rise, 0)) * -24deg))
-      rotateX(calc((1 - var(--rise, 0)) * 10deg)) rotateZ(calc((1 - var(--rise, 0)) * 3deg));
+    transform: rotateY(-24deg) rotateX(10deg) rotateZ(3deg);
   }
 
   .pinned .tabs {
