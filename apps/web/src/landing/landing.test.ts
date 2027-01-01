@@ -170,7 +170,8 @@ describe('culto de exemplo', () => {
     demo.notify();
     expect(started).not.toHaveBeenCalled();
 
-    fireEvent.click(tab('Repertório'));
+    demo.show(1);
+    fireEvent.touchEnd(screen.getByRole('heading', { level: 1 }));
     const sound = screen.getByRole('button', { name: 'Som do aviso' });
     await vi.waitFor(() => expect(sound).toHaveAttribute('aria-pressed', 'true'));
     expect(started).not.toHaveBeenCalled();

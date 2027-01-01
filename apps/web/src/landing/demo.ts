@@ -164,10 +164,15 @@ export function initDemo(onPick?: (index: number) => void, doc: Document = docum
   const sound = byId<HTMLButtonElement>('sino');
   let soundWanted = true;
   const showSound = (on: boolean): void => sound.setAttribute('aria-pressed', String(on));
-  doc.addEventListener('click', (event) => {
+  // Tenta também ao soltar o dedo: no iPhone, tocar em texto comum não gera `click`, e, se o navegador
+  // aceitar o fim de uma rolagem como toque, o som já sai liberado.
+  const tryUnlock = (event: Event): void => {
     if (!soundWanted || sound.contains(event.target as Node)) return;
     void bell.unlock().then((ok) => showSound(ok && soundWanted));
-  });
+  };
+  for (const type of ['touchend', 'pointerup', 'click', 'keydown']) {
+    doc.addEventListener(type, tryUnlock, { passive: true });
+  }
   sound.addEventListener('click', () => {
     soundWanted = sound.getAttribute('aria-pressed') !== 'true';
     if (!soundWanted) return showSound(false);
