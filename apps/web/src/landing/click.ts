@@ -1,3 +1,4 @@
+import { requestPlaybackAudioSession } from '../audio/playbackSession';
 import { clickSpec } from '../metronome/clickSpec';
 
 const LOOKAHEAD_S = 0.1;
@@ -11,6 +12,7 @@ export interface Click {
 
 /** Clique da demonstração, em 4/4. Rejeita se o aparelho não liberar o som. */
 export async function startClick(bpm: number, onBeat: (beat: number) => void): Promise<Click> {
+  requestPlaybackAudioSession(); // no iPhone, toca mesmo no modo silencioso, como no app
   const ctx = new AudioContext();
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {

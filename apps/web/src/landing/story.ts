@@ -6,6 +6,9 @@ const ROOM = '(min-height: 560px)';
 const MIN_BEAT_MS = 350;
 const SHEET_KEYS = ['G', 'A', 'D', 'E'];
 
+/** Onde o toque numa aba para dentro do capítulo: com a demonstração já montada e os controles à vista. */
+const LANDINGS = [0, 0.6, 0, 0, 0.9];
+
 const clamp = (value: number): number => Math.min(1, Math.max(0, value));
 
 /** Em qual passo a rolagem está: quantos limites já foram atingidos. */
@@ -26,16 +29,20 @@ const SCENES: Record<
     },
   },
   repertorio: {
-    limits: [0.06, 0.22, 0.38, 0.58],
-    apply(demo, step, before) {
-      if (step === 4 && before === 3) demo.notify();
-    },
+    limits: [0.06, 0.22, 0.38],
+    apply: () => undefined,
   },
   cifra: {
     limits: [0.2, 0.45, 0.7],
     apply: (demo, step) => demo.setKey(SHEET_KEYS[step]!),
   },
-  pad: { limits: [], apply: () => undefined },
+  pad: {
+    // O aviso vem depois de a pessoa ter a chance de tocar num tom: é esse toque que libera o som do sino.
+    limits: [0.45],
+    apply(demo, step, before) {
+      if (step === 1 && before === 0) demo.notify();
+    },
+  },
   metronomo: { limits: [], apply: () => undefined },
 };
 
@@ -78,6 +85,8 @@ export function initStory(getDemo: () => Demo): { goTo(index: number): void } {
   let pan = 0;
   let panTo = 0;
   let hiddenPart = 0;
+  /** Foco do teclado num controle que não coube: mostra-o até a pessoa rolar de novo. */
+  let held: { y: number; pan: number } | null = null;
   let riseTo = 0;
   let from = 0;
   let to = 0;
@@ -127,7 +136,8 @@ export function initStory(getDemo: () => Demo): { goTo(index: number): void } {
     const scene = chapter.dataset.scene!;
     const progress = progressOf(spans[index]!, y);
     riseTo = index === 0 ? progress : 1;
-    panTo = index === 0 ? 0 : clamp((progress - 0.3) / 0.6);
+    if (held && Math.abs(y - held.y) > 40) held = null;
+    panTo = index === 0 ? 0 : (held?.pan ?? clamp((progress - 0.3) / 0.6));
 
     const rules = SCENES[scene];
     const step = rules ? stepAt(progress, rules.limits) : 0;
@@ -141,6 +151,8 @@ export function initStory(getDemo: () => Demo): { goTo(index: number): void } {
       if (entered) {
         activePanel().style.translate = '';
         pan = 0;
+        held = null;
+        panTo = clamp((progress - 0.3) / 0.6) * Number(index > 0);
         shown = index;
         chapters.forEach((other) => other.classList.toggle('is-active', other === chapter));
         getDemo().show(Math.max(0, index - 1));
@@ -209,6 +221,11 @@ export function initStory(getDemo: () => Demo): { goTo(index: number): void } {
   const measure = (): void => {
     // Não zera o passo: a barra do navegador muda a altura a toda hora e desfaria a escolha da pessoa.
     root.classList.toggle('pinned', room.matches);
+    if (!room.matches) {
+      pan = 0;
+      held = null;
+      panels.forEach((panel) => (panel.style.translate = ''));
+    }
     const y = window.scrollY;
     const spanOf = (el: Element): Span => {
       const box = el.getBoundingClientRect();
@@ -230,6 +247,23 @@ export function initStory(getDemo: () => Demo): { goTo(index: number): void } {
 
   window.addEventListener('scroll', request, { passive: true });
   window.addEventListener('resize', measure);
+  demoBox.addEventListener('focusin', (event) => {
+    const control = event.target as HTMLElement;
+    if (!room.matches || !activePanel().contains(control) || !control.matches(':focus-visible'))
+      return;
+    const box = control.getBoundingClientRect();
+    const frame = phone.getBoundingClientRect();
+    const below = box.bottom + 20 - Math.min(frame.bottom, window.innerHeight);
+    const above = box.top - 20 - frame.top;
+    const move = below > 0 ? below : Math.min(0, above);
+    if (move === 0 || hiddenPart === 0) return;
+    held = { y: window.scrollY, pan: clamp((pan + move) / hiddenPart) };
+    request();
+  });
+  // O metrônomo não segue tocando depois que a demonstração sai da tela.
+  new IntersectionObserver(([entry]) => {
+    if (!entry!.isIntersecting) getDemo().silence();
+  }).observe(demoBox);
   // Abrir uma pergunta ou trocar a fonte muda a altura da página.
   new ResizeObserver(measure).observe(document.body);
   void document.fonts?.ready.then(measure);
@@ -238,7 +272,9 @@ export function initStory(getDemo: () => Demo): { goTo(index: number): void } {
   return {
     goTo(index) {
       if (!room.matches) return;
-      window.scrollTo({ top: Math.ceil(spans[index + 1]!.top), behavior: 'instant' });
+      const span = spans[index + 1]!;
+      const top = span.top + LANDINGS[index]! * (span.height - view);
+      window.scrollTo({ top: Math.ceil(top), behavior: 'instant' });
     },
   };
 }

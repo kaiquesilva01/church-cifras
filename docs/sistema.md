@@ -2,7 +2,7 @@
 
 Resumo do que o app faz hoje, para os agentes de negócio lerem antes de refinar uma issue. Cada PR de entrega atualiza este arquivo; o `code-reviewer` cobra quando faltar. Quando um spec e o código divergem, vale o código e a divergência vai em "Limites conhecidos e pendências". Detalhes: specs em `docs/superpowers/specs/`, [design-system.md](design-system.md), [deploy.md](deploy.md). Fontes: os specs, `design-system.md`, `deploy.md`, `firestore.rules`, `storage.rules`, `firebase.json`, `.github/workflows/deploy.yml` e `site-teste.yml`, `apps/functions/src/index.ts`, `apps/web/src/App.tsx` e `apps/web/src/setlists/dates.ts`.
 
-**Em uma frase:** site de cifras (PDFs com acordes) do ministério de louvor de uma igreja: busca, abre a cifra no celular, troca o tom sobrepondo acordes novos no PDF, monta repertórios de culto e toca um pad ambiente no tom da música. Todo acesso exige login Google e liberação de um admin (quem não foi liberado vê só a tela de acesso); não há link público.
+**Em uma frase:** site de cifras (PDFs com acordes) do ministério de louvor de uma igreja: busca, abre a cifra no celular, troca o tom sobrepondo acordes novos no PDF, monta repertórios de culto e toca um pad ambiente no tom da música. Todo acesso exige login Google e liberação de um admin (quem não foi liberado vê só a tela de acesso); não há link público para as cifras. A única página aberta é a landing page (`/conhecer/`).
 
 Stack: React + TypeScript (`apps/web`), Cloud Functions Node (`apps/functions`), núcleo de acordes (`packages/chords`), sobreposição no PDF (`packages/overlay`), Firebase (Hosting, Auth, Firestore, Storage), monorepo npm. Região `southamerica-east1`.
 

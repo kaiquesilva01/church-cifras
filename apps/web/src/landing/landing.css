@@ -360,6 +360,10 @@ html:not(.pinned) .top {
   outline-offset: -5px;
 }
 
+.tabs button[aria-selected='true']:focus-visible {
+  outline-color: var(--color-field-ink);
+}
+
 /* O celular */
 .phone {
   --focus: var(--color-accent);
@@ -874,8 +878,7 @@ html:not(.js) .sound {
 }
 
 /* Louvores entrando em ordem, e o aviso por último */
-.pinned [data-scene='repertorio'] .songs li,
-.pinned [data-scene='repertorio'] .push {
+.pinned [data-scene='repertorio'] .songs li {
   opacity: 0;
   transform: translateY(28px);
   transition:
@@ -883,14 +886,31 @@ html:not(.js) .sound {
     transform 420ms var(--ease);
 }
 
-.pinned [data-scene='repertorio'] .push {
+/* O aviso desce por cima da tela do pad, como no celular */
+.pinned #painel-pad {
+  position: relative;
+}
+
+.pinned .push {
+  position: absolute;
+  z-index: 1;
+  inset: 0 -4px auto;
+  box-shadow: 0 12px 28px rgb(0 0 0 / 45%);
+  transition:
+    opacity 360ms var(--ease),
+    transform 420ms var(--ease);
+}
+
+/* Enquanto ele não chega, o botão do sino não recebe foco. */
+.pinned [data-scene='pad'][data-step='0'] .push {
+  visibility: hidden;
+  opacity: 0;
   transform: translateY(-40px);
 }
 
 .pinned [data-scene='repertorio']:not([data-step='0']) .songs li:nth-child(1),
 .pinned [data-scene='repertorio']:not([data-step='0'], [data-step='1']) .songs li:nth-child(2),
-.pinned [data-scene='repertorio']:is([data-step='3'], [data-step='4']) .songs li:nth-child(n + 3),
-.pinned [data-scene='repertorio'][data-step='4'] .push {
+.pinned [data-scene='repertorio'][data-step='3'] .songs li:nth-child(n + 3) {
   opacity: 1;
   transform: none;
 }

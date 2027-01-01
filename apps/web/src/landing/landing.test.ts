@@ -86,7 +86,7 @@ describe('culto de exemplo', () => {
     expect(document.getElementById('presenca')).toHaveTextContent('Confirmado');
     fireEvent.click(screen.getByRole('button', { name: 'Desfazer confirmação' }));
     expect(document.getElementById('presenca')).toHaveTextContent('Pendente');
-    fireEvent.click(screen.getByRole('button', { name: 'Repetir nos domingos do mês' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Repetir nos próximos domingos' }));
     expect(document.getElementById('repetidas')).toBeVisible();
     expect(document.getElementById('aviso')).toHaveTextContent('Mesma equipe nos 4 domingos');
   });
@@ -170,7 +170,7 @@ describe('culto de exemplo', () => {
     demo.notify();
     expect(started).not.toHaveBeenCalled();
 
-    demo.show(1);
+    demo.show(3);
     fireEvent.touchEnd(screen.getByRole('heading', { level: 1 }));
     const sound = screen.getByRole('button', { name: 'Som do aviso' });
     await vi.waitFor(() => expect(sound).toHaveAttribute('aria-pressed', 'true'));

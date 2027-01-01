@@ -55,7 +55,7 @@ test('/conhecer#perguntas abre nas perguntas', async ({ page }) => {
   await page.goto('/conhecer/#perguntas');
   await expect(page.getByRole('heading', { name: 'Perguntas e respostas' })).toBeInViewport();
   await page.getByText('Tem propagandas?').click();
-  await expect(page.getByText(/mantido pela assinatura/)).toBeVisible();
+  await expect(page.getByText(/não mostra anúncios/)).toBeVisible();
 });
 
 /** Leva a página a um ponto do capítulo (0 = começo, 1 = fim). */
@@ -80,7 +80,7 @@ test('rolar conta a história no celular, e voltar desfaz', async ({ page }) => 
   await scrollInto(page, 'escala', 0.97);
   await expect(page.locator('#repetir')).toBeInViewport({ ratio: 0.95 });
   await scrollInto(page, 'repertorio', 0.9);
-  await expect(page.locator('#painel-repertorio .push')).toHaveCSS('opacity', '1');
+  await expect(page.locator('#painel-repertorio .songs li').last()).toHaveCSS('opacity', '1');
   await scrollInto(page, 'cifra', 0.3);
   await expect(page.getByRole('radio', { name: 'A', exact: true })).toBeChecked();
   await expect(page.locator('#folha')).toContainText('E/G#');
@@ -89,6 +89,11 @@ test('rolar conta a história no celular, e voltar desfaz', async ({ page }) => 
   const key = (await page.getByRole('radio', { name: 'E', exact: true }).boundingBox())!;
   await page.mouse.click(key.x + key.width / 2, key.y + key.height / 2);
   await expect(page.locator('#folha')).toContainText('B/D#');
+  // O aviso do ensaio só chega depois de um tempo no pad.
+  await scrollInto(page, 'pad', 0.1);
+  await expect(page.locator('.push')).toBeHidden();
+  await scrollInto(page, 'pad', 0.7);
+  await expect(page.locator('.push')).toHaveCSS('opacity', '1');
   await scrollInto(page, 'metronomo', 0.4);
   await expect(page.locator('#tempos .on')).toHaveCount(1);
   await scrollInto(page, 'escala', 0.03);
@@ -100,6 +105,36 @@ test('tocar numa função leva ao capítulo dela', async ({ page }) => {
   await page.getByRole('tab', { name: 'Pad' }).click();
   await expect(page.getByRole('heading', { name: /O ambiente certo/ })).toBeInViewport();
   await expect(page.locator('#historia')).toHaveAttribute('data-scene', 'pad');
+});
+
+test('tocar em Repertório já mostra os louvores', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/conhecer/');
+  await page.getByRole('tab', { name: 'Repertório' }).click();
+  await expect(page.locator('#painel-repertorio .songs li').first()).toHaveCSS('opacity', '1');
+  await page.getByRole('tab', { name: 'Metrônomo' }).click();
+  await expect(page.locator('#tocar')).toBeInViewport({ ratio: 0.95 });
+});
+
+test('o foco do teclado traz o controle que não coube', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/conhecer/');
+  await page.getByRole('tab', { name: 'Escala' }).press('Enter');
+  for (let i = 0; i < 6; i += 1) {
+    await page.keyboard.press('Tab');
+    if (await page.locator('#repetir').evaluate((el) => el === document.activeElement)) break;
+  }
+  await expect(page.locator('#repetir')).toBeFocused();
+  await expect(page.locator('#repetir')).toBeInViewport({ ratio: 0.95 });
+});
+
+test('girar o aparelho não deixa a demonstração deslocada', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/conhecer/');
+  await scrollInto(page, 'escala', 0.97);
+  await expect(page.locator('#painel-escala')).not.toHaveCSS('translate', /^(none|0px)$/);
+  await page.setViewportSize({ width: 640, height: 360 });
+  await expect(page.locator('#painel-escala')).toHaveCSS('translate', 'none');
 });
 
 test('tela baixa: página corrida, sem celular preso', async ({ page }) => {

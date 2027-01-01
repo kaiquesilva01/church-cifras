@@ -34,7 +34,7 @@ function cssFilesUnder(dir: string): string[] {
       .map(String)
       .filter((f) => f.endsWith('.css') && !f.endsWith('redesign-ministries.css'))
       // Página separada: os estilos dela nunca carregam junto com os do app.
-      .filter((f) => !f.endsWith('landing.css'))
+      .filter((f) => !/landing[\\/]landing\.css$/.test(f))
       .map((f) => resolve(dir, f))
   );
 }

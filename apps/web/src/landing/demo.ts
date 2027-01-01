@@ -38,6 +38,8 @@ export interface Demo {
   setConfirmed(on: boolean): void;
   setRepeated(on: boolean): void;
   setKey(key: string): void;
+  /** Para o metrônomo, se ele estiver tocando. */
+  silence(): void;
   /** O aviso do ensaio chegou: toca o sino, se a pessoa já liberou o som e não o desligou. */
   notify(): void;
   /** Acende um tempo sem som; ignorado enquanto o metrônomo toca. */
@@ -214,6 +216,7 @@ export function initDemo(onPick?: (index: number) => void, doc: Document = docum
     notify: () => {
       if (soundWanted && !doc.hidden) bell.ring();
     },
+    silence: stop,
     lightBeat: (beat) => {
       if (play.textContent === 'Parar') return;
       beats.forEach((el, i) => el.classList.toggle('on', i === beat));
