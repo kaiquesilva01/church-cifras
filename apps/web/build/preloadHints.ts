@@ -19,13 +19,16 @@ function closure(bundle: Record<string, BundleItem>, roots: string[]): Set<strin
   return seen;
 }
 
-// Files of the named chunks plus their static imports, minus whatever the entry already pulls in
+/** Nome da entrada do app em `vite.config.ts`. A landing page é outra página, com a sua própria entrada. */
+const APP_ENTRY = 'index';
+
+// Files of the named chunks plus their static imports, minus whatever the app entry already pulls in
 // (Vite emits those preloads itself).
 export function pickPreloadFiles(bundle: Record<string, BundleItem>, names: string[]): string[] {
   const chunks = Object.values(bundle).filter((item) => item.type === 'chunk');
   const entry = closure(
     bundle,
-    chunks.filter((c) => c.isEntry).map((c) => c.fileName),
+    chunks.filter((c) => c.isEntry && c.name === APP_ENTRY).map((c) => c.fileName),
   );
   const wanted = closure(
     bundle,
@@ -47,7 +50,8 @@ export function preloadHints(names: string[]): Plugin {
     transformIndexHtml: {
       order: 'post',
       handler(_html, ctx) {
-        if (!ctx.bundle) return [];
+        // Só o app: a landing page não usa estes arquivos.
+        if (!ctx.bundle || ctx.path !== '/index.html') return [];
         return pickPreloadFiles(ctx.bundle as never, names).map((file) => ({
           tag: 'link',
           attrs: { rel: 'modulepreload', crossorigin: true, href: `${base}${file}` },

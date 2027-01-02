@@ -27,6 +27,16 @@ describe('pickPreloadFiles', () => {
     ]);
   });
 
+  it('keeps the hints for files that only another page entry loads', () => {
+    const twoPages = {
+      ...bundle,
+      ...Object.fromEntries([
+        chunk('conhecer', 'assets/conhecer-c.js', ['assets/hooks-h.js'], true),
+      ]),
+    };
+    expect(pickPreloadFiles(twoPages as never, ['bootstrap'])).toContain('assets/hooks-h.js');
+  });
+
   it('ignores names that are not in the bundle', () => {
     expect(pickPreloadFiles(bundle as never, ['nope'])).toEqual([]);
   });

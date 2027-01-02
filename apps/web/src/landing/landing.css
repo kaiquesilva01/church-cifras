@@ -1,0 +1,1420 @@
+/* @theme-tokens */
+
+/*
+ * Landing page (/conhecer/). Página separada do app: só os tokens de cor são compartilhados.
+ * `.js` = a história por rolagem vai montar; `.pinned` = há altura para prender o celular.
+ * Sem elas, tudo vira uma página corrida, com o mesmo conteúdo.
+ */
+@font-face {
+  font-family: 'Red Hat Display';
+  src: url('./fonts/red-hat-display-latin.woff2') format('woff2');
+  font-weight: 300 900;
+  font-display: swap;
+}
+
+:root {
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --display: 'Red Hat Display', system-ui, sans-serif;
+  --gap-section: clamp(5rem, 12vw, 10rem);
+  /* Iguais nos dois temas: o campo âmbar da marca e a folha de papel. */
+  --color-field: #f5a623;
+  --color-field-ink: #15120a;
+  --color-stage: #0a0b0d;
+  --color-stage-edge: #1f2126;
+  --color-stage-ink: #f5f5f6;
+  --color-paper: #ffffff;
+  --color-paper-ink: #111318;
+  --color-paper-accent: #b45309;
+  --focus: var(--color-accent-text);
+  line-height: 1.55;
+  -webkit-text-size-adjust: 100%;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+fieldset {
+  margin: 0;
+  padding: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+h1,
+h2 {
+  font-family: var(--display);
+  font-weight: 900;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(2.25rem, 1.2rem + 4.4vw, 5rem);
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+
+h2 {
+  max-width: 18ch;
+  font-size: clamp(2.125rem, 1.4rem + 3vw, 4rem);
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+}
+
+h3 {
+  margin-top: 40px;
+  font-family: var(--display);
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+main:focus {
+  outline: none;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.icon {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 1264px;
+  margin-inline: auto;
+  padding-inline: 20px;
+}
+
+.block {
+  padding-block: var(--gap-section);
+}
+
+.skip {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 5;
+  padding: 12px 20px;
+  border-radius: 999px;
+  background: var(--color-field-ink);
+  color: var(--color-paper);
+  transform: translateY(-200%);
+}
+
+.skip:focus {
+  transform: none;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 10px 28px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-field-ink);
+  color: var(--color-paper);
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 160ms var(--ease);
+}
+
+.button:active {
+  transform: scale(0.97);
+}
+
+.button--line {
+  min-height: 44px;
+  padding: 8px 20px;
+  background: transparent;
+  color: inherit;
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+/* Cabeçalho, por cima do topo âmbar */
+.top {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  color: var(--color-field-ink);
+  --focus: var(--color-field-ink);
+}
+
+/* Sem o fundo aqui, o âmbar do topo começaria só abaixo do cabeçalho na versão corrida. */
+html:not(.pinned) .top {
+  max-width: none;
+  background: var(--color-field);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-family: var(--display);
+  font-size: 1.125rem;
+  font-weight: 900;
+  text-decoration: none;
+}
+
+.brand img,
+.push img {
+  border-radius: 9px;
+}
+
+.menu {
+  display: flex;
+  gap: 20px;
+  order: 3;
+  width: 100%;
+}
+
+.menu a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.menu a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* História: texto de um lado, celular do outro */
+.story {
+  --scene-bg: var(--color-field);
+  --scene-ink: var(--color-field-ink);
+  --focus: var(--scene-ink);
+  position: relative;
+  background: var(--scene-bg);
+  color: var(--scene-ink);
+}
+
+.story[data-scene='repertorio'] {
+  --scene-bg: var(--color-bg);
+  --scene-ink: var(--color-text);
+}
+
+.story[data-scene='cifra'] {
+  --scene-bg: color-mix(in srgb, var(--color-field) 22%, var(--color-bg));
+  --scene-ink: var(--color-text);
+}
+
+.story[data-scene='pad'] {
+  --scene-bg: var(--color-stage);
+  --scene-ink: var(--color-stage-ink);
+}
+
+.chapter__text {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  padding-block: 24px;
+}
+
+.chapter__text p {
+  max-width: 46ch;
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.bye {
+  font-weight: 700;
+}
+
+.hero__action {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+
+.hero__action span {
+  font-weight: 700;
+}
+
+.demo {
+  position: relative;
+  width: 100%;
+  max-width: 380px;
+  margin-inline: auto;
+}
+
+/* Funções, como a barra do app */
+.tabs {
+  display: none;
+}
+
+.js .tabs {
+  display: flex;
+  margin-bottom: 10px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--color-field-ink);
+}
+
+.tabs button {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 50px;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-stage-ink);
+  font: inherit;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition:
+    background-color 280ms var(--ease),
+    color 280ms var(--ease);
+}
+
+.tabs .icon {
+  width: 19px;
+  height: 19px;
+}
+
+.tabs button[aria-selected='true'] {
+  background: var(--color-field);
+  color: var(--color-field-ink);
+}
+
+.tabs button:focus-visible {
+  outline-color: var(--color-paper);
+  outline-offset: -5px;
+}
+
+.tabs button[aria-selected='true']:focus-visible {
+  outline-color: var(--color-field-ink);
+}
+
+/* O celular */
+.phone {
+  --focus: var(--color-accent);
+  min-height: 480px;
+  padding: 24px 18px;
+  border: 8px solid var(--color-stage-edge);
+  border-radius: 46px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  position: relative;
+  overflow: clip;
+  contain: layout style;
+  box-shadow: 0 24px 48px -16px rgb(0 0 0 / 45%);
+}
+
+.screen-title {
+  display: grid;
+  margin-bottom: 14px;
+}
+
+.screen-title strong {
+  font-family: var(--display);
+  font-size: 1.625rem;
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.screen-title span {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.screen-title b {
+  color: var(--color-accent-text);
+  font-family: var(--mono);
+}
+
+.panel {
+  position: relative;
+  border-radius: 20px;
+}
+
+/* Sem entrada no carregamento: só quando a função muda. */
+.pinned .story:not([data-scene='inicio']) .panel {
+  animation: panel 420ms var(--ease);
+}
+
+@keyframes panel {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+.phone .button {
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 16px;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: 0.9375rem;
+}
+
+.phone .button--quiet {
+  background: var(--color-elevated);
+  color: var(--color-text);
+}
+
+.needs-js {
+  display: none;
+}
+
+.js .needs-js {
+  display: grid;
+  gap: 8px;
+}
+
+.team,
+.songs {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.team li,
+.songs li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 7px 10px;
+  border-radius: 18px;
+  background: var(--color-surface);
+}
+
+.tile,
+.keytile {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+}
+
+.tile--voz {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+.tile--banda {
+  background: var(--color-info-soft);
+  color: var(--color-info);
+}
+
+.keytile {
+  align-content: center;
+  background: var(--color-elevated);
+  line-height: 1.1;
+}
+
+.keytile small {
+  color: var(--color-muted);
+  font-size: 0.625rem;
+  font-weight: 700;
+}
+
+.keytile b {
+  color: var(--color-accent-text);
+  font-family: var(--mono);
+}
+
+.who {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.who small {
+  display: block;
+  color: var(--color-muted);
+  font-weight: 400;
+}
+
+.pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+  transition: background-color 280ms var(--ease);
+}
+
+.pill--ok {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.repeat {
+  margin-bottom: 12px;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  animation: panel 420ms var(--ease);
+}
+
+.days {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.days b {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-family: var(--mono);
+  font-size: 1.0625rem;
+}
+
+.push {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border-radius: 18px;
+  background: var(--color-elevated);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.push span {
+  flex: 1;
+}
+
+.sound {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  cursor: pointer;
+}
+
+.sound[aria-pressed='true'] {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+.sound[aria-pressed='true'] .sound__off,
+.sound[aria-pressed='false'] .sound__on,
+html:not(.js) .sound {
+  display: none;
+}
+
+.push strong {
+  display: block;
+  font-size: 0.875rem;
+}
+
+.sheet {
+  margin-bottom: 14px;
+  padding: 16px 16px 10px;
+  border-radius: 16px;
+  background: var(--color-paper);
+  color: var(--color-paper-ink);
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  line-height: 1.35;
+  white-space: pre-wrap;
+}
+
+.line b {
+  display: block;
+  padding-right: 8px;
+  color: var(--color-paper-accent);
+  font-family: var(--mono);
+  font-size: 1.125rem;
+}
+
+.line b.changed {
+  animation: chord 420ms var(--ease);
+}
+
+@keyframes chord {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(1.3);
+  }
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  border: 0;
+}
+
+.keys legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 700;
+}
+
+.keys label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 1 0 44px;
+  min-height: 44px;
+  border-radius: 999px;
+  background: var(--color-elevated);
+  font-family: var(--mono);
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 280ms var(--ease);
+}
+
+.keys input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.keys label:has(:checked) {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.keys label:has(:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.keys--pad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.keys--pad label {
+  min-height: 62px;
+  border-radius: 18px;
+  font-size: 1.125rem;
+}
+
+/* O pad "respira" com a rolagem. */
+.keys--pad label:has(:checked) {
+  z-index: 1;
+}
+
+.keys--pad label:has(:checked)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow: 0 0 70px 14px var(--color-field);
+  opacity: calc(0.25 + var(--glow, 0.5) * 0.6);
+}
+
+#tocar-pad {
+  margin-top: 14px;
+}
+
+.beats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.beats i {
+  height: 64px;
+  border-radius: 12px;
+  background: var(--color-elevated);
+}
+
+.beats i:first-child {
+  box-shadow: inset 0 -4px var(--color-accent);
+}
+
+.beats i.on {
+  background: var(--color-accent);
+}
+
+.bpm {
+  margin-block: 14px 6px;
+  color: var(--color-muted);
+  text-align: center;
+}
+
+.bpm output {
+  color: var(--color-text);
+  font-family: var(--display);
+  font-size: 5rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.range {
+  display: grid;
+  margin-bottom: 8px;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.range input {
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.error {
+  margin-top: 10px;
+  color: var(--color-error);
+  font-size: 0.875rem;
+}
+
+.error:empty {
+  display: none;
+}
+
+/* Linhas a mais, só onde o aparelho aparece inteiro */
+.more {
+  display: none !important;
+}
+
+/* Celular preso enquanto os capítulos passam */
+.pinned .top {
+  margin-bottom: -108px;
+}
+
+/* A cor de fundo fica numa camada do tamanho da tela: trocá-la não repinta a história inteira. */
+.pinned .story {
+  display: grid;
+  isolation: isolate;
+  background: none;
+}
+
+.pinned .backdrop {
+  position: sticky;
+  top: 0;
+  z-index: -1;
+  grid-area: 1 / 1;
+  align-self: start;
+  height: 100vh;
+  background: var(--scene-bg);
+  transition: background-color 400ms linear;
+}
+
+.pinned .chapters,
+.pinned .pin {
+  grid-area: 1 / 1;
+}
+
+/*
+ * Cada capítulo vale 100vh de rolagem (o topo, 60vh). Os 100vh a mais passam por baixo do próximo: o
+ * texto fica parado até o seguinte assumir, sem trecho de rolagem em que nada acontece.
+ */
+.pinned .chapter {
+  height: 200vh;
+}
+
+.pinned .chapter:not(:last-child) {
+  margin-bottom: -100vh;
+}
+
+.pinned .chapter--hero {
+  height: 160vh;
+}
+
+.pinned .chapter__text {
+  position: sticky;
+  top: 0;
+  transition: opacity 240ms linear 120ms;
+}
+
+.pinned .hero__text {
+  padding-top: 112px;
+}
+
+.pinned .chapter:not(.is-active) .chapter__text {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms linear;
+}
+
+/* Com o foco do teclado dentro dele, o capítulo nunca some. */
+.pinned .chapter .chapter__text:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.pinned .pin {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  align-self: start;
+  /* A maior altura da tela: quando a barra do navegador encolhe, o aparelho continua até o fim. */
+  height: 100vh;
+  overflow-y: clip;
+  pointer-events: none;
+}
+
+.pinned .demo {
+  pointer-events: auto;
+  /* A posição vem de story.ts; até lá, fora do caminho do texto do topo. */
+  transform: translate3d(0, 62vh, 0);
+  will-change: transform;
+}
+
+.pinned .phone {
+  min-height: 620px;
+}
+
+/* Domingos entrando um a um */
+.pinned [data-scene='escala'] .phone .days b {
+  transition:
+    opacity 280ms linear,
+    transform 360ms var(--ease);
+}
+
+.pinned [data-scene='escala'][data-step='2'] .phone .days b:nth-child(n + 2),
+.pinned [data-scene='escala'][data-step='3'] .phone .days b:nth-child(n + 3),
+.pinned [data-scene='escala'][data-step='4'] .phone .days b:nth-child(n + 4) {
+  opacity: 0.15;
+  transform: scale(0.8);
+}
+
+/* Louvores entrando em ordem, e o aviso por último */
+.pinned [data-scene='repertorio'] .songs li {
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    opacity 360ms var(--ease),
+    transform 420ms var(--ease);
+}
+
+/* O aviso desce por cima da tela do pad, como no celular */
+.pinned #painel-pad {
+  position: relative;
+}
+
+.pinned .push {
+  position: absolute;
+  z-index: 1;
+  inset: 0 -4px auto;
+  box-shadow: 0 12px 28px rgb(0 0 0 / 45%);
+  transition:
+    opacity 360ms var(--ease),
+    transform 420ms var(--ease);
+}
+
+/* Antes de chegar e depois de sair, o botão do sino não recebe foco. */
+.pinned [data-scene='metronomo']:not([data-step='1']) .push {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(-40px);
+}
+
+.pinned [data-scene='repertorio']:not([data-step='0']) .songs li:nth-child(1),
+.pinned [data-scene='repertorio']:not([data-step='0'], [data-step='1']) .songs li:nth-child(2),
+.pinned [data-scene='repertorio'][data-step='3'] .songs li:nth-child(n + 3) {
+  opacity: 1;
+  transform: none;
+}
+
+/* O que sai da rotina */
+.pairs {
+  display: grid;
+  margin-top: clamp(40px, 7vw, 88px);
+}
+
+.pairs > div {
+  display: grid;
+  gap: 6px;
+  padding-block: 24px;
+  border-top: 1px solid var(--color-border-strong);
+}
+
+.pairs dt {
+  font-size: 1.0625rem;
+  justify-self: start;
+  color: var(--color-muted);
+  /* O risco cresce da esquerda para a direita quando a linha chega à altura da leitura. */
+  background: linear-gradient(var(--color-accent), var(--color-accent)) 0 55% / 0 2px no-repeat;
+  transition: background-size 500ms var(--ease);
+}
+
+html:not(.ready) .pairs dt,
+.pairs .is-done dt {
+  background-size: 100% 2px;
+}
+
+.pairs dd {
+  font-family: var(--display);
+  font-size: clamp(1.25rem, 1.1rem + 0.7vw, 1.75rem);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  transition:
+    opacity 500ms linear,
+    transform 500ms var(--ease);
+}
+
+.ready .pairs > div:not(.is-done) dd {
+  opacity: 0.15;
+  transform: translateY(20px);
+}
+
+.pairs__main strong {
+  display: block;
+  margin-bottom: 12px;
+  font-size: clamp(2rem, 1.4rem + 2.6vw, 3.5rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.pairs .days {
+  align-items: center;
+  max-width: 420px;
+  margin-block: 20px 4px;
+}
+
+.pairs .days b {
+  background: var(--color-field);
+  height: 56px;
+}
+
+/* Uma coisa leva à outra: a linha se desenha com a rolagem */
+.chain {
+  position: relative;
+  display: grid;
+  gap: 36px;
+  margin-top: 56px;
+}
+
+.chain::before,
+.chain::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 28px;
+  bottom: 28px;
+  left: 27px;
+  width: 3px;
+  background: var(--color-track);
+}
+
+.chain::after {
+  background: var(--color-accent);
+  transform: scaleY(var(--p, 1));
+  transform-origin: top;
+}
+
+.chain {
+  isolation: isolate;
+}
+
+.chain li {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  column-gap: 18px;
+  align-items: center;
+}
+
+.chain .icon {
+  grid-row: span 2;
+  width: 56px;
+  height: 56px;
+  padding: 15px;
+  border-radius: 18px;
+  background: var(--color-field);
+  color: var(--color-field-ink);
+}
+
+.chain strong {
+  align-self: end;
+  font-family: var(--display);
+  font-size: 1.5rem;
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+.chain span {
+  align-self: start;
+  color: var(--color-muted);
+}
+
+.chain b {
+  color: var(--color-accent-text);
+  font-family: var(--mono);
+}
+
+/* Sem propaganda: acende palavra por palavra */
+.noads {
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.noads .wrap {
+  display: grid;
+  align-content: center;
+  gap: 28px;
+  padding-block: var(--gap-section);
+}
+
+.noads h2 {
+  max-width: 13ch;
+  font-size: clamp(3rem, 1.2rem + 8.4vw, 8rem);
+  line-height: 0.95;
+}
+
+.noads p {
+  font-size: 1.25rem;
+}
+
+.pinned .noads {
+  height: 220vh;
+}
+
+.pinned .noads .wrap {
+  position: sticky;
+  top: 0;
+  min-height: 100vh;
+  min-height: 100svh;
+}
+
+.pinned .noads h2 span {
+  opacity: 0.16;
+  transition: opacity 300ms linear;
+}
+
+.pinned .noads h2 .is-lit {
+  opacity: 1;
+}
+
+/* Como começar */
+.steps {
+  display: grid;
+  gap: 40px;
+  margin-top: 56px;
+  counter-reset: step;
+}
+
+.steps li {
+  max-width: 34ch;
+  counter-increment: step;
+}
+
+.steps li::before {
+  content: counter(step);
+  display: block;
+  color: var(--color-accent-text);
+  font-family: var(--display);
+  font-size: 5rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.steps strong {
+  display: block;
+  margin-block: 8px 4px;
+  font-family: var(--display);
+  font-size: 1.5rem;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+/* Perguntas */
+.faq {
+  padding-top: 0;
+}
+
+.faq details {
+  border-bottom: 1px solid var(--color-border-strong);
+}
+
+.faq summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 60px;
+  padding-block: 14px;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq summary::after {
+  content: '';
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  background:
+    linear-gradient(currentColor, currentColor) center / 16px 2.5px no-repeat,
+    linear-gradient(currentColor, currentColor) center / 2.5px 16px no-repeat;
+  color: var(--color-accent-text);
+  transition: transform 280ms var(--ease);
+}
+
+.faq details[open] summary::after {
+  transform: rotate(45deg);
+}
+
+.faq details p {
+  max-width: 60ch;
+  padding-bottom: 24px;
+  color: var(--color-muted);
+}
+
+/* Fechamento */
+.final,
+.foot {
+  --focus: var(--color-field-ink);
+  color: var(--color-field-ink);
+}
+
+.final {
+  background: var(--color-field);
+}
+
+.final .wrap {
+  display: grid;
+  justify-items: start;
+  gap: 24px;
+  padding-block: var(--gap-section);
+}
+
+.final h2 {
+  max-width: 14ch;
+  font-size: clamp(2.5rem, 1.4rem + 5.4vw, 6rem);
+}
+
+.final p {
+  font-size: 1.125rem;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: none;
+  padding-block: 16px;
+  background: var(--color-field);
+  font-weight: 700;
+}
+
+.foot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+@media (max-width: 399px) {
+  .tabs button {
+    font-size: 0.625rem;
+    letter-spacing: -0.02em;
+  }
+}
+
+/* Celular baixo: o texto do capítulo cede espaço ao aparelho. */
+@media (max-width: 1023px) {
+  .pinned .chapter h2 {
+    font-size: clamp(1.75rem, 7.6vw, 3rem);
+  }
+
+  .pinned .chapter p {
+    line-height: 1.4;
+  }
+
+  .pinned .chapter:not(.chapter--hero) .chapter__text {
+    gap: 8px;
+    padding-block: 16px 0;
+  }
+}
+
+@media (max-width: 1023px) and (max-height: 780px) {
+  .pinned .bye {
+    display: none;
+  }
+}
+
+@media (min-width: 640px) {
+  .wrap {
+    padding-inline: 40px;
+  }
+
+  .menu {
+    order: 0;
+    gap: 32px;
+    width: auto;
+  }
+
+  .pinned .top {
+    margin-bottom: -60px;
+  }
+
+  .pinned .hero__text {
+    padding-top: 88px;
+  }
+
+  .steps {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  li.more,
+  p.more {
+    display: flex !important;
+  }
+
+  .keys--pad label {
+    min-height: 98px;
+  }
+
+  .phone .beats i {
+    height: 120px;
+  }
+
+  .bpm {
+    margin-block: 32px 20px;
+  }
+
+  .bpm output {
+    font-size: 7.5rem;
+  }
+
+  .steps li {
+    font-size: 1.125rem;
+  }
+
+  .pairs > div {
+    grid-template-columns: 2fr 3fr;
+    gap: 48px;
+    align-items: baseline;
+    padding-block: 32px;
+  }
+
+  .chapter__text {
+    gap: 24px;
+  }
+
+  .chapter__text p {
+    font-size: 1.25rem;
+  }
+
+  .pinned .chapter__text {
+    align-content: center;
+    width: 52%;
+    min-height: 100vh;
+    padding-block: 88px 40px;
+  }
+
+  /* O aparelho entra inclinado e se endireita enquanto a pessoa rola o topo. */
+  .pinned .pin {
+    display: grid;
+    align-items: center;
+    justify-items: end;
+    perspective: 1600px;
+  }
+
+  .pinned .demo {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    transform: rotateY(-24deg) rotateX(10deg) rotateZ(3deg);
+  }
+
+  .pinned .tabs {
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 6px;
+    border-radius: 34px;
+  }
+
+  .pinned .tabs button {
+    flex: none;
+    width: 84px;
+    min-height: 66px;
+    border-radius: 28px;
+    font-size: 0.75rem;
+  }
+
+  .pinned .phone {
+    width: 372px;
+    height: min(660px, 100vh - 56px);
+    min-height: 0;
+    padding-top: 36px;
+  }
+
+  .chain {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 24px;
+  }
+
+  .chain::before,
+  .chain::after {
+    top: 27px;
+    right: 20%;
+    bottom: auto;
+    left: 28px;
+    width: auto;
+    height: 3px;
+  }
+
+  .chain::after {
+    transform: scaleX(var(--p, 1));
+    transform-origin: left;
+  }
+
+  .chain li {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .chain .icon {
+    grid-row: auto;
+    margin-bottom: 14px;
+  }
+
+  .faq {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 64px;
+  }
+
+  .faq > h2 {
+    position: sticky;
+    top: 48px;
+    align-self: start;
+  }
+
+  .faq h3:first-child {
+    margin-top: 0;
+  }
+}
+
+/* Quem pede menos movimento rola a mesma história, com trocas imediatas e sem inclinação. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .ready .pairs > div:not(.is-done) dd {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) and (min-width: 1024px) {
+  .pinned .demo {
+    transform: none;
+  }
+}
